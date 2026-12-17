@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PALMI · Vos infrastructures, en main.</title>
-<meta name="description" content="Console libre pour intervenir, déployer et tracer, organisation par organisation.">
+<title>PALMI · RMM open source, prise en main à distance pour MSP</title>
+<meta name="description" content="PALMI, RMM open source sous AGPL-3.0 : prise en main à distance, scripts, déploiements et journaux Windows, pour MSP et services informatiques.">
 <meta name="theme-color" content="#2b0e34">
 <!-- Adresses absolues : jeton {{SITE_URL}}, remplacé par serve.mjs (SITE_URL, issue #167). -->
 <link rel="canonical" href="{{SITE_URL}}/">
@@ -16,16 +16,16 @@
 <meta property="og:locale" content="fr_FR">
 <meta property="og:locale:alternate" content="en_US">
 <meta property="og:url" content="{{SITE_URL}}/">
-<meta property="og:title" content="PALMI · Vos infrastructures, en main.">
-<meta property="og:description" content="Console libre pour intervenir, déployer et tracer, organisation par organisation.">
+<meta property="og:title" content="PALMI · RMM open source, prise en main à distance pour MSP">
+<meta property="og:description" content="PALMI, RMM open source sous AGPL-3.0 : prise en main à distance, scripts, déploiements et journaux Windows, pour MSP et services informatiques.">
 <meta property="og:image" content="{{SITE_URL}}/partage/palmi-fr.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="PALMI, Vos infrastructures, en main. Logiciel libre sous AGPL-3.0.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="PALMI · Vos infrastructures, en main.">
-<meta name="twitter:description" content="Console libre pour intervenir, déployer et tracer, organisation par organisation.">
+<meta name="twitter:title" content="PALMI · RMM open source, prise en main à distance pour MSP">
+<meta name="twitter:description" content="PALMI, RMM open source sous AGPL-3.0 : prise en main à distance, scripts, déploiements et journaux Windows, pour MSP et services informatiques.">
 <meta name="twitter:image" content="{{SITE_URL}}/partage/palmi-fr.png">
 <meta name="twitter:image:alt" content="PALMI, Vos infrastructures, en main. Logiciel libre sous AGPL-3.0.">
 <link rel="icon" href="palmi-tuile.svg" type="image/svg+xml">
@@ -248,6 +248,8 @@ h2{font-size:clamp(32px,4.4vw,54px);line-height:1.04;letter-spacing:-.035em;font
 .offer li{display:flex;gap:10px}
 .offer li .ic{color:var(--vis);width:20px;height:20px;margin-top:2px}
 .offer .btn{margin-top:auto;align-self:flex-start}
+.ctas-offre{margin-top:auto;display:flex;gap:12px;flex-wrap:wrap}
+.ctas-offre .btn{margin-top:0}
 .by{margin-top:14px;font-size:13px;color:var(--t2)}
 .lab{font-size:13px;font-weight:600;color:var(--t3);letter-spacing:.04em;text-transform:uppercase}
 
@@ -323,7 +325,7 @@ footer a{text-decoration:none}footer a:hover{color:#fff}
 }
 </style>
 <!-- site:donnees -->
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"{{SITE_URL}}/#editeur","name":"Pulse myIT","legalName":"PULSE MYIT","email":"hello@pulsemyit.fr","address":{"@type":"PostalAddress","streetAddress":"38 route de Saint-Hilaire","postalCode":"44190","addressLocality":"Clisson","addressCountry":"FR"}},{"@type":"WebSite","@id":"{{SITE_URL}}/#site","url":"{{SITE_URL}}/","name":"PALMI","inLanguage":["fr","en"],"publisher":{"@id":"{{SITE_URL}}/#editeur"}},{"@type":"SoftwareApplication","@id":"{{SITE_URL}}/#palmi","name":"PALMI","url":"{{SITE_URL}}/","description":"Console libre (AGPL-3.0) d’administration et de prise en main à distance du parc : bureau distant, terminal, scripts, déploiements, correctifs et journaux Windows, journal d’audit, organisation par organisation.","applicationCategory":"BusinessApplication","applicationSubCategory":"Administration et prise en main à distance du parc","operatingSystem":"Windows, Linux, macOS, Android","license":"https://www.gnu.org/licenses/agpl-3.0.html","isAccessibleForFree":true,"featureList":["Inventaire du parc","Agent et enrôlement","Bureau à distance","Terminal à distance","Transfert de fichiers","Scripts","Tâches planifiées","Déploiement de logiciels","Correctifs Windows","Fenêtres de maintenance","Journaux Windows","Journal d’audit","Agents IA"],"publisher":{"@id":"{{SITE_URL}}/#editeur"},"sameAs":["https://github.com/aidalinfo/PROJET-RMM"]},{"@type":"WebPage","@id":"{{SITE_URL}}/","url":"{{SITE_URL}}/","name":"PALMI · Vos infrastructures, en main.","description":"Console libre pour intervenir, déployer et tracer, organisation par organisation.","inLanguage":"fr","isPartOf":{"@id":"{{SITE_URL}}/#site"},"about":{"@id":"{{SITE_URL}}/#palmi"}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"{{SITE_URL}}/#editeur","name":"Pulse myIT","legalName":"PULSE MYIT","url":"https://www.pulsemyit.fr","email":"hello@pulsemyit.fr","sameAs":["https://github.com/aidalinfo"],"address":{"@type":"PostalAddress","streetAddress":"38 route de Saint-Hilaire","postalCode":"44190","addressLocality":"Clisson","addressCountry":"FR"}},{"@type":"WebSite","@id":"{{SITE_URL}}/#site","url":"{{SITE_URL}}/","name":"PALMI","inLanguage":["fr","en"],"publisher":{"@id":"{{SITE_URL}}/#editeur"}},{"@type":"SoftwareApplication","@id":"{{SITE_URL}}/#palmi","name":"PALMI","url":"{{SITE_URL}}/","description":"Console libre (AGPL-3.0) d’administration et de prise en main à distance du parc : bureau distant, terminal, scripts, déploiements, correctifs et journaux Windows, journal d’audit, organisation par organisation.","applicationCategory":"BusinessApplication","applicationSubCategory":"Administration et prise en main à distance du parc","operatingSystem":"Windows, Linux, macOS, Android","license":"https://www.gnu.org/licenses/agpl-3.0.html","isAccessibleForFree":true,"softwareVersion":"{{VERSION}}","offers":[{"@type":"Offer","name":"Libre (auto-hébergé)","price":"0.00","priceCurrency":"EUR","url":"{{SITE_URL}}/tarifs/","availability":"https://schema.org/InStock"},{"@type":"Offer","name":"SaaS (ouverture prévue)","price":"1.50","priceCurrency":"EUR","url":"{{SITE_URL}}/tarifs/","availability":"https://schema.org/PreOrder","priceSpecification":{"@type":"UnitPriceSpecification","price":"1.50","priceCurrency":"EUR","valueAddedTaxIncluded":false,"unitText":"par appareil et par mois"}}],"featureList":["Inventaire du parc","Agent et enrôlement","Bureau à distance","Terminal à distance","Transfert de fichiers","Scripts","Tâches planifiées","Déploiement de logiciels","Correctifs Windows","Fenêtres de maintenance","Journaux Windows","Journal d’audit","Agents IA"],"publisher":{"@id":"{{SITE_URL}}/#editeur"},"sameAs":["https://github.com/aidalinfo/PROJET-RMM"]},{"@type":"WebPage","@id":"{{SITE_URL}}/","url":"{{SITE_URL}}/","name":"PALMI · RMM open source, prise en main à distance pour MSP","description":"PALMI, RMM open source sous AGPL-3.0 : prise en main à distance, scripts, déploiements et journaux Windows, pour MSP et services informatiques.","inLanguage":"fr","isPartOf":{"@id":"{{SITE_URL}}/#site"},"about":{"@id":"{{SITE_URL}}/#palmi"}}]}</script>
 <!-- /site:donnees -->
 </head>
 <body>
@@ -340,6 +342,7 @@ footer a{text-decoration:none}footer a:hover{color:#fff}
       <li><a href="/securite/">Sécurité</a></li>
       <li><a href="/open-source/">Open source</a></li>
       <li><a href="/hebergement/">Hébergement</a></li>
+      <li><a href="/tarifs/">Tarifs</a></li>
       <li><a href="/faq/">FAQ</a></li>
     </ul>
     <a class="lang" href="/en/" hreflang="en" lang="en" aria-label="EN, English version">EN</a>
@@ -348,7 +351,7 @@ footer a{text-decoration:none}footer a:hover{color:#fff}
   </div>
 </header>
 <nav class="drawer" id="drawer" aria-label="Menu">
-  <a href="/fonctionnalites/">Fonctionnalités</a><a href="/msp/">MSP</a><a href="/securite/">Sécurité</a><a href="/open-source/">Open source</a><a href="/hebergement/">Hébergement</a><a href="/faq/">FAQ</a><a href="/en/" hreflang="en" lang="en">English</a>
+  <a href="/fonctionnalites/">Fonctionnalités</a><a href="/msp/">MSP</a><a href="/securite/">Sécurité</a><a href="/open-source/">Open source</a><a href="/hebergement/">Hébergement</a><a href="/tarifs/">Tarifs</a><a href="/faq/">FAQ</a><a href="/en/" hreflang="en" lang="en">English</a>
   <a class="btn btn-p" href="/hebergement/">Installer PALMI</a>
 </nav>
 <!-- /site:en-tete -->
@@ -358,9 +361,9 @@ footer a{text-decoration:none}footer a:hover{color:#fff}
 <section class="hero on-dark hero-anim" id="top">
   <div class="wrap">
     <div class="hero-grid">
-      <span class="pill"><i></i>Logiciel libre · AGPL-3.0</span>
+      <span class="pill"><i></i>Bêta · RMM open source · AGPL-3.0</span>
       <h1>Vos infrastructures,<br><em>en main.</em></h1>
-      <p class="lede">PALMI réunit prise en main à distance, scripts, déploiements et journaux Windows dans une console libre, pour administrer les postes de tous vos clients depuis un seul endroit.</p>
+      <p class="lede">PALMI est un RMM open source : prise en main à distance, scripts, déploiements et journaux Windows réunis dans une seule console, pour administrer les postes de tous vos clients depuis un seul endroit.</p>
       <div class="ctas">
         <a class="btn btn-p" href="/hebergement/">Installer PALMI <svg class="ic"><use href="#i-arrow-forward"/></svg></a>
         <a class="btn btn-s" href="https://github.com/aidalinfo/PROJET-RMM/tree/main/docs" rel="noopener">Lire la documentation</a>
@@ -369,6 +372,7 @@ footer a{text-decoration:none}footer a:hover{color:#fff}
         <li><svg class="ic"><use href="#i-check-circle"/></svg>Rien à configurer chez le client</li>
         <li><svg class="ic"><use href="#i-check-circle"/></svg>Le code de l’agent est public</li>
         <li><svg class="ic"><use href="#i-check-circle"/></svg>Chaque action est tracée</li>
+        <li><svg class="ic"><use href="#i-check-circle"/></svg>Utilisé chez Pulse myIT</li>
       </ul>
     </div>
     <div class="stage" id="stage">
@@ -492,11 +496,11 @@ footer a{text-decoration:none}footer a:hover{color:#fff}
     <div class="tstage"><div class="tbox cadre">
     <div class="term" role="img" aria-label="Terminal : état du service de l’agent, en cours d’exécution. Exemple de mise en forme.">
       <div class="bar"><i></i><i></i><i></i><span>SRV-FICHIERS-01 · PowerShell · SYSTEM</span></div>
-<pre><span class="p">PS&gt;</span> Get-Service -Name palmi-agent
+<pre><span class="p">PS&gt;</span> Get-Service -Name rmm-agent
 
 Status   Name          DisplayName
 ------   ----          -----------
-<span class="g">Running</span>  palmi-agent   PALMI Agent
+<span class="g">Running</span>  rmm-agent     Agent RMM
 
 <span class="c"># Connecté à console.palmi.example</span></pre>
     </div>
@@ -521,15 +525,17 @@ Status   Name          DisplayName
         <a class="btn btn-p" href="/hebergement/">Installer PALMI <svg class="ic"><use href="#i-arrow-forward"/></svg></a>
       </div>
       <div class="offer alt" data-tilt="1.5" data-rv>
-        <span class="lab">Offre hébergée</span>
+        <span class="lab">Offre hébergée · bientôt</span>
         <h3>Hébergé pour vous</h3>
-        <p>Nous exploitons la console et la tenons à jour. Vous gardez la main sur le parc.</p>
+        <p>Pas encore ouverte : nous exploiterons la console et la tiendrons à jour, vous garderez la main sur le parc.</p>
         <ul>
           <li><svg class="ic"><use href="#i-check-circle"/></svg>Le même logiciel libre</li>
-          <li><svg class="ic"><use href="#i-check-circle"/></svg>Hébergement et mises à jour</li>
+          <li><svg class="ic"><use href="#i-check-circle"/></svg>Hébergé en France (Scaleway, région Paris), mises à jour comprises</li>
           <li><svg class="ic"><use href="#i-check-circle"/></svg>Migration, installation des agents, formation et assistance, selon la commande</li>
         </ul>
-        <a class="btn btn-s" href="/hebergement/#offre-hebergee">Nous contacter</a>
+        <div class="ctas-offre"><!-- site:attente -->
+        <a class="btn btn-p" href="mailto:hello@pulsemyit.fr?subject=Liste%20d%E2%80%99attente%20SaaS%20PALMI">Rejoindre la liste d’attente SaaS</a><a class="btn btn-s" href="mailto:hello@pulsemyit.fr?subject=PALMI%20%3A%20contact">Nous contacter</a>
+<!-- /site:attente --></div>
         <p class="by">Proposé par Pulse myIT</p>
       </div>
     </div>
@@ -551,7 +557,7 @@ Status   Name          DisplayName
   <div class="wrap">
     <div class="fgrid">
       <div><svg class="logo" viewBox="0 0 284.75 179.989" role="img" aria-label="PALMI, Vos infrastructures, en main."><use href="#k-logo-signature_inverse"/></svg><p>Console libre d’administration et de prise en main à distance du parc, sous licence AGPL-3.0.</p></div>
-      <nav aria-label="Produit"><h4>Produit</h4><ul><li><a href="/fonctionnalites/">Fonctionnalités</a></li><li><a href="/msp/">Prestataires et MSP</a></li><li><a href="/securite/">Sécurité</a></li><li><a href="/hebergement/">Hébergement</a></li><li><a href="/faq/">Questions fréquentes</a></li></ul></nav>
+      <nav aria-label="Produit"><h4>Produit</h4><ul><li><a href="/fonctionnalites/">Fonctionnalités</a></li><li><a href="/msp/">Prestataires et MSP</a></li><li><a href="/securite/">Sécurité</a></li><li><a href="/hebergement/">Hébergement</a></li><li><a href="/tarifs/">Tarifs</a></li><li><a href="/faq/">Questions fréquentes</a></li></ul></nav>
       <nav aria-label="Fonctions"><h4>Fonctions</h4><ul><li><a href="/fonctionnalites/inventaire/">Inventaire du parc</a></li><li><a href="/fonctionnalites/agent/">Agent et enrôlement</a></li><li><a href="/fonctionnalites/bureau-a-distance/">Bureau à distance</a></li><li><a href="/fonctionnalites/terminal-a-distance/">Terminal à distance</a></li><li><a href="/fonctionnalites/transfert-de-fichiers/">Transfert de fichiers</a></li><li><a href="/fonctionnalites/scripts/">Scripts</a></li><li><a href="/fonctionnalites/taches-planifiees/">Tâches planifiées</a></li><li><a href="/fonctionnalites/deploiement-logiciels/">Déploiement de logiciels</a></li><li><a href="/fonctionnalites/correctifs-windows/">Correctifs Windows</a></li><li><a href="/fonctionnalites/fenetres-de-maintenance/">Fenêtres de maintenance</a></li><li><a href="/fonctionnalites/journaux-windows/">Journaux Windows</a></li><li><a href="/fonctionnalites/journal-d-audit/">Journal d’audit</a></li><li><a href="/fonctionnalites/agents-ia/">Agents IA</a></li></ul></nav>
       <nav aria-label="Communauté"><h4>Communauté</h4><ul><li><a href="/open-source/">Code ouvert</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM" rel="noopener">Code source</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM/tree/main/docs" rel="noopener">Documentation</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM/blob/main/CONTRIBUTING.md" rel="noopener">Contribuer</a></li></ul></nav>
       <nav aria-label="Informations légales"><h4>Informations légales</h4><ul><li><a href="/juridique/mentions-legales.html">Mentions légales</a></li><li><a href="/juridique/confidentialite.html">Confidentialité</a></li><li><a href="/juridique/cgu.html">CGU</a></li><li><a href="/juridique/cgv.html">CGV</a></li><li><a href="/juridique/annexe-rgpd.html">Annexe RGPD</a></li><li><a href="/juridique/conditions.html">Conditions du site</a></li></ul></nav>

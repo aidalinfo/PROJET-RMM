@@ -7,10 +7,14 @@ import { EN } from './contenu-en.mjs'
 /**
  * Structure : clé, parent (fil d'Ariane), icône du sprite, trois fonctions voisines (« Autres fonctions ») et
  * pages liées MSP ou Sécurité (maillage),
- * `noindex` (404 : ni canonique ni sitemap), `final: false` (sans appel final).
+ * `noindex` (404 : ni canonique ni sitemap), `final: false` (sans appel final), `maj` : date de la dernière
+ * modification du contenu de la page (`<lastmod>` du sitemap), à relever à chaque retouche de son texte ;
+ * à défaut, MAJ_SITE. Une date écrite ici, jamais l'horloge : le générateur reste reproductible.
  */
+export const MAJ_SITE = '2026-12-13'
+
 const STRUCTURE = [
-  { key: 'accueil', home: true },
+  { key: 'accueil', home: true, maj: '2026-12-17' },
   { key: 'fonctionnalites', parent: 'accueil', icon: 'i-inventory-2' },
   { key: 'inventaire', parent: 'fonctionnalites', icon: 'i-inventory-2', voisines: ['agent', 'deploiement-logiciels', 'correctifs-windows'], voir: ['msp'] },
   { key: 'agent', parent: 'fonctionnalites', icon: 'i-computer', voisines: ['inventaire', 'bureau-a-distance', 'deploiement-logiciels'], voir: ['securite'] },
@@ -26,11 +30,12 @@ const STRUCTURE = [
   { key: 'journal-d-audit', parent: 'fonctionnalites', icon: 'i-history', voisines: ['terminal-a-distance', 'bureau-a-distance', 'scripts'], voir: ['securite', 'msp'] },
   { key: 'agents-ia', parent: 'fonctionnalites', icon: 'i-policy', voisines: ['scripts', 'journal-d-audit', 'inventaire'], voir: ['securite'] },
   { key: 'msp', parent: 'accueil', icon: 'i-apartment' },
-  { key: 'securite', parent: 'accueil', icon: 'i-vpn-key' },
-  { key: 'open-source', parent: 'accueil', icon: 'i-check-circle' },
-  { key: 'hebergement', parent: 'accueil', icon: 'i-dns' },
-  { key: 'faq', parent: 'accueil', icon: 'i-check-circle' },
-  { key: 'plan', parent: 'accueil', icon: 'i-check-circle' },
+  { key: 'securite', parent: 'accueil', icon: 'i-vpn-key', maj: '2026-12-17' },
+  { key: 'open-source', parent: 'accueil', icon: 'i-check-circle', maj: '2026-12-17' },
+  { key: 'hebergement', parent: 'accueil', icon: 'i-dns', maj: '2026-12-17' },
+  { key: 'tarifs', parent: 'accueil', icon: 'i-receipt-long', maj: '2026-12-17' },
+  { key: 'faq', parent: 'accueil', icon: 'i-check-circle', maj: '2026-12-17' },
+  { key: 'plan', parent: 'accueil', icon: 'i-check-circle', maj: '2026-12-17' },
   { key: 'introuvable', noindex: true, final: false }
 ]
 

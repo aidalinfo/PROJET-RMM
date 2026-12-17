@@ -1,9 +1,10 @@
 // Contenu français du site PALMI (issue #178). Aucun fait inventé : chaque affirmation vient du dépôt
 // (console apps/console, aide intégrée packages/user-docs, docs/CDC.md, docs/exploitation, SECURITY.md,
-// pages juridiques) ; la PR liste ce qui manque. Pas de chiffre de parc, de client, de prix ni de comparatif.
+// pages juridiques) ; la PR liste ce qui manque. Pas de chiffre de parc, de client ni de comparatif ; les prix viennent du seul fichier tarifs.mjs.
 // Chaque page s'ouvre sur une réponse directe (lede), puis le détail en listes et tableaux.
-import { cards, points, prose, table } from './composants.mjs'
+import { cards, esc, points, prose, table } from './composants.mjs'
 import { LIENS } from './textes.mjs'
+import { TARIFS as T, bouton, boutonsAttente, eur, mensuelCloud } from './tarifs.mjs'
 
 const L = 'fr'
 const a = (href, text) => href.startsWith('http') ? `<a href="${href}" rel="noopener">${text}</a>` : `<a href="${href}">${text}</a>`
@@ -22,8 +23,8 @@ export const FR = {
   accueil: {
     path: '/',
     crumb: 'Accueil',
-    title: 'PALMI · Vos infrastructures, en main.',
-    description: 'Console libre pour intervenir, déployer et tracer, organisation par organisation.',
+    title: 'PALMI · RMM open source, prise en main à distance pour MSP',
+    description: 'PALMI, RMM open source sous AGPL-3.0 : prise en main à distance, scripts, déploiements et journaux Windows, pour MSP et services informatiques.',
     resume: 'Console libre d’administration et de prise en main à distance du parc.'
   },
 
@@ -636,7 +637,7 @@ export const FR = {
         title: 'Les binaires de l’agent sont-ils signés ?',
         alt: true,
         body: table(['Système', 'État'], [
-          ['Windows', 'Pas encore signé : la signature est prévue ; vérifiez l’empreinte du fichier avant l’installation'],
+          ['Windows', 'Signé en Authenticode par Azure Artifact Signing, éditeur PULSE MyIT, avec horodatage, depuis la version 0.14 ; la réputation SmartScreen s’acquiert avec le temps'],
           ['macOS', 'Signé par un certificat interne stable, sans Developer ID ni notarisation : Gatekeeper avertit à la première ouverture'],
           ['Linux', 'Non signé à ce jour'],
           ['Tous', 'La console affiche l’empreinte SHA-256 du binaire, à vérifier sur l’appareil']
@@ -673,7 +674,7 @@ export const FR = {
           ['Licence', `GNU Affero General Public License, version 3 seulement (${a(LIENS.licence, 'AGPL-3.0-only')})`],
           ['Périmètre', 'Agent, services serveur, console et ce site'],
           ['Fonctions réservées', 'Aucune : pas d’open-core, pas d’édition entreprise, pas de fonction payante'],
-          ['Ce qui est vendu', 'L’offre hébergée par Pulse myIT, et les prestations prévues par la commande (migration, installation des agents, formation…), pour qui le souhaite'],
+          ['Ce qui est vendu', 'L’offre hébergée par Pulse myIT (pas encore ouverte), le support du libre, et les prestations prévues par la commande (migration, installation des agents, formation…), pour qui le souhaite'],
           ['Marques', 'Le nom PALMI et le logo ne sont pas concédés par la licence'],
           ['Composants tiers', `Listés dans le fichier ${a(LIENS.notice, 'NOTICE')}`]
         ], 'Licence de PALMI')
@@ -681,7 +682,7 @@ export const FR = {
       {
         title: 'Qu’est-ce que PALMI ne fait pas ?',
         body: points([
-          { icon: 'i-policy', title: 'Pas un RMM complet', text: 'Ni ticketing, ni CMDB, ni supervision ou alertes, ni sauvegarde ou antivirus managés.' },
+          { icon: 'i-policy', title: 'Pas de supervision ni d’alertes', text: 'Ni ticketing ni CMDB non plus, ni sauvegarde ou antivirus managés.' },
           { icon: 'i-computer', title: 'Ni Intel AMT, ni agent iOS', text: 'Pas de gestion hors bande ; iOS et iPadOS ne sont pas pris en charge.' },
           { icon: 'i-screen-share', title: 'Pas d’application de bureau pour le technicien', text: 'Tout se fait dans la console web.' },
           { icon: 'i-terminal', title: 'Pas de moteur de script dans l’agent', text: 'L’agent lance l’interpréteur du système.' }
@@ -702,8 +703,8 @@ export const FR = {
     description: 'Installer PALMI sur votre serveur Linux avec Docker Compose, sans compte tiers, ou confier l’hébergement à Pulse myIT : le même logiciel libre dans les deux cas.',
     kick: 'Hébergement',
     h1: 'Chez vous, ou hébergé pour vous.',
-    lede: 'PALMI s’installe sur votre propre serveur Linux avec Docker Compose, sans compte tiers, ou s’utilise hébergé par Pulse myIT. C’est le même logiciel libre dans les deux cas, avec les mêmes fonctions.',
-    resume: 'Auto-hébergement sous Docker Compose, ou offre hébergée par Pulse myIT.',
+    lede: 'PALMI s’installe dès maintenant sur votre propre serveur Linux avec Docker Compose, sans compte tiers. L’offre hébergée en France par Pulse myIT n’est pas encore ouverte : une liste d’attente permet d’être prévenu. C’est le même logiciel libre dans les deux cas, avec les mêmes fonctions.',
+    resume: 'Auto-hébergement sous Docker Compose dès maintenant ; offre hébergée par Pulse myIT bientôt.',
     ctas: [{ href: LIENS.installation, text: 'Guide d’installation', primary: true }, { href: '#offre-hebergee', text: 'Offre hébergée' }],
     body: [
       {
@@ -715,26 +716,86 @@ export const FR = {
           ['Réseau', 'Seuls les ports 80 et 443 entrants ; deux noms DNS, pour la console et pour les agents'],
           ['Certificats', 'Obtenus automatiquement (ACME)'],
           ['Courriel', 'Serveur SMTP facultatif'],
-          ['Services', 'PostgreSQL, le serveur PALMI, la console et le proxy Caddy, lancés par Docker Compose']
+          ['Services', 'PostgreSQL, le serveur PALMI, la console et le proxy Caddy, lancés par Docker Compose'],
+          ['Images', 'Publiées pour amd64 sur un registre public, sans compte ; sur un serveur arm64, construites sur place']
         ], 'Prérequis de l’auto-hébergement') + prose(`<p>L’installation se fait en ligne de commande, sans secret en argument ; sauvegarde et restauration sont documentées. Voir le ${a(LIENS.installation, 'guide d’installation et d’exploitation')}.</p>`)
       },
       {
-        title: 'Que comprend l’offre hébergée ?',
-        id: 'offre-hebergee',
+        title: 'Comment obtenir l’agent ?',
+        id: 'agent',
         alt: true,
+        body: prose(`<p>Les appareils reçoivent l’agent depuis la console : à l’enrôlement, elle propose le fichier et la commande d’installation du système choisi, parmi les versions que l’administrateur de l’instance y a publiées. Pour une instance auto-hébergée, les binaires de chaque version (depuis la 0.16.0) sont publiés en accès libre, sans compte, avec leurs empreintes SHA-256, sur la plateforme de livraison de Pulse myIT ; l’administrateur les publie ensuite dans sa console. Leur adresse est dans le ${a(LIENS.installation, 'guide d’installation')}, ou sur demande à <a href="mailto:${LIENS.courriel}">${LIENS.courriel}</a>. Voir <a href="/fonctionnalites/agent/">l’agent et l’enrôlement</a>.</p>`)
+      },
+      {
+        title: 'Que comprendra l’offre hébergée ?',
+        id: 'offre-hebergee',
         body: table(['Point', 'Offre hébergée par Pulse myIT'], [
           ['Logiciel', 'Le même logiciel libre, avec les mêmes fonctions'],
           ['Service', 'Hébergement et mises à jour ; migration, installation des agents, formation et assistance particulière seulement si la commande les prévoit'],
-          ['Hébergement', 'Scaleway, région Paris'],
+          ['Hébergement', 'En France : Scaleway, région Paris'],
+          ['Disponibilité', `Pas encore ouverte : liste d’attente ; tarifs prévus dès ${eur(T.cloud.mensuel, L)} HT par appareil et par mois (<a href="/tarifs/">Tarifs</a>)`],
           ['Commande', 'Sur devis, pour les clients professionnels ; pas de souscription en ligne'],
           ['Contrat', 'Mensuel, tacitement reconductible, résiliable à chaque échéance'],
           ['Assistance', 'Jours ouvrés, de 9 h à 18 h, sans délai d’intervention garanti'],
           ['Conditions', `Voir les <a href="/juridique/cgv.html">conditions générales de vente</a>`]
-        ], 'Offre hébergée') + prose(`<p>Pour un devis : <a href="mailto:${LIENS.courriel}">${LIENS.courriel}</a>.</p>`)
+        ], 'Offre hébergée') + prose(`<p>Rejoignez la liste d’attente pour être prévenu de l’ouverture.</p>
+<p class="ctas">${boutonsAttente(L)}</p>`)
       },
       {
         title: 'Peut-on passer de l’un à l’autre ?',
+        alt: true,
         body: prose('<p>C’est le même logiciel des deux côtés. En fin de contrat hébergé, les conditions générales de vente prévoient la remise des données exportables aux formats existants : la liste des appareils en CSV, et les journaux d’événements Windows en CSV ou JSON, appareil par appareil. Le journal d’audit, les enregistrements de terminal et l’inventaire détaillé ne s’exportent pas.</p>')
+      }
+    ]
+  },
+
+  tarifs: {
+    path: '/tarifs/',
+    crumb: 'Tarifs',
+    title: 'Tarifs de PALMI : libre gratuit dès maintenant, SaaS à venir',
+    description: `PALMI auto-hébergé est gratuit et illimité dès maintenant. Le SaaS, prévu dès ${eur(T.cloud.mensuel, L)} HT par appareil et par mois, ouvre sur liste d’attente.`,
+    kick: 'Tarifs',
+    h1: 'Gratuit chez vous dès maintenant, en SaaS bientôt.',
+    lede: `PALMI auto-hébergé, sous licence AGPL-3.0, est disponible dès maintenant : gratuit, illimité, toutes les fonctions incluses. Le SaaS, hébergé en France par Pulse myIT, n’est pas encore ouvert ; ses tarifs prévus partent de ${eur(T.cloud.mensuel, L)} HT par appareil et par mois. Une liste d’attente est ouverte.`,
+    resume: `Libre auto-hébergé gratuit dès maintenant ; SaaS prévu dès ${eur(T.cloud.mensuel, L)} HT par appareil et par mois.`,
+    ctas: [{ href: LIENS.installation, text: 'Installer PALMI chez soi', primary: true }, { href: bouton('listeAttente', L), text: 'Rejoindre la liste d’attente SaaS' }],
+    body: [
+      {
+        title: 'Qu’est-ce qui est disponible maintenant ?',
+        body: table(['Offre', 'Prix HT', 'Conditions'], [
+          ['Libre (auto-hébergé)', 'Gratuit', 'Illimité, sur votre serveur, licence AGPL-3.0, toutes les fonctions'],
+          ['Support du libre', `${T.support.map((c) => eur(c, L)).join(' ou ')} par mois et par instance`, 'Pour une instance auto-hébergée']
+        ], 'Offres disponibles') + prose(`<p>Le libre s’installe sans nous : voir le ${a(LIENS.installation, 'guide d’installation')} et la page <a href="/hebergement/">Hébergement</a>.</p>`)
+      },
+      {
+        title: 'Tarifs prévus à l’ouverture du SaaS',
+        id: 'saas',
+        body: table(['Offre', 'Prix HT prévu', 'Conditions prévues'], [
+          ['Essai', 'Gratuit', `${T.essai.jours} jours, jusqu’à ${T.essai.appareils} appareils, sans carte bancaire`],
+          ['SaaS', `${eur(T.cloud.mensuel, L)} par appareil et par mois`, 'Dès 1 appareil, sans minimum'],
+          ['SaaS, paiement annuel', `${eur(T.cloud.annuel, L)} par appareil et par mois`, `${T.cloud.moisOfferts} mois offerts`],
+          [`SaaS, de ${T.cloud.palier.de} à ${T.cloud.palier.a} appareils`, `${eur(T.cloud.palier.mensuel, L)} par appareil et par mois ; ${eur(T.cloud.palier.annuel, L)} en paiement annuel`, `Pour chaque appareil au-delà du ${T.cloud.palier.de - 1}e (progressif) ; sur devis au-delà de ${T.cloud.devisAuDela}`],
+          ['Prix fondateur', `${eur(T.fondateur.prix, L)} par appareil et par mois`, `Pour les ${T.fondateur.organisations} premières organisations, garanti ${T.fondateur.moisGarantis} mois`]
+        ], 'Tarifs prévus du SaaS, prix hors taxes') + prose('<p>Le SaaS n’est pas encore ouvert : ces prix sont ceux prévus à son ouverture, hors taxes. Migration, installation des agents, formation et assistance particulière restent sur devis.</p>')
+      },
+      {
+        title: 'Qu’est-ce qui est inclus ?',
+        body: points([
+          { icon: 'i-apartment', title: 'Utilisateurs illimités', text: 'Autant de techniciens que nécessaire, sans coût par utilisateur.' },
+          { icon: 'i-check-circle', title: 'Toutes les fonctions', text: 'Aucune fonction réservée, en auto-hébergement comme en SaaS.' },
+          { icon: 'i-policy', title: 'Agents IA illimités, votre IA en MCP', text: 'Votre propre IA se branche par MCP, sans surcoût.' },
+          { icon: 'i-dns', title: 'Hébergé en France', text: 'Le SaaS tournera chez Scaleway, région Paris.' }
+        ])
+      },
+      {
+        title: 'Combien pour mon parc, en SaaS ?',
+        body: table(['Appareils', 'Paiement mensuel, HT par mois', 'Paiement annuel, HT par mois'], T.exemples.map((n) => [String(n), eur(mensuelCloud(n), L), eur(mensuelCloud(n, true), L)]), 'Exemples de prix mensuels prévus') + prose(`<p>Calcul : les ${T.cloud.palier.de - 1} premiers appareils à ${eur(T.cloud.mensuel, L)} (${eur(T.cloud.annuel, L)} en annuel), chacun des suivants à ${eur(T.cloud.palier.mensuel, L)} (${eur(T.cloud.palier.annuel, L)} en annuel).</p>`)
+      },
+      {
+        title: 'Comment être prévenu de l’ouverture ?',
+        id: 'liste-attente',
+        body: prose(`<p>Rejoignez la liste d’attente : nous vous écrirons à l’ouverture du SaaS. Pour le support du libre ou une prestation, écrivez-nous ; la commande se fait sur devis, sans souscription en ligne, selon les <a href="/juridique/cgv.html">conditions générales de vente</a>.</p>
+<p class="ctas">${boutonsAttente(L)}</p>`)
       }
     ]
   },
@@ -754,7 +815,7 @@ export const FR = {
         titre: 'Le produit',
         questions: [
           { q: 'Qu’est-ce que PALMI ?', a: '<p>PALMI est une console web libre d’administration et de prise en main à distance du parc : bureau et terminal à distance, scripts, déploiements de logiciels, correctifs et journaux Windows, journal d’audit. Un agent installé sur chaque appareil la relie au serveur. <a href="/fonctionnalites/">Toutes les fonctionnalités</a>.</p>' },
-          { q: 'PALMI est-il gratuit ?', a: '<p>Le logiciel est libre, sous AGPL-3.0, et s’héberge soi-même sans fonction payante ni compte tiers. L’hébergement par Pulse myIT et les prestations éventuelles (migration, installation, formation, support) sont payants, sur devis. <a href="/hebergement/">Hébergement</a>.</p>' },
+          { q: 'PALMI est-il gratuit ?', a: `<p>Le logiciel est libre, sous AGPL-3.0, et s’héberge soi-même gratuitement, sans limite, sans fonction payante ni compte tiers. Le SaaS, hébergé en France par Pulse myIT, n’est pas encore ouvert : ses tarifs prévus partent de ${eur(T.cloud.mensuel, L)} HT par appareil et par mois, avec une liste d’attente. Le support du libre et les prestations (migration, installation, formation) sont payants. <a href="/tarifs/">Tarifs</a>.</p>` },
           { q: 'Qu’est-ce que PALMI ne fait pas ?', a: '<p>Ni ticketing, ni CMDB, ni supervision ou alertes, ni sauvegarde ou antivirus managés, ni Intel AMT, ni application de bureau pour le technicien, ni agent iOS. <a href="/open-source/">Code ouvert</a>.</p>' },
           { q: 'Pour combien d’appareils ?', a: '<p>PALMI est conçu pour une centaine d’agents par instance, et doit en tenir un millier sans réécriture. Un serveur de 2 vCPU et 4 Go de mémoire suffit pour une centaine d’agents.</p>' }
         ]

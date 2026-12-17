@@ -6,6 +6,7 @@
 // hreflang, og:url, og:image), surchargeable par `LANDING_SITE_URL` (préproduction, autre domaine).
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
+import { readFileSync } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
 import { extname, join, normalize, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -50,9 +51,17 @@ export function siteUrl (value = SITE_URL) {
   return url.origin
 }
 
-/** Page HTML (ou `sitemap.xml`, `robots.txt`, `llms.txt`) servie : le jeton `{{SITE_URL}}` remplacé par l'adresse du site. */
-export function renderPage (html, site = SITE_URL) {
-  return html.split(SITE_URL_TOKEN).join(siteUrl(site))
+/**
+ * Version du produit (`softwareVersion` du JSON-LD, issue #201) : celle de `package.json`, posé à côté de
+ * ce fichier dans l'image et monté à chaque release par tools/release/version.mjs. Lue au démarrage, jamais
+ * écrite dans les pages : une montée de version ne périme pas les pages engagées.
+ */
+export const VERSION = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version
+export const VERSION_TOKEN = '{{VERSION}}'
+
+/** Page HTML (ou `sitemap.xml`, `robots.txt`, `llms.txt`) servie : jetons `{{SITE_URL}}` et `{{VERSION}}` remplacés. */
+export function renderPage (html, site = SITE_URL, version = VERSION) {
+  return html.split(SITE_URL_TOKEN).join(siteUrl(site)).split(VERSION_TOKEN).join(version)
 }
 
 /**

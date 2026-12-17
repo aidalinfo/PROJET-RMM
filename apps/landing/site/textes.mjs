@@ -13,10 +13,13 @@ export const LIENS = {
   licence: 'https://github.com/aidalinfo/PROJET-RMM/blob/main/LICENSE',
   notice: 'https://github.com/aidalinfo/PROJET-RMM/blob/main/NOTICE',
   courriel: 'hello@pulsemyit.fr',
+  /** Site de l'éditeur et son organisation GitHub (« Pulse myIT - aidalinfo »), pour le JSON-LD Organization. */
+  editeur: 'https://www.pulsemyit.fr',
+  editeurGithub: 'https://github.com/aidalinfo',
   /** Pages du menu principal, dans l'ordre. */
-  menu: ['fonctionnalites', 'msp', 'securite', 'open-source', 'hebergement', 'faq'],
+  menu: ['fonctionnalites', 'msp', 'securite', 'open-source', 'hebergement', 'tarifs', 'faq'],
   /** Colonne « Produit » du pied. */
-  piedProduit: ['fonctionnalites', 'msp', 'securite', 'hebergement', 'faq'],
+  piedProduit: ['fonctionnalites', 'msp', 'securite', 'hebergement', 'tarifs', 'faq'],
   /** Liens de la page 404. */
   introuvable: ['accueil', 'fonctionnalites', 'faq']
 }
@@ -64,7 +67,8 @@ export const TEXTES = {
     logiciel: {
       description: 'Console libre (AGPL-3.0) d’administration et de prise en main à distance du parc : bureau distant, terminal, scripts, déploiements, correctifs et journaux Windows, journal d’audit, organisation par organisation.',
       categorie: 'Administration et prise en main à distance du parc',
-      systemes: 'Windows, Linux, macOS, Android'
+      systemes: 'Windows, Linux, macOS, Android',
+      offres: { libre: 'Libre (auto-hébergé)', cloud: 'SaaS (ouverture prévue)', unite: 'par appareil et par mois' }
     }
   },
   en: {
@@ -107,7 +111,8 @@ export const TEXTES = {
     logiciel: {
       description: 'Open-source (AGPL-3.0) console to manage and remotely control your fleet: remote desktop, terminal, scripts, deployments, Windows updates and event logs, audit log, one organization at a time.',
       categorie: 'Remote management and remote control of computers',
-      systemes: 'Windows, Linux, macOS, Android'
+      systemes: 'Windows, Linux, macOS, Android',
+      offres: { libre: 'Open source (self-hosted)', cloud: 'SaaS (planned)', unite: 'per device per month' }
     }
   }
 }

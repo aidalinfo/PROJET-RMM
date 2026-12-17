@@ -54,7 +54,7 @@ await enRedirect.text()
 if (enRedirect.status !== 301 || enRedirect.headers.get('location') !== '/en/') fail(`/en : ${enRedirect.status}`)
 // Issue #178 : site multi-pages. Pages intérieures (fr, en), redirection sans barre finale, vraie 404 en
 // HTML, plan du site et robots.txt avec les adresses de SITE_URL.
-for (const path of ['/fonctionnalites/', '/fonctionnalites/bureau-a-distance/', '/msp/', '/securite/', '/open-source/', '/hebergement/', '/faq/', '/plan-du-site/', '/en/features/', '/en/msp/']) {
+for (const path of ['/fonctionnalites/', '/fonctionnalites/bureau-a-distance/', '/msp/', '/securite/', '/open-source/', '/hebergement/', '/tarifs/', '/faq/', '/plan-du-site/', '/en/features/', '/en/msp/']) {
   const response = await fetch(base + path)
   const text = await response.text()
   if (response.status !== 200 || !text.includes(`<link rel="canonical" href="${SITE_URL}${path}">`)) fail(`${path} : ${response.status}`)

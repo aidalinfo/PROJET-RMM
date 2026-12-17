@@ -6,10 +6,11 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { SITE_URL, contentSecurityPolicy, landingServer, renderPage } from '../serve.mjs'
+import { SITE_URL, VERSION, contentSecurityPolicy, landingServer, renderPage } from '../serve.mjs'
 import { AI_BOTS, generate, indexables, legalPages } from '../site/generer.mjs'
-import { fileOf, page, pages } from '../site/pages.mjs'
+import { MAJ_SITE, fileOf, page, pages } from '../site/pages.mjs'
 import { LIENS, TEXTES } from '../site/textes.mjs'
+import { TARIFS, bouton, eur, mensuelCloud } from '../site/tarifs.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const LANGS = ['fr', 'en']
@@ -173,8 +174,24 @@ test('JSON-LD valide : éditeur, site, logiciel sur chaque page ; fil d’Ariane
       assert.ok(app, `${name} : SoftwareApplication`)
       assert.equal(app.license, 'https://www.gnu.org/licenses/agpl-3.0.html')
       assert.equal(app.operatingSystem, 'Windows, Linux, macOS, Android')
-      // aucun prix ni note inventés
-      assert.ok(!('offers' in app) && !('aggregateRating' in app) && !('review' in app), `${name} : prix ou note`)
+      // aucun prix ni note inventés : seule offre, l'auto-hébergement gratuit (#201) ; la version vient de package.json
+      assert.ok(!('aggregateRating' in app) && !('review' in app), `${name} : note`)
+      // offres = tarifs.mjs : libre à 0, cloud au prix mensuel par appareil, en euros hors taxes
+      assert.equal(app.offers.length, 2, `${name} : offres`)
+      assert.deepEqual(app.offers.map((o) => [o.price, o.priceCurrency, o.url]), [
+        [(TARIFS.libre / 100).toFixed(2), 'EUR', `${SITE_URL}${page('tarifs')[l].path}`],
+        [(TARIFS.cloud.mensuel / 100).toFixed(2), 'EUR', `${SITE_URL}${page('tarifs')[l].path}`]
+      ], `${name} : offres`)
+      assert.equal(app.offers[1].priceSpecification.valueAddedTaxIncluded, false, `${name} : prix HT`)
+      // SaaS pas encore ouvert : l'offre cloud n'est pas disponible aujourd'hui ; le libre l'est
+      assert.equal(app.offers[0].availability, 'https://schema.org/InStock')
+      assert.equal(app.offers[1].availability, TARIFS.saasOuvert ? 'https://schema.org/InStock' : 'https://schema.org/PreOrder', `${name} : SaaS disponible`)
+      assert.equal(app.offers[1].priceSpecification.price, app.offers[1].price)
+      assert.equal(app.softwareVersion, VERSION, `${name} : softwareVersion`)
+      assert.match(VERSION, /^\d+\.\d+\.\d+$/)
+      const org = byType('Organization')[0]
+      assert.equal(org.url, LIENS.editeur)
+      assert.deepEqual(org.sameAs, [LIENS.editeurGithub])
       const web = byType('WebPage')[0]
       assert.equal(web.url, `${SITE_URL}${p[l].path}`, `${name} : WebPage.url`)
       assert.equal(web.inLanguage, l)
@@ -215,7 +232,7 @@ test('chaque page intérieure a un fil d’Ariane, le menu principal et le pied 
         assert.ok(foot.includes(`href="/juridique/${slug}.html"`), `${name} : ${slug} absent du pied`)
       }
       const nav = html.match(/<header class="nav on-dark(?: solid)?" id="nav">[\s\S]*?<\/header>/)?.[0]
-      for (const k of ['fonctionnalites', 'msp', 'securite', 'open-source', 'hebergement', 'faq']) assert.ok(nav.includes(`href="${page(k)[l].path}"`), `${name} : ${k} absent du menu`)
+      for (const k of LIENS.menu) assert.ok(nav.includes(`href="${page(k)[l].path}"`), `${name} : ${k} absent du menu`)
       if (p.parent) assert.match(html, /<nav class="crumbs" aria-label="[^"]+"><ol>/, `${name} : fil d’Ariane`)
     }
   }
@@ -283,6 +300,82 @@ test('llms.txt (format llmstxt.org) mène à chaque page indexable ; llms-full.t
     for (const l of LANGS) assert.ok(full.includes(`URL: ${SITE_URL}${p[l].path}\n`), `${p.key}/${l} absente de llms-full.txt`)
   }
   assert.ok(!/<[a-z]/i.test(full.replace(/<[^>]*@[^>]*>/g, '')), 'balise HTML restée dans llms-full.txt')
+  // #201 : définition, faits clés et page Tarifs ; réponses de la FAQ sans mot de lien orphelin
+  assert.match(txt, /\nPALMI est un RMM open source : /)
+  assert.match(txt, /\n## Faits clés\n\n- Licence : AGPL-3\.0/)
+  assert.ok(txt.includes('Ce que PALMI ne fait pas : ni supervision ni alertes'))
+  for (const q of page('faq').fr.faq.flatMap((g) => g.questions)) {
+    const answer = full.split(`### ${q.q}\n\n`)[1]?.split('\n')[0] ?? ''
+    assert.ok(answer && !/\. (?:Hébergement|Sécurité|Code ouvert|L’agent|Bureau à distance|Journal d’audit|Prestataires et MSP|Agents IA|Toutes les fonctionnalités)\.$/.test(answer), `réponse « ${q.q} » : lien orphelin`)
+  }
+})
+
+test('sitemap.xml : une date de modification par adresse, celle du manifeste (#201)', () => {
+  const xml = read('sitemap.xml')
+  for (const p of indexables()) {
+    for (const l of LANGS) {
+      const entry = xml.split(`<loc>{{SITE_URL}}${p[l].path}</loc>`)[1]?.split('</url>')[0] ?? ''
+      assert.ok(entry.includes(`<lastmod>${p.maj ?? MAJ_SITE}</lastmod>`), `${p.key}/${l} : lastmod`)
+      assert.match(p.maj ?? MAJ_SITE, /^\d{4}-\d{2}-\d{2}$/)
+    }
+  }
+})
+
+test('tarifs : une seule source, exemples justes, boutons configurables (#201)', () => {
+  // exemples de la décision du 17/12/2026 : 5 appareils = 7,50 €, 25 = 37,50 €, 100 = 150 € par mois
+  assert.deepEqual(TARIFS.exemples.map((n) => mensuelCloud(n)), [750, 3750, 15000, 30000])
+  assert.deepEqual(TARIFS.exemples.map((n) => eur(mensuelCloud(n), 'fr')), ['7,50\u00a0€', '37,50\u00a0€', '150\u00a0€', '300\u00a0€'])
+  // tranche progressive (17/12/2026) : 250 appareils = 100 × 1,50 + 150 × 1,00 ; en annuel 100 × 1,25 + 150 × 0,85
+  assert.equal(mensuelCloud(250), 100 * 150 + 150 * 100)
+  assert.equal(mensuelCloud(250, true), 25250)
+  assert.equal(eur(mensuelCloud(250, true), 'fr'), '252,50\u00a0€')
+  assert.equal(mensuelCloud(101), 100 * 150 + 100)
+  assert.throws(() => mensuelCloud(501), /devis/)
+  assert.equal(eur(TARIFS.cloud.mensuel, 'en'), '€1.50')
+  // aucun montant écrit ailleurs que dans tarifs.mjs
+  for (const f of readdirSync(join(ROOT, 'site')).filter((x) => x.endsWith('.mjs') && x !== 'tarifs.mjs')) {
+    assert.ok(!/\d\s*€|€\s*\d|\bEUR\b/.test(read(`site/${f}`)), `site/${f} écrit un prix`)
+  }
+  for (const l of LANGS) {
+    const html = read(fileOf('tarifs', l))
+    for (const n of TARIFS.exemples) assert.ok(html.includes(`<td>${eur(mensuelCloud(n), l)}</td><td>${eur(mensuelCloud(n, true), l)}</td>`), `tarifs/${l} : exemple ${n}`)
+    assert.ok(html.includes(eur(TARIFS.fondateur.prix, l)) && html.includes(eur(TARIFS.support[1], l)), `tarifs/${l} : grille`)
+    // boutons : adresse de contact tant qu'aucun formulaire n'est configuré, jamais de script tiers
+    assert.ok(html.includes(`href="${bouton('listeAttente', l)}"`) && html.includes(`href="${bouton('contact', l)}"`), `tarifs/${l} : boutons`)
+    assert.ok(html.includes(`href="${LIENS.installation}"`), `tarifs/${l} : installer chez soi`)
+    assert.ok(!/<script\b[^>]*\bsrc="https?:/.test(html))
+  }
+  assert.match(bouton('listeAttente', 'fr'), new RegExp(`^mailto:${LIENS.courriel}\\?subject=`))
+  const essai = TARIFS.boutons.listeAttente.formulaire
+  try {
+    TARIFS.boutons.listeAttente.formulaire = 'https://formulaires.example.org/attente'
+    assert.equal(bouton('listeAttente', 'fr'), 'https://formulaires.example.org/attente')
+    TARIFS.boutons.listeAttente.formulaire = 'javascript:alert(1)'
+    assert.throws(() => bouton('listeAttente', 'fr'), /https/)
+  } finally {
+    TARIFS.boutons.listeAttente.formulaire = essai
+  }
+})
+
+test('SaaS pas encore ouvert : aucun essai promis comme disponible (#201)', () => {
+  assert.equal(TARIFS.saasOuvert, false)
+  // offre hébergée : liste d'attente (principal) et contact, depuis tarifs.mjs, sur l'accueil et la page Hébergement
+  for (const l of LANGS) {
+    for (const html of [read(l === 'fr' ? 'index.html' : 'en/index.html'), read(fileOf('hebergement', l))]) {
+      assert.ok(html.includes(`<a class="btn btn-p" href="${bouton('listeAttente', l)}">${TARIFS.boutons.libelles.listeAttente[l]}</a>`), `${l} : liste d’attente`)
+      assert.ok(html.includes(`href="${bouton('contact', l)}">${TARIFS.boutons.libelles.contact[l]}</a>`), `${l} : contact`)
+    }
+  }
+  for (const f of [...htmlFiles(), 'llms.txt', 'llms-full.txt']) {
+    const text = read(f)
+    assert.ok(!/Démarrer l’essai|Démarrer l'essai|Start the trial|essai gratuit de|after a free \d+-day trial|après un essai/i.test(text), `${f} : essai promis`)
+  }
+})
+
+test('« Pas un RMM complet » a disparu du site (#201)', () => {
+  for (const f of [...htmlFiles(), 'llms.txt', 'llms-full.txt', 'site/contenu-fr.mjs', 'site/contenu-en.mjs']) {
+    assert.ok(!/RMM complet|full RMM/i.test(read(f)), f)
+  }
 })
 
 test('le serveur sert les adresses propres, redirige sans barre finale, et renvoie une vraie 404', async (t) => {
@@ -367,10 +460,10 @@ test('gabarit des pages intérieures : barre foncée, sous-menu des fonctions, t
       const name = `${p.key}/${l}`
       const nav = html.match(/<header class="nav on-dark solid" id="nav">[\s\S]*?<\/header>/)?.[0]
       assert.ok(nav, `${name} : barre toujours foncée`)
-      // six entrées, langue, un seul bouton (pas de « Voir le code »)
+      // une entrée par page du menu (sept depuis Tarifs, #201), langue, un seul bouton (pas de « Voir le code »)
       assert.equal(nav.match(/<div class="act">([\s\S]*?)<\/div>/)[1].match(/class="btn/g).length, 1, `${name} : bouton principal seul`)
       const top = nav.match(/<div class="wrap">[\s\S]*?<ul>([\s\S]*)<\/ul>\s*<a class="lang"/)[1]
-      assert.equal(top.match(/^ {6}<li/gm).length, 6, `${name} : six entrées`)
+      assert.equal(top.match(/^ {6}<li/gm).length, LIENS.menu.length, `${name} : entrées du menu`)
       assert.match(nav, /<button type="button" class="ouvre[^"]*" aria-expanded="false" aria-controls="sous-menu">/, `${name} : sous-menu`)
       const panel = nav.match(/<div class="panneau" id="sous-menu" hidden>[\s\S]*?<\/div><\/li>/)?.[0] ?? ''
       for (const f of features) assert.ok(panel.includes(`href="${f[l].path}"`), `${name} : ${f.key} absent du sous-menu`)

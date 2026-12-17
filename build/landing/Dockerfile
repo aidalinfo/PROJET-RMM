@@ -31,6 +31,8 @@ ENV NODE_ENV=production \
 WORKDIR /app
 # Fichiers à root, en lecture seule pour le compte du service.
 COPY apps/landing/serve.mjs /app/serve.mjs
+# package.json : version du produit, lue par serve.mjs (`softwareVersion` des données structurées, #201).
+COPY apps/landing/package.json /app/package.json
 # palmi.css : jetons de la marque, partagés par la page et les pages juridiques ; palmi-logos.svg (dans *.svg) :
 # logos des pages juridiques (issue #169).
 COPY apps/landing/index.html apps/landing/palmi.css apps/landing/*.svg /app/public/
@@ -42,6 +44,7 @@ COPY apps/landing/msp /app/public/msp
 COPY apps/landing/securite /app/public/securite
 COPY apps/landing/open-source /app/public/open-source
 COPY apps/landing/hebergement /app/public/hebergement
+COPY apps/landing/tarifs /app/public/tarifs
 COPY apps/landing/faq /app/public/faq
 COPY apps/landing/plan-du-site /app/public/plan-du-site
 COPY apps/landing/ecrans /app/public/ecrans

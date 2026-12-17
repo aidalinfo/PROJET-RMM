@@ -510,8 +510,8 @@ const SHARE = {
     url: '/',
     locale: 'fr_FR',
     alternate: 'en_US',
-    title: 'PALMI · Vos infrastructures, en main.',
-    description: 'Console libre pour intervenir, déployer et tracer, organisation par organisation.',
+    title: 'PALMI · RMM open source, prise en main à distance pour MSP',
+    description: 'PALMI, RMM open source sous AGPL-3.0 : prise en main à distance, scripts, déploiements et journaux Windows, pour MSP et services informatiques.',
     image: '/partage/palmi-fr.png',
     alt: 'PALMI, Vos infrastructures, en main. Logiciel libre sous AGPL-3.0.'
   },
@@ -520,8 +520,8 @@ const SHARE = {
     url: '/en/',
     locale: 'en_US',
     alternate: 'fr_FR',
-    title: 'PALMI · Your infrastructure, in hand.',
-    description: 'Open-source console to take control, deploy and keep an audit trail, one organization at a time.',
+    title: 'PALMI · Open source RMM with remote control for MSPs',
+    description: 'PALMI, an open source RMM under AGPL-3.0: remote control, scripts, deployments and Windows event logs, for MSPs and IT departments.',
     image: '/partage/palmi-en.png',
     alt: 'PALMI, Your infrastructure, in hand. Open-source software under AGPL-3.0.'
   }
@@ -654,5 +654,30 @@ test('le serveur sert les deux langues avec les adresses de SITE_URL, et /en red
     const r = await fetch(base + path, { redirect: 'manual' })
     await r.text()
     if (r.status === 301) assert.equal(r.headers.get('location'), '/en/', path)
+  }
+})
+
+// Issue #201 : corrections avant la communication publique.
+test('l’accueil annonce la bêta près du titre, en français et en anglais', () => {
+  assert.match(html, /<span class="pill"><i><\/i>Bêta · /)
+  assert.match(htmlEn, /<span class="pill"><i><\/i>Beta · /)
+})
+
+test('la maquette du terminal nomme le vrai service Windows de l’agent', () => {
+  const service = readFileSync(join(ROOT, '../../crates/agent-windows/src/service/mod.rs'), 'utf8')
+  const name = service.match(/pub const SERVICE_NAME: &str = "([^"]+)";/)?.[1]
+  const display = service.match(/pub const DISPLAY_NAME: &str = "([^"]+)";/)?.[1]
+  assert.ok(name && display, 'constantes du service introuvables dans crates/agent-windows')
+  for (const page of Object.values(PAGES)) {
+    assert.ok(page.includes(`Get-Service -Name ${name}\n`), `Get-Service -Name ${name}`)
+    assert.match(page, new RegExp(`<span class="g">Running</span> +${name} +${display}\\n`))
+    assert.ok(!page.includes('palmi-agent'))
+  }
+})
+
+test('le site ne dit plus l’agent Windows non signé', () => {
+  for (const file of ['site/contenu-fr.mjs', 'site/contenu-en.mjs', 'llms.txt', 'llms-full.txt', 'securite/index.html', 'en/security/index.html']) {
+    const text = readFileSync(join(ROOT, file), 'utf8')
+    assert.ok(!/Pas encore signé|Not signed yet|signature est prévue|signing is planned/.test(text), file)
   }
 })

@@ -3,252 +3,308 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>{{SITE_URL}}/</loc>
+    <lastmod>2026-12-17</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/en/</loc>
+    <lastmod>2026-12-17</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/fonctionnalites/</loc>
+    <lastmod>2026-12-13</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/fonctionnalites/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/features/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/fonctionnalites/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/en/features/</loc>
+    <lastmod>2026-12-13</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/fonctionnalites/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/features/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/fonctionnalites/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/fonctionnalites/inventaire/</loc>
+    <lastmod>2026-12-13</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/fonctionnalites/inventaire/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/features/inventory/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/fonctionnalites/inventaire/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/en/features/inventory/</loc>
+    <lastmod>2026-12-13</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/fonctionnalites/inventaire/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/features/inventory/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/fonctionnalites/inventaire/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/fonctionnalites/agent/</loc>
+    <lastmod>2026-12-13</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/fonctionnalites/agent/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/features/agent/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/fonctionnalites/agent/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/en/features/agent/</loc>
+    <lastmod>2026-12-13</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/fonctionnalites/agent/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/features/agent/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/fonctionnalites/agent/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/fonctionnalites/bureau-a-distance/</loc>
+    <lastmod>2026-12-13</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/fonctionnalites/bureau-a-distance/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/features/remote-desktop/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/fonctionnalites/bureau-a-distance/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/en/features/remote-desktop/</loc>
+    <lastmod>2026-12-13</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/fonctionnalites/bureau-a-distance/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/features/remote-desktop/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/fonctionnalites/bureau-a-distance/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/fonctionnalites/terminal-a-distance/</loc>
+    <lastmod>2026-12-13</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/fonctionnalites/terminal-a-distance/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/features/remote-terminal/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/fonctionnalites/terminal-a-distance/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/en/features/remote-terminal/</loc>
+    <lastmod>2026-12-13</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/fonctionnalites/terminal-a-distance/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/features/remote-terminal/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/fonctionnalites/terminal-a-distance/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/fonctionnalites/transfert-de-fichiers/</loc>
+    <lastmod>2026-12-13</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/fonctionnalites/transfert-de-fichiers/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/features/file-transfer/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/fonctionnalites/transfert-de-fichiers/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/en/features/file-transfer/</loc>
+    <lastmod>2026-12-13</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/fonctionnalites/transfert-de-fichiers/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/features/file-transfer/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/fonctionnalites/transfert-de-fichiers/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/fonctionnalites/scripts/</loc>
+    <lastmod>2026-12-13</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/fonctionnalites/scripts/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/features/scripts/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/fonctionnalites/scripts/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/en/features/scripts/</loc>
+    <lastmod>2026-12-13</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/fonctionnalites/scripts/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/features/scripts/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/fonctionnalites/scripts/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/fonctionnalites/taches-planifiees/</loc>
+    <lastmod>2026-12-13</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/fonctionnalites/taches-planifiees/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/features/scheduled-tasks/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/fonctionnalites/taches-planifiees/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/en/features/scheduled-tasks/</loc>
+    <lastmod>2026-12-13</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/fonctionnalites/taches-planifiees/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/features/scheduled-tasks/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/fonctionnalites/taches-planifiees/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/fonctionnalites/deploiement-logiciels/</loc>
+    <lastmod>2026-12-13</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/fonctionnalites/deploiement-logiciels/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/features/software-deployment/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/fonctionnalites/deploiement-logiciels/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/en/features/software-deployment/</loc>
+    <lastmod>2026-12-13</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/fonctionnalites/deploiement-logiciels/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/features/software-deployment/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/fonctionnalites/deploiement-logiciels/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/fonctionnalites/correctifs-windows/</loc>
+    <lastmod>2026-12-13</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/fonctionnalites/correctifs-windows/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/features/windows-updates/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/fonctionnalites/correctifs-windows/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/en/features/windows-updates/</loc>
+    <lastmod>2026-12-13</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/fonctionnalites/correctifs-windows/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/features/windows-updates/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/fonctionnalites/correctifs-windows/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/fonctionnalites/fenetres-de-maintenance/</loc>
+    <lastmod>2026-12-13</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/fonctionnalites/fenetres-de-maintenance/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/features/maintenance-windows/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/fonctionnalites/fenetres-de-maintenance/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/en/features/maintenance-windows/</loc>
+    <lastmod>2026-12-13</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/fonctionnalites/fenetres-de-maintenance/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/features/maintenance-windows/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/fonctionnalites/fenetres-de-maintenance/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/fonctionnalites/journaux-windows/</loc>
+    <lastmod>2026-12-13</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/fonctionnalites/journaux-windows/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/features/windows-event-logs/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/fonctionnalites/journaux-windows/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/en/features/windows-event-logs/</loc>
+    <lastmod>2026-12-13</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/fonctionnalites/journaux-windows/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/features/windows-event-logs/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/fonctionnalites/journaux-windows/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/fonctionnalites/journal-d-audit/</loc>
+    <lastmod>2026-12-13</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/fonctionnalites/journal-d-audit/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/features/audit-log/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/fonctionnalites/journal-d-audit/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/en/features/audit-log/</loc>
+    <lastmod>2026-12-13</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/fonctionnalites/journal-d-audit/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/features/audit-log/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/fonctionnalites/journal-d-audit/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/fonctionnalites/agents-ia/</loc>
+    <lastmod>2026-12-13</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/fonctionnalites/agents-ia/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/features/ai-agents/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/fonctionnalites/agents-ia/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/en/features/ai-agents/</loc>
+    <lastmod>2026-12-13</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/fonctionnalites/agents-ia/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/features/ai-agents/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/fonctionnalites/agents-ia/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/msp/</loc>
+    <lastmod>2026-12-13</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/msp/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/msp/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/msp/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/en/msp/</loc>
+    <lastmod>2026-12-13</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/msp/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/msp/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/msp/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/securite/</loc>
+    <lastmod>2026-12-17</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/securite/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/security/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/securite/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/en/security/</loc>
+    <lastmod>2026-12-17</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/securite/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/security/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/securite/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/open-source/</loc>
+    <lastmod>2026-12-17</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/open-source/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/open-source/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/open-source/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/en/open-source/</loc>
+    <lastmod>2026-12-17</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/open-source/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/open-source/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/open-source/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/hebergement/</loc>
+    <lastmod>2026-12-17</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/hebergement/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/hosting/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/hebergement/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/en/hosting/</loc>
+    <lastmod>2026-12-17</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/hebergement/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/hosting/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/hebergement/"/>
   </url>
   <url>
+    <loc>{{SITE_URL}}/tarifs/</loc>
+    <lastmod>2026-12-17</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/tarifs/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/pricing/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/tarifs/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/en/pricing/</loc>
+    <lastmod>2026-12-17</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/tarifs/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/pricing/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/tarifs/"/>
+  </url>
+  <url>
     <loc>{{SITE_URL}}/faq/</loc>
+    <lastmod>2026-12-17</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/faq/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/faq/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/faq/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/en/faq/</loc>
+    <lastmod>2026-12-17</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/faq/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/faq/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/faq/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/plan-du-site/</loc>
+    <lastmod>2026-12-17</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/plan-du-site/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/sitemap/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/plan-du-site/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/en/sitemap/</loc>
+    <lastmod>2026-12-17</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/plan-du-site/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/sitemap/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/plan-du-site/"/>
