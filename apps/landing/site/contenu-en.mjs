@@ -1,7 +1,8 @@
 // English content of the PALMI site, served under /en/ (issue #178): a faithful mirror of contenu-fr.mjs.
 // Same rule: no invented fact. Paths are translated; each page pairs with its French twin through hreflang.
-import { cards, points, prose, table } from './composants.mjs'
+import { cards, esc, points, prose, table } from './composants.mjs'
 import { LIENS } from './textes.mjs'
+import { TARIFS as T, bouton, boutonsAttente, eur, mensuelCloud } from './tarifs.mjs'
 
 const L = 'en'
 const a = (href, text) => href.startsWith('http') ? `<a href="${href}" rel="noopener">${text}</a>` : `<a href="${href}">${text}</a>`
@@ -19,8 +20,8 @@ export const EN = {
   accueil: {
     path: '/en/',
     crumb: 'Home',
-    title: 'PALMI · Your infrastructure, in hand.',
-    description: 'Open-source console to take control, deploy and keep an audit trail, one organization at a time.',
+    title: 'PALMI · Open source RMM with remote control for MSPs',
+    description: 'PALMI, an open source RMM under AGPL-3.0: remote control, scripts, deployments and Windows event logs, for MSPs and IT departments.',
     resume: 'Open-source console to manage and remotely control your fleet.'
   },
 
@@ -633,7 +634,7 @@ export const EN = {
         title: 'Are the agent binaries signed?',
         alt: true,
         body: table(['System', 'Status'], [
-          ['Windows', 'Not signed yet: signing is planned; check the file’s fingerprint before installing'],
+          ['Windows', 'Authenticode-signed with Azure Artifact Signing, publisher PULSE MyIT, timestamped, since version 0.14; SmartScreen reputation builds up over time'],
           ['macOS', 'Signed with a stable internal certificate, without Developer ID or notarization: Gatekeeper warns on first launch'],
           ['Linux', 'Not signed at this time'],
           ['All', 'The console shows the binary’s SHA-256 hash, to check on the device']
@@ -677,7 +678,7 @@ export const EN = {
       {
         title: 'What does PALMI not do?',
         body: points([
-          { icon: 'i-policy', title: 'Not a full RMM suite', text: 'No ticketing, no CMDB, no monitoring or alerting, no managed backup or antivirus.' },
+          { icon: 'i-policy', title: 'No monitoring or alerting', text: 'No ticketing or CMDB either, and no managed backup or antivirus.' },
           { icon: 'i-computer', title: 'No Intel AMT, no iOS agent', text: 'No out-of-band management; iOS and iPadOS are not supported.' },
           { icon: 'i-screen-share', title: 'No desktop app for technicians', text: 'Everything happens in the web console.' },
           { icon: 'i-terminal', title: 'No script engine in the agent', text: 'The agent starts the system’s own interpreter.' }
@@ -698,8 +699,8 @@ export const EN = {
     description: 'Install PALMI on your Linux server with Docker Compose, without third-party accounts, or let Pulse myIT host it: the same open-source software either way.',
     kick: 'Hosting',
     h1: 'On your server, or hosted for you.',
-    lede: 'PALMI installs on your own Linux server with Docker Compose, without any third-party account, or can be used hosted by Pulse myIT. It is the same open-source software either way, with the same features.',
-    resume: 'Self-hosting with Docker Compose, or the offer hosted by Pulse myIT.',
+    lede: 'PALMI installs right now on your own Linux server with Docker Compose, without any third-party account. The offer hosted in France by Pulse myIT is not open yet: a waitlist lets you hear when it opens. It is the same open-source software either way, with the same features.',
+    resume: 'Self-hosting with Docker Compose now; the offer hosted by Pulse myIT soon.',
     ctas: [{ href: LIENS.installation, text: 'Installation guide', primary: true }, { href: '#offre-hebergee', text: 'Hosted offer' }],
     body: [
       {
@@ -711,26 +712,86 @@ export const EN = {
           ['Network', 'Only inbound ports 80 and 443; two DNS names, for the console and for the agents'],
           ['Certificates', 'Obtained automatically (ACME)'],
           ['Email', 'Optional SMTP server'],
-          ['Services', 'PostgreSQL, the PALMI server, the console and the Caddy proxy, run by Docker Compose']
+          ['Services', 'PostgreSQL, the PALMI server, the console and the Caddy proxy, run by Docker Compose'],
+          ['Images', 'Published for amd64 on a public registry, with no account; on an arm64 server, built on site']
         ], 'Self-hosting requirements') + prose(`<p>Installation is done on the command line, with no secret passed as an argument; backup and restore are documented. See the ${a(LIENS.installation, 'installation and operations guide')} (in French).</p>`)
       },
       {
-        title: 'What does the hosted offer include?',
-        id: 'offre-hebergee',
+        title: 'How do you get the agent?',
+        id: 'agent',
         alt: true,
+        body: prose(`<p>Devices get the agent from the console: at enrollment, it offers the file and install command for the chosen system, from the versions the instance administrator has published there. For a self-hosted instance, the binaries of each version (since 0.16.0) are published openly, with no account, with their SHA-256 fingerprints, on Pulse myIT’s delivery platform; the administrator then publishes them in their console. Their address is in the ${a(LIENS.installation, 'installation guide')} (in French), or on request at <a href="mailto:${LIENS.courriel}">${LIENS.courriel}</a>. See <a href="/en/features/agent/">the agent and enrollment</a>.</p>`)
+      },
+      {
+        title: 'What will the hosted offer include?',
+        id: 'offre-hebergee',
         body: table(['Point', 'Offer hosted by Pulse myIT'], [
           ['Software', 'The same open-source software, with the same features'],
           ['Service', 'Hosting and updates; migration, agent installation, training and specific assistance only if the order includes them'],
-          ['Hosting', 'Scaleway, Paris region'],
+          ['Hosting', 'In France: Scaleway, Paris region'],
+          ['Availability', `Not open yet: waitlist; planned pricing from ${eur(T.cloud.mensuel, L)} per device per month excluding VAT (<a href="/en/pricing/">Pricing</a>)`],
           ['Ordering', 'On quotation, for business customers; no online sign-up'],
           ['Contract', 'Monthly, renewed automatically, can be ended at each term'],
           ['Assistance', 'Business days, 9 am to 6 pm, with no guaranteed response time'],
           ['Terms', 'See the <a href="/juridique/cgv.html" hreflang="fr">terms of sale</a> (in French)']
-        ], 'Hosted offer') + prose(`<p>For a quotation: <a href="mailto:${LIENS.courriel}">${LIENS.courriel}</a>.</p>`)
+        ], 'Hosted offer') + prose(`<p>Join the waitlist to hear when it opens.</p>
+<p class="ctas">${boutonsAttente(L)}</p>`)
       },
       {
         title: 'Can you switch from one to the other?',
+        alt: true,
         body: prose('<p>It is the same software on both sides. At the end of a hosted contract, the terms of sale provide for handing over the data that can be exported in the existing formats: the device list as CSV, and Windows event logs as CSV or JSON, device by device. The audit log, terminal recordings and detailed inventory cannot be exported.</p>')
+      }
+    ]
+  },
+
+  tarifs: {
+    path: '/en/pricing/',
+    crumb: 'Pricing',
+    title: 'PALMI pricing: free open source now, SaaS coming soon',
+    description: `Self-hosted PALMI is free and unlimited right now. The SaaS, planned from ${eur(T.cloud.mensuel, L)} per device per month excluding VAT, opens via a waitlist.`,
+    kick: 'Pricing',
+    h1: 'Free on your server now, as SaaS soon.',
+    lede: `Self-hosted PALMI, under the AGPL-3.0 license, is available right now: free, unlimited, every feature included. The SaaS, hosted in France by Pulse myIT, is not open yet; its planned pricing starts at ${eur(T.cloud.mensuel, L)} per device per month excluding VAT. A waitlist is open.`,
+    resume: `Free self-hosted open source now; SaaS planned from ${eur(T.cloud.mensuel, L)} per device per month excluding VAT.`,
+    ctas: [{ href: LIENS.installation, text: 'Self-host PALMI', primary: true }, { href: bouton('listeAttente', L), text: 'Join the SaaS waitlist' }],
+    body: [
+      {
+        title: 'What is available now?',
+        body: table(['Offer', 'Price excl. VAT', 'Terms'], [
+          ['Open source (self-hosted)', 'Free', 'Unlimited, on your server, AGPL-3.0 license, every feature'],
+          ['Open-source support', `${T.support.map((c) => eur(c, L)).join(' or ')} per month per instance`, 'For a self-hosted instance']
+        ], 'Offers available') + prose(`<p>The open-source edition installs without us: see the ${a(LIENS.installation, 'installation guide')} (in French) and the <a href="/en/hosting/">Hosting</a> page.</p>`)
+      },
+      {
+        title: 'Planned pricing at SaaS launch',
+        id: 'saas',
+        body: table(['Offer', 'Planned price excl. VAT', 'Planned terms'], [
+          ['Trial', 'Free', `${T.essai.jours} days, up to ${T.essai.appareils} devices, no credit card`],
+          ['SaaS', `${eur(T.cloud.mensuel, L)} per device per month`, 'From 1 device, no minimum'],
+          ['SaaS, annual payment', `${eur(T.cloud.annuel, L)} per device per month`, `${T.cloud.moisOfferts} months free`],
+          [`SaaS, ${T.cloud.palier.de} to ${T.cloud.palier.a} devices`, `${eur(T.cloud.palier.mensuel, L)} per device per month; ${eur(T.cloud.palier.annuel, L)} with annual payment`, `For each device beyond the ${T.cloud.palier.de - 1}th (progressive); on quotation beyond ${T.cloud.devisAuDela}`],
+          ['Founder price', `${eur(T.fondateur.prix, L)} per device per month`, `For the first ${T.fondateur.organisations} organizations, guaranteed for ${T.fondateur.moisGarantis} months`]
+        ], 'Planned SaaS pricing, prices excluding VAT') + prose('<p>The SaaS is not open yet: these are the prices planned at launch, excluding VAT. Migration, agent installation, training and specific assistance remain on quotation.</p>')
+      },
+      {
+        title: 'What is included?',
+        body: points([
+          { icon: 'i-apartment', title: 'Unlimited users', text: 'As many technicians as you need, with no per-user cost.' },
+          { icon: 'i-check-circle', title: 'Every feature', text: 'No reserved feature, self-hosted or as SaaS.' },
+          { icon: 'i-policy', title: 'Unlimited AI agents, your AI over MCP', text: 'Your own AI connects over MCP, at no extra cost.' },
+          { icon: 'i-dns', title: 'Hosted in France', text: 'The SaaS will run at Scaleway, Paris region.' }
+        ])
+      },
+      {
+        title: 'How much for my fleet, as SaaS?',
+        body: table(['Devices', 'Monthly payment, excl. VAT per month', 'Annual payment, excl. VAT per month'], T.exemples.map((n) => [String(n), eur(mensuelCloud(n), L), eur(mensuelCloud(n, true), L)]), 'Examples of planned monthly prices') + prose(`<p>Calculation: the first ${T.cloud.palier.de - 1} devices at ${eur(T.cloud.mensuel, L)} (${eur(T.cloud.annuel, L)} annually), each further device at ${eur(T.cloud.palier.mensuel, L)} (${eur(T.cloud.palier.annuel, L)} annually).</p>`)
+      },
+      {
+        title: 'How do you hear when it opens?',
+        id: 'liste-attente',
+        body: prose(`<p>Join the waitlist: we will write to you when the SaaS opens. For open-source support or a service, write to us; orders are placed on quotation, with no online sign-up, under the <a href="/juridique/cgv.html" hreflang="fr">terms of sale</a> (in French).</p>
+<p class="ctas">${boutonsAttente(L)}</p>`)
       }
     ]
   },
@@ -750,7 +811,7 @@ export const EN = {
         titre: 'The product',
         questions: [
           { q: 'What is PALMI?', a: '<p>PALMI is an open-source web console for device management and remote control: remote desktop and terminal, scripts, software deployment, Windows updates and event logs, audit log. An agent installed on each device connects it to the server. <a href="/en/features/">All features</a>.</p>' },
-          { q: 'Is PALMI free?', a: '<p>The software is open source, under AGPL-3.0, and can be self-hosted with no paid feature and no third-party account. Hosting by Pulse myIT and any services (migration, installation, training, support) are paid, on quotation. <a href="/en/hosting/">Hosting</a>.</p>' },
+          { q: 'Is PALMI free?', a: `<p>The software is open source, under AGPL-3.0, and can be self-hosted for free, with no limit, no paid feature and no third-party account. The SaaS, hosted in France by Pulse myIT, is not open yet: its planned pricing starts at ${eur(T.cloud.mensuel, L)} per device per month excluding VAT, with a waitlist. Open-source support and services (migration, installation, training) are paid. <a href="/en/pricing/">Pricing</a>.</p>` },
           { q: 'What does PALMI not do?', a: '<p>No ticketing, no CMDB, no monitoring or alerting, no managed backup or antivirus, no Intel AMT, no desktop app for technicians, no iOS agent. <a href="/en/open-source/">Open source</a>.</p>' },
           { q: 'How many devices?', a: '<p>PALMI is designed for about a hundred agents per instance, and must handle a thousand without a rewrite. A server with 2 vCPUs and 4 GB of memory is enough for about a hundred agents.</p>' }
         ]

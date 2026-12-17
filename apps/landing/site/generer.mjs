@@ -11,9 +11,10 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { footer, header, jsonLd, renderPage, TOKEN, url } from './gabarit.mjs'
-import { fileOf, page, pages } from './pages.mjs'
+import { footer, header, jsonLd, renderPage, sansLienFinal, TOKEN, url } from './gabarit.mjs'
+import { fileOf, MAJ_SITE, page, pages } from './pages.mjs'
 import { LIENS, TEXTES } from './textes.mjs'
+import { TARIFS, boutonsAttente, eur } from './tarifs.mjs'
 
 export const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const LANGS = ['fr', 'en']
@@ -42,6 +43,8 @@ function home (lang, root) {
   html = replaceZone(html, 'donnees', jsonLd('accueil', lang))
   html = replaceZone(html, 'en-tete', header('accueil', lang, { sprite: '', logos: '' }))
   html = replaceZone(html, 'pied', footer('accueil', lang, { logos: '' }))
+  // boutons de l'offre hébergée : adresses tirées de tarifs.mjs (liste d'attente SaaS, contact)
+  html = replaceZone(html, 'attente', `        ${boutonsAttente(lang)}`)
   return [file, html]
 }
 
@@ -53,14 +56,14 @@ function icons (root) {
   return `<svg xmlns="http://www.w3.org/2000/svg"><!-- Généré par site/generer.mjs depuis index.html (issue #178). Icônes Material Symbols, Apache-2.0 (NOTICE). -->\n${symbols.join('\n')}\n</svg>\n`
 }
 
-/** Plan du site XML : chaque page dans ses deux langues, avec ses alternatives hreflang. */
+/** Plan du site XML : chaque page dans ses deux langues, sa date de modification (`maj`) et ses alternatives hreflang. */
 function sitemap (root) {
   const alt = (p) => [
     `    <xhtml:link rel="alternate" hreflang="fr" href="${url(p.fr.path)}"/>`,
     `    <xhtml:link rel="alternate" hreflang="en" href="${url(p.en.path)}"/>`,
     `    <xhtml:link rel="alternate" hreflang="x-default" href="${url(p.fr.path)}"/>`
   ].join('\n')
-  const entries = indexables().flatMap((p) => LANGS.map((l) => `  <url>\n    <loc>${url(p[l].path)}</loc>\n${alt(p)}\n  </url>`))
+  const entries = indexables().flatMap((p) => LANGS.map((l) => `  <url>\n    <loc>${url(p[l].path)}</loc>\n    <lastmod>${p.maj ?? MAJ_SITE}</lastmod>\n${alt(p)}\n  </url>`))
   const legal = legalPages(root).map((path) => `  <url>\n    <loc>${url(path)}</loc>\n  </url>`)
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!-- Plan du site de PALMI, généré par site/generer.mjs (issue #178). -->
@@ -112,7 +115,17 @@ function llms () {
 
 > ${TEXTES.fr.logiciel.description} ${TEXTES.en.logiciel.description}
 
-PALMI est un logiciel libre sous licence AGPL-3.0, agent compris, édité par Pulse myIT. Il s'installe sur votre propre serveur (Docker Compose) ou s'utilise hébergé par Pulse myIT. Un agent installé sur chaque appareil (Windows, Linux, macOS, Android) ouvre une connexion sortante chiffrée vers le serveur ; aucun port n'est ouvert chez le client. Le texte complet des pages est dans ${url('/llms-full.txt')}.
+PALMI est un RMM open source : une console web d'administration et de prise en main à distance des postes et serveurs, pour les prestataires informatiques (MSP) et les services informatiques. Le texte complet des pages est dans ${url('/llms-full.txt')}.
+
+## Faits clés
+
+- Licence : AGPL-3.0, agent compris, édité par Pulse myIT ; code public : ${LIENS.code}
+- État : bêta (accès anticipé, versions 0.x)
+- Prix (HT) : libre auto-hébergé gratuit et illimité, disponible dès maintenant ; SaaS pas encore ouvert (liste d'attente), tarifs prévus de ${eur(TARIFS.cloud.mensuel, 'fr')} par appareil et par mois dès 1 appareil (${eur(TARIFS.cloud.annuel, 'fr')} en paiement annuel, puis ${eur(TARIFS.cloud.palier.mensuel, 'fr')} (${eur(TARIFS.cloud.palier.annuel, 'fr')} en annuel) pour chaque appareil du ${TARIFS.cloud.palier.de}e au ${TARIFS.cloud.palier.a}e, devis au-delà), essai de ${TARIFS.essai.jours} jours prévu à l'ouverture ; toutes les fonctions incluses, utilisateurs et agents IA illimités (${url(page('tarifs').fr.path)})
+- Hébergement : sur votre propre serveur Linux (Docker Compose), sans compte tiers, disponible dès maintenant ; offre hébergée en France par Pulse myIT (Scaleway, région Paris) pas encore ouverte, liste d'attente
+- Systèmes de l'agent : Windows, Linux, macOS, Android ; l'agent ouvre une connexion sortante chiffrée vers le serveur, aucun port n'est ouvert chez le client
+- Organisations : une organisation par client, cloisonnées, avec un journal d'audit par organisation
+- Ce que PALMI ne fait pas : ni supervision ni alertes, ni ticketing, ni CMDB, ni sauvegarde ou antivirus managés
 
 ## Pages
 
@@ -148,7 +161,7 @@ function llmsFull () {
     for (const s of c.body ?? []) parts.push('', ...(s.title ? [`## ${markdown(s.title)}`, ''] : []), markdown(s.body))
     for (const g of c.faq ?? []) {
       parts.push('', `## ${g.titre}`)
-      for (const q of g.questions) parts.push('', `### ${q.q}`, '', markdown(q.a))
+      for (const q of g.questions) parts.push('', `### ${q.q}`, '', markdown(sansLienFinal(q.a)))
     }
     return parts.join('\n')
   }

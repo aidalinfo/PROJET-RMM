@@ -4,8 +4,11 @@
 import { cards, esc, ext, icon } from './composants.mjs'
 import { PAGES, page, pages } from './pages.mjs'
 import { LIENS, TEXTES } from './textes.mjs'
+import { TARIFS } from './tarifs.mjs'
 
 export const TOKEN = '{{SITE_URL}}'
+/** Version du produit, remplacée à chaque réponse par serve.mjs (comme `{{SITE_URL}}`). */
+export const VERSION_TOKEN = '{{VERSION}}'
 
 // ---------- Pièces communes ----------
 
@@ -134,7 +137,9 @@ export function graphBase (lang) {
       '@id': `${TOKEN}/#editeur`,
       name: 'Pulse myIT',
       legalName: 'PULSE MYIT',
+      url: LIENS.editeur,
       email: LIENS.courriel,
+      sameAs: [LIENS.editeurGithub],
       address: { '@type': 'PostalAddress', streetAddress: '38 route de Saint-Hilaire', postalCode: '44190', addressLocality: 'Clisson', addressCountry: 'FR' }
     },
     {
@@ -156,9 +161,39 @@ export function graphBase (lang) {
       operatingSystem: t.logiciel.systemes,
       license: 'https://www.gnu.org/licenses/agpl-3.0.html',
       isAccessibleForFree: true,
+      // version du produit : jeton remplacé par serve.mjs (apps/landing/package.json, suivi par version.mjs)
+      softwareVersion: VERSION_TOKEN,
+      // offres tirées de tarifs.mjs (seule source des prix) : le libre gratuit, le cloud par appareil et par mois
+      offers: offres(lang),
       featureList: pages().filter((p) => p.parent === 'fonctionnalites').map((p) => p[lang].crumb),
       publisher: { '@id': `${TOKEN}/#editeur` },
       sameAs: [LIENS.code]
+    }
+  ]
+}
+
+/** Offres du JSON-LD (prix hors taxes, en euros), lues dans tarifs.mjs. */
+export function offres (lang) {
+  const t = TEXTES[lang].logiciel.offres
+  const prix = (c) => (c / 100).toFixed(2)
+  const tarifs = url(page('tarifs')[lang].path)
+  return [
+    { '@type': 'Offer', name: t.libre, price: prix(TARIFS.libre), priceCurrency: TARIFS.devise, url: tarifs, availability: 'https://schema.org/InStock' },
+    {
+      '@type': 'Offer',
+      name: t.cloud,
+      price: prix(TARIFS.cloud.mensuel),
+      priceCurrency: TARIFS.devise,
+      url: tarifs,
+      // SaaS pas encore ouvert : prix annoncé, pas d'offre disponible aujourd'hui
+      availability: TARIFS.saasOuvert ? 'https://schema.org/InStock' : 'https://schema.org/PreOrder',
+      priceSpecification: {
+        '@type': 'UnitPriceSpecification',
+        price: prix(TARIFS.cloud.mensuel),
+        priceCurrency: TARIFS.devise,
+        valueAddedTaxIncluded: !TARIFS.ht,
+        unitText: t.unite
+      }
     }
   ]
 }
@@ -189,12 +224,20 @@ export function jsonLd (key, lang) {
     node.mainEntity = c.faq.flatMap((g) => g.questions).map((q) => ({
       '@type': 'Question',
       name: q.q,
-      acceptedAnswer: { '@type': 'Answer', text: texte(q.a) }
+      acceptedAnswer: { '@type': 'Answer', text: texte(sansLienFinal(q.a)) }
     }))
   }
   graph.push(node)
   // `<` échappé : le texte ne peut pas fermer la balise script.
   return `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replace(/</g, '\\u003c')}</script>`
+}
+
+/**
+ * Réponse de la FAQ sans son lien de renvoi final (« … <a href="/hebergement/">Hébergement</a>. ») : utile
+ * dans la page, il resterait en texte brut un mot orphelin (JSON-LD, llms-full.txt).
+ */
+export function sansLienFinal (html) {
+  return html.replace(/([.!?])\s*<a [^>]*>[^<]*<\/a>\.(<\/p>)\s*$/, '$1$2')
 }
 
 /** Texte brut d'un fragment HTML (réponses de la FAQ, llms-full.txt). */

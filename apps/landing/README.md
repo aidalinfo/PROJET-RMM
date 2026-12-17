@@ -76,7 +76,8 @@ Le site compte, en français puis en miroir anglais sous `/en/` (adresses tradui
 l'accueil, le hub `/fonctionnalites/` et une page par fonction réellement livrée dans la console (inventaire,
 agent et enrôlement, bureau et terminal à distance, transfert de fichiers, scripts, tâches planifiées,
 déploiement de logiciels, correctifs Windows, fenêtres de maintenance, journaux Windows, journal d'audit,
-agents IA), `/msp/`, `/securite/`, `/open-source/`, `/hebergement/`, `/faq/`, `/plan-du-site/` et une vraie 404.
+agents IA), `/msp/`, `/securite/`, `/open-source/`, `/hebergement/`, `/tarifs/` (issue #201 : auto-hébergement gratuit,
+offre hébergée sur devis, aucun prix chiffré), `/faq/`, `/plan-du-site/` et une vraie 404.
 
 - **Source** : `site/` (hors image). `pages.mjs` est le manifeste, seule liste des pages et de leurs liens
   (fil d'Ariane, fonctions voisines, pages liées) ; `contenu-fr.mjs` et `contenu-en.mjs` les textes ;
@@ -99,8 +100,9 @@ agents IA), `/msp/`, `/securite/`, `/open-source/`, `/hebergement/`, `/faq/`, `/
   (symboles tirés de `index.html`). Chemins absolus depuis la racine (`/msp/`), adresses absolues par
   `{{SITE_URL}}`.
 - **SEO et GEO** : title, meta description, h1 et canonique uniques ; JSON-LD `Organization`, `WebSite`,
-  `SoftwareApplication` (sans prix ni note), `WebPage` + `BreadcrumbList`, `FAQPage` ; `sitemap.xml` (avec
-  alternatives hreflang), `robots.txt` (robots d'IA nommés), `llms.txt` et `llms-full.txt`, produits par le
+  `SoftwareApplication` (sans note ; une seule offre, l'auto-hébergement à 0 EUR, et `softwareVersion` par le
+  jeton `{{VERSION}}`, que `serve.mjs` remplace par la version de `package.json`, copié dans l'image ; issue #201), `WebPage` + `BreadcrumbList`, `FAQPage` ; `sitemap.xml` (avec
+  alternatives hreflang et `lastmod` : date `maj` de chaque page dans `pages.mjs`, à relever quand son texte change), `robots.txt` (robots d'IA nommés), `llms.txt` et `llms-full.txt`, produits par le
   générateur et servis avec `{{SITE_URL}}` remplacé. Chaque page s'ouvre sur une réponse directe.
 - **Serveur** : `/msp` redirige vers `/msp/` (301) ; une adresse inconnue reçoit `404.html` (ou
   `en/404.html` sous `/en/`) avec le code 404.

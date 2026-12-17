@@ -183,6 +183,8 @@ code{font-family:var(--mono);font-size:.9em}
 .tbl td{color:var(--t2)}
 .tbl+.prose{margin-top:20px}
 
+/* Boutons dans un texte (page Tarifs, #201). */
+.prose .ctas{display:flex;gap:12px;flex-wrap:wrap;margin-top:20px}
 /* Questions : titre en question, réponse courte. */
 .qa{display:grid;gap:12px;max-width:72ch}
 .qa details{background:#fff;border:1px solid var(--bord);border-radius:14px;padding:0 22px}

@@ -559,7 +559,7 @@ Le relais du bureau et du terminal n’ajoute pas de chiffrement de bout en bout
 
 ## Les binaires de l’agent sont-ils signés ?
 
-- Windows : Pas encore signé : la signature est prévue ; vérifiez l’empreinte du fichier avant l’installation
+- Windows : Signé en Authenticode par Azure Artifact Signing, éditeur PULSE MyIT, avec horodatage, depuis la version 0.14 ; la réputation SmartScreen s’acquiert avec le temps
 
 - macOS : Signé par un certificat interne stable, sans Developer ID ni notarisation : Gatekeeper avertit à la première ouverture
 
@@ -590,7 +590,7 @@ L’agent tourne avec les droits SYSTEM (ou root) sur chaque appareil : c’est 
 
 - Fonctions réservées : Aucune : pas d’open-core, pas d’édition entreprise, pas de fonction payante
 
-- Ce qui est vendu : L’offre hébergée par Pulse myIT, et les prestations prévues par la commande (migration, installation des agents, formation…), pour qui le souhaite
+- Ce qui est vendu : L’offre hébergée par Pulse myIT (pas encore ouverte), le support du libre, et les prestations prévues par la commande (migration, installation des agents, formation…), pour qui le souhaite
 
 - Marques : Le nom PALMI et le logo ne sont pas concédés par la licence
 
@@ -598,7 +598,7 @@ L’agent tourne avec les droits SYSTEM (ou root) sur chaque appareil : c’est 
 
 ## Qu’est-ce que PALMI ne fait pas ?
 
-- Pas un RMM complet : Ni ticketing, ni CMDB, ni supervision ou alertes, ni sauvegarde ou antivirus managés.
+- Pas de supervision ni d’alertes : Ni ticketing ni CMDB non plus, ni sauvegarde ou antivirus managés.
 
 - Ni Intel AMT, ni agent iOS : Pas de gestion hors bande ; iOS et iPadOS ne sont pas pris en charge.
 
@@ -615,7 +615,7 @@ Le guide de contribution décrit la marche : une issue d’abord, des tests dans
 # Chez vous, ou hébergé pour vous.
 URL: {{SITE_URL}}/hebergement/
 
-PALMI s’installe sur votre propre serveur Linux avec Docker Compose, sans compte tiers, ou s’utilise hébergé par Pulse myIT. C’est le même logiciel libre dans les deux cas, avec les mêmes fonctions.
+PALMI s’installe dès maintenant sur votre propre serveur Linux avec Docker Compose, sans compte tiers. L’offre hébergée en France par Pulse myIT n’est pas encore ouverte : une liste d’attente permet d’être prévenu. C’est le même logiciel libre dans les deux cas, avec les mêmes fonctions.
 
 ## Que faut-il pour héberger PALMI soi-même ?
 
@@ -631,15 +631,23 @@ PALMI s’installe sur votre propre serveur Linux avec Docker Compose, sans comp
 
 - Services : PostgreSQL, le serveur PALMI, la console et le proxy Caddy, lancés par Docker Compose
 
+- Images : Publiées pour amd64 sur un registre public, sans compte ; sur un serveur arm64, construites sur place
+
 L’installation se fait en ligne de commande, sans secret en argument ; sauvegarde et restauration sont documentées. Voir le guide d’installation et d’exploitation.
 
-## Que comprend l’offre hébergée ?
+## Comment obtenir l’agent ?
+
+Les appareils reçoivent l’agent depuis la console : à l’enrôlement, elle propose le fichier et la commande d’installation du système choisi, parmi les versions que l’administrateur de l’instance y a publiées. Pour une instance auto-hébergée, les binaires de chaque version (depuis la 0.16.0) sont publiés en accès libre, sans compte, avec leurs empreintes SHA-256, sur la plateforme de livraison de Pulse myIT ; l’administrateur les publie ensuite dans sa console. Leur adresse est dans le guide d’installation, ou sur demande à hello@pulsemyit.fr. Voir l’agent et l’enrôlement.
+
+## Que comprendra l’offre hébergée ?
 
 - Logiciel : Le même logiciel libre, avec les mêmes fonctions
 
 - Service : Hébergement et mises à jour ; migration, installation des agents, formation et assistance particulière seulement si la commande les prévoit
 
-- Hébergement : Scaleway, région Paris
+- Hébergement : En France : Scaleway, région Paris
+
+- Disponibilité : Pas encore ouverte : liste d’attente ; tarifs prévus dès 1,50 € HT par appareil et par mois (Tarifs)
 
 - Commande : Sur devis, pour les clients professionnels ; pas de souscription en ligne
 
@@ -649,11 +657,70 @@ L’installation se fait en ligne de commande, sans secret en argument ; sauvega
 
 - Conditions : Voir les conditions générales de vente
 
-Pour un devis : hello@pulsemyit.fr.
+Rejoignez la liste d’attente pour être prévenu de l’ouverture.
+
+Rejoindre la liste d’attente SaaSNous contacter
 
 ## Peut-on passer de l’un à l’autre ?
 
 C’est le même logiciel des deux côtés. En fin de contrat hébergé, les conditions générales de vente prévoient la remise des données exportables aux formats existants : la liste des appareils en CSV, et les journaux d’événements Windows en CSV ou JSON, appareil par appareil. Le journal d’audit, les enregistrements de terminal et l’inventaire détaillé ne s’exportent pas.
+
+---
+
+# Gratuit chez vous dès maintenant, en SaaS bientôt.
+URL: {{SITE_URL}}/tarifs/
+
+PALMI auto-hébergé, sous licence AGPL-3.0, est disponible dès maintenant : gratuit, illimité, toutes les fonctions incluses. Le SaaS, hébergé en France par Pulse myIT, n’est pas encore ouvert ; ses tarifs prévus partent de 1,50 € HT par appareil et par mois. Une liste d’attente est ouverte.
+
+## Qu’est-ce qui est disponible maintenant ?
+
+- Libre (auto-hébergé) : Gratuit : Illimité, sur votre serveur, licence AGPL-3.0, toutes les fonctions
+
+- Support du libre : 49 € ou 99 € par mois et par instance : Pour une instance auto-hébergée
+
+Le libre s’installe sans nous : voir le guide d’installation et la page Hébergement.
+
+## Tarifs prévus à l’ouverture du SaaS
+
+- Essai : Gratuit : 14 jours, jusqu’à 10 appareils, sans carte bancaire
+
+- SaaS : 1,50 € par appareil et par mois : Dès 1 appareil, sans minimum
+
+- SaaS, paiement annuel : 1,25 € par appareil et par mois : 2 mois offerts
+
+- SaaS, de 101 à 500 appareils : 1,00 € par appareil et par mois ; 0,85 € en paiement annuel : Pour chaque appareil au-delà du 100e (progressif) ; sur devis au-delà de 500
+
+- Prix fondateur : 1,00 € par appareil et par mois : Pour les 50 premières organisations, garanti 24 mois
+
+Le SaaS n’est pas encore ouvert : ces prix sont ceux prévus à son ouverture, hors taxes. Migration, installation des agents, formation et assistance particulière restent sur devis.
+
+## Qu’est-ce qui est inclus ?
+
+- Utilisateurs illimités : Autant de techniciens que nécessaire, sans coût par utilisateur.
+
+- Toutes les fonctions : Aucune fonction réservée, en auto-hébergement comme en SaaS.
+
+- Agents IA illimités, votre IA en MCP : Votre propre IA se branche par MCP, sans surcoût.
+
+- Hébergé en France : Le SaaS tournera chez Scaleway, région Paris.
+
+## Combien pour mon parc, en SaaS ?
+
+- 5 : 7,50 € : 6,25 €
+
+- 25 : 37,50 € : 31,25 €
+
+- 100 : 150 € : 125 €
+
+- 250 : 300 € : 252,50 €
+
+Calcul : les 100 premiers appareils à 1,50 € (1,25 € en annuel), chacun des suivants à 1,00 € (0,85 € en annuel).
+
+## Comment être prévenu de l’ouverture ?
+
+Rejoignez la liste d’attente : nous vous écrirons à l’ouverture du SaaS. Pour le support du libre ou une prestation, écrivez-nous ; la commande se fait sur devis, sans souscription en ligne, selon les conditions générales de vente.
+
+Rejoindre la liste d’attente SaaSNous contacter
 
 ---
 
@@ -666,15 +733,15 @@ PALMI est une console libre (AGPL-3.0) d’administration et de prise en main à
 
 ### Qu’est-ce que PALMI ?
 
-PALMI est une console web libre d’administration et de prise en main à distance du parc : bureau et terminal à distance, scripts, déploiements de logiciels, correctifs et journaux Windows, journal d’audit. Un agent installé sur chaque appareil la relie au serveur. Toutes les fonctionnalités.
+PALMI est une console web libre d’administration et de prise en main à distance du parc : bureau et terminal à distance, scripts, déploiements de logiciels, correctifs et journaux Windows, journal d’audit. Un agent installé sur chaque appareil la relie au serveur.
 
 ### PALMI est-il gratuit ?
 
-Le logiciel est libre, sous AGPL-3.0, et s’héberge soi-même sans fonction payante ni compte tiers. L’hébergement par Pulse myIT et les prestations éventuelles (migration, installation, formation, support) sont payants, sur devis. Hébergement.
+Le logiciel est libre, sous AGPL-3.0, et s’héberge soi-même gratuitement, sans limite, sans fonction payante ni compte tiers. Le SaaS, hébergé en France par Pulse myIT, n’est pas encore ouvert : ses tarifs prévus partent de 1,50 € HT par appareil et par mois, avec une liste d’attente. Le support du libre et les prestations (migration, installation, formation) sont payants.
 
 ### Qu’est-ce que PALMI ne fait pas ?
 
-Ni ticketing, ni CMDB, ni supervision ou alertes, ni sauvegarde ou antivirus managés, ni Intel AMT, ni application de bureau pour le technicien, ni agent iOS. Code ouvert.
+Ni ticketing, ni CMDB, ni supervision ou alertes, ni sauvegarde ou antivirus managés, ni Intel AMT, ni application de bureau pour le technicien, ni agent iOS.
 
 ### Pour combien d’appareils ?
 
@@ -684,29 +751,29 @@ PALMI est conçu pour une centaine d’agents par instance, et doit en tenir un 
 
 ### Faut-il ouvrir un port chez le client ?
 
-Non. L’agent ouvre une connexion sortante vers le serveur, en général sur le port 443, et n’ouvre aucun port en écoute sur l’appareil. Sécurité.
+Non. L’agent ouvre une connexion sortante vers le serveur, en général sur le port 443, et n’ouvre aucun port en écoute sur l’appareil.
 
 ### Quels systèmes sont pris en charge ?
 
-Windows 10 et 11, Windows Server ; Debian, Ubuntu, Rocky Linux, AlmaLinux et Fedora ; les deux dernières versions de macOS ; Android 10 ou plus récent en assistance accompagnée. iOS et iPadOS ne sont pas pris en charge. L’agent.
+Windows 10 et 11, Windows Server ; Debian, Ubuntu, Rocky Linux, AlmaLinux et Fedora ; les deux dernières versions de macOS ; Android 10 ou plus récent en assistance accompagnée. iOS et iPadOS ne sont pas pris en charge.
 
 ### Le bureau à distance fonctionne-t-il sous Linux ?
 
-Oui, en session X11, ou sous Wayland avec GNOME ou KDE Plasma. Bureau à distance.
+Oui, en session X11, ou sous Wayland avec GNOME ou KDE Plasma.
 
 ## La sécurité et la traçabilité
 
 ### L’utilisateur est-il prévenu d’une prise en main ?
 
-Selon le réglage du groupe d’appareils : il doit accepter, il est seulement prévenu, ou rien (réservé aux serveurs et postes sans utilisateur). Sur Android, il accepte toujours. Bureau à distance.
+Selon le réglage du groupe d’appareils : il doit accepter, il est seulement prévenu, ou rien (réservé aux serveurs et postes sans utilisateur). Sur Android, il accepte toujours.
 
 ### Les actions sont-elles tracées ?
 
-Oui. Chaque action, réussie ou refusée, est inscrite dans le journal d’audit de l’organisation, en ajout seul, et les sessions terminal sont enregistrées par défaut. Journal d’audit.
+Oui. Chaque action, réussie ou refusée, est inscrite dans le journal d’audit de l’organisation, en ajout seul, et les sessions terminal sont enregistrées par défaut.
 
 ### Le trafic est-il chiffré ?
 
-Oui : TLS 1.3 entre l’agent et le serveur, avec un certificat épinglé à l’installation, et une identité de l’agent vérifiée par signature Ed25519. Le relais du bureau et du terminal ne chiffre pas de bout en bout entre le navigateur et l’agent. Sécurité.
+Oui : TLS 1.3 entre l’agent et le serveur, avec un certificat épinglé à l’installation, et une identité de l’agent vérifiée par signature Ed25519. Le relais du bureau et du terminal ne chiffre pas de bout en bout entre le navigateur et l’agent.
 
 ### La console a-t-elle une double authentification ?
 
@@ -714,11 +781,11 @@ Oui : application d’authentification (TOTP) et codes de secours. Les clés d�
 
 ### Peut-on limiter l’accès à la console par adresse IP ?
 
-Oui, par une liste d’IP propre à chaque organisation (IPv4, IPv6, plages CIDR). Prestataires et MSP.
+Oui, par une liste d’IP propre à chaque organisation (IPv4, IPv6, plages CIDR).
 
 ### Peut-on brancher un assistant IA ?
 
-Oui, par un serveur MCP désactivé par défaut. L’assistant lit le parc et peut proposer un script ; rien ne s’exécute sans la validation d’un humain dans la console. Agents IA.
+Oui, par un serveur MCP désactivé par défaut. L’assistant lit le parc et peut proposer un script ; rien ne s’exécute sans la validation d’un humain dans la console.
 
 ---
 
@@ -1279,7 +1346,7 @@ The desktop and terminal relay adds no end-to-end encryption between the browser
 
 ## Are the agent binaries signed?
 
-- Windows : Not signed yet: signing is planned; check the file’s fingerprint before installing
+- Windows : Authenticode-signed with Azure Artifact Signing, publisher PULSE MyIT, timestamped, since version 0.14; SmartScreen reputation builds up over time
 
 - macOS : Signed with a stable internal certificate, without Developer ID or notarization: Gatekeeper warns on first launch
 
@@ -1318,7 +1385,7 @@ The agent runs with SYSTEM (or root) rights on each device: it is the most privi
 
 ## What does PALMI not do?
 
-- Not a full RMM suite : No ticketing, no CMDB, no monitoring or alerting, no managed backup or antivirus.
+- No monitoring or alerting : No ticketing or CMDB either, and no managed backup or antivirus.
 
 - No Intel AMT, no iOS agent : No out-of-band management; iOS and iPadOS are not supported.
 
@@ -1335,7 +1402,7 @@ The contribution guide (in French) explains the process: an issue first, tests i
 # On your server, or hosted for you.
 URL: {{SITE_URL}}/en/hosting/
 
-PALMI installs on your own Linux server with Docker Compose, without any third-party account, or can be used hosted by Pulse myIT. It is the same open-source software either way, with the same features.
+PALMI installs right now on your own Linux server with Docker Compose, without any third-party account. The offer hosted in France by Pulse myIT is not open yet: a waitlist lets you hear when it opens. It is the same open-source software either way, with the same features.
 
 ## What do you need to host PALMI yourself?
 
@@ -1351,15 +1418,23 @@ PALMI installs on your own Linux server with Docker Compose, without any third-p
 
 - Services : PostgreSQL, the PALMI server, the console and the Caddy proxy, run by Docker Compose
 
+- Images : Published for amd64 on a public registry, with no account; on an arm64 server, built on site
+
 Installation is done on the command line, with no secret passed as an argument; backup and restore are documented. See the installation and operations guide (in French).
 
-## What does the hosted offer include?
+## How do you get the agent?
+
+Devices get the agent from the console: at enrollment, it offers the file and install command for the chosen system, from the versions the instance administrator has published there. For a self-hosted instance, the binaries of each version (since 0.16.0) are published openly, with no account, with their SHA-256 fingerprints, on Pulse myIT’s delivery platform; the administrator then publishes them in their console. Their address is in the installation guide (in French), or on request at hello@pulsemyit.fr. See the agent and enrollment.
+
+## What will the hosted offer include?
 
 - Software : The same open-source software, with the same features
 
 - Service : Hosting and updates; migration, agent installation, training and specific assistance only if the order includes them
 
-- Hosting : Scaleway, Paris region
+- Hosting : In France: Scaleway, Paris region
+
+- Availability : Not open yet: waitlist; planned pricing from €1.50 per device per month excluding VAT (Pricing)
 
 - Ordering : On quotation, for business customers; no online sign-up
 
@@ -1369,11 +1444,70 @@ Installation is done on the command line, with no secret passed as an argument; 
 
 - Terms : See the terms of sale (in French)
 
-For a quotation: hello@pulsemyit.fr.
+Join the waitlist to hear when it opens.
+
+Join the SaaS waitlistContact us
 
 ## Can you switch from one to the other?
 
 It is the same software on both sides. At the end of a hosted contract, the terms of sale provide for handing over the data that can be exported in the existing formats: the device list as CSV, and Windows event logs as CSV or JSON, device by device. The audit log, terminal recordings and detailed inventory cannot be exported.
+
+---
+
+# Free on your server now, as SaaS soon.
+URL: {{SITE_URL}}/en/pricing/
+
+Self-hosted PALMI, under the AGPL-3.0 license, is available right now: free, unlimited, every feature included. The SaaS, hosted in France by Pulse myIT, is not open yet; its planned pricing starts at €1.50 per device per month excluding VAT. A waitlist is open.
+
+## What is available now?
+
+- Open source (self-hosted) : Free : Unlimited, on your server, AGPL-3.0 license, every feature
+
+- Open-source support : €49 or €99 per month per instance : For a self-hosted instance
+
+The open-source edition installs without us: see the installation guide (in French) and the Hosting page.
+
+## Planned pricing at SaaS launch
+
+- Trial : Free : 14 days, up to 10 devices, no credit card
+
+- SaaS : €1.50 per device per month : From 1 device, no minimum
+
+- SaaS, annual payment : €1.25 per device per month : 2 months free
+
+- SaaS, 101 to 500 devices : €1.00 per device per month; €0.85 with annual payment : For each device beyond the 100th (progressive); on quotation beyond 500
+
+- Founder price : €1.00 per device per month : For the first 50 organizations, guaranteed for 24 months
+
+The SaaS is not open yet: these are the prices planned at launch, excluding VAT. Migration, agent installation, training and specific assistance remain on quotation.
+
+## What is included?
+
+- Unlimited users : As many technicians as you need, with no per-user cost.
+
+- Every feature : No reserved feature, self-hosted or as SaaS.
+
+- Unlimited AI agents, your AI over MCP : Your own AI connects over MCP, at no extra cost.
+
+- Hosted in France : The SaaS will run at Scaleway, Paris region.
+
+## How much for my fleet, as SaaS?
+
+- 5 : €7.50 : €6.25
+
+- 25 : €37.50 : €31.25
+
+- 100 : €150 : €125
+
+- 250 : €300 : €252.50
+
+Calculation: the first 100 devices at €1.50 (€1.25 annually), each further device at €1.00 (€0.85 annually).
+
+## How do you hear when it opens?
+
+Join the waitlist: we will write to you when the SaaS opens. For open-source support or a service, write to us; orders are placed on quotation, with no online sign-up, under the terms of sale (in French).
+
+Join the SaaS waitlistContact us
 
 ---
 
@@ -1386,15 +1520,15 @@ PALMI is an open-source (AGPL-3.0) console for device management and remote cont
 
 ### What is PALMI?
 
-PALMI is an open-source web console for device management and remote control: remote desktop and terminal, scripts, software deployment, Windows updates and event logs, audit log. An agent installed on each device connects it to the server. All features.
+PALMI is an open-source web console for device management and remote control: remote desktop and terminal, scripts, software deployment, Windows updates and event logs, audit log. An agent installed on each device connects it to the server.
 
 ### Is PALMI free?
 
-The software is open source, under AGPL-3.0, and can be self-hosted with no paid feature and no third-party account. Hosting by Pulse myIT and any services (migration, installation, training, support) are paid, on quotation. Hosting.
+The software is open source, under AGPL-3.0, and can be self-hosted for free, with no limit, no paid feature and no third-party account. The SaaS, hosted in France by Pulse myIT, is not open yet: its planned pricing starts at €1.50 per device per month excluding VAT, with a waitlist. Open-source support and services (migration, installation, training) are paid.
 
 ### What does PALMI not do?
 
-No ticketing, no CMDB, no monitoring or alerting, no managed backup or antivirus, no Intel AMT, no desktop app for technicians, no iOS agent. Open source.
+No ticketing, no CMDB, no monitoring or alerting, no managed backup or antivirus, no Intel AMT, no desktop app for technicians, no iOS agent.
 
 ### How many devices?
 
@@ -1404,29 +1538,29 @@ PALMI is designed for about a hundred agents per instance, and must handle a tho
 
 ### Do you need to open a port at the customer site?
 
-No. The agent opens an outbound connection to the server, usually on port 443, and opens no listening port on the device. Security.
+No. The agent opens an outbound connection to the server, usually on port 443, and opens no listening port on the device.
 
 ### Which systems are supported?
 
-Windows 10 and 11, Windows Server; Debian, Ubuntu, Rocky Linux, AlmaLinux and Fedora; the two latest macOS versions; Android 10 or later for attended support. iOS and iPadOS are not supported. The agent.
+Windows 10 and 11, Windows Server; Debian, Ubuntu, Rocky Linux, AlmaLinux and Fedora; the two latest macOS versions; Android 10 or later for attended support. iOS and iPadOS are not supported.
 
 ### Does remote desktop work on Linux?
 
-Yes, in an X11 session, or on Wayland with GNOME or KDE Plasma. Remote desktop.
+Yes, in an X11 session, or on Wayland with GNOME or KDE Plasma.
 
 ## Security and traceability
 
 ### Is the user told about remote control?
 
-Depending on the device group setting: they must accept, they are only notified, or nothing (meant for servers and computers without a user). On Android, they always accept. Remote desktop.
+Depending on the device group setting: they must accept, they are only notified, or nothing (meant for servers and computers without a user). On Android, they always accept.
 
 ### Are actions tracked?
 
-Yes. Each action, successful or refused, is written to the organization’s append-only audit log, and terminal sessions are recorded by default. Audit log.
+Yes. Each action, successful or refused, is written to the organization’s append-only audit log, and terminal sessions are recorded by default.
 
 ### Is traffic encrypted?
 
-Yes: TLS 1.3 between the agent and the server, with a certificate pinned at install time, and an agent identity checked by Ed25519 signature. The desktop and terminal relay does not encrypt end to end between the browser and the agent. Security.
+Yes: TLS 1.3 between the agent and the server, with a certificate pinned at install time, and an agent identity checked by Ed25519 signature. The desktop and terminal relay does not encrypt end to end between the browser and the agent.
 
 ### Does the console have two-factor authentication?
 
@@ -1434,8 +1568,8 @@ Yes: authenticator app (TOTP) and backup codes. Passkeys are not offered yet.
 
 ### Can you restrict console access by IP address?
 
-Yes, with an IP list for each organization (IPv4, IPv6, CIDR ranges). IT providers and MSPs.
+Yes, with an IP list for each organization (IPv4, IPv6, CIDR ranges).
 
 ### Can you connect an AI assistant?
 
-Yes, through an MCP server that is off by default. The assistant reads the fleet and can propose a script; nothing runs until a person approves it in the console. AI agents.
+Yes, through an MCP server that is off by default. The assistant reads the fleet and can propose a script; nothing runs until a person approves it in the console.

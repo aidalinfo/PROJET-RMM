@@ -34,7 +34,7 @@
 <link rel="stylesheet" href="/palmi.css">
 <link rel="stylesheet" href="/site.css">
 <script src="/site.js" defer></script>
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"{{SITE_URL}}/#editeur","name":"Pulse myIT","legalName":"PULSE MYIT","email":"hello@pulsemyit.fr","address":{"@type":"PostalAddress","streetAddress":"38 route de Saint-Hilaire","postalCode":"44190","addressLocality":"Clisson","addressCountry":"FR"}},{"@type":"WebSite","@id":"{{SITE_URL}}/#site","url":"{{SITE_URL}}/","name":"PALMI","inLanguage":["fr","en"],"publisher":{"@id":"{{SITE_URL}}/#editeur"}},{"@type":"SoftwareApplication","@id":"{{SITE_URL}}/#palmi","name":"PALMI","url":"{{SITE_URL}}/","description":"Open-source (AGPL-3.0) console to manage and remotely control your fleet: remote desktop, terminal, scripts, deployments, Windows updates and event logs, audit log, one organization at a time.","applicationCategory":"BusinessApplication","applicationSubCategory":"Remote management and remote control of computers","operatingSystem":"Windows, Linux, macOS, Android","license":"https://www.gnu.org/licenses/agpl-3.0.html","isAccessibleForFree":true,"featureList":["Fleet inventory","Agent and enrollment","Remote desktop","Remote terminal","File transfer","Scripts","Scheduled tasks","Software deployment","Windows updates","Maintenance windows","Windows event logs","Audit log","AI agents"],"publisher":{"@id":"{{SITE_URL}}/#editeur"},"sameAs":["https://github.com/aidalinfo/PROJET-RMM"]},{"@type":"WebPage","@id":"{{SITE_URL}}/en/hosting/","url":"{{SITE_URL}}/en/hosting/","name":"Hosting PALMI: on your server or hosted for you","description":"Install PALMI on your Linux server with Docker Compose, without third-party accounts, or let Pulse myIT host it: the same open-source software either way.","inLanguage":"en","isPartOf":{"@id":"{{SITE_URL}}/#site"},"about":{"@id":"{{SITE_URL}}/#palmi"},"breadcrumb":{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"{{SITE_URL}}/en/"},{"@type":"ListItem","position":2,"name":"Hosting","item":"{{SITE_URL}}/en/hosting/"}]}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"{{SITE_URL}}/#editeur","name":"Pulse myIT","legalName":"PULSE MYIT","url":"https://www.pulsemyit.fr","email":"hello@pulsemyit.fr","sameAs":["https://github.com/aidalinfo"],"address":{"@type":"PostalAddress","streetAddress":"38 route de Saint-Hilaire","postalCode":"44190","addressLocality":"Clisson","addressCountry":"FR"}},{"@type":"WebSite","@id":"{{SITE_URL}}/#site","url":"{{SITE_URL}}/","name":"PALMI","inLanguage":["fr","en"],"publisher":{"@id":"{{SITE_URL}}/#editeur"}},{"@type":"SoftwareApplication","@id":"{{SITE_URL}}/#palmi","name":"PALMI","url":"{{SITE_URL}}/","description":"Open-source (AGPL-3.0) console to manage and remotely control your fleet: remote desktop, terminal, scripts, deployments, Windows updates and event logs, audit log, one organization at a time.","applicationCategory":"BusinessApplication","applicationSubCategory":"Remote management and remote control of computers","operatingSystem":"Windows, Linux, macOS, Android","license":"https://www.gnu.org/licenses/agpl-3.0.html","isAccessibleForFree":true,"softwareVersion":"{{VERSION}}","offers":[{"@type":"Offer","name":"Open source (self-hosted)","price":"0.00","priceCurrency":"EUR","url":"{{SITE_URL}}/en/pricing/","availability":"https://schema.org/InStock"},{"@type":"Offer","name":"SaaS (planned)","price":"1.50","priceCurrency":"EUR","url":"{{SITE_URL}}/en/pricing/","availability":"https://schema.org/PreOrder","priceSpecification":{"@type":"UnitPriceSpecification","price":"1.50","priceCurrency":"EUR","valueAddedTaxIncluded":false,"unitText":"per device per month"}}],"featureList":["Fleet inventory","Agent and enrollment","Remote desktop","Remote terminal","File transfer","Scripts","Scheduled tasks","Software deployment","Windows updates","Maintenance windows","Windows event logs","Audit log","AI agents"],"publisher":{"@id":"{{SITE_URL}}/#editeur"},"sameAs":["https://github.com/aidalinfo/PROJET-RMM"]},{"@type":"WebPage","@id":"{{SITE_URL}}/en/hosting/","url":"{{SITE_URL}}/en/hosting/","name":"Hosting PALMI: on your server or hosted for you","description":"Install PALMI on your Linux server with Docker Compose, without third-party accounts, or let Pulse myIT host it: the same open-source software either way.","inLanguage":"en","isPartOf":{"@id":"{{SITE_URL}}/#site"},"about":{"@id":"{{SITE_URL}}/#palmi"},"breadcrumb":{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"{{SITE_URL}}/en/"},{"@type":"ListItem","position":2,"name":"Hosting","item":"{{SITE_URL}}/en/hosting/"}]}}]}</script>
 </head>
 <body class="inner">
 <a class="skip" href="#contenu">Skip to content</a>
@@ -48,6 +48,7 @@
       <li><a href="/en/security/">Security</a></li>
       <li><a href="/en/open-source/">Open source</a></li>
       <li><a href="/en/hosting/" aria-current="page">Hosting</a></li>
+      <li><a href="/en/pricing/">Pricing</a></li>
       <li><a href="/en/faq/">FAQ</a></li>
     </ul>
     <a class="lang" href="/hebergement/" hreflang="fr" lang="fr" aria-label="FR, version française">FR</a>
@@ -62,6 +63,7 @@
   <a href="/en/security/">Security</a>
   <a href="/en/open-source/">Open source</a>
   <a href="/en/hosting/">Hosting</a>
+  <a href="/en/pricing/">Pricing</a>
   <a href="/en/faq/">FAQ</a>
   <a href="/hebergement/" hreflang="fr" lang="fr">Français</a>
   <a class="btn btn-p" href="/en/hosting/">Install PALMI</a>
@@ -73,11 +75,11 @@
     <nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/en/">Home</a><span class="sep" aria-hidden="true">›</span></li><li><span aria-current="page">Hosting</span></li></ol><a class="retour" href="/en/"><span aria-hidden="true">‹</span><span class="sr">Back to </span>Home</a></nav>
     <span class="kick">Hosting</span>
     <h1>On your server, or hosted for you.</h1>
-    <p class="sub">Self-hosting with Docker Compose, or the offer hosted by Pulse myIT.</p>
+    <p class="sub">Self-hosting with Docker Compose now; the offer hosted by Pulse myIT soon.</p>
     <div class="ctas"><a class="btn btn-p btn-sm" href="https://github.com/aidalinfo/PROJET-RMM/blob/main/docs/exploitation/installation.md" rel="noopener">Installation guide</a><a class="btn btn-s btn-sm" href="#offre-hebergee">Hosted offer</a></div>
   </div>
 </section>
-<div class="wrap"><div class="bref"><span class="kick">In brief</span><p class="lede">PALMI installs on your own Linux server with Docker Compose, without any third-party account, or can be used hosted by Pulse myIT. It is the same open-source software either way, with the same features.</p></div></div>
+<div class="wrap"><div class="bref"><span class="kick">In brief</span><p class="lede">PALMI installs right now on your own Linux server with Docker Compose, without any third-party account. The offer hosted in France by Pulse myIT is not open yet: a waitlist lets you hear when it opens. It is the same open-source software either way, with the same features.</p></div></div>
 
 <section class="s" id="auto-hebergement">
   <div class="wrap">
@@ -91,32 +93,44 @@
 <tr><th scope="row">Certificates</th><td>Obtained automatically (ACME)</td></tr>
 <tr><th scope="row">Email</th><td>Optional SMTP server</td></tr>
 <tr><th scope="row">Services</th><td>PostgreSQL, the PALMI server, the console and the Caddy proxy, run by Docker Compose</td></tr>
+<tr><th scope="row">Images</th><td>Published for amd64 on a public registry, with no account; on an arm64 server, built on site</td></tr>
 </tbody></table><div class="prose">
 <p>Installation is done on the command line, with no secret passed as an argument; backup and restore are documented. See the <a href="https://github.com/aidalinfo/PROJET-RMM/blob/main/docs/exploitation/installation.md" rel="noopener">installation and operations guide</a> (in French).</p>
 </div>
   </div>
 </section>
 
-<section class="s alt" id="offre-hebergee">
+<section class="s alt" id="agent">
   <div class="wrap">
-<div class="head"><div><h2>What does the hosted offer include?</h2></div></div>
+<div class="head"><div><h2>How do you get the agent?</h2></div></div>
+<div class="prose">
+<p>Devices get the agent from the console: at enrollment, it offers the file and install command for the chosen system, from the versions the instance administrator has published there. For a self-hosted instance, the binaries of each version (since 0.16.0) are published openly, with no account, with their SHA-256 fingerprints, on Pulse myIT’s delivery platform; the administrator then publishes them in their console. Their address is in the <a href="https://github.com/aidalinfo/PROJET-RMM/blob/main/docs/exploitation/installation.md" rel="noopener">installation guide</a> (in French), or on request at <a href="mailto:hello@pulsemyit.fr">hello@pulsemyit.fr</a>. See <a href="/en/features/agent/">the agent and enrollment</a>.</p>
+</div>
+  </div>
+</section>
+
+<section class="s" id="offre-hebergee">
+  <div class="wrap">
+<div class="head"><div><h2>What will the hosted offer include?</h2></div></div>
 <table class="tbl"><caption class="sr">Hosted offer</caption>
 <thead><tr><th scope="col">Point</th><th scope="col">Offer hosted by Pulse myIT</th></tr></thead>
 <tbody>
 <tr><th scope="row">Software</th><td>The same open-source software, with the same features</td></tr>
 <tr><th scope="row">Service</th><td>Hosting and updates; migration, agent installation, training and specific assistance only if the order includes them</td></tr>
-<tr><th scope="row">Hosting</th><td>Scaleway, Paris region</td></tr>
+<tr><th scope="row">Hosting</th><td>In France: Scaleway, Paris region</td></tr>
+<tr><th scope="row">Availability</th><td>Not open yet: waitlist; planned pricing from €1.50 per device per month excluding VAT (<a href="/en/pricing/">Pricing</a>)</td></tr>
 <tr><th scope="row">Ordering</th><td>On quotation, for business customers; no online sign-up</td></tr>
 <tr><th scope="row">Contract</th><td>Monthly, renewed automatically, can be ended at each term</td></tr>
 <tr><th scope="row">Assistance</th><td>Business days, 9 am to 6 pm, with no guaranteed response time</td></tr>
 <tr><th scope="row">Terms</th><td>See the <a href="/juridique/cgv.html" hreflang="fr">terms of sale</a> (in French)</td></tr>
 </tbody></table><div class="prose">
-<p>For a quotation: <a href="mailto:hello@pulsemyit.fr">hello@pulsemyit.fr</a>.</p>
+<p>Join the waitlist to hear when it opens.</p>
+<p class="ctas"><a class="btn btn-p" href="mailto:hello@pulsemyit.fr?subject=PALMI%20SaaS%20waitlist">Join the SaaS waitlist</a><a class="btn btn-s" href="mailto:hello@pulsemyit.fr?subject=PALMI%3A%20contact">Contact us</a></p>
 </div>
   </div>
 </section>
 
-<section class="s">
+<section class="s alt">
   <div class="wrap">
 <div class="head"><div><h2>Can you switch from one to the other?</h2></div></div>
 <div class="prose">
@@ -137,7 +151,7 @@
   <div class="wrap">
     <div class="fgrid">
       <div><svg class="logo" viewBox="0 0 284.75 144.25" role="img" aria-label="PALMI"><use href="/palmi-logos.svg#k-logo_inverse"/></svg><p>Open-source console to manage and remotely control your fleet, under the AGPL-3.0 license.</p></div>
-      <nav aria-label="Product"><h4>Product</h4><ul><li><a href="/en/features/">Features</a></li><li><a href="/en/msp/">IT providers and MSPs</a></li><li><a href="/en/security/">Security</a></li><li><a href="/en/hosting/">Hosting</a></li><li><a href="/en/faq/">FAQ</a></li></ul></nav>
+      <nav aria-label="Product"><h4>Product</h4><ul><li><a href="/en/features/">Features</a></li><li><a href="/en/msp/">IT providers and MSPs</a></li><li><a href="/en/security/">Security</a></li><li><a href="/en/hosting/">Hosting</a></li><li><a href="/en/pricing/">Pricing</a></li><li><a href="/en/faq/">FAQ</a></li></ul></nav>
       <nav aria-label="Features"><h4>Features</h4><ul><li><a href="/en/features/inventory/">Fleet inventory</a></li><li><a href="/en/features/agent/">Agent and enrollment</a></li><li><a href="/en/features/remote-desktop/">Remote desktop</a></li><li><a href="/en/features/remote-terminal/">Remote terminal</a></li><li><a href="/en/features/file-transfer/">File transfer</a></li><li><a href="/en/features/scripts/">Scripts</a></li><li><a href="/en/features/scheduled-tasks/">Scheduled tasks</a></li><li><a href="/en/features/software-deployment/">Software deployment</a></li><li><a href="/en/features/windows-updates/">Windows updates</a></li><li><a href="/en/features/maintenance-windows/">Maintenance windows</a></li><li><a href="/en/features/windows-event-logs/">Windows event logs</a></li><li><a href="/en/features/audit-log/">Audit log</a></li><li><a href="/en/features/ai-agents/">AI agents</a></li></ul></nav>
       <nav aria-label="Community"><h4>Community</h4><ul><li><a href="/en/open-source/">Open source</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM" rel="noopener">Source code</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM/tree/main/docs" rel="noopener">Documentation</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM/blob/main/CONTRIBUTING.md" rel="noopener">Contribute</a></li></ul></nav>
       <nav aria-label="Legal (in French)"><h4>Legal (in French)</h4><ul><li><a href="/juridique/mentions-legales.html" hreflang="fr">Legal notice</a></li><li><a href="/juridique/confidentialite.html" hreflang="fr">Privacy</a></li><li><a href="/juridique/cgu.html" hreflang="fr">Terms of use</a></li><li><a href="/juridique/cgv.html" hreflang="fr">Terms of sale</a></li><li><a href="/juridique/annexe-rgpd.html" hreflang="fr">GDPR appendix</a></li><li><a href="/juridique/conditions.html" hreflang="fr">Site terms</a></li></ul></nav>
