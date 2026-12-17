@@ -1,0 +1,13 @@
+{
+  "_commentaire": "Releases PUBLIQUES Sève des agents (issues #203 et #210) : seul endroit où l'URL du serveur de releases et les identifiants de canaux sont écrits. Surchargeable : --public-config <fichier> (même forme) et RMM_PUBLIC_RELEASES_URL / --public-url pour la seule base (miroir de l'instance). Chaque page est <baseUrl>/<id>/releases/<version>, chaque fichier <baseUrl>/<id>/releases/<version>/files/<nom>. `select` : entrées du manifest.json du canal qui doivent s'y trouver (champ = valeur, ou l'une des valeurs d'une liste).",
+  "baseUrl": "https://seve.pulsemyit.fr/public/r",
+  "channels": {
+    "agent-windows-x86_64": { "id": "e7147b16a3c9e9ff9d6fbaf500433c43", "os": "windows", "select": { "target": "x86_64-pc-windows-msvc" } },
+    "agent-windows-aarch64": { "id": "5294878da5693d7d048864d4e31c031d", "os": "windows", "select": { "target": "aarch64-pc-windows-msvc" } },
+    "agent-linux": { "id": "2750f8a24f11a5d4c14e327dfc5809e8", "os": "linux", "select": { "kind": ["deb", "rpm"] } },
+    "agent-linux-bin-x86_64": { "id": "7d5f62f4e4d63c9ce02f6876be298088", "os": "linux", "select": { "kind": "binary", "arch": "x86_64" } },
+    "agent-linux-bin-aarch64": { "id": "63f16642ae2f2dd9748527b418f5fc38", "os": "linux", "select": { "kind": "binary", "arch": "aarch64" } },
+    "agent-macos": { "id": "104722416135d7777054672aeb89b17e", "os": "macos", "select": { "kind": "binary", "arch": "universal" } },
+    "agent-android": { "id": "808c058d99ae9b1fced7d000fd3cccb4", "os": "android", "select": { "kind": "apk" } }
+  }
+}

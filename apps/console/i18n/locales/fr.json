@@ -1268,7 +1268,8 @@
         "pending": "Téléchargement…",
         "meta": "Version {version} · {size}",
         "sha256": "Empreinte SHA-256 (vérifiée par la console avant l’enregistrement)",
-        "none": "Aucune version de l’agent n’est publiée pour ce système. L’administrateur de l’instance la publie dans Mises à jour d’agent › Versions publiées.",
+        "noneAdmin": "Cette instance n’a encore publié aucune version de l’agent pour ce système. Importez les releases publiques dans le catalogue (une commande, ci-dessous) : le téléchargement apparaît ici aussitôt.",
+        "noneMember": "Aucune version de l’agent n’est publiée pour ce système : demandez à l’administrateur de l’instance de la publier.",
         "loadError": "Impossible de charger les versions publiées de l’agent.",
         "errors": {
           "network": "Téléchargement interrompu : vérifiez la connexion et réessayez.",
@@ -1291,6 +1292,18 @@
         "linuxNoPackage": "Installez d’abord le paquet de l’agent, puis lancez cette commande : elle demande le jeton (saisie masquée) et le passe à l’agent par l’entrée standard, jamais en argument.",
         "macos": "Lancez la commande dans le dossier du fichier téléchargé : elle retire l’attribut de quarantaine (agent non signé), puis demande le jeton (saisie masquée) et le passe à l’agent par l’entrée standard. Autorisations à accorder ensuite : voir le guide d’installation macOS."
       },
+      "import": {
+        "help": "Depuis une copie du dépôt (Node 20 ou plus) : la commande demande le jeton d’API de l’administrateur de l’instance (saisie masquée, jamais en argument), télécharge les agents publics, vérifie leurs empreintes SHA-256, puis les publie dans « Versions publiées ». Elle est rejouable sans risque.",
+        "jwtPrompt": "Jeton d’API de l’administrateur",
+        "prereqRepo": "Une copie du dépôt (git clone), au tag de la version de votre instance ou plus récent : elle contient tools/release/publish-agents.mjs et tools/recette/api.sh.",
+        "prereqNode": "Node 20 ou plus (node --version).",
+        "tokenHelp": "Le jeton d’API est le JWT de votre compte administrateur d’instance. Écrivez le mot de passe seul dans un fichier chmod 600, puis lancez RMM_BASE_URL=https://ADRESSE_DE_CETTE_CONSOLE RMM_PASSWORD_FILE=FICHIER tools/recette/api.sh login COURRIEL, puis tools/recette/api.sh token avec la même RMM_BASE_URL : collez le résultat quand la commande le demande.",
+        "doc": "Pas à pas : docs/exploitation/deploiement-en-masse.md, § 1 (et release.md § 2) dans le dépôt."
+      },
+      "scripted": {
+        "title": "Déploiement scripté (sans saisie)",
+        "help": "Pour GPO, Intune, Ansible ou un MDM : créez d’abord {file} avec le jeton et des droits réservés à l’administrateur (ACL sous Windows, chmod 600 ailleurs : voir le guide) ; la commande le lit puis supprime le fichier. Le jeton n’est jamais dans la commande. Détails : docs/exploitation/deploiement-en-masse.md."
+      },
       "guide": "Guide d’installation pas à pas",
       "verify": "Vérifier l’empreinte sur l’appareil (doit afficher l’empreinte ci-dessus)",
       "missing": "Le serveur n’a pas d’adresse publique du plan agent ou d’empreinte de certificat (RMM_AGENT_PUBLIC_URL) : demandez-les à l’administrateur du serveur avant d’installer un agent."
@@ -1306,7 +1319,8 @@
         "meta": "{file} · version {version} · {size}",
         "expires": "Lien valable jusqu’au {date}, pour {count} téléchargements au plus.",
         "sideload": "À l’installation, Android demande d’autoriser les applications de cette source ; pour activer ensuite le service d’accessibilité, ouvrez la fiche de l’application et choisissez « Autoriser les paramètres restreints ».",
-        "none": "Aucune version Android n’est publiée sur ce serveur : l’administrateur doit d’abord publier l’APK (Mises à jour de l’agent).",
+        "noneAdmin": "Aucun APK n’est publié sur cette instance. Importez les releases publiques : la commande s’affiche dans « Ajouter un appareil » quand le catalogue est vide, pour un poste Windows, Linux ou macOS.",
+        "noneMember": "Aucune version Android n’est publiée sur ce serveur : demandez à l’administrateur de l’instance de publier l’APK.",
         "error": "Lien de téléchargement indisponible.",
         "createHelp": "Le lien de téléchargement se crée à la demande : il est sans compte, limité dans le temps et en nombre de téléchargements, et se révoque à tout moment.",
         "create": "Créer le lien de téléchargement",
