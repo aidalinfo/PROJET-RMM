@@ -19,6 +19,8 @@ const props = defineProps<{ install: InstallInfo; secret: string }>()
 
 const { t, locale } = useI18n()
 const api = useRmmClient()
+const { me } = useRmmMe()
+const isInstanceAdmin = computed(() => me.value?.instance_admin === true)
 
 const apiBase = apiBaseUrl(String(useRuntimeConfig().public.rmmApiBase ?? ''), window.location.origin)
 
@@ -115,7 +117,7 @@ async function copyLink() {
       <div v-if="state === 'pending'" class="text-ui text-(--text-3)">{{ $t('common.loading') }}</div>
       <div v-else-if="state === 'none'" role="status" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-ui" data-test="android-no-apk">
         <RmmIcon name="warning" :size="18" class="text-(--warn)" />
-        <span>{{ $t('enrollment.android.download.none') }}</span>
+        <span data-test="android-no-apk-text">{{ isInstanceAdmin ? $t('enrollment.android.download.noneAdmin') : $t('enrollment.android.download.noneMember') }}</span>
       </div>
       <div v-else-if="state === 'error'" role="alert" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--err-soft) text-ui" data-test="android-link-error">
         <RmmIcon name="error" :size="18" class="text-(--err)" />

@@ -10,11 +10,14 @@ import {
   apkDownloadUrl,
   buildAndroidEnrollmentUri,
   buildInstallCommand,
+  buildImportCommand,
   buildLinuxInstallCommand,
   buildMacosInstallCommand,
+  buildScriptedInstallCommand,
   buildTargetInstallCommand,
   buildVerifyCommand,
   compareVersions,
+  deriveApiUrl,
   INSTALL_TARGETS,
   latestAndroidApk,
   latestFor,
@@ -220,5 +223,61 @@ describe('enrôlement d’un téléphone Android par QR code (ADR 0020)', () => 
     expect(latestAndroidApk([])).toBeNull()
     expect(apkDownloadUrl('https://console.exemple.fr/api/v1', '/api/v1/agent-downloads/rmm_apk_x')).toBe('https://console.exemple.fr/api/v1/agent-downloads/rmm_apk_x')
     expect(apkDownloadUrl('https://console.exemple.fr/api/v1', 'javascript:alert(1)')).toBeNull()
+  })
+})
+
+describe('variante non interactive (déploiement scripté, issue #210)', () => {
+  const info = { agent_url: 'wss://agents.exemple.fr', server_cert_fingerprint: PIN }
+  const target = (key: string) => INSTALL_TARGETS.find((x) => x.key === key)!
+  const SECRET = 'rmm_enr_S3cr3t-Value'
+
+  it('Windows : jeton lu dans un fichier, supprimé ensuite même en cas d’échec, sans saisie', () => {
+    const command = buildScriptedInstallCommand(info, target('windows-x64'), 'rmm-agent.exe')
+    expect(command).toBe(`try { .\\rmm-agent.exe install --server-url 'wss://agents.exemple.fr/agent' --pin '${PIN}' --enrollment-token-file 'C:\\ProgramData\\rmm-enrollment.token' } finally { Remove-Item -Force -ErrorAction SilentlyContinue 'C:\\ProgramData\\rmm-enrollment.token' }`)
+    expect(command).not.toMatch(/Read-Host|--enrollment-token-file -/)
+  })
+
+  it('Linux : paquet puis enrôlement par fichier, fichier supprimé ; sans paquet, enrôlement seul', () => {
+    expect(buildScriptedInstallCommand(info, target('debian-amd64'), 'rmm-agent_0.16.0-1_amd64.deb')).toBe(
+      `sudo apt-get install -y ./rmm-agent_0.16.0-1_amd64.deb && sudo rmm-agent install --server-url 'wss://agents.exemple.fr/agent' --pin '${PIN}' --enrollment-token-file '/etc/rmm-enrollment.token'; sudo rm -f '/etc/rmm-enrollment.token'`,
+    )
+    expect(buildScriptedInstallCommand(info, target('rhel-x86_64'), 'rmm-agent-0.16.0-1.x86_64.rpm')).toMatch(/^sudo dnf install -y \.\/rmm-agent-0\.16\.0-1\.x86_64\.rpm && /)
+    expect(buildScriptedInstallCommand(info, target('rhel-x86_64'), null)).toMatch(/^sudo rmm-agent install /)
+  })
+
+  it('macOS : quarantaine retirée, enrôlement par fichier, fichier supprimé', () => {
+    const command = buildScriptedInstallCommand(info, target('macos-arm64'), 'rmm-agent')
+    expect(command).toMatch(/^xattr -d com\.apple\.quarantine \.\/rmm-agent 2>\/dev\/null; chmod \+x \.\/rmm-agent && sudo \.\/rmm-agent install /)
+    expect(command).toMatch(/--enrollment-token-file '\/etc\/rmm-enrollment\.token'; sudo rm -f '\/etc\/rmm-enrollment\.token'$/)
+  })
+
+  it('chemin du fichier de jeton personnalisé, protégé par les guillemets du shell', () => {
+    expect(buildScriptedInstallCommand(info, target('debian-amd64'), null, '/srv/o\'brien/jeton')).toContain(`'/srv/o'\\''brien/jeton'`)
+  })
+
+  it('jamais le jeton dans le texte ; null sans URL ou empreinte, ou avec un nom de fichier douteux', () => {
+    for (const t of INSTALL_TARGETS) expect(buildScriptedInstallCommand(info, t, t.defaultFileName ?? 'rmm-agent.deb') ?? '').not.toContain(SECRET)
+    expect(buildScriptedInstallCommand({ ...info, agent_url: null }, target('windows-x64'), null)).toBeNull()
+    expect(buildScriptedInstallCommand({ ...info, server_cert_fingerprint: null }, target('debian-amd64'), null)).toBeNull()
+    expect(buildScriptedInstallCommand(info, target('windows-x64'), 'a b.exe')).toBeNull()
+    expect(buildScriptedInstallCommand(info, target('macos-arm64'), '; rm -rf')).toBeNull()
+  })
+})
+
+describe('import des releases publiques (issue #210)', () => {
+  it('URL de l’API dérivée de la console en cours : base configurée, sinon origine', () => {
+    expect(deriveApiUrl('', 'https://console.exemple.fr')).toBe('https://console.exemple.fr/api/v1')
+    expect(deriveApiUrl(undefined, 'https://console.exemple.fr/')).toBe('https://console.exemple.fr/api/v1')
+    expect(deriveApiUrl('https://api.exemple.fr/', 'https://console.exemple.fr')).toBe('https://api.exemple.fr/api/v1')
+    expect(deriveApiUrl('', 'http://localhost:3000')).toBe('http://localhost:3000/api/v1')
+    expect(deriveApiUrl('', 'pas une url')).toBeNull()
+    expect(deriveApiUrl('ftp://x.test', 'https://c.test')).toBeNull()
+  })
+
+  it('commande d’import : jeton lu sans écho, jamais en argument', () => {
+    const command = buildImportCommand('https://console.exemple.fr/api/v1', 'Jeton d’API')
+    expect(command).toBe(`printf '%s' 'Jeton d’API : ' && IFS= read -rs RMM_JWT && echo && export RMM_JWT && node tools/release/publish-agents.mjs --from-public --api 'https://console.exemple.fr/api/v1'; unset RMM_JWT`)
+    expect(command).not.toMatch(/--jwt|--token|RMM_JWT=/)
+    expect(buildImportCommand(null, 'x')).toBeNull()
   })
 })

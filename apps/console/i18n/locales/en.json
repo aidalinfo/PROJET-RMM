@@ -1268,7 +1268,8 @@
         "pending": "Downloading…",
         "meta": "Version {version} · {size}",
         "sha256": "SHA-256 fingerprint (checked by the console before saving)",
-        "none": "No agent version is published for this system. The instance administrator publishes it in Agent updates › Published versions.",
+        "noneAdmin": "This instance has not published any agent version for this system yet. Import the public releases into the catalog (one command, below): the download shows up here right away.",
+        "noneMember": "No agent version is published for this system: ask the instance administrator to publish it.",
         "loadError": "Could not load the published agent versions.",
         "errors": {
           "network": "Download interrupted: check the connection and try again.",
@@ -1291,6 +1292,18 @@
         "linuxNoPackage": "Install the agent package first, then run this command: it asks for the token (hidden input) and passes it to the agent on standard input, never as an argument.",
         "macos": "Run the command in the folder of the downloaded file: it removes the quarantine attribute (unsigned agent), then asks for the token (hidden input) and passes it to the agent on standard input. Permissions to grant afterwards: see the macOS install guide."
       },
+      "import": {
+        "help": "From a copy of the repository (Node 20 or later): the command asks for the instance administrator’s API token (hidden input, never as an argument), downloads the public agents, checks their SHA-256 fingerprints, then publishes them in “Published versions”. It is safe to run again.",
+        "jwtPrompt": "Administrator API token",
+        "prereqRepo": "A copy of the repository (git clone), at the tag of your instance’s version or newer: it contains tools/release/publish-agents.mjs and tools/recette/api.sh.",
+        "prereqNode": "Node 20 or later (node --version).",
+        "tokenHelp": "The API token is the JWT of your instance administrator account. Put the password alone in a chmod 600 file, then run RMM_BASE_URL=https://ADDRESS_OF_THIS_CONSOLE RMM_PASSWORD_FILE=FILE tools/recette/api.sh login EMAIL, then tools/recette/api.sh token with the same RMM_BASE_URL: paste the result when the command asks for it.",
+        "doc": "Step by step: docs/exploitation/deploiement-en-masse.md, § 1 (and release.md § 2) in the repository."
+      },
+      "scripted": {
+        "title": "Scripted deployment (no prompt)",
+        "help": "For GPO, Intune, Ansible or an MDM: first create {file} with the token and rights restricted to the administrator (ACL on Windows, chmod 600 elsewhere: see the guide); the command reads it, then deletes the file. The token is never in the command. Details: docs/exploitation/deploiement-en-masse.md."
+      },
       "guide": "Step-by-step install guide",
       "verify": "Check the fingerprint on the device (must print the fingerprint above)",
       "missing": "The server has no public agent address or certificate fingerprint (RMM_AGENT_PUBLIC_URL): ask the server administrator before installing an agent."
@@ -1306,7 +1319,8 @@
         "meta": "{file} · version {version} · {size}",
         "expires": "Link valid until {date}, for at most {count} downloads.",
         "sideload": "During installation, Android asks to allow apps from this source; to then turn on the accessibility service, open the app info and choose “Allow restricted settings”.",
-        "none": "No Android version is published on this server: the administrator must first publish the APK (Agent updates).",
+        "noneAdmin": "No APK is published on this instance. Import the public releases: the command is shown in “Add a device” when the catalog is empty, for a Windows, Linux or macOS machine.",
+        "noneMember": "No Android version is published on this server: ask the instance administrator to publish the APK.",
         "error": "Download link unavailable.",
         "createHelp": "The download link is created on request: it needs no account, is limited in time and number of downloads, and can be revoked at any time.",
         "create": "Create the download link",

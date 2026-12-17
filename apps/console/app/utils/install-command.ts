@@ -138,6 +138,69 @@ export function buildTargetInstallCommand(info: InstallInfo, target: InstallTarg
   }
 }
 
+// ---------------------------------------------------------------- déploiement scripté (issue #210)
+
+/**
+ * Fichier où l'administrateur dépose le jeton avant un déploiement scripté (GPO, Intune, Ansible, MDM) :
+ * lisible du seul administrateur (`C:\ProgramData` et `/etc` du compte administrateur ; ACL ou `chmod 600`
+ * à poser, docs/exploitation/deploiement-en-masse.md). Le jeton n'est jamais dans la commande : l'agent
+ * le lit dans ce fichier (`--enrollment-token-file`), qui est supprimé juste après l'installation.
+ */
+export const TOKEN_FILE_PATHS: Record<InstallOs, string> = {
+  windows: 'C:\\ProgramData\\rmm-enrollment.token',
+  linux: '/etc/rmm-enrollment.token',
+  macos: '/etc/rmm-enrollment.token',
+}
+
+/**
+ * Variante non interactive de la commande d'installation : aucune saisie, jeton lu dans `tokenFile` puis
+ * fichier supprimé (même si l'installation échoue). `null` si le serveur n'a pas l'URL ou l'empreinte.
+ * Une seule ligne, comme la variante interactive.
+ */
+export function buildScriptedInstallCommand(info: InstallInfo, target: InstallTarget, fileName: string | null, tokenFile: string = TOKEN_FILE_PATHS[target.os]): string | null {
+  const args = serverArgs(info)
+  const name = fileName ?? target.defaultFileName
+  if (!args) return null
+  if (target.os === 'windows') {
+    if (!name || !isSafeFileName(name)) return null
+    const file = psQuote(tokenFile)
+    return `try { .\\${name} install --server-url ${psQuote(args.url)} --pin ${psQuote(args.pin)} --enrollment-token-file ${file} } finally { Remove-Item -Force -ErrorAction SilentlyContinue ${file} }`
+  }
+  const enroll = (agent: string) => `sudo ${agent} install --server-url ${shQuote(args.url)} --pin ${shQuote(args.pin)} --enrollment-token-file ${shQuote(tokenFile)}; sudo rm -f ${shQuote(tokenFile)}`
+  if (target.os === 'macos') {
+    if (!name || !isSafeFileName(name)) return null
+    return `xattr -d com.apple.quarantine ./${name} 2>/dev/null; chmod +x ./${name} && ${enroll(`./${name}`)}`
+  }
+  if (!name) return enroll('rmm-agent')
+  if (!isSafeFileName(name)) return null
+  return `sudo ${target.kind === 'rpm' ? 'dnf' : 'apt-get'} install -y ./${name} && ${enroll('rmm-agent')}`
+}
+
+/**
+ * URL de l'API de l'instance, dérivée de la console en cours : `NUXT_PUBLIC_RMM_API_BASE` si elle est
+ * renseignée, sinon l'origine de la page (le proxy inverse route `/api/v1`). Jamais écrite en dur.
+ */
+export function deriveApiUrl(apiBase: string | null | undefined, origin: string): string | null {
+  const base = (apiBase ?? '').trim().replace(/\/+$/, '') || origin.trim().replace(/\/+$/, '')
+  try {
+    const url = new URL(base)
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null
+    return `${url.origin}${url.pathname === '/' ? '' : url.pathname.replace(/\/+$/, '')}/api/v1`
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Importe les agents des releases publiques dans le catalogue de l'instance (`tools/release/publish-agents.mjs
+ * --from-public`, à lancer depuis une copie du dépôt, Node 20 ou plus). Le jeton d'API de l'administrateur de
+ * l'instance est lu au clavier sans écho puis passé par l'environnement : jamais en argument (S11).
+ */
+export function buildImportCommand(apiUrl: string | null, jwtPrompt: string): string | null {
+  if (!apiUrl) return null
+  return `printf '%s' ${shQuote(`${jwtPrompt} : `)} && IFS= read -rs RMM_JWT && echo && export RMM_JWT && node tools/release/publish-agents.mjs --from-public --api ${shQuote(apiUrl)}; unset RMM_JWT`
+}
+
 /** Commande qui affiche le SHA-256 du fichier téléchargé, à comparer à celui de la console. */
 export function buildVerifyCommand(os: InstallOs, fileName: string): string | null {
   if (!isSafeFileName(fileName)) return null

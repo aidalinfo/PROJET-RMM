@@ -9,7 +9,7 @@ import { INSTALL_GUIDES } from '@rmm/user-docs'
 
 import { useReleaseDownloader } from '~/composables/useReleaseDownloader'
 import { saveBlob } from '~/utils/event-log-query'
-import { buildTargetInstallCommand, buildVerifyCommand, INSTALL_TARGETS, type InstallInfo, latestFor, type PublishedFile } from '~/utils/install-command'
+import { buildImportCommand, buildScriptedInstallCommand, buildTargetInstallCommand, buildVerifyCommand, deriveApiUrl, INSTALL_TARGETS, type InstallInfo, latestFor, type PublishedFile, TOKEN_FILE_PATHS } from '~/utils/install-command'
 import { formatBytes } from '~/utils/parc-format'
 import { userDocPath } from '~/utils/user-docs'
 
@@ -17,6 +17,8 @@ const props = defineProps<{ install: InstallInfo; targetKey: string }>()
 
 const { t, locale } = useI18n()
 const api = useRmmClient()
+const { me } = useRmmMe()
+const runtimeConfig = useRuntimeConfig()
 const downloader = useReleaseDownloader()
 
 const target = computed(() => INSTALL_TARGETS.find((x) => x.key === props.targetKey) ?? INSTALL_TARGETS[0]!)
@@ -36,11 +38,22 @@ onMounted(async () => {
 
 const release = computed(() => latestFor(releases.value, target.value))
 const command = computed(() => buildTargetInstallCommand(props.install, target.value, release.value?.file_name ?? null, t('enrollment.install.tokenPrompt')))
+// Variante sans saisie pour un déploiement scripté (GPO, Intune, Ansible, MDM) : jeton lu dans un fichier.
+const scriptedCommand = computed(() => buildScriptedInstallCommand(props.install, target.value, release.value?.file_name ?? null))
+const tokenFile = computed(() => TOKEN_FILE_PATHS[target.value.os])
+
+// Catalogue vide : l'administrateur de l'instance importe les releases publiques ; l'URL de l'API est celle de
+// la console en cours (jamais écrite en dur).
+const isInstanceAdmin = computed(() => me.value?.instance_admin === true)
+const importCommand = computed(() => {
+  const origin = typeof window === 'undefined' ? '' : window.location.origin
+  return buildImportCommand(deriveApiUrl(String(runtimeConfig.public.rmmApiBase ?? ''), origin), t('enrollment.install.import.jwtPrompt'))
+})
 const verify = computed(() => (release.value ? buildVerifyCommand(target.value.os, release.value.file_name) : null))
 
 const downloading = ref(false)
 const downloadError = ref<string | null>(null)
-const copied = ref<'command' | 'verify' | null>(null)
+const copied = ref<'command' | 'verify' | 'scripted' | 'import' | null>(null)
 watch(() => props.targetKey, () => {
   downloadError.value = null
   copied.value = null
@@ -64,8 +77,8 @@ async function download() {
   }
 }
 
-async function copy(kind: 'command' | 'verify') {
-  const text = kind === 'command' ? command.value : verify.value
+async function copy(kind: 'command' | 'verify' | 'scripted' | 'import') {
+  const text = { command: command.value, verify: verify.value, scripted: scriptedCommand.value, import: importCommand.value }[kind]
   if (!text) return
   try {
     await navigator.clipboard.writeText(text)
@@ -96,7 +109,24 @@ async function copy(kind: 'command' | 'verify') {
     </div>
     <div v-else-if="releasesState !== 'pending'" role="status" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-ui" data-test="install-no-release">
       <RmmIcon name="warning" :size="18" class="text-(--warn)" />
-      <span>{{ releasesState === 'error' ? $t('enrollment.install.download.loadError') : $t('enrollment.install.download.none') }}</span>
+      <div class="flex flex-col gap-2 min-w-0">
+        <span data-test="install-no-release-text">{{ releasesState === 'error' ? $t('enrollment.install.download.loadError') : isInstanceAdmin ? $t('enrollment.install.download.noneAdmin') : $t('enrollment.install.download.noneMember') }}</span>
+        <template v-if="releasesState !== 'error' && isInstanceAdmin && importCommand">
+          <span class="text-small text-(--text-2)">{{ $t('enrollment.install.import.help') }}</span>
+          <div class="relative rounded-(--radius-sm) bg-(--term-bg) text-(--term-text)">
+            <pre class="m-0 px-3.5 py-3 pr-12 font-mono text-small whitespace-pre-wrap break-all" data-test="import-command">{{ importCommand }}</pre>
+            <button type="button" class="absolute top-2 right-2 rmm-icon-btn grid place-items-center rounded-(--radius-sm) bg-transparent text-inherit cursor-pointer hover:bg-(--term-surface)" :title="$t('parc.copy')" data-test="copy-import" @click="copy('import')">
+              <RmmIcon :name="copied === 'import' ? 'check' : 'content-copy'" :size="18" />
+            </button>
+          </div>
+          <ul class="m-0 pl-5 text-small text-(--text-2) list-disc flex flex-col gap-0.5" data-test="import-prereq">
+            <li>{{ $t('enrollment.install.import.prereqRepo') }}</li>
+            <li>{{ $t('enrollment.install.import.prereqNode') }}</li>
+            <li data-test="import-token-help">{{ $t('enrollment.install.import.tokenHelp') }}</li>
+          </ul>
+          <span class="text-small text-(--text-3)" data-test="import-doc">{{ $t('enrollment.install.import.doc') }}</span>
+        </template>
+      </div>
     </div>
 
     <div class="flex flex-col gap-1.5">
@@ -114,6 +144,17 @@ async function copy(kind: 'command' | 'verify') {
         <RmmIcon name="error" :size="18" class="text-(--err)" />
         <span>{{ $t('enrollment.install.missing') }}</span>
       </div>
+    </div>
+
+    <div v-if="command && scriptedCommand" class="flex flex-col gap-1.5" data-test="scripted">
+      <span class="rmm-label">{{ $t('enrollment.install.scripted.title') }}</span>
+      <div class="relative rounded-(--radius-sm) bg-(--term-bg) text-(--term-text)">
+        <pre class="m-0 px-3.5 py-3 pr-12 font-mono text-ui whitespace-pre-wrap break-all" data-test="scripted-command">{{ scriptedCommand }}</pre>
+        <button type="button" class="absolute top-2 right-2 rmm-icon-btn grid place-items-center rounded-(--radius-sm) bg-transparent text-inherit cursor-pointer hover:bg-(--term-surface)" :title="$t('parc.copy')" data-test="copy-scripted" @click="copy('scripted')">
+          <RmmIcon :name="copied === 'scripted' ? 'check' : 'content-copy'" :size="18" />
+        </button>
+      </div>
+      <span class="text-small text-(--text-3)" data-test="scripted-help">{{ $t('enrollment.install.scripted.help', { file: tokenFile }) }}</span>
     </div>
 
     <div v-if="verify" class="flex flex-col gap-1.5">

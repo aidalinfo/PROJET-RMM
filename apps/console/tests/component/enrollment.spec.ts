@@ -16,13 +16,14 @@ const h = await vi.hoisted(async () => {
     client: null as unknown,
     capabilities: ref<string[]>([]),
     meStatus: ref('success'),
+    me: ref<{ instance_admin: boolean } | null>(null),
     org: ref<string | null>('org00000000000000000000000000001'),
     download: null as unknown as Mock,
   }
 })
 
 mockNuxtImport('useRmmClient', () => () => h.client)
-mockNuxtImport('useRmmMe', () => () => ({ me: null, status: h.meStatus, can: (c: string) => h.capabilities.value.includes(c), reload: async () => {}, ready: async () => {} }))
+mockNuxtImport('useRmmMe', () => () => ({ me: h.me, status: h.meStatus, can: (c: string) => h.capabilities.value.includes(c), reload: async () => {}, ready: async () => {} }))
 mockNuxtImport('useConsole', () => () => ({ activeOrganizationId: h.org, allowed: () => true }))
 vi.mock('~/composables/useReleaseDownloader', () => ({ useReleaseDownloader: () => h.download }))
 vi.mock('~/utils/auth-client', () => ({ authClient: { getSession: async () => ({ data: { user: { id: 'u1' }, session: {} } }) } }))
@@ -60,6 +61,7 @@ function api(install: { agent_url: string | null; server_cert_fingerprint: strin
 
 beforeEach(async () => {
   h.capabilities.value = ['view_machines', 'manage_enrollment']
+  h.me.value = { instance_admin: false }
   h.download = vi.fn(async () => ({ ok: true, blob: new Blob(['x']) }))
   await resetApp()
 })
@@ -293,6 +295,71 @@ describe('Installer l’agent selon le système', () => {
     expect(document.body.querySelector('[data-test="install-download"]')).toBeNull()
     // L'enrôlement seul reste proposé, une fois le paquet installé.
     expect(text('install-command')).toMatch(/^printf /)
+  })
+})
+
+describe('Catalogue vide et déploiement scripté (issue #210)', () => {
+  const INSTALL = { agent_url: 'wss://agents.exemple.fr', server_cert_fingerprint: PIN }
+
+  it('administrateur de l’instance : commande d’import avec l’URL de la console en cours, sans jeton', async () => {
+    h.me.value = { instance_admin: true }
+    h.client = api(INSTALL, []).client
+    const w = await mount(EnrollmentCreateModal, { props: { open: false } })
+    await createToken(w)
+    await waitFor(() => !!document.body.querySelector('[data-test="install-no-release"]'))
+    expect(text('install-no-release-text')).toContain('Importez les releases publiques')
+    const command = text('import-command')
+    expect(command).toContain(`--from-public --api '${window.location.origin}/api/v1'`)
+    expect(command).toContain('IFS= read -rs RMM_JWT')
+    expect(command).not.toMatch(/--jwt|--token|RMM_JWT=|rmm_enr_/)
+    expect(command).not.toContain(SECRET)
+    // Prérequis et obtention du jeton d'API, avec renvoi à la doc (outils qui existent dans le dépôt).
+    expect(text('import-prereq')).toContain('Node 20')
+    expect(text('import-token-help')).toContain('tools/recette/api.sh login')
+    expect(text('import-token-help')).toContain('tools/recette/api.sh token')
+    expect(text('import-doc')).toContain('docs/exploitation/deploiement-en-masse.md')
+  })
+
+  it('autre rôle : « demandez à l’administrateur de l’instance », aucune commande d’import', async () => {
+    h.me.value = { instance_admin: false }
+    h.client = api(INSTALL, []).client
+    const w = await mount(EnrollmentCreateModal, { props: { open: false } })
+    await createToken(w)
+    await waitFor(() => !!document.body.querySelector('[data-test="install-no-release"]'))
+    expect(text('install-no-release-text')).toContain('demandez à l’administrateur de l’instance')
+    expect(document.body.querySelector('[data-test="import-command"]')).toBeNull()
+    expect(document.body.querySelector('[data-test="import-prereq"]')).toBeNull()
+  })
+
+  it('catalogue non vide : pas d’état vide ; variante non interactive à côté de la commande, sans le jeton', async () => {
+    h.me.value = { instance_admin: true }
+    h.client = api(INSTALL, RELEASES).client
+    const w = await mount(EnrollmentCreateModal, { props: { open: false } })
+    await createToken(w)
+    await waitFor(() => !!document.body.querySelector('[data-test="install-download"]'))
+    expect(document.body.querySelector('[data-test="install-no-release"]')).toBeNull()
+    const scripted = text('scripted-command')
+    expect(scripted).toContain('--enrollment-token-file \'C:\\ProgramData\\rmm-enrollment.token\'')
+    expect(scripted).toContain('Remove-Item')
+    expect(scripted).not.toContain(SECRET)
+    expect(text('scripted-help')).toContain('C:\\ProgramData\\rmm-enrollment.token')
+    expect(text('install-command')).toMatch(/Read-Host/)
+  })
+})
+
+describe('Android sans APK publié, selon le rôle (issue #210)', () => {
+  const INSTALL = { agent_url: 'wss://agents.exemple.fr', server_cert_fingerprint: PIN }
+
+  it.each([
+    [true, 'Importez les releases publiques'],
+    [false, 'demandez à l’administrateur de l’instance'],
+  ])('administrateur de l’instance : %s', async (admin, expected) => {
+    h.me.value = { instance_admin: admin }
+    h.client = api(INSTALL, []).client
+    const w = await mount(EnrollmentCreateModal, { props: { open: false, android: true } })
+    await createToken(w)
+    await waitFor(() => !!document.body.querySelector('[data-test="android-no-apk"]'))
+    expect(text('android-no-apk-text')).toContain(expected)
   })
 })
 

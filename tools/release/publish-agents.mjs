@@ -4,6 +4,14 @@
 // son poste, après `seve ci download` des artefacts du tag : jamais dans un workflow (aucun secret de
 // production en CI).
 //
+// Sans CLI Sève ni accès au dépôt (instance auto-hébergée, issue #210) : les agents d'une release PUBLIQUE
+// se téléchargent, se vérifient (SHA-256 contre la page publique et manifest.json) puis se publient en une
+// commande, avec les mêmes gardes que ci-dessous. Adresses et canaux : tools/release/public-releases.json
+// (base surchargeable par --public-url ou RMM_PUBLIC_RELEASES_URL, fichier entier par --public-config).
+//
+//   RMM_JWT=… node tools/release/publish-agents.mjs --from-public --api https://console.exemple.fr/api/v1 \
+//     [--version 0.16.0] [--public-url <miroir>] [--public-config <fichier>] [--dry-run]
+//
 //   RMM_JWT=… node tools/release/publish-agents.mjs --api https://console.exemple.fr/api/v1 \
 //     --windows out/agent-windows --linux out/agent-linux --macos out/agent-macos \
 //     [--android out/agent-android] [--dry-run]
@@ -33,10 +41,15 @@
 // (le serveur refuse de remplacer une version publiée : monter la version).
 import { createHash } from 'node:crypto'
 import { createReadStream, existsSync, openAsBlob, readFileSync } from 'node:fs'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-export class PublishError extends Error {}
+import { PublishError } from './errors.mjs'
+import { loadPublicConfig, stagePublicRelease } from './public-releases.mjs'
+
+export { PublishError }
 
 /** Lit `<dir>/manifest.json`. */
 export function readManifest (dir) {
@@ -182,34 +195,53 @@ export async function publish ({ api, token, plan: { version, items }, dryRun = 
   return { published, skipped }
 }
 
-function parseArgs (argv) {
-  const options = { dryRun: false }
+export function parseArgs (argv) {
+  const options = { dryRun: false, fromPublic: false }
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
     if (arg === '--dry-run') options.dryRun = true
-    else if (['--api', '--windows', '--linux', '--macos', '--android'].includes(arg)) {
+    else if (arg === '--from-public') options.fromPublic = true
+    else if (['--api', '--windows', '--linux', '--macos', '--android', '--version', '--public-url', '--public-config'].includes(arg)) {
       const value = argv[++i]
       if (!value) throw new PublishError(`${arg} : valeur manquante`)
-      options[arg.slice(2)] = value
+      options[arg.slice(2).replace(/-(\w)/g, (_, c) => c.toUpperCase())] = value
     } else throw new PublishError(`option inconnue : ${arg}`)
   }
   if (!options.api) throw new PublishError('--api <https://…/api/v1> requis')
+  const local = options.windows || options.linux || options.macos || options.android
+  if (options.fromPublic && local) throw new PublishError('--from-public ne se combine pas avec --windows, --linux, --macos, --android')
+  if (!options.fromPublic && (options.version || options.publicUrl || options.publicConfig)) throw new PublishError('--version, --public-url et --public-config demandent --from-public')
+  if (options.fromPublic) return options
   if (!options.windows && !options.linux && !options.macos && !options.android) throw new PublishError('au moins un de --windows, --linux, --macos, --android')
   return options
 }
 
+/** Sources locales (`--windows`…) ou release publique téléchargée et vérifiée dans `scratch`. */
+async function collectSources (options, scratch) {
+  if (options.fromPublic) {
+    const config = loadPublicConfig({ file: options.publicConfig, baseUrl: options.publicUrl ?? (process.env.RMM_PUBLIC_RELEASES_URL || undefined) })
+    return (await stagePublicRelease({ config, version: options.version, dir: scratch, log: console.log })).sources
+  }
+  const sources = {}
+  for (const os of ['windows', 'linux', 'macos', 'android']) {
+    if (options[os]) sources[os] = { dir: options[os], manifest: readManifest(options[os]) }
+  }
+  return sources
+}
+
 async function main () {
+  let scratch
   try {
     const options = parseArgs(process.argv.slice(2))
-    const sources = {}
-    for (const os of ['windows', 'linux', 'macos', 'android']) {
-      if (options[os]) sources[os] = { dir: options[os], manifest: readManifest(options[os]) }
-    }
+    if (options.fromPublic) scratch = await mkdtemp(join(tmpdir(), 'rmm-public-release-'))
+    const sources = await collectSources(options, scratch)
     const result = await publish({ api: options.api, token: process.env.RMM_JWT, plan: plan(sources, { windowsSigningRequired: existsSync(WINDOWS_SIGNING_CONF) }), dryRun: options.dryRun })
     if (!options.dryRun) console.log(`${result.published} publié(s), ${result.skipped} déjà présent(s)`)
   } catch (error) {
     console.error(error instanceof PublishError ? error.message : error)
-    process.exit(1)
+    process.exitCode = 1
+  } finally {
+    if (scratch) await rm(scratch, { recursive: true, force: true })
   }
 }
 
