@@ -1,7 +1,7 @@
 // Gabarit des pages du site PALMI (issue #178) : en-tête, fil d'Ariane, en-tête de page, sections, pied,
 // balises de partage et données structurées. Fonctions pures : `generer.mjs` les appelle, les tests aussi.
 // Adresses absolues : jeton `{{SITE_URL}}`, remplacé par serve.mjs à chaque réponse (jamais de domaine écrit).
-import { cards, esc, ext, icon } from './composants.mjs'
+import { cards, esc, ext, formulaire, icon } from './composants.mjs'
 import { PAGES, page, pages } from './pages.mjs'
 import { LIENS, TEXTES } from './textes.mjs'
 import { TARIFS } from './tarifs.mjs'
@@ -112,6 +112,7 @@ export function footer (key, lang, { logos = '/palmi-logos.svg' } = {}) {
       <nav aria-label="${t.pied.communaute}"><h4>${t.pied.communaute}</h4><ul>${li('open-source')}<li>${ext(LIENS.code, t.codeSource)}</li><li>${ext(LIENS.docs, t.documentation)}</li><li>${ext(LIENS.contribuer, t.contribuer)}</li></ul></nav>
       <nav aria-label="${t.pied.legal}"><h4>${t.pied.legal}</h4><ul>${legal}</ul></nav>
     </div>
+    <div class="fnews">${formulaire('newsletter', lang, { title: t.lead.newsletter.titre, button: t.lead.newsletter.bouton })}</div>
     <div class="fbot"><span>${t.porte}</span><a href="${page('plan')[lang].path}">${t.planDuSite}</a><a href="${page(key)[other].path}" hreflang="${other}" lang="${other}">${t.autreLangue.long}</a><span class="mono">${t.codeSource} · AGPL-3.0</span></div>
   </div>
 </footer>`

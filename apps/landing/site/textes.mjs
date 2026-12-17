@@ -55,6 +55,16 @@ export const TEXTES = {
     retour: 'Retour à',
     voirAussi: 'À lire aussi :',
     planDuSite: 'Plan du site',
+    // Formulaires reliés à Brevo par la console (issue #205) ; composant `formulaire` de composants.mjs.
+    lead: {
+      email: 'Adresse e-mail', envoyer: 'Envoyer', ne_pas_remplir: 'Ne pas remplir',
+      ok: 'Merci, c’est bien enregistré.', erreur: 'L’envoi a échoué, réessayez dans un instant.',
+      invalide: 'Vérifiez l’adresse e-mail et les champs du formulaire.', consentement: 'Cochez la case pour accepter.',
+      limite: 'Trop d’envois depuis votre adresse, réessayez plus tard.', indisponible: 'Ce formulaire n’est pas disponible pour le moment.',
+      attente: 'Envoi en cours…', captcha: 'Cochez « Je ne suis pas un robot » avant d’envoyer.',
+      newsletter: { titre: 'Recevoir les nouvelles de PALMI', bouton: 'S’inscrire' },
+      listeAttente: { titre: 'Liste d’attente du SaaS', bouton: 'Rejoindre la liste d’attente SaaS', societe: 'Société', appareils: 'Nombre d’appareils à gérer' }
+    },
     pied: { fonctions: 'Fonctions', produit: 'Produit', communaute: 'Communauté', legal: 'Informations légales', phrase: 'Console libre d’administration et de prise en main à distance du parc, sous licence AGPL-3.0.' },
     juridique: JURIDIQUE_FR,
     voisines: { kick: 'Aller plus loin', titre: 'Autres fonctions' },
@@ -96,6 +106,16 @@ export const TEXTES = {
     retour: 'Back to',
     voirAussi: 'See also:',
     planDuSite: 'Site map',
+    // Forms connected to Brevo through the console (issue #205); `formulaire` component in composants.mjs.
+    lead: {
+      email: 'Email address', envoyer: 'Send', ne_pas_remplir: 'Leave empty',
+      ok: 'Thank you, you are on the list.', erreur: 'Sending failed, please try again in a moment.',
+      invalide: 'Check the email address and the form fields.', consentement: 'Tick the box to agree.',
+      limite: 'Too many submissions from your address, try again later.', indisponible: 'This form is not available right now.',
+      attente: 'Sending…', captcha: 'Tick “I’m not a robot” before sending.',
+      newsletter: { titre: 'Get PALMI news', bouton: 'Subscribe' },
+      listeAttente: { titre: 'SaaS waitlist', bouton: 'Join the SaaS waitlist', societe: 'Company', appareils: 'Number of devices to manage' }
+    },
     pied: { fonctions: 'Features', produit: 'Product', communaute: 'Community', legal: 'Legal (in French)', phrase: 'Open-source console to manage and remotely control your fleet, under the AGPL-3.0 license.' },
     juridique: [
       ['mentions-legales', 'Legal notice'], ['confidentialite', 'Privacy'], ['cgu', 'Terms of use'],

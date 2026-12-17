@@ -323,6 +323,22 @@ footer a{text-decoration:none}footer a:hover{color:#fff}
   .final{padding:96px 0}.final .cadre{padding:20px 16px}
   .fgrid{grid-template-columns:1fr}
 }
+/* Formulaires reliés à Brevo (issue #205) : pied de page et pages qui les utilisent. */
+.fnews{border-top:1px solid rgba(236,235,255,.1);margin-top:40px;padding-top:28px;max-width:560px}
+.lead{display:grid;gap:12px}
+.lead h4{margin:0}
+.lead-f{display:grid;gap:4px}
+.lead label{font-size:13px}
+.lead input[type=email],.lead input[type=text],.lead input[type=tel],.lead input[type=number],.lead textarea{font:inherit;font-size:15px;padding:10px 12px;border-radius:8px;border:1px solid rgba(236,235,255,.3);background:rgba(255,255,255,.06);color:inherit;width:100%;box-sizing:border-box}
+.lead input:focus-visible,.lead textarea:focus-visible,.lead button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.lead-c{display:flex;gap:8px;align-items:flex-start;font-size:13px}
+.lead-c input{margin-top:3px}
+.lead-pot{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
+.lead button{justify-self:start;cursor:pointer}
+.lead button:disabled{opacity:.6;cursor:progress}
+.lead-s{margin:0;min-height:1.4em;font-size:14px}
+.lead-s.lead-ok{font-weight:600}
+.lead-altcha{display:block;min-height:70px;--altcha-max-width:100%}
 </style>
 <!-- site:donnees -->
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"{{SITE_URL}}/#editeur","name":"Pulse myIT","legalName":"PULSE MYIT","url":"https://www.pulsemyit.fr","email":"hello@pulsemyit.fr","sameAs":["https://github.com/aidalinfo"],"address":{"@type":"PostalAddress","streetAddress":"38 route de Saint-Hilaire","postalCode":"44190","addressLocality":"Clisson","addressCountry":"FR"}},{"@type":"WebSite","@id":"{{SITE_URL}}/#site","url":"{{SITE_URL}}/","name":"PALMI","inLanguage":["fr","en"],"publisher":{"@id":"{{SITE_URL}}/#editeur"}},{"@type":"SoftwareApplication","@id":"{{SITE_URL}}/#palmi","name":"PALMI","url":"{{SITE_URL}}/","description":"Console libre (AGPL-3.0) d’administration et de prise en main à distance du parc : bureau distant, terminal, scripts, déploiements, correctifs et journaux Windows, journal d’audit, organisation par organisation.","applicationCategory":"BusinessApplication","applicationSubCategory":"Administration et prise en main à distance du parc","operatingSystem":"Windows, Linux, macOS, Android","license":"https://www.gnu.org/licenses/agpl-3.0.html","isAccessibleForFree":true,"softwareVersion":"{{VERSION}}","offers":[{"@type":"Offer","name":"Libre (auto-hébergé)","price":"0.00","priceCurrency":"EUR","url":"{{SITE_URL}}/tarifs/","availability":"https://schema.org/InStock"},{"@type":"Offer","name":"SaaS (ouverture prévue)","price":"1.50","priceCurrency":"EUR","url":"{{SITE_URL}}/tarifs/","availability":"https://schema.org/PreOrder","priceSpecification":{"@type":"UnitPriceSpecification","price":"1.50","priceCurrency":"EUR","valueAddedTaxIncluded":false,"unitText":"par appareil et par mois"}}],"featureList":["Inventaire du parc","Agent et enrôlement","Bureau à distance","Terminal à distance","Transfert de fichiers","Scripts","Tâches planifiées","Déploiement de logiciels","Correctifs Windows","Fenêtres de maintenance","Journaux Windows","Journal d’audit","Agents IA"],"publisher":{"@id":"{{SITE_URL}}/#editeur"},"sameAs":["https://github.com/aidalinfo/PROJET-RMM"]},{"@type":"WebPage","@id":"{{SITE_URL}}/","url":"{{SITE_URL}}/","name":"PALMI · RMM open source, prise en main à distance pour MSP","description":"PALMI, RMM open source sous AGPL-3.0 : prise en main à distance, scripts, déploiements et journaux Windows, pour MSP et services informatiques.","inLanguage":"fr","isPartOf":{"@id":"{{SITE_URL}}/#site"},"about":{"@id":"{{SITE_URL}}/#palmi"}}]}</script>
@@ -562,6 +578,16 @@ Status   Name          DisplayName
       <nav aria-label="Communauté"><h4>Communauté</h4><ul><li><a href="/open-source/">Code ouvert</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM" rel="noopener">Code source</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM/tree/main/docs" rel="noopener">Documentation</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM/blob/main/CONTRIBUTING.md" rel="noopener">Contribuer</a></li></ul></nav>
       <nav aria-label="Informations légales"><h4>Informations légales</h4><ul><li><a href="/juridique/mentions-legales.html">Mentions légales</a></li><li><a href="/juridique/confidentialite.html">Confidentialité</a></li><li><a href="/juridique/cgu.html">CGU</a></li><li><a href="/juridique/cgv.html">CGV</a></li><li><a href="/juridique/annexe-rgpd.html">Annexe RGPD</a></li><li><a href="/juridique/conditions.html">Conditions du site</a></li></ul></nav>
     </div>
+    <div class="fnews"><form class="lead" data-lead="newsletter" data-ok="Merci, c’est bien enregistré." data-error="L’envoi a échoué, réessayez dans un instant." data-invalid="Vérifiez l’adresse e-mail et les champs du formulaire." data-consent="Cochez la case pour accepter." data-limit="Trop d’envois depuis votre adresse, réessayez plus tard." data-unavailable="Ce formulaire n’est pas disponible pour le moment." data-wait="Envoi en cours…" data-captcha="Cochez « Je ne suis pas un robot » avant d’envoyer." novalidate aria-labelledby="lead-newsletter-t">
+<h4 id="lead-newsletter-t">Recevoir les nouvelles de PALMI</h4>
+<div class="lead-f"><label for="lead-newsletter-email">Adresse e-mail</label><input id="lead-newsletter-email" name="email" type="email" required autocomplete="email" maxlength="254"></div>
+
+<div class="lead-pot" aria-hidden="true"><label>Ne pas remplir<input name="website" type="text" tabindex="-1" autocomplete="off"></label></div>
+<altcha-widget class="lead-altcha" name="altcha" language="fr-fr" hidefooter></altcha-widget>
+<label class="lead-c"><input type="checkbox" name="consent" required> <span>J’accepte que mon adresse e-mail soit utilisée pour me répondre. <a href="/juridique/confidentialite.html">Politique de confidentialité</a>.</span></label>
+<button class="btn btn-p" type="submit">S’inscrire</button>
+<p class="lead-s" role="status" aria-live="polite"></p>
+</form></div>
     <div class="fbot"><span>Un projet porté par Pulse myIT</span><a href="/plan-du-site/">Plan du site</a><a href="/en/" hreflang="en" lang="en">English</a><span class="mono">Code source · AGPL-3.0</span></div>
   </div>
 </footer>
@@ -592,5 +618,6 @@ else{var io=new IntersectionObserver(function(es){es.forEach(function(x){if(x.is
 tabs.forEach(function(t,i){t.tabIndex=i?-1:0;t.addEventListener('click',function(){sel(t)});t.addEventListener('keydown',function(e){var d=e.key==='ArrowDown'||e.key==='ArrowRight'?1:e.key==='ArrowUp'||e.key==='ArrowLeft'?-1:0;if(d){e.preventDefault();sel(tabs[(i+d+tabs.length)%tabs.length],true)}})});
 })();
 </script>
+<script src="/site.js" defer></script>
 </body>
 </html>

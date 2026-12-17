@@ -4,7 +4,7 @@
 import { getRequestHeaders } from 'h3'
 
 import { BRAND_MARK_PATH } from '../lib/email/brand-mark'
-import { DOWNLOAD_PAGE_IP_EXEMPT_PATHS, DOWNLOAD_PAGE_IP_EXEMPT_PATTERNS, DOWNLOAD_PAGE_IP_EXEMPT_PREFIXES } from '../lib/download-page-exemptions'
+import { DOWNLOAD_PAGE_IP_EXEMPT_PATHS, LEAD_IP_EXEMPT_PATHS, DOWNLOAD_PAGE_IP_EXEMPT_PATTERNS, DOWNLOAD_PAGE_IP_EXEMPT_PREFIXES } from '../lib/download-page-exemptions'
 import { createIpFilterHandler } from '../lib/ip-filter-handler'
 import { loadIpFilterConfig, organizationCheckApplies, type OrgIpAllowlist } from '../lib/ip-filter'
 import { mcpIpExemptions } from '../lib/mcp-oauth'
@@ -40,8 +40,11 @@ function lazyOrgAllowlist(): OrgIpAllowlist {
 // même exemption dans le Caddyfile. Exemption demandée par la consigne de la tâche (#138), à confirmer
 // par le commanditaire. Le logo PALMI des courriels (lot 5, #166) est sous `/brand`, déjà exempté : l'ancien
 // signe reste servi pour les courriels déjà envoyés.
+//
+// Formulaires du site public (#205) : `/api/public/lead`, appelé depuis les navigateurs des visiteurs du site ;
+// voir `download-page-exemptions.ts`, même exemption dans le Caddyfile.
 const MCP = mcpIpExemptions()
-const EXEMPT_PATHS = new Set(['/api/auth/stripe/webhook', BRAND_MARK_PATH, ...MCP.paths, ...DOWNLOAD_PAGE_IP_EXEMPT_PATHS])
+const EXEMPT_PATHS = new Set(['/api/auth/stripe/webhook', BRAND_MARK_PATH, ...LEAD_IP_EXEMPT_PATHS, ...MCP.paths, ...DOWNLOAD_PAGE_IP_EXEMPT_PATHS])
 
 export default createIpFilterHandler({
   config: loadIpFilterConfig(),

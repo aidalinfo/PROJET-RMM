@@ -34,3 +34,55 @@ export function table (head, rows, caption = '') {
 /** Paragraphes et listes d'un bloc de texte courant. */
 export const prose = (html) => `<div class="prose">\n${html}\n</div>`
 
+
+/**
+ * Formulaire relié à Brevo par la console (issue #205), activé par le script `/site.js` (`form[data-lead]`).
+ * `form` : `trial`, `founder`, `contact` ou `newsletter` (liste Brevo choisie côté console). `fields` : champs
+ * de plus que l'adresse, `{ name, label, type?, required?, autocomplete?, rows? }` ; `name` parmi `firstName`,
+ * `lastName`, `company`, `phone`, `message` (textarea si `rows`), `devices`, `offer`. Le widget ALTCHA (preuve de travail,
+ * vendor/altcha, chargé par site.js) protège l'envoi. Le champ piège `website` est
+ * invisible, le consentement est obligatoire et renvoie à la politique de confidentialité. L'adresse du point
+ * d'entrée n'est pas dans la page : le script la lit dans `/config.json` (CONSOLE_URL du serveur du site).
+ */
+export function formulaire (form, lang, { fields = [], button, title, id = form, offer } = {}) {
+  const t = TEXTES[lang].lead
+  const priv = `/juridique/confidentialite.html`
+  const consent = lang === 'fr'
+    ? `J’accepte que mon adresse e-mail soit utilisée pour me répondre. <a href="${priv}">Politique de confidentialité</a>.`
+    : `I agree that my email address may be used to reply to me. <a href="${priv}" hreflang="fr">Privacy policy (in French)</a>.`
+  const field = (f) => {
+    const fid = `lead-${id}-${f.name}`
+    const attrs = `id="${fid}" name="${f.name}"${f.required ? ' required' : ''}${f.autocomplete ? ` autocomplete="${f.autocomplete}"` : ''}`
+    const control = f.rows ? `<textarea ${attrs} rows="${f.rows}" maxlength="2000"></textarea>` : `<input ${attrs} type="${f.type ?? 'text'}"${f.type === 'number' ? ' min="1" step="1"' : ''}>`
+    return `<div class="lead-f"><label for="${fid}">${f.label}</label>${control}</div>`
+  }
+  const data = `data-lead="${esc(form)}" data-ok="${esc(t.ok)}" data-error="${esc(t.erreur)}" data-invalid="${esc(t.invalide)}" data-consent="${esc(t.consentement)}" data-limit="${esc(t.limite)}" data-unavailable="${esc(t.indisponible)}" data-wait="${esc(t.attente)}" data-captcha="${esc(t.captcha)}"${offer ? ` data-offer="${esc(offer)}"` : ''}`
+  return `<form class="lead" ${data} novalidate${title ? ` aria-labelledby="lead-${id}-t"` : ''}>
+${title ? `<h4 id="lead-${id}-t">${title}</h4>\n` : ''}<div class="lead-f"><label for="lead-${id}-email">${t.email}</label><input id="lead-${id}-email" name="email" type="email" required autocomplete="email" maxlength="254"></div>
+${fields.map(field).join('\n')}
+<div class="lead-pot" aria-hidden="true"><label>${t.ne_pas_remplir}<input name="website" type="text" tabindex="-1" autocomplete="off"></label></div>
+<altcha-widget class="lead-altcha" name="altcha"${lang === 'fr' ? ' language="fr-fr"' : ''} hidefooter></altcha-widget>
+<label class="lead-c"><input type="checkbox" name="consent" required> <span>${consent}</span></label>
+<button class="btn btn-p" type="submit">${button ?? t.envoyer}</button>
+<p class="lead-s" role="status" aria-live="polite"></p>
+</form>`
+}
+
+/**
+ * Formulaire « liste d'attente SaaS » (issue #205) : le SaaS n'est pas ouvert, l'essai est suspendu. Adresse,
+ * société et nombre d'appareils, dans la liste Brevo `RMM_LEAD_LIST_WAITLIST` de la console. À placer dans les
+ * appels à l'action à la place de l'essai (page Tarifs).
+ */
+export const formulaireListeAttente = (lang, options = {}) => {
+  const t = TEXTES[lang].lead.listeAttente
+  return formulaire('waitlist', lang, {
+    id: 'waitlist',
+    title: t.titre,
+    button: t.bouton,
+    fields: [
+      { name: 'company', label: t.societe, autocomplete: 'organization' },
+      { name: 'devices', label: t.appareils, type: 'number' }
+    ],
+    ...options
+  })
+}
