@@ -7,7 +7,9 @@
 #
 #   docker buildx build -f build/landing/Dockerfile --platform linux/amd64 -t rmm-landing .
 #
-# Aucune construction : seuls les fichiers publics sont copiés (ni README, ni tests, ni package.json) ;
+# Aucune construction : seuls les fichiers publics sont copiés (ni README, ni tests), plus package.json à côté de
+# serve.mjs, hors du dossier public (version du produit) ; build/landing/Dockerfile.dockerignore ne doit exclure
+# aucune source d'un COPY (apps/landing/tests/image.test.mjs) ;
 # ecrans/ : écrans de la console (maquette, données fictives) ; vendor/ : les polices woff2 (vendor/fonts/geist :
 # Geist et Geist Mono, licence OFL-1.1), servies par l'image et non par un CDN ni par Google Fonts (issue #103,
 # empreintes dans vendor/*/integrity.json).

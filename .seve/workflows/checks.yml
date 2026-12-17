@@ -190,9 +190,10 @@ jobs:
         run: pnpm --filter @rmm/api-client test
       - name: Tests · user-docs
         run: pnpm --filter @rmm/user-docs test
-      # Le test de l'image lit build/landing/Dockerfile (fichiers copiés).
+      # Les tests de l'image lisent build/landing/ : Dockerfile (fichiers copiés), Dockerfile.dockerignore
+      # (contexte de construction) et smoke.mjs (source d'un COPY).
       - name: Tests · landing
-        inputs: { add: ['build/landing/Dockerfile'] }
+        inputs: { add: ['build/landing/**'] }
         run: pnpm --filter @rmm/landing test
 
   # Console : Better Auth réel sur PostgreSQL (connexion, organisations, droits, jeton, audit, C3 de la
