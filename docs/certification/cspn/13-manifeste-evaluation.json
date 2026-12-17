@@ -669,8 +669,8 @@
     },
     {
       "path": "docs/exploitation/installation.md",
-      "sha256": "d18112d7692badd5f9e450c6e72cc1dd064de0e4fd18689377ca061716fdd772",
-      "bytes": 50438,
+      "sha256": "e4e11c28004f1ad529c0115ed542bc75c02abdf0c848288df1a44f1254ca0181",
+      "bytes": 68973,
       "source_commit": "1bdb78cfc7ba27d708d3f8c014b803f89af57077"
     },
     {

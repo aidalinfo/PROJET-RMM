@@ -123,6 +123,18 @@ RUN set -eu; \
     docker compose -f docker-compose.yml config | grep -q 'RMM_CONSOLE_JWKS_URL: http://console:3000/api/auth/jwks'; \
     docker compose -f docker-compose.yml config | grep -q 'RMM_JWT_ISSUER: https://console.example.com$'; \
     docker compose -f docker-compose.yml config | grep -q 'RMM_AGENT_PUBLIC_URL: wss://agents.example.com/agent'; \
+    docker compose -f docker-compose.yml config | grep -q 'RMM_CONSOLE_HOST: console.example.com$'; \
+    docker compose -f docker-compose.yml config | grep -q 'RMM_AGENTS_HOST: agents.example.com$'; \
+    docker compose -f docker-compose.yml config | grep -q 'RMM_AGENT_TLS_HOSTNAMES: agents.example.com$'; \
+    RMM_CONSOLE_HOST=rmm.example.org RMM_AGENTS_HOST=rmm-agents.example.org docker compose -f docker-compose.yml config > /tmp/noms.yml; \
+    for line in 'RMM_CONSOLE_HOST: rmm.example.org' 'RMM_AGENTS_HOST: rmm-agents.example.org' \
+      'BETTER_AUTH_URL: https://rmm.example.org' 'RMM_JWT_ISSUER: https://rmm.example.org' \
+      'RMM_AGENT_PUBLIC_URL: wss://rmm-agents.example.org/agent' 'RMM_AGENT_TLS_HOSTNAMES: rmm-agents.example.org'; do \
+      grep -q "$line\$" /tmp/noms.yml || { echo "noms d'hôte libres (#209) : « $line » attendu" >&2; exit 1; }; \
+    done; \
+    if grep -nE '(console|agents)\.example\.com' /tmp/noms.yml >&2; then \
+      echo "noms d'hôte libres (#209) : un nom par défaut reste (lignes ci-dessus)" >&2; exit 1; \
+    fi; \
     docker compose -f docker-compose.yml config | grep -q 'RMM_CONSOLE_ALLOWED_CIDRS: ""'; \
     RMM_CONSOLE_ALLOWED_CIDRS="203.0.113.0/24 2001:db8::/32" docker compose -f docker-compose.yml config \
       | grep -q 'RMM_CONSOLE_ALLOWED_CIDRS: 203.0.113.0/24 2001:db8::/32 172.30.0.30/32 fd72:6d6d:0:0::30/128$'; \

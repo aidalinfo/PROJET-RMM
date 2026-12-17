@@ -2,6 +2,14 @@
 # PostgreSQL, rmm-server (écouteur agents + écouteur opérateur), console Nuxt (comptes locaux Better
 # Auth), proxy inverse Caddy avec deux noms d'hôte (§7.6, annexe C.1).
 #
+# Installation en une commande depuis les images publiques : deploy/install.sh (issue #209).
+#
+# Noms d'hôte : UNE source. RMM_CONSOLE_HOST et RMM_AGENTS_HOST (défauts console.<RMM_DOMAIN> et
+# agents.<RMM_DOMAIN>) donnent les noms servis par Caddy, l'URL de la console (BETTER_AUTH_URL), l'émetteur
+# des jetons (RMM_JWT_ISSUER), l'URL du plan agent et les noms du certificat des agents. RMM_CONSOLE_URL et
+# RMM_AGENT_PUBLIC_URL ne servent plus qu'à un port non standard, et doivent garder le même hôte
+# (`deploy/install.sh check` refuse un écart).
+#
 #   cp .env.example .env && ./generate-secrets.sh    # puis renseigner RMM_DOMAIN, la liste d'IP…
 #   docker compose up -d
 #   docker compose run --rm --user "$(id -u):$(id -g)" console-admin bootstrap --config /amorcage/amorcage.yml
@@ -116,17 +124,17 @@ services:
       RMM_TRUSTED_PROXIES: ${RMM_NETWORK_PREFIX:-172.30.0}.10/32,${RMM_NETWORK_PREFIX_V6:-fd72:6d6d:0:0}::10/128
       # Noms inscrits dans le certificat GÉNÉRÉ de l'écouteur agents (informatifs : l'agent ne vérifie que
       # l'empreinte du certificat, S3).
-      RMM_AGENT_TLS_HOSTNAMES: ${RMM_AGENT_TLS_HOSTNAMES:-agents.${RMM_DOMAIN:?RMM_DOMAIN manquant}}
+      RMM_AGENT_TLS_HOSTNAMES: ${RMM_AGENT_TLS_HOSTNAMES:-${RMM_AGENTS_HOST:-agents.${RMM_DOMAIN:?RMM_DOMAIN manquant}}}
       # API de la console sous /api/v1 (rmm-server-api) : jeton Better Auth vérifié par le JWKS de la
       # console, lu en interne (pas par Caddy). `iss` = URL publique de la console (son défaut).
       RMM_CONSOLE_JWKS_URL: http://console:3000/api/auth/jwks
-      RMM_JWT_ISSUER: ${RMM_CONSOLE_URL:-https://console.${RMM_DOMAIN:?RMM_DOMAIN manquant}}
+      RMM_JWT_ISSUER: ${RMM_CONSOLE_URL:-https://${RMM_CONSOLE_HOST:-console.${RMM_DOMAIN:?RMM_DOMAIN manquant}}}
       RMM_JWT_AUDIENCE: rmm-server
       # URL du plan agent donnée par l'API aux installeurs (avec l'empreinte du certificat). Le
       # terminal interactif (/relay) et le dépôt des binaires (/packages/…) passent par le même
       # écouteur et sont déduits de cette adresse : ni port, ni RMM_RELAY_PUBLIC_URL, ni
       # RMM_PACKAGES_PUBLIC_URL à régler.
-      RMM_AGENT_PUBLIC_URL: ${RMM_AGENT_PUBLIC_URL:-wss://agents.${RMM_DOMAIN:?RMM_DOMAIN manquant}/agent}
+      RMM_AGENT_PUBLIC_URL: ${RMM_AGENT_PUBLIC_URL:-wss://${RMM_AGENTS_HOST:-agents.${RMM_DOMAIN:?RMM_DOMAIN manquant}}/agent}
       RMM_AUDIT_RETENTION_DAYS: ${RMM_AUDIT_RETENTION_DAYS:-365}
       RMM_LOG: ${RMM_LOG:-info}
       # Serveur MCP (ADR 0018, POST /mcp sur l'écouteur opérateur, routé par Caddy) : lecture du parc par
@@ -204,7 +212,7 @@ services:
       DATABASE_URL: *database-url
       # Tables du parc (audit, liste d'IP…) sous un rôle sans droit sur auth (issue #22).
       RMM_DATA_DATABASE_URL: *data-database-url
-      BETTER_AUTH_URL: ${RMM_CONSOLE_URL:-https://console.${RMM_DOMAIN:?RMM_DOMAIN manquant}}
+      BETTER_AUTH_URL: ${RMM_CONSOLE_URL:-https://${RMM_CONSOLE_HOST:-console.${RMM_DOMAIN:?RMM_DOMAIN manquant}}}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?BETTER_AUTH_SECRET manquant (generate-secrets.sh)}
       # Facturation configurée : les membres ajoutés par la CLI mettent aussi les sièges à jour.
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
@@ -238,7 +246,7 @@ services:
       DATABASE_URL: *database-url
       # Tables du parc (audit, liste d'IP…) sous un rôle sans droit sur auth (issue #22).
       RMM_DATA_DATABASE_URL: *data-database-url
-      BETTER_AUTH_URL: ${RMM_CONSOLE_URL:-https://console.${RMM_DOMAIN:?RMM_DOMAIN manquant}}
+      BETTER_AUTH_URL: ${RMM_CONSOLE_URL:-https://${RMM_CONSOLE_HOST:-console.${RMM_DOMAIN:?RMM_DOMAIN manquant}}}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?BETTER_AUTH_SECRET manquant (generate-secrets.sh)}
       # S14, seconde application : même liste que le proxy, adresse lue à travers Caddy seulement.
       # Quand la liste est restreinte, l'adresse INTERNE de rmm-server y est ajoutée : il lit le JWKS de
@@ -308,8 +316,8 @@ services:
       - "${RMM_HTTP_PORT:-80}:80/tcp"
       - "${RMM_HTTPS_PORT:-443}:443/tcp"
     environment:
-      RMM_CONSOLE_HOST: console.${RMM_DOMAIN:?RMM_DOMAIN manquant}
-      RMM_AGENTS_HOST: agents.${RMM_DOMAIN:?RMM_DOMAIN manquant}
+      RMM_CONSOLE_HOST: ${RMM_CONSOLE_HOST:-console.${RMM_DOMAIN:?RMM_DOMAIN manquant}}
+      RMM_AGENTS_HOST: ${RMM_AGENTS_HOST:-agents.${RMM_DOMAIN:?RMM_DOMAIN manquant}}
       # S14, première application. Liste vide = non restreint (comme la console).
       RMM_PROXY_ALLOWED_IPS: ${RMM_CONSOLE_ALLOWED_CIDRS:-0.0.0.0/0 ::/0}
       # Serveur MCP servi (RMM_MCP_RESOURCE posé) : /mcp et les points OAuth appelés par les serveurs
