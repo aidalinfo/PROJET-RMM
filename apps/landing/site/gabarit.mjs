@@ -4,7 +4,6 @@
 import { cards, esc, ext, formulaire, icon } from './composants.mjs'
 import { MAJ_DOCS } from './docs-commun.mjs'
 import { PAGES, page, pages } from './pages.mjs'
-import { navigation } from './navigation.mjs'
 import { LIENS, TEXTES } from './textes.mjs'
 import { TARIFS } from './tarifs.mjs'
 
@@ -19,6 +18,8 @@ export const url = (path) => `${TOKEN}${path}`
 
 /** Libellé d'une page pour une langue (fil d'Ariane, menus, plan). */
 const label = (key, lang) => page(key)[lang].crumb
+/** Libellé court du menu principal (`menu`), à défaut celui du fil d'Ariane. */
+const menuLabel = (key, lang) => page(key)[lang].menu ?? label(key, lang)
 
 /** Chaîne des pages du fil d'Ariane, de l'accueil à la page. */
 export function trail (key) {
@@ -31,52 +32,28 @@ export function trail (key) {
 const features = () => pages().filter((q) => q.parent === 'fonctionnalites')
 
 /**
- * En-tête (barre fixe) et tiroir mobile, pour l'accueil comme pour les pages intérieures, en français et en
- * anglais : une seule source (`navigation.mjs`), un seul gabarit (issues #237). `sprite` : préfixe des symboles
- * (`''` pour l'accueil, en ligne). L'accueil laisse la barre transparente jusqu'au défilement ; les pages
- * intérieures la veulent toujours foncée (`solid`). Sans script, l'entrée d'un menu reste un lien vers sa page
- * d'index et le panneau s'ouvre au survol ou au focus (CSS) ; avec script (site.js), l'entrée devient un bouton
- * `aria-expanded` qui ouvre le panneau au clic ou au clavier, jamais au survol seul. Tiroir : accordéon, un seul
- * groupe ouvert, celui de la page courante d'abord. Styles : nav.css.
+ * En-tête (barre fixe) et menu mobile. `sprite` : préfixe des symboles (`''` pour l'accueil, en ligne).
+ * Accueil (`home`) : liens simples et bouton « Voir le code », comme validé au design (#167).
+ * Pages intérieures (gabarit de la designeuse, #178) : barre toujours foncée (`solid`), six entrées dont
+ * « Fonctionnalités » qui ouvre un sous-menu, la langue et le bouton principal ; tiroir mobile pleine
+ * hauteur avec les fonctions en accordéon. Comportement : site.js.
  */
 export function header (key, lang, { sprite = '/icones.svg', logos = '/palmi-logos.svg' } = {}) {
   const t = TEXTES[lang]
   const other = lang === 'fr' ? 'en' : 'fr'
   const home = page(key).home
   const inTrail = new Set(trail(key).map((p) => p.key))
-  const mark = (k) => k === key ? ' aria-current="page"' : ''
+  const mark = (k) => k === key ? ' aria-current="page"' : inTrail.has(k) ? ' class="courant"' : ''
   const twin = page(key)[other].path
   const logo = `<a class="logo" href="${page('accueil')[lang].path}" aria-label="${t.logoAccueil}"><svg viewBox="0 0 284.75 144.25" aria-hidden="true"><use href="${logos}#k-logo_inverse"/></svg></a>`
   const langLink = `<a class="lang" href="${twin}" hreflang="${other}" lang="${other}" aria-label="${t.autreLangue.aria}">${t.autreLangue.court}</a>`
-  const burger = `<button class="burger" id="burger" type="button" aria-label="${t.menuOuvrir}" aria-expanded="false" aria-controls="drawer" data-open="${t.menuOuvrir}" data-close="${t.menuFermer}"><svg class="ic" aria-hidden="true"><use href="${sprite}#i-menu"/></svg></button>`
+  const burger = `<button class="burger" id="burger" aria-label="${t.menuOuvrir}" aria-expanded="false" aria-controls="drawer" data-open="${t.menuOuvrir}" data-close="${t.menuFermer}"><svg class="ic" aria-hidden="true"><use href="${sprite}#i-menu"/></svg></button>`
   const install = (cls) => `<a class="${cls}" href="${page('doc-installation')[lang].path}">${t.installer}</a>`
-  const nav = navigation(lang)
-  const courant = (e) => e.keys?.some((k) => inTrail.has(k))
-  const arrow = `<svg class="ic" aria-hidden="true"><use href="${sprite}#i-arrow-forward"/></svg>`
-  const chev = '<span class="chev" aria-hidden="true"></span>'
-  const a = (l, cls = '', inner = l.label) => {
-    const c = cls ? ` class="${cls}"` : ''
-    return l.external ? `<a${c} href="${esc(l.href)}" rel="noopener">${inner}</a>` : `<a${c} href="${l.href}"${mark(l.key)}>${inner}</a>`
-  }
-  // panneaux de la barre
-  const item = (l) => `<a class="item" href="${l.href}"${mark(l.key)}><i class="pic">${icon(l.icon, sprite)}</i><span class="tx"><b>${l.label}</b><span>${l.desc}</span></span></a>`
-  const mega = (e) => `<div class="panneau mega" id="m-${e.id}" data-menu="${e.id}"><div class="mega-in">${e.colonnes.map((c) => `<div class="col"><h3>${c.title}</h3>${c.items.map(item).join('')}</div>`).join('')}<aside class="cote"><div class="carte"><small>${e.encart.kick}</small><p>${e.encart.texte}</p><a class="btn btn-p btn-sm" href="${e.encart.hub.href}"${mark(e.encart.hub.key)}>${e.encart.bouton}</a></div>${e.encart.links.map((l) => a(l, 'plus', `${l.label} <span aria-hidden="true">→</span>`)).join('')}</aside></div></div>`
-  const simple = (e) => `<div class="panneau simple" id="m-${e.id}" data-menu="${e.id}">${e.groupes.map((g) => `<div class="groupe">${g.title ? `<p class="gt">${g.title}</p>` : ''}<ul>${g.links.map((l) => `<li>${a(l)}</li>`).join('')}</ul>${g.hub ? a(g.hub, 'tout', `${g.hub.label}${arrow}`) : ''}</div>`).join('')}</div>`
-  const items = nav.map((e) => e.type === 'lien'
-    ? `      <li><a href="${e.href}"${mark(e.key)}${inTrail.has(e.key) && e.key !== key ? ' class="courant"' : ''}>${e.label}</a></li>`
-    : `      <li class="deroule ${e.type}"><a class="ouvre${courant(e) ? ' courant' : ''}" href="${e.href}" aria-controls="m-${e.id}">${e.label}${chev}</a>
-        ${e.type === 'mega' ? mega(e) : simple(e)}</li>`).join('\n')
-  // tiroir : accordéon, le groupe de la page courante est ouvert d'office
-  const ouvert = nav.find((e) => e.type !== 'lien' && courant(e))?.id
-  const drawerBody = (e) => e.colonnes
-    ? `${a({ ...e.encart.hub, label: e.encart.kick }, 'hub')}${e.colonnes.map((c) => `<p class="gt">${c.title}</p>${c.items.map((l) => a(l)).join('')}`).join('')}<span class="sep" aria-hidden="true"></span>${e.encart.links.map((l) => a(l)).join('')}`
-    : e.groupes.map((g) => `${g.title ? `<p class="gt">${g.title}</p>` : ''}${g.hub ? a(g.hub, 'hub') : ''}${g.links.map((l) => a(l)).join('')}`).join('')
-  const drawer = nav.map((e) => e.type === 'lien'
-    ? a(e, 'direct')
-    : `<button type="button" class="ouvre${courant(e) ? ' courant' : ''}" aria-expanded="${e.id === ouvert}" aria-controls="t-${e.id}">${e.label}${chev}</button>
-    <div class="sous" id="t-${e.id}"${e.id === ouvert ? '' : ' hidden'}>${drawerBody(e)}</div>`).join('\n    ')
-  return `<a class="skip" href="#contenu">${t.skip}</a>
-<header class="nav on-dark${home ? '' : ' solid'}" id="nav">
+  if (home) {
+    const items = LIENS.menu.map((k) => `      <li><a href="${page(k)[lang].path}"${mark(k)}>${menuLabel(k, lang)}</a></li>`).join('\n')
+    const drawer = LIENS.menu.map((k) => `<a href="${page(k)[lang].path}">${menuLabel(k, lang)}</a>`).join('')
+    return `<a class="skip" href="#contenu">${t.skip}</a>
+<header class="nav on-dark" id="nav">
   <div class="wrap">
     ${logo}
     <ul>
@@ -88,14 +65,36 @@ ${items}
   </div>
 </header>
 <nav class="drawer" id="drawer" aria-label="${t.menu}">
-  <div class="dcorps">
-    ${drawer}
+  ${drawer}<a href="${twin}" hreflang="${other}" lang="${other}">${t.autreLangue.long}</a>
+  ${install('btn btn-p')}
+</nav>`
+  }
+  const hub = page('fonctionnalites')[lang]
+  const panel = features().map((q) => `<li><a href="${q[lang].path}"${mark(q.key)}><span class="n">${q[lang].crumb}</span><span class="d">${q[lang].resume}</span></a></li>`).join('')
+  const items = LIENS.menu.map((k) => k === 'fonctionnalites'
+    ? `      <li class="deroule"><button type="button" class="ouvre${inTrail.has(k) ? ' courant' : ''}" aria-expanded="false" aria-controls="sous-menu">${menuLabel(k, lang)}<span class="chev" aria-hidden="true"></span></button>
+        <div class="panneau" id="sous-menu" hidden><ul>${panel}</ul><a class="tout" href="${hub.path}"${mark(k)}>${t.toutesFonctions}<svg class="ic" aria-hidden="true"><use href="${sprite}#i-arrow-forward"/></svg></a></div></li>`
+    : `      <li><a href="${page(k)[lang].path}"${mark(k)}>${menuLabel(k, lang)}</a></li>`).join('\n')
+  const drawer = LIENS.menu.map((k) => k === 'fonctionnalites'
+    ? `<button type="button" class="ouvre" aria-expanded="false" aria-controls="tiroir-fonctions">${menuLabel(k, lang)}<span class="chev" aria-hidden="true"></span></button>
+  <div class="sous" id="tiroir-fonctions" hidden><a href="${hub.path}">${t.toutesFonctions}</a>${features().map((q) => `<a href="${q[lang].path}">${q[lang].crumb}</a>`).join('')}</div>`
+    : `<a href="${page(k)[lang].path}">${menuLabel(k, lang)}</a>`).join('\n  ')
+  return `<a class="skip" href="#contenu">${t.skip}</a>
+<header class="nav on-dark solid" id="nav">
+  <div class="wrap">
+    ${logo}
+    <ul>
+${items}
+    </ul>
+    ${langLink}
+    <div class="act">${install('btn btn-p btn-sm')}</div>
+    ${burger}
   </div>
-  <div class="dpied">
-    ${install('btn btn-p')}
-    ${ext(LIENS.code, t.voirCode, 'btn btn-s')}
-    <a class="langue" href="${twin}" hreflang="${other}" lang="${other}">${t.autreLangue.long}</a>
-  </div>
+</header>
+<nav class="drawer" id="drawer" aria-label="${t.menu}">
+  ${drawer}
+  <a href="${twin}" hreflang="${other}" lang="${other}">${t.autreLangue.long}</a>
+  ${install('btn btn-p')}
 </nav>`
 }
 
@@ -434,7 +433,6 @@ ${seoHead(key, lang)}
 <link rel="preload" href="/vendor/fonts/geist/fonts/geist-sans/Geist-Medium.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/palmi.css">
 <link rel="stylesheet" href="/site.css">
-<link rel="stylesheet" href="/nav.css">
 <script src="/site.js" defer></script>
 ${jsonLd(key, lang)}
 </head>

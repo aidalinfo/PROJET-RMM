@@ -69,7 +69,7 @@ const sitemap = await (await fetch(`${base}/sitemap.xml`)).text()
 if (!sitemap.includes(`<loc>${SITE_URL}/msp/</loc>`)) fail('sitemap.xml sans les pages du site')
 const robots = await (await fetch(`${base}/robots.txt`)).text()
 if (!robots.includes(`Sitemap: ${SITE_URL}/sitemap.xml`)) fail('robots.txt sans le plan du site')
-const expected = { '/partage/palmi-fr.png': 'image/png', '/partage/palmi-en.png': 'image/png', '/palmi-tuile.svg': 'image/svg+xml', '/ecrans/02-parc-sombre.webp': 'image/webp', '/ecrans/05-confirmation-clair.webp': 'image/webp', '/email/rmm-hub.png': 'image/png', '/juridique/cgu.html': 'text/html', '/juridique/juridique.css': 'text/css', '/palmi.css': 'text/css', '/palmi-logos.svg': 'image/svg+xml', '/site.css': 'text/css', '/nav.css': 'text/css', '/site.js': 'text/javascript', '/icones.svg': 'image/svg+xml', '/llms.txt': 'text/plain', '/llms-full.txt': 'text/plain' }
+const expected = { '/partage/palmi-fr.png': 'image/png', '/partage/palmi-en.png': 'image/png', '/palmi-tuile.svg': 'image/svg+xml', '/ecrans/02-parc-sombre.webp': 'image/webp', '/ecrans/05-confirmation-clair.webp': 'image/webp', '/email/rmm-hub.png': 'image/png', '/juridique/cgu.html': 'text/html', '/juridique/juridique.css': 'text/css', '/palmi.css': 'text/css', '/palmi-logos.svg': 'image/svg+xml', '/site.css': 'text/css', '/site.js': 'text/javascript', '/icones.svg': 'image/svg+xml', '/llms.txt': 'text/plain', '/llms-full.txt': 'text/plain' }
 for (const [path, type] of Object.entries(expected)) {
   const response = await fetch(base + path)
   await response.arrayBuffer()
