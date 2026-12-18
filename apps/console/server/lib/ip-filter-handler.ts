@@ -23,6 +23,11 @@ export interface IpFilterHandlerOptions {
   orgAllowlist: OrgIpAllowlist
   /** Organisation active de la requête (session), seulement si `orgAllowlist.enabled`. */
   activeOrganization?: (event: H3Event) => Promise<string | null>
+  /**
+   * Organisation résiliée (issue #234) : fermée à ses membres dès la fin de contrat (403
+   * `ORGANIZATION_CLOSED`). Lecture illisible : 503, jamais d'ouverture par défaut.
+   */
+  closedOrganization?: (organizationId: string) => Promise<boolean>
   /** `path` est déjà nettoyé pour le journal (`pathForLog` : ni requête, ni jeton dans le chemin). */
   onReject?: (info: { clientIp: string | null; path: string; reason: string }) => void
   /**
@@ -95,6 +100,19 @@ export function createIpFilterHandler(options: IpFilterHandlerOptions) {
         if (!perOrg.allowed) {
           options.onReject?.({ clientIp: perOrg.clientIp, path: pathForLog(event.path), reason: `organization:${perOrg.reason}` })
           throw forbidden()
+        }
+        if (options.closedOrganization) {
+          let closed: boolean
+          try {
+            closed = await options.closedOrganization(organizationId)
+          } catch (error) {
+            console.error('[ip-filter] fin de contrat de l\'organisation illisible', organizationId, error)
+            throw createError({ statusCode: 503, statusMessage: 'Service Unavailable', data: { code: 'ORGANIZATION_STATE_UNAVAILABLE' } })
+          }
+          if (closed) {
+            options.onReject?.({ clientIp: clientIp ? clientIp.toString() : null, path: pathForLog(event.path), reason: 'organization:closed' })
+            throw createError({ statusCode: 403, statusMessage: 'Forbidden', data: { code: 'ORGANIZATION_CLOSED' } })
+          }
         }
       }
     }

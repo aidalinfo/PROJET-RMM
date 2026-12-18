@@ -1763,6 +1763,11 @@ Le script vérifie la signature, restaure la configuration, écrit le matériel 
 Rediriger le DNS et reprendre les sauvegardes
 Pointez console.example.com et agents.example.com vers le nouveau serveur : le parc se reconnecte seul. Retirez la clé privée du serveur, générez une nouvelle clé de signature et reprenez les sauvegardes planifiées. Le dossier amorcage n’est pas dans la sauvegarde : au besoin, créez un administrateur avec console-admin admin create.
 
+## Combien de temps les données sont-elles gardées ?
+
+Les purges sont faites par l’application elle-même, au démarrage puis toutes les heures, sans opération manuelle. L’historique (journaux d’audit, enregistrements des terminaux, exécutions et déploiements terminés, sessions expirées) est supprimé après RMM_AUDIT_RETENTION_DAYS jours (365 par défaut). Une organisation résiliée par l’opérateur de l’instance (console-admin org end-contract) est fermée tout de suite, puis supprimée avec ses comptes RMM_CONTRACT_PURGE_DAYS jours plus tard (30 par défaut) ; la résiliation s’annule jusque-là. Les données de facturation ne sont jamais supprimées par l’application.
+Une donnée supprimée reste dans les sauvegardes tant qu’elles existent : avec une sauvegarde par jour et les 14 copies gardées par défaut, une organisation supprimée à J+30 disparaît des sauvegardes au plus tard à J+44. RMM_RETENTION_DRY_RUN=true essaie les purges sans rien supprimer : guide de conservation du dépôt.
+
 ## Où trouver le détail ?
 
 Restauration du seul matériel cryptographique, perte du matériel, retour arrière après une montée de version, codes de sortie et répétition sur un poste : guide de sauvegarde du dépôt.
@@ -3633,6 +3638,11 @@ The script verifies the signature, restores the configuration, writes the crypto
 
 Switch the DNS and resume backups
 Point console.example.com and agents.example.com to the new server: the fleet reconnects on its own. Remove the private key from the server, generate a new signing key and resume scheduled backups. The amorcage folder is not in the backup: if needed, create an administrator with console-admin admin create.
+
+## How long is data kept?
+
+Purges are run by the application itself, at startup then every hour, with no manual step. History (audit logs, terminal recordings, finished executions and deployments, expired sessions) is deleted after RMM_AUDIT_RETENTION_DAYS days (365 by default). An organization closed by the instance operator (console-admin org end-contract) is locked at once, then deleted with its accounts RMM_CONTRACT_PURGE_DAYS days later (30 by default); the closure can be cancelled until then. Billing data is never deleted by the application.
+Deleted data stays in backups for as long as they exist: with one backup a day and the default 14 copies kept, an organization deleted on day 30 is gone from backups by day 44 at the latest. RMM_RETENTION_DRY_RUN=true tries the purges without deleting anything: repository retention guide (in French).
 
 ## Where is the detail?
 

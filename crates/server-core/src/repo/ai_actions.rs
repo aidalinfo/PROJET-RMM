@@ -981,22 +981,9 @@ impl Database {
     /// temps (issue #89). Une demande en attente ou en cours de validation n'est jamais supprimée.
     /// Maintenance système : elle ne rend aucune donnée. Rend le nombre de demandes supprimées.
     pub async fn purge_ai_action_requests_older_than(&self, retention_days: u32) -> Result<u64> {
-        let days = i32::try_from(retention_days).unwrap_or(i32::MAX);
-        let done = sqlx::query(
-            "DELETE FROM rmm.ai_action_request \
-             WHERE status IN ('approved', 'refused', 'expired', 'cancelled') \
-             AND created_at < now() - make_interval(days => $1)",
-        )
-        .bind(days)
-        .execute(self.pool())
-        .await?;
-        let deleted = done.rows_affected();
-        tracing::info!(
-            retention_days,
-            deleted,
-            "purge des demandes d'action des agents IA"
-        );
-        Ok(deleted)
+        use crate::repo::retention::{AI_ACTION_REQUESTS, PurgeMode};
+        self.history_rule(&AI_ACTION_REQUESTS, retention_days, PurgeMode::Apply)
+            .await
     }
 
     /// Système (planificateur) : organisations qui ont des demandes `pending` échues à `now`.

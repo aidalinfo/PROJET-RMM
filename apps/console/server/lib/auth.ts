@@ -28,6 +28,7 @@ import { PRODUCT_NAME } from '../../shared/brand'
 import { AI_SESSION_REFUSAL_CODES, describeAiSessionRefusal, describeAuthAction, describeConsentIpRefusal, isAuditedAdminAction, type AuditResult, type AuditSink } from './audit'
 import { billingPlugins, billingReference, billingSchemaPlugin, isOrganizationBillingPath, noteAuthLog, noteBillingFailure, runInWebhookScope, sameRmmMarker, type BillingRuntime } from './billing'
 import { DEFAULT_MCP_REDIRECT_ORIGINS, mcpResourceUrl, type ConsoleConfig } from './config'
+import { createClosedOrganizationReader, type ClosedOrganizationReader } from './conservation'
 import { invitationKey, isInvitationKey } from './invitation-key'
 import type { OrgIpAllowlist } from './ip-filter'
 import { CLIENT_IP_HEADER } from './ip-filter-handler'
@@ -89,6 +90,8 @@ export interface AuthDeps {
   orgRemnants?: OrgRemnantsReader
   /** Sessions de dépannage visuel d'un agent IA (schéma `rmm`) ; un autre schéma n'est donné que par les tests. */
   aiSessions?: AiSessionReader
+  /** Organisations résiliées (`rmm.organization_contracts`, issue #234) ; un autre schéma n'est donné que par les tests. */
+  closedOrganizations?: ClosedOrganizationReader
   mailer: Mailer
   audit: AuditSink
   /** Facturation SaaS : absente (auto-hébergement) = aucune route ni écran de facturation. */
@@ -344,6 +347,7 @@ export function buildAuthOptions(deps: AuthDeps) {
   const aiAccess = deps.aiAccess ?? createAiAccessReader(pool, 'rmm', dataPool)
   const orgRemnants = deps.orgRemnants ?? createOrgRemnantsReader(dataPool)
   const aiSessions = deps.aiSessions ?? createAiSessionReader(dataPool)
+  const closedOrganizations = deps.closedOrganizations ?? createClosedOrganizationReader(dataPool)
   const consentIp = { aiAccess, orgAllowlist: deps.orgAllowlist ?? createRmmOrgIpAllowlist(dataPool) }
   const mcpEnabled = config.mcpEnabled === true
   /**
@@ -504,6 +508,21 @@ export function buildAuthOptions(deps: AuthDeps) {
             throw new APIError('FORBIDDEN', { code: 'ORGANIZATION_NOT_ACTIVE', message: 'Only the active organization can be targeted; switch organization first' })
           }
         }
+      }
+    }
+
+    // Organisation résiliée (issue #234) : on n'y entre plus, ni en la rendant active, ni en acceptant une
+    // invitation. Les autres chemins sont fermés par le filtre de la console (organisation active résiliée).
+    if (ctx.path === '/organization/set-active' || ctx.path === '/organization/accept-invitation') {
+      for (const organizationId of await designatedOrganizations(ctx, { ...query, ...body })) {
+        let closed: boolean
+        try {
+          closed = await closedOrganizations.isClosed(organizationId)
+        } catch (error) {
+          console.error('[auth] fin de contrat illisible', organizationId, error)
+          throw new APIError('SERVICE_UNAVAILABLE', { code: 'ORGANIZATION_STATE_UNAVAILABLE', message: 'Cannot check whether the organization is closed; try again later' })
+        }
+        if (closed) throw new APIError('FORBIDDEN', { code: 'ORGANIZATION_CLOSED', message: 'This organization has been closed by the instance operator' })
       }
     }
 

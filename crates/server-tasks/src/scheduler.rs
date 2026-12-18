@@ -42,6 +42,8 @@ use rmm_server_core::repo::deployments::{
     TargetStatus, is_deployment_result, new_download_token,
 };
 use rmm_server_core::repo::packages::{PackageKind, PackageVersion};
+use rmm_server_core::repo::retention::PurgeMode;
+use rmm_server_core::store::PackageStore;
 use rmm_server_core::{AgentEvent, AgentHub, Database, Error, MachineId, OrgId, OrgScope, metrics};
 use time::OffsetDateTime;
 use tokio::sync::broadcast::error::RecvError;
@@ -49,6 +51,7 @@ use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 use crate::Clock;
+use crate::conservation::Conservation;
 
 pub use rmm_server_core::repo::deployments::{package_outcome, updates_outcome};
 
@@ -162,22 +165,8 @@ impl Rerun {
 /// des exécutions et des déploiements).
 pub const RETENTION_PURGE_PERIOD: Duration = Duration::from_secs(3600);
 
-/// Bilan d'une purge de rétention.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct RetentionReport {
-    /// Entrées des journaux d'audit (organisations et instance) supprimées.
-    pub audit_entries: u64,
-    /// Enregistrements de sessions terminal supprimés, avec leurs lots (ADR 0024).
-    pub terminal_recordings: u64,
-    /// Demandes d'action des agents IA closes supprimées (issue #89).
-    pub ai_action_requests: u64,
-    /// Liens de téléchargement de l'APK expirés depuis plus que la rétention (#59).
-    pub download_links: u64,
-    /// Exécutions terminées supprimées, avec leurs résultats (issue #92).
-    pub command_jobs: u64,
-    /// Déploiements terminés supprimés, avec leurs cibles et leur journal (issue #92).
-    pub deployments: u64,
-}
+/// Bilan d'une purge de conservation (historique et organisations résiliées, issue #234).
+pub type RetentionReport = crate::conservation::ConservationReport;
 
 /// Le planificateur.
 pub struct Scheduler {
@@ -189,6 +178,10 @@ pub struct Scheduler {
     /// exécutions et des déploiements, en jours
     /// (`RMM_AUDIT_RETENTION_DAYS`) ; absente, rien n'est purgé.
     retention_days: Option<u32>,
+    /// Mode test des purges (`RMM_RETENTION_DRY_RUN`).
+    retention_mode: PurgeMode,
+    /// Dépôt des fichiers de paquets, pour retirer ceux d'une organisation supprimée.
+    package_store: Option<PackageStore>,
 }
 
 impl std::fmt::Debug for Scheduler {
@@ -339,6 +332,8 @@ impl Scheduler {
             clock,
             config,
             retention_days: None,
+            retention_mode: PurgeMode::Apply,
+            package_store: None,
         }
     }
 
@@ -350,27 +345,34 @@ impl Scheduler {
         self
     }
 
-    /// Purge de rétention (maintenance système, toutes organisations). Sans rétention réglée : rien.
+    /// Mode test des purges (`RMM_RETENTION_DRY_RUN`) : ce qui serait supprimé est compté et
+    /// journalisé au journal de l'instance, rien n'est supprimé.
+    pub fn with_retention_mode(mut self, mode: PurgeMode) -> Self {
+        self.retention_mode = mode;
+        self
+    }
+
+    /// Dépôt des fichiers de paquets : les fichiers d'une organisation supprimée à l'échéance de sa
+    /// fin de contrat en sont retirés s'ils ne sont plus cités.
+    pub fn with_package_store(mut self, store: PackageStore) -> Self {
+        self.package_store = Some(store);
+        self
+    }
+
+    /// Purge de conservation (maintenance système, toutes organisations) : historique, puis
+    /// organisations résiliées dont l'échéance est passée ([`crate::conservation`]). Sans rétention
+    /// réglée : rien.
     pub async fn purge_retention(&self) -> Result<RetentionReport, Error> {
         let Some(days) = self.retention_days else {
             return Ok(RetentionReport::default());
         };
-        let terminal_recordings = self.db.purge_terminal_recordings_older_than(days).await?;
-        let history = self.db.purge_history_older_than(days).await?;
-        let audit_entries = self.db.purge_audit_older_than(days).await?;
-        let ai_action_requests = self.db.purge_ai_action_requests_older_than(days).await?;
-        let download_links = self
-            .db
-            .purge_agent_download_links_expired_before(days)
-            .await?;
-        Ok(RetentionReport {
-            audit_entries,
-            terminal_recordings,
-            ai_action_requests,
-            download_links,
-            command_jobs: history.command_jobs,
-            deployments: history.deployments,
-        })
+        Conservation {
+            retention_days: days,
+            mode: self.retention_mode,
+            store: self.package_store.clone(),
+        }
+        .run(&self.db, self.clock.now())
+        .await
     }
 
     pub fn config(&self) -> &SchedulerConfig {
@@ -849,8 +851,12 @@ impl Scheduler {
                     rerun.ran(Instant::now());
                 }
                 _ = retention.tick(), if self.retention_days.is_some() => {
-                    if let Err(error) = self.purge_retention().await {
-                        tracing::warn!(%error, "purge de rétention en échec");
+                    match self.purge_retention().await {
+                        Ok(report) if report.errors > 0 => {
+                            tracing::warn!(errors = report.errors, "purge de conservation incomplète : reprise au passage suivant");
+                        }
+                        Ok(_) => {}
+                        Err(error) => tracing::warn!(%error, "purge de conservation en échec"),
                     }
                 }
             }

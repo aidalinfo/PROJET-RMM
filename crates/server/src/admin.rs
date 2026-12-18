@@ -11,11 +11,19 @@
 //!   console lit la dernière. Appelée par `deploy/backup/sauvegarder.sh` (meilleur effort : un échec
 //!   n'invalide pas la sauvegarde).
 //!
+//! - `purge-retention --dry-run` : calcule le passage des purges de conservation (historique,
+//!   organisations résiliées dont l'échéance est passée, issue #234), le même que celui du
+//!   planificateur, et journalise ce qui serait supprimé, **sans rien supprimer**. La purge réelle
+//!   est faite par le planificateur seul (au démarrage puis toutes les heures), qui tient le dépôt
+//!   des fichiers de paquets.
+//!
 //! Les arguments ne portent que des identifiants, jamais de secret (S11) : la base est désignée par
 //! `DATABASE_URL`, comme pour le serveur.
 
 use rmm_server_core::repo::instance::BackupRecord;
-use rmm_server_core::{Database, GroupId, MachineId, OrgId, OrgScope};
+use rmm_server_core::repo::retention::PurgeMode;
+use rmm_server_core::{Database, GroupId, MachineId, OrgId, OrgScope, ServerConfig};
+use rmm_server_tasks::{Conservation, ConservationReport};
 use uuid::Uuid;
 
 /// Acteur écrit au journal d'audit des deux organisations (`system:cli`).
@@ -40,6 +48,34 @@ pub const BACKUP_USAGE: &str = "usage : rmm-server record-backup --name <rmm-AAA
   l'écran « Serveur » de la console en affiche la date. Appelée par deploy/backup/sauvegarder.sh
   une fois la sauvegarde complète. Base : DATABASE_URL.
 ";
+
+/// Aide de la sous-commande `purge-retention`.
+pub const PURGE_USAGE: &str = "usage : rmm-server purge-retention --dry-run
+
+  Mode test des purges de conservation : calcule le passage que fait le planificateur (au
+  démarrage puis toutes les heures) et journalise ce qui serait supprimé, SANS RIEN SUPPRIMER :
+  historique plus vieux que RMM_AUDIT_RETENTION_DAYS (365 jours par défaut), puis données du parc
+  des organisations résiliées dont l'échéance est passée (fin de contrat + RMM_CONTRACT_PURGE_DAYS,
+  posée par la console). Le bilan est affiché et écrit au journal de l'instance
+  (instance.retention.purge, dry_run) s'il y a quelque chose. La purge réelle est faite par le
+  planificateur seul ; RMM_RETENTION_DRY_RUN=true le met lui aussi en mode test. Les données de
+  facturation (schéma auth) ne sont jamais lues ni supprimées par rmm-server. Base : DATABASE_URL.
+";
+
+/// Lit les arguments de `purge-retention` : `--dry-run` est exigé (la purge réelle appartient au
+/// planificateur).
+pub fn parse_purge_args(args: &[String]) -> Result<(), AdminError> {
+    match args {
+        [flag] if flag == "--dry-run" => Ok(()),
+        [] => Err(AdminError::Usage(
+            "--dry-run attendu : la purge réelle est faite par le planificateur du serveur".into(),
+        )),
+        [flag] => Err(AdminError::Usage(format!("argument inconnu : {flag}"))),
+        _ => Err(AdminError::Usage(
+            "un seul argument attendu : --dry-run".into(),
+        )),
+    }
+}
 
 /// Transfert demandé.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -187,9 +223,82 @@ pub async fn record_backup(db: &Database, record: &BackupRecord) -> Result<(), A
     Ok(())
 }
 
+/// Mode test des purges de conservation ; rend un résumé lisible (compteurs seulement).
+pub async fn purge_retention_dry_run(
+    db: &Database,
+    core: &ServerConfig,
+) -> Result<String, AdminError> {
+    let report = Conservation {
+        retention_days: core.audit_retention_days,
+        mode: PurgeMode::DryRun,
+        store: None,
+    }
+    .run_now(db)
+    .await?;
+    Ok(summary(&report))
+}
+
+/// Résumé d'un passage pour la sortie standard.
+pub fn summary(report: &ConservationReport) -> String {
+    let verb = if report.mode.is_dry_run() {
+        "à supprimer (mode test, rien n'est supprimé)"
+    } else {
+        "supprimé"
+    };
+    let mut lines = vec![format!("purge de conservation : {verb}")];
+    for (kind, count) in report.history.iter().filter(|(_, n)| **n > 0) {
+        lines.push(format!("  historique  {kind:<24} {count}"));
+    }
+    for organization in &report.organizations {
+        lines.push(format!("  organisation résiliée {organization}"));
+    }
+    for (table, count) in report.organization_rows.iter().filter(|(_, n)| **n > 0) {
+        lines.push(format!("  organisation  {table:<24} {count}"));
+    }
+    if report.package_files_removed > 0 {
+        lines.push(format!(
+            "  fichiers de paquets retirés du dépôt : {}",
+            report.package_files_removed
+        ));
+    }
+    if report.is_empty() {
+        lines.push("  rien".to_owned());
+    }
+    if report.errors > 0 {
+        lines.push(format!(
+            "  {} étape(s) en échec : voir le journal, reprises au passage suivant",
+            report.errors
+        ));
+    }
+    lines.join("\n")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn le_resume_ne_cite_que_des_compteurs() {
+        let mut report = ConservationReport {
+            mode: PurgeMode::DryRun,
+            ..ConservationReport::default()
+        };
+        assert!(summary(&report).contains("rien"));
+        report.history.insert("audit_entries", 4);
+        report.organizations.push("org-x".into());
+        let text = summary(&report);
+        assert!(text.contains("mode test"), "{text}");
+        assert!(text.contains("audit_entries"), "{text}");
+        assert!(text.contains("org-x"), "{text}");
+    }
+
+    #[test]
+    fn purge_retention_exige_le_mode_test() {
+        assert!(parse_purge_args(&args(&["--dry-run"])).is_ok());
+        assert!(parse_purge_args(&[]).is_err());
+        assert!(parse_purge_args(&args(&["--dry-run", "--dry-run"])).is_err());
+        assert!(parse_purge_args(&args(&["--force"])).is_err());
+    }
 
     const MACHINE: &str = "6f1c1f9e-6a43-4c55-9a1e-0d3c1b2a4f10";
     const GROUP: &str = "0b7d2c3e-9f41-4a8b-b1c2-3d4e5f607182";

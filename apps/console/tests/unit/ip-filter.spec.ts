@@ -233,7 +233,7 @@ describe('middleware HTTP (h3)', () => {
 
   const rejected: { clientIp: string | null; path: string; reason: string }[] = []
 
-  async function start(env: Record<string, string>, orgAllowlist?: OrgIpAllowlist, exemptPaths?: ReadonlySet<string>, exemptPrefixes?: readonly string[], exemptPatterns?: readonly RegExp[]) {
+  async function start(env: Record<string, string>, orgAllowlist?: OrgIpAllowlist, exemptPaths?: ReadonlySet<string>, exemptPrefixes?: readonly string[], exemptPatterns?: readonly RegExp[], closedOrganization?: (id: string) => Promise<boolean>) {
     rejected.length = 0
     const app = createApp()
     app.use(
@@ -244,6 +244,7 @@ describe('middleware HTTP (h3)', () => {
         exemptPaths,
         exemptPrefixes,
         exemptPatterns,
+        closedOrganization,
         onReject: (info) => rejected.push(info),
       }),
     )
@@ -267,6 +268,25 @@ describe('middleware HTTP (h3)', () => {
       req.end()
     })
   }
+
+  it('#234 : organisation active résiliée → 403 ORGANIZATION_CLOSED ; état illisible → 503 ; autre organisation ouverte', async () => {
+    const open = { enabled: true, allowedCidrs: async () => null }
+    let port = await start({}, open, undefined, undefined, undefined, async (id) => id === 'org-a')
+    const closed = await get(port, {})
+    expect(closed.status).toBe(403)
+    expect(closed.body).toContain('ORGANIZATION_CLOSED')
+    expect(rejected.at(-1)?.reason).toBe('organization:closed')
+    server?.close()
+    await once(server as Server, 'close')
+    port = await start({}, open, undefined, undefined, undefined, async () => {
+      throw new Error('base injoignable')
+    })
+    expect((await get(port, {})).status).toBe(503)
+    server?.close()
+    await once(server as Server, 'close')
+    port = await start({}, open, undefined, undefined, undefined, async (id) => id === 'org-b')
+    expect((await get(port, {})).status).toBe(200)
+  })
 
   it('S14 : requête de 127.0.0.1 (non listée) avec X-Forwarded-For forgé vers une IP listée → 403', async () => {
     const port = await start({ RMM_CONSOLE_ALLOWED_CIDRS: '10.0.0.0/8' })

@@ -136,6 +136,8 @@ services:
       # RMM_PACKAGES_PUBLIC_URL à régler.
       RMM_AGENT_PUBLIC_URL: ${RMM_AGENT_PUBLIC_URL:-wss://${RMM_AGENTS_HOST:-agents.${RMM_DOMAIN:?RMM_DOMAIN manquant}}/agent}
       RMM_AUDIT_RETENTION_DAYS: ${RMM_AUDIT_RETENTION_DAYS:-365}
+      # Purges en mode test : comptées et journalisées, rien n'est supprimé (docs/exploitation/conservation.md).
+      RMM_RETENTION_DRY_RUN: ${RMM_RETENTION_DRY_RUN:-false}
       RMM_LOG: ${RMM_LOG:-info}
       # Serveur MCP (ADR 0018, POST /mcp sur l'écouteur opérateur, routé par Caddy) : lecture du parc par
       # un agent IA (Claude, ChatGPT…), jetons d'accès OAuth émis par la console. Chaque organisation
@@ -212,6 +214,10 @@ services:
       DATABASE_URL: *database-url
       # Tables du parc (audit, liste d'IP…) sous un rôle sans droit sur auth (issue #22).
       RMM_DATA_DATABASE_URL: *data-database-url
+      # Conservation (issue #234) : sessions expirées, puis organisations résiliées supprimées à J+N.
+      RMM_AUDIT_RETENTION_DAYS: ${RMM_AUDIT_RETENTION_DAYS:-365}
+      RMM_CONTRACT_PURGE_DAYS: ${RMM_CONTRACT_PURGE_DAYS:-30}
+      RMM_RETENTION_DRY_RUN: ${RMM_RETENTION_DRY_RUN:-false}
       BETTER_AUTH_URL: ${RMM_CONSOLE_URL:-https://${RMM_CONSOLE_HOST:-console.${RMM_DOMAIN:?RMM_DOMAIN manquant}}}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?BETTER_AUTH_SECRET manquant (generate-secrets.sh)}
       # Facturation configurée : les membres ajoutés par la CLI mettent aussi les sièges à jour.
@@ -246,6 +252,10 @@ services:
       DATABASE_URL: *database-url
       # Tables du parc (audit, liste d'IP…) sous un rôle sans droit sur auth (issue #22).
       RMM_DATA_DATABASE_URL: *data-database-url
+      # Conservation (issue #234) : sessions expirées, puis organisations résiliées supprimées à J+N.
+      RMM_AUDIT_RETENTION_DAYS: ${RMM_AUDIT_RETENTION_DAYS:-365}
+      RMM_CONTRACT_PURGE_DAYS: ${RMM_CONTRACT_PURGE_DAYS:-30}
+      RMM_RETENTION_DRY_RUN: ${RMM_RETENTION_DRY_RUN:-false}
       BETTER_AUTH_URL: ${RMM_CONSOLE_URL:-https://${RMM_CONSOLE_HOST:-console.${RMM_DOMAIN:?RMM_DOMAIN manquant}}}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?BETTER_AUTH_SECRET manquant (generate-secrets.sh)}
       # S14, seconde application : même liste que le proxy, adresse lue à travers Caddy seulement.

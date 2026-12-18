@@ -642,6 +642,11 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>In the ${c('.env')} fil
         ]
       },
       {
+        title: 'How long is data kept?',
+        id: 'retention',
+        html: prose(`<p>Purges are run by the application itself, at startup then every hour, with no manual step. History (audit logs, terminal recordings, finished executions and deployments, expired sessions) is deleted after ${c('RMM_AUDIT_RETENTION_DAYS')} days (365 by default). An organization closed by the instance operator (${c('console-admin org end-contract')}) is locked at once, then deleted with its accounts ${c('RMM_CONTRACT_PURGE_DAYS')} days later (30 by default); the closure can be cancelled until then. Billing data is never deleted by the application.</p><p>Deleted data stays in backups for as long as they exist: with one backup a day and the default 14 copies kept, an organization deleted on day 30 is gone from backups by day 44 at the latest. ${c('RMM_RETENTION_DRY_RUN=true')} tries the purges without deleting anything: ${depot('docs/exploitation/conservation.md', 'repository retention guide')}.</p>`)
+      },
+      {
         title: 'Where is the detail?',
         html: prose(`<p>Restoring only the cryptographic material, losing the material, rollback after an upgrade, exit codes and rehearsal on a workstation: ${depot('docs/exploitation/sauvegarde.md', 'repository backup guide')}.</p>`)
       }
