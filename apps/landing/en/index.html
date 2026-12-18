@@ -47,8 +47,6 @@ a{color:inherit}
 img{max-width:100%;display:block}
 .ic{width:20px;height:20px;flex:none;fill:currentColor}
 .wrap{max-width:var(--wrap);margin:0 auto;padding:0 32px}
-.skip{position:absolute;left:-999px;top:8px;background:#fff;color:var(--aub);padding:8px 12px;border-radius:8px;z-index:99}
-.skip:focus{left:8px}
 :focus-visible{outline:2px solid var(--vis);outline-offset:3px;border-radius:6px}
 .dark :focus-visible,.hero :focus-visible{outline-color:var(--vis-c)}
 .mono{font-family:var(--mono)}
@@ -72,20 +70,6 @@ img{max-width:100%;display:block}
 .cadre.fin::after{left:auto;top:auto;right:-11px;bottom:-11px}
 
 /* ---------- En-tête ---------- */
-.nav{position:fixed;inset:0 0 auto;z-index:50;transition:background .2s var(--ease),box-shadow .2s var(--ease)}
-.nav .wrap{display:flex;align-items:center;gap:28px;height:72px}
-.nav .logo{display:block;width:84px;flex:none}
-.nav .logo svg{display:block;width:100%;height:auto}
-.nav ul{display:flex;gap:4px;list-style:none;margin:0 0 0 12px;padding:0}
-.nav ul a{display:block;padding:8px 12px;border-radius:8px;text-decoration:none;font-size:14px;font-weight:500;color:rgba(236,235,255,.78)}
-.nav ul a:hover{color:#fff;background:rgba(236,235,255,.08)}
-.nav .act{margin-left:auto;display:flex;gap:8px}
-.nav .lang{margin-left:auto;display:inline-flex;align-items:center;height:36px;padding:0 10px;border-radius:8px;border:1px solid rgba(236,235,255,.2);font:500 13px/1 var(--mono);letter-spacing:.04em;text-decoration:none;color:rgba(236,235,255,.78)}
-.nav .lang:hover{color:#fff;border-color:rgba(236,235,255,.45)}
-.nav .lang+.act{margin-left:-16px}
-.nav.solid{background:rgba(43,14,52,.94);backdrop-filter:blur(12px);box-shadow:0 1px 0 rgba(236,235,255,.08)}
-.burger{display:none;margin-left:auto;background:none;border:1px solid rgba(236,235,255,.28);color:var(--lav);width:44px;height:44px;border-radius:8px;place-items:center;cursor:pointer}
-.drawer{display:none}
 
 /* ---------- Hero ---------- */
 .hero{position:relative;background:var(--aub);color:var(--lav);overflow:hidden;padding:128px 0 0}
@@ -267,7 +251,6 @@ a.card{display:block;text-decoration:none;color:inherit}
 .suite a{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-weight:500;color:var(--vis);text-decoration:none}
 .suite a:hover{text-decoration:underline}
 .on-dark .suite a{color:var(--vis-c)}
-.drawer .btn-p{color:var(--aub);background:var(--vis-c);border:0}
 footer .logo{width:96px}
 footer h4{color:var(--lav);font-size:13px;font-weight:600;margin:0 0 12px}
 footer ul{list-style:none;padding:0;margin:0;display:grid;gap:8px}
@@ -284,13 +267,6 @@ footer a{text-decoration:none}footer a:hover{color:#fff}
 
 /* ---------- Petits écrans ---------- */
 @media (max-width:1000px){
-  .nav ul,.nav .act{display:none}
-  .burger{display:grid}
-  .nav .lang{height:44px;padding:0 14px}
-  .nav .lang+.act+.burger{margin-left:-16px}
-  .drawer.open{display:block;position:fixed;inset:72px 0 auto;background:var(--aub);padding:8px 24px 24px;z-index:49;border-top:1px solid rgba(236,235,255,.1)}
-  .drawer a{display:flex;align-items:center;min-height:48px;color:var(--lav);text-decoration:none;font-weight:500;border-bottom:1px solid rgba(236,235,255,.08)}
-  .drawer .btn{margin-top:16px;width:100%}
   .flowbox,.tabs,.opengrid,.two,.offers{grid-template-columns:minmax(0,1fr)}
   .tablist{grid-template-columns:repeat(2,minmax(0,1fr))}
   .chip.c1{left:-12px}.chip.c2{right:-12px}.chip.c3{right:-8px}
@@ -340,6 +316,7 @@ footer a{text-decoration:none}footer a:hover{color:#fff}
 .lead-s.lead-ok{font-weight:600}
 .lead-altcha{display:block;min-height:70px;--altcha-max-width:100%}
 </style>
+<link rel="stylesheet" href="../nav.css">
 <!-- site:donnees -->
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"{{SITE_URL}}/#editeur","name":"Pulse myIT","legalName":"PULSE MYIT","url":"https://www.pulsemyit.fr","email":"hello@pulsemyit.fr","sameAs":["https://github.com/aidalinfo"],"address":{"@type":"PostalAddress","streetAddress":"38 route de Saint-Hilaire","postalCode":"44190","addressLocality":"Clisson","addressCountry":"FR"}},{"@type":"WebSite","@id":"{{SITE_URL}}/#site","url":"{{SITE_URL}}/","name":"PALMI","inLanguage":["fr","en"],"publisher":{"@id":"{{SITE_URL}}/#editeur"}},{"@type":"SoftwareApplication","@id":"{{SITE_URL}}/#palmi","name":"PALMI","url":"{{SITE_URL}}/","description":"Open-source (AGPL-3.0) console to manage and remotely control your fleet: remote desktop, terminal, scripts, deployments, Windows updates and event logs, audit log, one organization at a time.","applicationCategory":"BusinessApplication","applicationSubCategory":"Remote management and remote control of computers","operatingSystem":"Windows, Linux, macOS, Android","license":"https://www.gnu.org/licenses/agpl-3.0.html","isAccessibleForFree":true,"softwareVersion":"{{VERSION}}","offers":[{"@type":"Offer","name":"Open source (self-hosted)","price":"0.00","priceCurrency":"EUR","url":"{{SITE_URL}}/en/pricing/","availability":"https://schema.org/InStock"},{"@type":"Offer","name":"SaaS (planned)","price":"1.50","priceCurrency":"EUR","url":"{{SITE_URL}}/en/pricing/","priceSpecification":{"@type":"UnitPriceSpecification","price":"1.50","priceCurrency":"EUR","valueAddedTaxIncluded":false,"unitText":"per device per month"}}],"featureList":["Fleet inventory","Agent and enrollment","Remote desktop","Remote terminal","File transfer","Scripts","Scheduled tasks","Software deployment","Windows updates","Maintenance windows","Windows event logs","Audit log","AI agents"],"publisher":{"@id":"{{SITE_URL}}/#editeur"},"sameAs":["https://github.com/aidalinfo/PROJET-RMM"]},{"@type":"WebPage","@id":"{{SITE_URL}}/en/","url":"{{SITE_URL}}/en/","name":"PALMI · Open source RMM with remote control for MSPs","description":"PALMI, an open source RMM under AGPL-3.0: remote control, scripts, deployments and Windows event logs, for MSPs and IT departments.","inLanguage":"en","isPartOf":{"@id":"{{SITE_URL}}/#site"},"about":{"@id":"{{SITE_URL}}/#palmi"}}]}</script>
 <!-- /site:donnees -->
@@ -353,22 +330,34 @@ footer a{text-decoration:none}footer a:hover{color:#fff}
   <div class="wrap">
     <a class="logo" href="/en/" aria-label="PALMI, home"><svg viewBox="0 0 284.75 144.25" aria-hidden="true"><use href="#k-logo_inverse"/></svg></a>
     <ul>
-      <li><a href="/en/features/">Features</a></li>
-      <li><a href="/en/msp/">MSPs</a></li>
-      <li><a href="/en/security/">Security</a></li>
-      <li><a href="/en/open-source/">Open source</a></li>
-      <li><a href="/en/hosting/">Hosting</a></li>
+      <li class="deroule mega"><a class="ouvre" href="/en/features/" aria-controls="m-produit">Product<span class="chev" aria-hidden="true"></span></a>
+        <div class="panneau mega" id="m-produit" data-menu="produit"><div class="mega-in"><div class="col"><h3>Remote access</h3><a class="item" href="/en/features/remote-desktop/"><i class="pic"><svg class="ic" aria-hidden="true"><use href="#i-screen-share"/></svg></i><span class="tx"><b>Remote desktop</b><span>Take control of a device</span></span></a><a class="item" href="/en/features/remote-terminal/"><i class="pic"><svg class="ic" aria-hidden="true"><use href="#i-terminal"/></svg></i><span class="tx"><b>Remote terminal</b><span>PowerShell, Bash, no VPN</span></span></a><a class="item" href="/en/features/file-transfer/"><i class="pic"><svg class="ic" aria-hidden="true"><use href="#i-folder-open"/></svg></i><span class="tx"><b>File transfer</b><span>Send and retrieve</span></span></a><a class="item" href="/en/features/agent/"><i class="pic"><svg class="ic" aria-hidden="true"><use href="#i-computer"/></svg></i><span class="tx"><b>Agent and enrollment</b><span>Windows, Linux, macOS, Android</span></span></a></div><div class="col"><h3>Automate</h3><a class="item" href="/en/features/scripts/"><i class="pic"><svg class="ic" aria-hidden="true"><use href="#i-terminal"/></svg></i><span class="tx"><b>Scripts</b><span>On one device or a whole group</span></span></a><a class="item" href="/en/features/scheduled-tasks/"><i class="pic"><svg class="ic" aria-hidden="true"><use href="#i-sync"/></svg></i><span class="tx"><b>Scheduled tasks</b><span>With catch-up</span></span></a><a class="item" href="/en/features/software-deployment/"><i class="pic"><svg class="ic" aria-hidden="true"><use href="#i-rocket-launch"/></svg></i><span class="tx"><b>Software deployment</b><span>MSI, EXE, winget, .deb, .rpm</span></span></a><a class="item" href="/en/features/windows-updates/"><i class="pic"><svg class="ic" aria-hidden="true"><use href="#i-system-update-alt"/></svg></i><span class="tx"><b>Windows updates</b><span>With maintenance windows</span></span></a></div><div class="col"><h3>See and trace</h3><a class="item" href="/en/features/inventory/"><i class="pic"><svg class="ic" aria-hidden="true"><use href="#i-inventory-2"/></svg></i><span class="tx"><b>Fleet inventory</b><span>Hardware and software</span></span></a><a class="item" href="/en/features/windows-event-logs/"><i class="pic"><svg class="ic" aria-hidden="true"><use href="#i-receipt-long"/></svg></i><span class="tx"><b>Windows event logs</b><span>Without connecting to the device</span></span></a><a class="item" href="/en/features/audit-log/"><i class="pic"><svg class="ic" aria-hidden="true"><use href="#i-history"/></svg></i><span class="tx"><b>Audit log</b><span>Who, what, on which device</span></span></a><a class="item" href="/en/features/ai-agents/"><i class="pic"><svg class="ic" aria-hidden="true"><use href="#i-policy"/></svg></i><span class="tx"><b>AI agents</b><span>MCP connector</span></span></a></div><aside class="cote"><div class="carte"><small>Overview</small><p>Every feature included, no paid add-ons.</p><a class="btn btn-p btn-sm" href="/en/features/">See the features</a></div><a class="plus" href="/en/security/">Security and isolation <span aria-hidden="true">→</span></a><a class="plus" href="/en/features/maintenance-windows/">Maintenance windows <span aria-hidden="true">→</span></a></aside></div></div></li>
+      <li class="deroule menu"><a class="ouvre" href="/en/msp/" aria-controls="m-solutions">Solutions<span class="chev" aria-hidden="true"></span></a>
+        <div class="panneau simple" id="m-solutions" data-menu="solutions"><div class="groupe"><ul><li><a href="/en/msp/">Service providers and MSPs</a></li><li><a href="/en/hosting/">Self-hosting (free)</a></li><li><a href="/en/pricing/#liste-attente">PALMI Cloud (waiting list)</a></li><li><a href="/en/open-source/">Open source</a></li></ul></div></div></li>
+      <li class="deroule menu"><a class="ouvre" href="/en/docs/" aria-controls="m-ressources">Resources<span class="chev" aria-hidden="true"></span></a>
+        <div class="panneau simple" id="m-ressources" data-menu="ressources"><div class="groupe"><p class="gt">Documentation</p><ul><li><a href="/en/docs/installation/">Install</a></li><li><a href="/en/docs/add-a-device/">Add a device</a></li><li><a href="/en/docs/bulk-deployment/">Bulk deployment</a></li><li><a href="/en/docs/troubleshooting/">Troubleshooting</a></li></ul><a class="tout" href="/en/docs/">All the documentation<svg class="ic" aria-hidden="true"><use href="#i-arrow-forward"/></svg></a></div><div class="groupe"><ul><li><a href="/en/faq/">FAQ</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM" rel="noopener">Source code</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM/blob/main/CONTRIBUTING.md" rel="noopener">Contribute</a></li><li><a href="/en/sitemap/">Site map</a></li></ul></div></div></li>
       <li><a href="/en/pricing/">Pricing</a></li>
-      <li><a href="/en/faq/">FAQ</a></li>
     </ul>
     <a class="lang" href="/" hreflang="fr" lang="fr" aria-label="FR, version française">FR</a>
-    <div class="act"><a class="btn btn-s btn-sm" href="https://github.com/aidalinfo/PROJET-RMM" rel="noopener">View the code</a><a class="btn btn-p btn-sm" href="/en/hosting/">Install PALMI</a></div>
-    <button class="burger" id="burger" aria-label="Open the menu" aria-expanded="false" aria-controls="drawer" data-open="Open the menu" data-close="Close the menu"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg></button>
+    <div class="act"><a class="btn btn-s btn-sm" href="https://github.com/aidalinfo/PROJET-RMM" rel="noopener">View the code</a><a class="btn btn-p btn-sm" href="/en/docs/installation/">Install PALMI</a></div>
+    <button class="burger" id="burger" type="button" aria-label="Open the menu" aria-expanded="false" aria-controls="drawer" data-open="Open the menu" data-close="Close the menu"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg></button>
   </div>
 </header>
 <nav class="drawer" id="drawer" aria-label="Menu">
-  <a href="/en/features/">Features</a><a href="/en/msp/">MSPs</a><a href="/en/security/">Security</a><a href="/en/open-source/">Open source</a><a href="/en/hosting/">Hosting</a><a href="/en/pricing/">Pricing</a><a href="/en/faq/">FAQ</a><a href="/" hreflang="fr" lang="fr">Français</a>
-  <a class="btn btn-p" href="/en/hosting/">Install PALMI</a>
+  <div class="dcorps">
+    <button type="button" class="ouvre" aria-expanded="false" aria-controls="t-produit">Product<span class="chev" aria-hidden="true"></span></button>
+    <div class="sous" id="t-produit" hidden><a class="hub" href="/en/features/">Overview</a><p class="gt">Remote access</p><a href="/en/features/remote-desktop/">Remote desktop</a><a href="/en/features/remote-terminal/">Remote terminal</a><a href="/en/features/file-transfer/">File transfer</a><a href="/en/features/agent/">Agent and enrollment</a><p class="gt">Automate</p><a href="/en/features/scripts/">Scripts</a><a href="/en/features/scheduled-tasks/">Scheduled tasks</a><a href="/en/features/software-deployment/">Software deployment</a><a href="/en/features/windows-updates/">Windows updates</a><p class="gt">See and trace</p><a href="/en/features/inventory/">Fleet inventory</a><a href="/en/features/windows-event-logs/">Windows event logs</a><a href="/en/features/audit-log/">Audit log</a><a href="/en/features/ai-agents/">AI agents</a><span class="sep" aria-hidden="true"></span><a href="/en/security/">Security and isolation</a><a href="/en/features/maintenance-windows/">Maintenance windows</a></div>
+    <button type="button" class="ouvre" aria-expanded="false" aria-controls="t-solutions">Solutions<span class="chev" aria-hidden="true"></span></button>
+    <div class="sous" id="t-solutions" hidden><a href="/en/msp/">Service providers and MSPs</a><a href="/en/hosting/">Self-hosting (free)</a><a href="/en/pricing/#liste-attente">PALMI Cloud (waiting list)</a><a href="/en/open-source/">Open source</a></div>
+    <button type="button" class="ouvre" aria-expanded="false" aria-controls="t-ressources">Resources<span class="chev" aria-hidden="true"></span></button>
+    <div class="sous" id="t-ressources" hidden><p class="gt">Documentation</p><a class="hub" href="/en/docs/">All the documentation</a><a href="/en/docs/installation/">Install</a><a href="/en/docs/add-a-device/">Add a device</a><a href="/en/docs/bulk-deployment/">Bulk deployment</a><a href="/en/docs/troubleshooting/">Troubleshooting</a><a href="/en/faq/">FAQ</a><a href="https://github.com/aidalinfo/PROJET-RMM" rel="noopener">Source code</a><a href="https://github.com/aidalinfo/PROJET-RMM/blob/main/CONTRIBUTING.md" rel="noopener">Contribute</a><a href="/en/sitemap/">Site map</a></div>
+    <a class="direct" href="/en/pricing/">Pricing</a>
+  </div>
+  <div class="dpied">
+    <a class="btn btn-p" href="/en/docs/installation/">Install PALMI</a>
+    <a class="btn btn-s" href="https://github.com/aidalinfo/PROJET-RMM" rel="noopener">View the code</a>
+    <a class="langue" href="/" hreflang="fr" lang="fr">Français</a>
+  </div>
 </nav>
 <!-- /site:en-tete -->
 
@@ -597,10 +586,6 @@ Status   Name          DisplayName
 (function(){
 /* Écran d'un onglet : préchargé, puis affiché en fondu (page anglaise). */
 var C={};function scr(k){if(!C[k])C[k]=new Promise(function(ok){var i=new Image();i.onload=i.onerror=function(){ok('../ecrans/'+k+'-clair.webp')};i.src='../ecrans/'+k+'-clair.webp'});return C[k]}
-var nav=document.getElementById('nav');function sc(){nav.classList.toggle('solid',scrollY>24)}addEventListener('scroll',sc,{passive:true});sc();
-var bg=document.getElementById('burger'),dr=document.getElementById('drawer');
-bg.addEventListener('click',function(){var o=dr.classList.toggle('open');bg.setAttribute('aria-expanded',o);bg.setAttribute('aria-label',o?'Close the menu':'Open the menu');bg.querySelector('use').setAttribute('href',o?'#i-close':'#i-menu');nav.classList.add('solid')});
-dr.querySelectorAll('a').forEach(function(a){a.addEventListener('click',function(){dr.classList.remove('open');bg.setAttribute('aria-expanded','false');bg.querySelector('use').setAttribute('href','#i-menu')})});
 var img=document.getElementById('featImg'),tabs=[].slice.call(document.querySelectorAll('.tab'));
 var ALT={'02-parc':'fleet of the Atelier Nord organization, table of devices','03-fiche-machine':'device page of SRV-FICHIERS-01, system, disks and network','04-deploiements':'package and update deployments, tracked device by device','05-confirmation':'confirmation “Run a script on 2 devices?” with the SYSTEM account shown'};
 function sel(t,focus){tabs.forEach(function(x){x.setAttribute('aria-selected',x===t);x.tabIndex=x===t?0:-1});if(focus)t.focus();
