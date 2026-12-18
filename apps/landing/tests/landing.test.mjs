@@ -266,6 +266,8 @@ test('le serveur pose la politique de contenu et les en-têtes de sécurité (is
   assert.equal(page.headers.get('content-security-policy'), contentSecurityPolicy(await page.text()))
   assert.equal(page.headers.get('x-frame-options'), 'DENY')
   assert.equal(page.headers.get('referrer-policy'), 'strict-origin-when-cross-origin')
+  // HSTS (issue #230) : un an exactement, ni sous-domaines ni preload, sur les pages comme sur les 404.
+  assert.equal(page.headers.get('strict-transport-security'), 'max-age=31536000')
   const font = await fetch(`${base}/vendor/fonts/geist/fonts/geist-sans/Geist-Regular.woff2`)
   assert.equal(font.status, 200)
   assert.equal(font.headers.get('content-type'), 'font/woff2')
@@ -274,6 +276,7 @@ test('le serveur pose la politique de contenu et les en-têtes de sécurité (is
   const missing = await fetch(`${base}/absent.html`)
   assert.equal(missing.status, 404)
   assert.equal(missing.headers.get('x-frame-options'), 'DENY')
+  assert.equal(missing.headers.get('strict-transport-security'), 'max-age=31536000')
   await missing.text()
 })
 

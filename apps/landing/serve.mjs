@@ -109,7 +109,9 @@ export const SECURITY_HEADERS = {
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'X-Frame-Options': 'DENY',
   'Cross-Origin-Opener-Policy': 'same-origin',
-  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()'
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
+  // HSTS (issue #230) : un an, sans `includeSubDomains` ni `preload` (engagements irréversibles pour tout le domaine).
+  'Strict-Transport-Security': 'max-age=31536000'
 }
 
 /** Crée le serveur (sans l'écouter) qui sert le dossier `root`. */
