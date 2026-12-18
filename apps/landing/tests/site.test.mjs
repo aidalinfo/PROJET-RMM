@@ -685,3 +685,15 @@ test('la maquette du héros affiche la version courante, jamais un numéro en du
     assert.ok(renderPage(raw).includes(`agent ${VERSION}</small>`), `${file} : version rendue`)
   }
 })
+
+test('aucun bouton « Installer PALMI » / « Install PALMI » ne mène à la page Hébergement (#240)', () => {
+  const bouton = /<a\b[^>]*\bhref="([^"]*)"[^>]*>\s*(?:Installer|Install) PALMI\b/g
+  for (const f of htmlFiles()) {
+    const html = read(f)
+    const lang = f.startsWith('en/') ? 'en' : 'fr'
+    for (const m of html.matchAll(bouton)) {
+      assert.ok(!/^\/(en\/hosting|hebergement)\/?$/.test(m[1]), `${f} : « Installer PALMI » vers ${m[1]}`)
+      assert.equal(m[1], page('doc-installation')[lang].path, `${f} : « Installer PALMI » mène au guide d’installation`)
+    }
+  }
+})
