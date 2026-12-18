@@ -956,6 +956,8 @@ Le plugin Stripe gère la création du client Stripe, la gestion des abonnements
 >
 > Conséquence : un changement d'offre est une **modification** de l'abonnement existant, pas la création d'un second. Un client qui voudrait deux offres distinctes — par exemple deux parcs facturés séparément — doit avoir **deux organisations**. À poser dès la conception du modèle de facturation plutôt qu'à découvrir en recette.
 
+> **Décision du commanditaire (18/12/2026, issue #250) :** l'offre hébergée est en **libre-service**, « une organisation en plus sur notre SaaS », sans installation, sans formation payante et sans temps passé par client. L'abonnement se calcule **par appareil, sans minimum**. La spécification est l'[ADR 0035](adr/0035-saas-libre-service.md), **proposée** : ses points à trancher (§ 9, dont la lecture de N6 pour les limites de l'essai et la suspension pour impayé) ne s'appliquent pas tant qu'ils ne sont pas acceptés. N6, §10.1 et le lot 12 restent en vigueur.
+
 ## 11.4 Amorçage : ce qui vient de Better Auth, ce qui n'en vient pas
 
 Voir lot 7. En résumé, pour éviter toute illusion :
