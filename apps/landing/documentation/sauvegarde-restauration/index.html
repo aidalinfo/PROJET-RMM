@@ -140,7 +140,16 @@ sudo ssh-keygen -t ed25519 -N '' -C rmm-sauvegarde -f /etc/rmm/rmm-sauvegarde-si
   </div>
 </section>
 
-<section class="s">
+<section class="s" id="conservation">
+  <div class="wrap">
+<div class="head"><div><h2>Combien de temps les données sont-elles gardées ?</h2></div></div>
+<div class="prose">
+<p>Les purges sont faites par l’application elle-même, au démarrage puis toutes les heures, sans opération manuelle. L’historique (journaux d’audit, enregistrements des terminaux, exécutions et déploiements terminés, sessions expirées) est supprimé après <code>RMM_AUDIT_RETENTION_DAYS</code> jours (365 par défaut). Une organisation résiliée par l’opérateur de l’instance (<code>console-admin org end-contract</code>) est fermée tout de suite, puis supprimée avec ses comptes <code>RMM_CONTRACT_PURGE_DAYS</code> jours plus tard (30 par défaut) ; la résiliation s’annule jusque-là. Les données de facturation ne sont jamais supprimées par l’application.</p><p>Une donnée supprimée reste dans les sauvegardes tant qu’elles existent : avec une sauvegarde par jour et les 14 copies gardées par défaut, une organisation supprimée à J+30 disparaît des sauvegardes au plus tard à J+44. <code>RMM_RETENTION_DRY_RUN=true</code> essaie les purges sans rien supprimer : <a href="https://github.com/aidalinfo/PROJET-RMM/blob/main/docs/exploitation/conservation.md" rel="noopener">guide de conservation du dépôt</a>.</p>
+</div>
+  </div>
+</section>
+
+<section class="s alt">
   <div class="wrap">
 <div class="head"><div><h2>Où trouver le détail ?</h2></div></div>
 <div class="prose">

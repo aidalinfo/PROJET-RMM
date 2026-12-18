@@ -919,7 +919,8 @@
       "agent_timeout": "The agent did not answer in time.",
       "agent_disconnected": "The agent disconnected before answering.",
       "feature_disabled": "This feature is disabled for the organization. An owner or an administrator can turn it back on in Settings › Policies.",
-      "ai_session_open": "An AI agent’s visual troubleshooting session is open for you: stop it before acting from the console. The agent controls the keyboard and mouse of a device, possibly this one."
+      "ai_session_open": "An AI agent’s visual troubleshooting session is open for you: stop it before acting from the console. The agent controls the keyboard and mouse of a device, possibly this one.",
+      "organization_closed": "This organization has been closed: access to it is no longer possible. Choose another organization, or contact the instance operator."
     }
   },
   "devices": {

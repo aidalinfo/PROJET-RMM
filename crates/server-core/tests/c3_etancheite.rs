@@ -62,7 +62,7 @@ use time::{Duration, OffsetDateTime};
 
 /// Tables couvertes par le test C3. Le méta-test exige que ce soit exactement les tables du schéma
 /// `rmm` qui portent `organization_id`.
-const C3_TABLES: [&str; 29] = [
+const C3_TABLES: [&str; 30] = [
     "agent_download_links",
     "agent_download_pages",
     "agent_update_campaigns",
@@ -86,6 +86,7 @@ const C3_TABLES: [&str; 29] = [
     "org_ai_access",
     "org_features",
     "org_terminal_recording",
+    "organization_contracts",
     "package_versions",
     "packages",
     "scheduled_tasks",
@@ -1213,6 +1214,11 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
         db.get_machine(&admin_a, machine_b).await,
         "get_machine (admin de A)",
     );
+
+    // --- organization_contracts (issue #234) : la résiliation de B ne ferme pas A, et la suppression
+    // des données de B à l'échéance ne touche à aucune donnée de A. En dernier : elle vide B.
+    contract_end_of_b_spares_a(&db, (&a, &b), (machine_a, machine_b)).await;
+    covered.insert("organization_contracts");
 
     let expected: BTreeSet<&str> = C3_TABLES.into_iter().collect();
     assert_eq!(
@@ -2713,4 +2719,64 @@ async fn scheduled_tasks_a_reach_nothing_of_b(
             .any(|q| q.machine_id == machine_b)
     );
     covered.insert("scheduled_tasks");
+}
+
+/// Fin de contrat de B (échéance passée), puis passage de la purge : A reste ouverte et intacte.
+async fn contract_end_of_b_spares_a(
+    db: &Database,
+    (a, b): (&OrgScope, &OrgScope),
+    (machine_a, machine_b): (MachineId, MachineId),
+) {
+    use rmm_server_core::repo::retention::PurgeMode;
+
+    let url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
+    let pool = sqlx::PgPool::connect(&url).await.expect("connexion");
+    sqlx::query(
+        "INSERT INTO rmm.organization_contracts (organization_id, ended_at, ended_by, purge_due_at) \
+         VALUES ($1, now() - interval '31 days', 'system:test', now() - interval '1 day')",
+    )
+    .bind(b.org_id().as_str())
+    .execute(&pool)
+    .await
+    .expect("fin de contrat de B");
+    assert!(db.organization_closed(b.org_id()).await.expect("B"));
+    assert!(!db.organization_closed(a.org_id()).await.expect("A"));
+    let now = OffsetDateTime::now_utc();
+    assert_eq!(
+        db.purge_ended_organization(a.org_id(), now, PurgeMode::Apply)
+            .await
+            .expect("A"),
+        None,
+        "A n'est pas résiliée : rien n'est supprimé"
+    );
+    let audit_a_before = db.list_audit(a, page()).await.expect("audit A").items.len();
+    let purged = db
+        .purge_ended_organization(b.org_id(), now, PurgeMode::Apply)
+        .await
+        .expect("purge de B")
+        .expect("B échue");
+    assert!(purged.counts.get("machines").copied().unwrap_or(0) >= 1);
+
+    db.get_machine(a, machine_a)
+        .await
+        .expect("machine de A intacte");
+    assert_eq!(
+        db.list_audit(a, page()).await.expect("audit A").items.len(),
+        audit_a_before,
+        "l'audit de A n'est pas touché"
+    );
+    assert_not_found(db.get_machine(b, machine_b).await, "machine de B supprimée");
+    assert!(
+        db.list_audit(b, page())
+            .await
+            .expect("audit B")
+            .items
+            .is_empty()
+    );
+    let contract = db
+        .organization_contract(b.org_id())
+        .await
+        .expect("fin de contrat")
+        .expect("la trace de la résiliation reste");
+    assert!(contract.data_purged_at.is_some());
 }

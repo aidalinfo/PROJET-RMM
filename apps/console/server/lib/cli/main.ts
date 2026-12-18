@@ -12,12 +12,14 @@ import { parseArgs } from 'node:util'
 import type pg from 'pg'
 
 import { isOrgRole } from '../../../shared/access'
-import { createMemoryAuditSink } from '../audit'
+import { createLogAuditSink, createMemoryAuditSink } from '../audit'
 import { createAuth, type Auth } from '../auth'
 import { createBillingRuntime } from '../billing'
 import { ConfigError, loadConfig } from '../config'
+import { cancelContractEnd, ContractError, endContract, listContracts, loadRetentionConfig, RetentionConfigError, runConsoleRetention } from '../conservation'
 import { createDataPool, createPool, dataDatabaseUrl } from '../db'
 import { createMemoryMailer } from '../mailer'
+import { createRmmAuditSink } from '../rmm-schema'
 import { CONSENT_MODES, ConfigFileError, loadBootstrapSpec, parseEmail, parseSlug, type ConsentMode, type UserSpec } from './bootstrap-config'
 import {
   addIpEntry,
@@ -73,6 +75,14 @@ Comptes et organisations (API serveur de Better Auth)
   org add-member --org <slug> --email <adresse> --role owner|admin|technician|viewer
                  [--name <nom> <source du mot de passe>]      (si le compte n'existe pas encore)
 
+Fin de contrat et conservation (issue #234, docs/exploitation/conservation.md)
+  org end-contract --org <slug> --reason <cause>   résilie : organisation fermée à ses membres tout de suite,
+                                                   supprimée après RMM_CONTRACT_PURGE_DAYS jours (30)
+  org cancel-end-contract --org <slug> --reason <cause>   annule tant que rien n'est supprimé
+  org contracts                                    organisations résiliées et leur échéance
+  retention run [--dry-run]                        un passage des purges de la console (sessions expirées,
+                                                   comptes des organisations résiliées) ; --dry-run : compte
+
 Groupes et jetons d'enrôlement
   group create --org <slug> --name <nom> [--consent prompt|notify|none]
   enrollment create --org <slug> --group <nom> --label <libellé> [--valid-days 1-30 (7)]
@@ -117,6 +127,7 @@ const OPTIONS = {
   'password-stdin': { type: 'boolean' },
   'password-file': { type: 'string' },
   'generate-password': { type: 'string' },
+  'dry-run': { type: 'boolean' },
 } as const
 
 type Values = ReturnType<typeof parseArgs<{ options: typeof OPTIONS; allowPositionals: true; strict: true }>>['values']
@@ -292,6 +303,63 @@ async function dispatch(ctx: CliContext, command: string, action: string | undef
         const internal = (r.metadata ?? '').includes('"internal"')
         io.stdout(`${r.slug}\t${r.name}\t${r.id}\t${r.members} membre(s)${internal ? '\tinterne' : ''}`)
       }
+      return
+    }
+
+    case 'org end-contract':
+    case 'org cancel-end-contract': {
+      await requireRmmSchema(ctx.dataPool)
+      const org = await requireOrganization(ctx.pool, need(values, 'org', where))
+      const reason = need(values, 'reason', where)
+      const deps = { authPool: ctx.pool, dataPool: ctx.dataPool, audit: createRmmAuditSink(ctx.dataPool, createLogAuditSink()) }
+      const actor = { kind: 'system' as const, system: 'cli' }
+      try {
+        if (action === 'end-contract') {
+          const contract = await endContract(deps, { organizationId: org.id, actor, purgeDays: loadRetentionConfig(io.env).contractPurgeDays, reason })
+          io.stdout(`organisation ${org.slug} résiliée : fermée à ses membres, données supprimées à partir du ${contract.purgeDueAt.toISOString()}`)
+        } else {
+          await cancelContractEnd(deps, { organizationId: org.id, actor, reason })
+          io.stdout(`résiliation de ${org.slug} annulée : l'organisation est rouverte`)
+        }
+      } catch (error) {
+        if (error instanceof ContractError || error instanceof RetentionConfigError) throw new CliError(error.message)
+        throw error
+      }
+      return
+    }
+
+    case 'org contracts': {
+      await requireRmmSchema(ctx.dataPool)
+      for (const c of await listContracts(ctx.dataPool)) {
+        const state = c.accountsPurgedAt ? 'supprimée' : c.dataPurgedAt ? 'parc supprimé, comptes en attente' : 'fermée, en attente de suppression'
+        io.stdout(`${c.organizationId}	résiliée le ${c.endedAt.toISOString()}	échéance ${c.purgeDueAt.toISOString()}	${state}`)
+      }
+      return
+    }
+
+    case 'retention run': {
+      await requireRmmSchema(ctx.dataPool)
+      let config
+      try {
+        config = loadRetentionConfig(io.env)
+      } catch (error) {
+        if (error instanceof RetentionConfigError) throw new CliError(error.message)
+        throw error
+      }
+      if (values['dry-run']) config = { ...config, dryRun: true }
+      const report = await runConsoleRetention({ authPool: ctx.pool, dataPool: ctx.dataPool, audit: createRmmAuditSink(ctx.dataPool, createLogAuditSink()), config })
+      if (!report) {
+        io.stdout('un autre passage est en cours (autre réplique de la console) : rien fait')
+        return
+      }
+      const verb = report.dryRun ? 'à supprimer (mode test, rien n’est supprimé)' : 'supprimé'
+      io.stdout(`purge de conservation de la console : ${verb}`)
+      io.stdout(`  sessions expirées : ${report.expiredSessions}`)
+      io.stdout(`  vérifications expirées : ${report.expiredVerifications}`)
+      for (const o of report.organizations) {
+        io.stdout(`  organisation ${o.organizationId} : ${o.usersDeleted} compte(s) supprimé(s), ${o.usersKept} gardé(s)${o.alreadyGone ? ' (déjà absente)' : ''}`)
+      }
+      if (report.errors) throw new CliError(`${report.errors} organisation(s) en échec : voir le journal, reprises au passage suivant`)
       return
     }
 

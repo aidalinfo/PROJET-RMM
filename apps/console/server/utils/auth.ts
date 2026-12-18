@@ -3,6 +3,7 @@
 import type pg from 'pg'
 
 import { createLogAuditSink, type AuditSink } from '../lib/audit'
+import { createClosedOrganizationReader, type ClosedOrganizationReader } from '../lib/conservation'
 import { createAuth, type Auth } from '../lib/auth'
 import { createBillingRuntime } from '../lib/billing'
 import { loadConfig, type ConsoleConfig } from '../lib/config'
@@ -74,4 +75,12 @@ let orgAllowlist: ReturnType<typeof createRmmOrgIpAllowlist> | undefined
 export function serverOrgIpAllowlist() {
   orgAllowlist ??= createRmmOrgIpAllowlist(serverDataPool())
   return orgAllowlist
+}
+
+let closedOrganizations: ClosedOrganizationReader | undefined
+
+/** Organisations résiliées (rmm.organization_contracts, issue #234) : aucune tant que la table n'existe pas. */
+export function serverClosedOrganizations(): ClosedOrganizationReader {
+  closedOrganizations ??= createClosedOrganizationReader(serverDataPool())
+  return closedOrganizations
 }

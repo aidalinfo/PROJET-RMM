@@ -1239,7 +1239,21 @@ async fn orgs_list(state: &ApiState, caller: &McpCaller) -> Result<Value, ToolFa
             caller.ip,
         ) {
             Ok((scope, _)) => {
-                let scope = with_org_features(state, scope).await?;
+                let scope = match with_org_features(state, scope).await {
+                    Ok(scope) => scope,
+                    // Organisation résiliée (#234) : listée, fermée à tout outil.
+                    Err(error) if error.code() == "organization_closed" => {
+                        items.push(json!({
+                            "id": org.id.as_str(),
+                            "role": org.role,
+                            "capabilities": [],
+                            "aiAccess": false,
+                            "closed": true,
+                        }));
+                        continue;
+                    }
+                    Err(error) => return Err(error.into()),
+                };
                 let capabilities: Vec<CapabilityDto> = Capability::ALL
                     .into_iter()
                     .filter(|capability| scope.can(*capability))

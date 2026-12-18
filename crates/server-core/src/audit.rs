@@ -285,21 +285,14 @@ impl Database {
     /// vieilles que la rétention (`RMM_AUDIT_RETENTION_DAYS`). Maintenance système : elle ne rend
     /// aucune donnée. Rend le nombre d'entrées supprimées.
     pub async fn purge_audit_older_than(&self, retention_days: u32) -> Result<u64> {
-        let days = i32::try_from(retention_days).unwrap_or(i32::MAX);
-        let mut deleted = 0;
-        for statement in [
-            "DELETE FROM rmm.audit_log WHERE occurred_at < now() - make_interval(days => $1)",
-            "DELETE FROM rmm.instance_audit_log \
-             WHERE occurred_at < now() - make_interval(days => $1)",
-        ] {
-            let done = sqlx::query(statement)
-                .bind(days)
-                .execute(self.pool())
-                .await?;
-            deleted += done.rows_affected();
-        }
-        tracing::info!(retention_days, deleted, "purge du journal d'audit");
-        Ok(deleted)
+        use crate::repo::retention::{AUDIT_LOG, INSTANCE_AUDIT_LOG, PurgeMode};
+        let organizations = self
+            .history_rule(&AUDIT_LOG, retention_days, PurgeMode::Apply)
+            .await?;
+        let instance = self
+            .history_rule(&INSTANCE_AUDIT_LOG, retention_days, PurgeMode::Apply)
+            .await?;
+        Ok(organizations + instance)
     }
 
     /// Journalise une action de compte ou d'instance, **hors de toute organisation** (connexion,

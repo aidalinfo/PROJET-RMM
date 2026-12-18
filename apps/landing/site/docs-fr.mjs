@@ -644,6 +644,11 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>Dans le fichier ${c('.e
         ]
       },
       {
+        title: 'Combien de temps les données sont-elles gardées ?',
+        id: 'conservation',
+        html: prose(`<p>Les purges sont faites par l’application elle-même, au démarrage puis toutes les heures, sans opération manuelle. L’historique (journaux d’audit, enregistrements des terminaux, exécutions et déploiements terminés, sessions expirées) est supprimé après ${c('RMM_AUDIT_RETENTION_DAYS')} jours (365 par défaut). Une organisation résiliée par l’opérateur de l’instance (${c('console-admin org end-contract')}) est fermée tout de suite, puis supprimée avec ses comptes ${c('RMM_CONTRACT_PURGE_DAYS')} jours plus tard (30 par défaut) ; la résiliation s’annule jusque-là. Les données de facturation ne sont jamais supprimées par l’application.</p><p>Une donnée supprimée reste dans les sauvegardes tant qu’elles existent : avec une sauvegarde par jour et les 14 copies gardées par défaut, une organisation supprimée à J+30 disparaît des sauvegardes au plus tard à J+44. ${c('RMM_RETENTION_DRY_RUN=true')} essaie les purges sans rien supprimer : ${depot('docs/exploitation/conservation.md', 'guide de conservation du dépôt')}.</p>`)
+      },
+      {
         title: 'Où trouver le détail ?',
         html: prose(`<p>Restauration du seul matériel cryptographique, perte du matériel, retour arrière après une montée de version, codes de sortie et répétition sur un poste : ${depot('docs/exploitation/sauvegarde.md', 'guide de sauvegarde du dépôt')}.</p>`)
       }

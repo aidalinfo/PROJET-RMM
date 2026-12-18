@@ -5,7 +5,8 @@
 //! | `DATABASE_URL` | obligatoire | URL PostgreSQL (`postgres://…`) — secret, jamais journalisée |
 //! | `RMM_DB_MAX_CONNECTIONS` | `10` | taille du pool (1 à 200) |
 //! | `RMM_TRUSTED_PROXIES` | vide | proxys inverses de confiance, CIDR séparés par des virgules (S14) |
-//! | `RMM_AUDIT_RETENTION_DAYS` | `365` | rétention du journal d'audit, en jours (1 à 3650) (S8) |
+//! | `RMM_AUDIT_RETENTION_DAYS` | `365` | rétention de l'historique (audit, enregistrements, exécutions…), en jours (1 à 3650) (S8) |
+//! | `RMM_RETENTION_DRY_RUN` | `false` | mode test des purges : ce qui serait supprimé est journalisé, rien n'est supprimé (#234) |
 
 use std::fmt;
 use std::str::FromStr;
@@ -95,6 +96,8 @@ pub struct ServerConfig {
     pub database: DatabaseConfig,
     pub trusted_proxies: TrustedProxies,
     pub audit_retention_days: u32,
+    /// Mode test des purges de conservation (`RMM_RETENTION_DRY_RUN`, issue #234).
+    pub retention_dry_run: bool,
 }
 
 impl ServerConfig {
@@ -124,10 +127,12 @@ impl ServerConfig {
                 reason: "entre 1 et 3650".into(),
             });
         }
+        let retention_dry_run = parse_bool(&lookup, "RMM_RETENTION_DRY_RUN")?;
         Ok(Self {
             database,
             trusted_proxies,
             audit_retention_days,
+            retention_dry_run,
         })
     }
 
@@ -137,8 +142,27 @@ impl ServerConfig {
             db_max_connections = self.database.max_connections,
             trusted_proxies = self.trusted_proxies.networks().len(),
             audit_retention_days = self.audit_retention_days,
+            retention_dry_run = self.retention_dry_run,
             "configuration chargée"
         );
+    }
+}
+
+/// Booléen : `true`/`1`/`yes`/`on` ou `false`/`0`/`no`/`off` (absent ou vide : `false`).
+fn parse_bool(
+    lookup: &impl Fn(&str) -> Option<String>,
+    name: &'static str,
+) -> Result<bool, ConfigError> {
+    match lookup(name)
+        .map(|v| v.trim().to_ascii_lowercase())
+        .as_deref()
+    {
+        None | Some("") | Some("false" | "0" | "no" | "off") => Ok(false),
+        Some("true" | "1" | "yes" | "on") => Ok(true),
+        Some(_) => Err(ConfigError::Invalid {
+            name,
+            reason: "true ou false attendu".into(),
+        }),
     }
 }
 
@@ -178,6 +202,7 @@ mod tests {
         let cfg = config(&[("DATABASE_URL", URL)]).expect("config");
         assert_eq!(cfg.database.max_connections(), 10);
         assert_eq!(cfg.audit_retention_days, 365);
+        assert!(!cfg.retention_dry_run);
         assert!(cfg.trusted_proxies.networks().is_empty());
     }
 
@@ -202,6 +227,22 @@ mod tests {
         assert!(config(&[("DATABASE_URL", URL), ("RMM_DB_MAX_CONNECTIONS", "dix")]).is_err());
         assert!(config(&[("DATABASE_URL", URL), ("RMM_AUDIT_RETENTION_DAYS", "0")]).is_err());
         assert!(config(&[("DATABASE_URL", URL), ("RMM_TRUSTED_PROXIES", "10.0.0.1/8")]).is_err());
+    }
+
+    #[test]
+    fn le_mode_test_des_purges_se_lit() {
+        let on =
+            config(&[("DATABASE_URL", URL), ("RMM_RETENTION_DRY_RUN", "true")]).expect("config");
+        assert!(on.retention_dry_run);
+        let off = config(&[("DATABASE_URL", URL), ("RMM_RETENTION_DRY_RUN", "0")]).expect("config");
+        assert!(!off.retention_dry_run);
+        assert!(
+            config(&[
+                ("DATABASE_URL", URL),
+                ("RMM_RETENTION_DRY_RUN", "peut-être")
+            ])
+            .is_err()
+        );
     }
 
     #[test]
