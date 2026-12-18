@@ -979,6 +979,8 @@ check contrôle les conteneurs, les images en service, le DNS des deux noms, le 
 
 - --dir DIR : dossier d’installation (défaut /opt/rmm)
 
+- --lang fr|en : langue des messages : anglais sauf si la locale (LC_ALL, LANG) commence par fr ; les codes de sortie sont les mêmes
+
 - --yes : aucune question : pour l’automatisation
 
 - --construire : construit les images sur place au lieu de tirer les images publiques, seul moyen sur un serveur arm64 (de 10 à 30 minutes)
@@ -2523,7 +2525,7 @@ Installation is done on the command line, with no secret passed as an argument; 
 
 ## How do you get the agent?
 
-Devices get the agent from the console: at enrollment, it offers the file and install command for the chosen system, from the versions the instance administrator has published there. For a self-hosted instance, the binaries of each version (since 0.16.0) are published openly, with no account, with their SHA-256 fingerprints, on Pulse myIT’s delivery platform; the administrator then publishes them in their console. Their address is in the installation guide (in French), or on request at hello@pulsemyit.fr. See the agent and enrollment.
+Devices get the agent from the console: at enrollment, it offers the file and install command for the chosen system, from the versions the instance administrator has published there. For a self-hosted instance, the binaries of each version (since 0.16.0) are published openly, with no account, with their SHA-256 fingerprints, on Pulse myIT’s delivery platform; the administrator then publishes them in their console. Their address is in the installation guide, or on request at hello@pulsemyit.fr. See the agent and enrollment.
 
 ## What will the hosted offer include?
 
@@ -2564,7 +2566,7 @@ Self-hosted PALMI, under the AGPL-3.0 license, is available right now: free, unl
 
 - Open-source support : €49 or €99 per month per instance : For a self-hosted instance
 
-The open-source edition installs without us: see the installation guide (in French) and the Hosting page.
+The open-source edition installs without us: see the installation guide and the Hosting page.
 
 ## Planned pricing at SaaS launch
 
@@ -2860,6 +2862,8 @@ check verifies the containers, the images in service, the DNS of both names, the
 - --version X.Y.Z : version to install (default: the latest published tag)
 
 - --dir DIR : installation folder (default /opt/rmm)
+
+- --lang fr|en : language of the messages: English unless the locale (LC_ALL, LANG) starts with fr; exit codes are the same
 
 - --yes : no questions: for automation
 

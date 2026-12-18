@@ -113,6 +113,7 @@ less install.sh   # read it before running it as root</code></pre></li>
 <tr><th scope="row"><code>--admin-password-file F</code></th><td>password in a 0600 file; without a terminal or with <code>--yes</code>, it is generated in <code>amorcage/mot-de-passe-admin</code> (store it safely, then delete it)</td></tr>
 <tr><th scope="row"><code>--version X.Y.Z</code></th><td>version to install (default: the latest published tag)</td></tr>
 <tr><th scope="row"><code>--dir DIR</code></th><td>installation folder (default <code>/opt/rmm</code>)</td></tr>
+<tr><th scope="row"><code>--lang fr|en</code></th><td>language of the messages: English unless the locale (<code>LC_ALL</code>, <code>LANG</code>) starts with <code>fr</code>; exit codes are the same</td></tr>
 <tr><th scope="row"><code>--yes</code></th><td>no questions: for automation</td></tr>
 <tr><th scope="row"><code>--construire</code></th><td>builds the images on the host instead of pulling the public images, the only way on an arm64 server (10 to 30 minutes)</td></tr>
 <tr><th scope="row"><code>check</code></th><td>end-to-end health check (exit code 1 if a point fails)</td></tr>

@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { SITE_URL, VERSION, contentSecurityPolicy, landingServer, renderPage } from '../serve.mjs'
 import { AI_BOTS, generate, indexables, legalPages } from '../site/generer.mjs'
 import { MAJ_SITE, fileOf, page, pages } from '../site/pages.mjs'
-import { LIENS, TEXTES } from '../site/textes.mjs'
+import { LIENS, TEXTES, lienInstallation } from '../site/textes.mjs'
 import { MENTION_MCP, TARIFS, bouton, eur, mensuelCloud, repli } from '../site/tarifs.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
@@ -364,7 +364,7 @@ test('tarifs : une seule source, exemples justes, boutons configurables (#201)',
     assert.ok(html.includes(eur(TARIFS.fondateur.prix, l)) && html.includes(eur(TARIFS.support[1], l)), `tarifs/${l} : grille`)
     // boutons : vers les sections des formulaires (#205), jamais de script tiers
     assert.ok(html.includes(`href="${bouton('listeAttente', l)}"`), `tarifs/${l} : bouton liste d’attente`)
-    assert.ok(html.includes(`href="${LIENS.installation}"`), `tarifs/${l} : installer chez soi`)
+    assert.ok(html.includes(`href="${lienInstallation(l)}"`), `tarifs/${l} : installer chez soi`)
     assert.ok(!/<script\b[^>]*\bsrc="https?:/.test(html))
   }
   assert.match(repli('listeAttente', 'fr'), new RegExp(`^mailto:${LIENS.courriel}\\?subject=`))
@@ -667,4 +667,21 @@ test('serveur MCP et agents IA inclus : mention FR/EN sur Tarifs, Agents IA et l
   }
   assert.ok(read('llms.txt').includes(MENTION_MCP.fr.inclus), 'llms.txt : mention')
   assert.ok(read('llms-full.txt').includes(MENTION_MCP.en.inclus), 'llms-full.txt : mention EN')
+})
+
+test('les pages anglaises ne lient jamais la version française du site (issue #249)', () => {
+  const FR = /^\/(?:documentation|tarifs|hebergement|fonctionnalites|faq|securite)\//
+  for (const p of pages().filter((x) => !x.home)) {
+    const file = fileOf(p.key, 'en')
+    const html = read(file)
+    // Hors <head> (canonique, hreflang) ; le sélecteur de langue porte hreflang="fr" ou lang="fr".
+    const body = html.replace(/<head>[\s\S]*?<\/head>/, '')
+    for (const m of body.matchAll(/<a\b[^>]*>/g)) {
+      const href = /\bhref="([^"]*)"/.exec(m[0])?.[1] ?? ''
+      if (!FR.test(href)) continue
+      assert.ok(/\b(?:hreflang|lang)="fr"/.test(m[0]), `${file} : lien vers la version française ${href}`)
+    }
+  }
+  assert.equal(lienInstallation('en'), '/en/docs/installation/')
+  assert.equal(lienInstallation('fr'), '/documentation/installation/')
 })

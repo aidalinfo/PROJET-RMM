@@ -15,6 +15,9 @@
 # l'ancien compose (SC2016) ; `A && B || fail` : fail sort, jamais de branche « else » involontaire (SC2015).
 # shellcheck disable=SC2012,SC2016,SC2015
 set -eu
+# Les tests ci-dessous lisent les messages français ; la sélection de la langue a ses propres tests (fin de fichier).
+LC_ALL=fr_FR.UTF-8
+export LC_ALL
 
 tests=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$tests/../.." && pwd)
@@ -378,4 +381,43 @@ expect_code 0 "version par défaut : dernier tag vX.Y.Z (pas une préversion)" s
   --domain example.test --admin-email alice@example.test --yes
 expect_output "version : 0.18.0"
 
+# --- Langue des messages (issue #249) : anglais par défaut, français si la locale commence par fr, --lang l'impose.
+# Mêmes codes de sortie dans les deux langues ; --domain invalide (code 2) sert de sonde.
+expect_code 2 "langue : LC_ALL=fr -> français" env LC_ALL=fr_FR.UTF-8 LANG=en_US.UTF-8 sh "$install_sh" --domain https://example.test
+expect_output "erreur : --domain invalide"
+expect_code 2 "langue : sans locale -> anglais" env -u LC_ALL -u LC_MESSAGES -u LANG sh "$install_sh" --domain https://example.test
+expect_output "error: invalid --domain"
+expect_no_output "erreur"
+expect_code 2 "langue : LANG=en_US -> anglais" env -u LC_ALL -u LC_MESSAGES LANG=en_US.UTF-8 sh "$install_sh" --domain https://example.test
+expect_output "error: invalid --domain"
+expect_code 2 "langue : LANG=fr_FR -> français" env -u LC_ALL -u LC_MESSAGES LANG=fr_FR.UTF-8 sh "$install_sh" --domain https://example.test
+expect_output "erreur : --domain invalide"
+expect_code 2 "langue : LC_ALL prime sur LANG" env LC_ALL=C LANG=fr_FR.UTF-8 sh "$install_sh" --domain https://example.test
+expect_output "error: invalid --domain"
+expect_code 2 "langue : --lang fr prime sur la locale anglaise" env LC_ALL=en_US.UTF-8 sh "$install_sh" --lang fr --domain https://example.test
+expect_output "erreur : --domain invalide"
+expect_code 2 "langue : --lang en prime sur la locale française (placé après)" env LC_ALL=fr_FR.UTF-8 sh "$install_sh" --domain https://example.test --lang en
+expect_output "error: invalid --domain"
+expect_code 2 "langue : --lang=en" env LC_ALL=fr_FR.UTF-8 sh "$install_sh" --lang=en --domain https://example.test
+expect_output "error: invalid --domain"
+expect_code 2 "langue : --lang inconnue refusée" env LC_ALL=fr_FR.UTF-8 sh "$install_sh" --lang de
+expect_output "--lang invalide : de"
+expect_code 2 "langue : --lang inconnue refusée (anglais)" sh "$install_sh" --lang de --lang=de --domain x
+expect_code 5 "langue : mot de passe en argument refusé, code identique en anglais" sh "$install_sh" --lang en --admin-password x
+expect_output "no password on the command line"
+expect_code 2 "langue : aide en anglais" sh "$install_sh" --lang en --help
+expect_output "Self-hosted instance in one command"
+expect_code 2 "langue : aide en français" sh "$install_sh" --lang fr --help
+expect_output "Instance auto-hébergée en une commande"
+rm -f "$state/up"
+printf '%s\n' 'console.example.test 192.0.2.10' 'agents.example.test 192.0.2.10' > "$state/dns"
+expect_code 0 "langue : installation en anglais (mêmes effets, mêmes codes)" sh "$install_sh" --lang en --dir "$work/inst7" --version 0.17.0 \
+  --domain example.test --admin-email alice@example.test --yes
+expect_output "Instance ready (v0.17.0)."
+expect_output "Fingerprint (--pin)  : $fp"
+expect_output "Admin password       : file"
+expect_no_output "Instance prête"
+expect_code 0 "langue : santé en anglais" sh "$install_sh" check --lang en --dir "$work/inst7"
+expect_output "health: OK"
+expect_output "ok      container caddy running"
 echo "deploy/install.sh : $passed tests OK"

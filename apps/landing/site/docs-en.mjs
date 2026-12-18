@@ -172,6 +172,7 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>In the ${c('.env')} fil
           [c('--admin-password-file F'), 'password in a 0600 file; without a terminal or with ' + c('--yes') + ', it is generated in ' + c('amorcage/mot-de-passe-admin') + ' (store it safely, then delete it)'],
           [c('--version X.Y.Z'), 'version to install (default: the latest published tag)'],
           [c('--dir DIR'), 'installation folder (default ' + c('/opt/rmm') + ')'],
+          [c('--lang fr|en'), 'language of the messages: English unless the locale (' + c('LC_ALL') + ', ' + c('LANG') + ') starts with ' + c('fr') + '; exit codes are the same'],
           [c('--yes'), 'no questions: for automation'],
           [c('--construire'), 'builds the images on the host instead of pulling the public images, the only way on an arm64 server (10 to 30 minutes)'],
           [c('check'), 'end-to-end health check (exit code 1 if a point fails)'],
