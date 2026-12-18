@@ -4,8 +4,11 @@ export interface SidebarNavEntry {
   icon: string
   to?: string
   active: boolean
-  /** Pastille de compteur (ex. demandes des agents IA en attente) : affichée si `count` > 0. */
-  badge?: { count: number; label: string }
+  /**
+   * Pastille de compteur (ex. demandes des agents IA en attente) : affichée si `count` > 0. `tone: 'warn'`
+   * la passe en couleur « attention », `icon` la précède d'une icône (demandes d'aide, #202).
+   */
+  badge?: { count: number; label: string; tone?: 'warn'; icon?: string }
   /** Sous-entrées, affichées seulement quand l'entrée est active. */
   children?: { key: string; to: string; active: boolean }[]
 }
@@ -42,11 +45,13 @@ const { t } = useI18n()
           <span class="flex-1 min-w-0 truncate whitespace-nowrap tracking-[-0.02em]" :title="t(`nav.${item.key}`)" data-test="nav-label">{{ t(`nav.${item.key}`) }}</span>
           <span
             v-if="item.badge && item.badge.count > 0"
-            class="shrink-0 min-w-5 h-5 px-1.5 grid place-items-center rounded-full bg-(--side-mark) text-(--side-bg) text-caption font-semibold"
+            class="shrink-0 min-w-5 h-5 px-1.5 flex items-center justify-center gap-0.5 rounded-full text-caption font-semibold"
+            :class="item.badge.tone === 'warn' ? 'bg-(--warn-soft) text-(--warn)' : 'bg-(--side-mark) text-(--side-bg)'"
             :title="item.badge.label"
             :aria-label="item.badge.label"
+            :data-tone="item.badge.tone"
             :data-test="`nav-${item.key}-badge`"
-          >{{ item.badge.count }}</span>
+          ><RmmIcon v-if="item.badge.icon" :name="item.badge.icon" :size="14" class="-ml-0.5" />{{ item.badge.count }}</span>
         </NuxtLink>
         <template v-if="item.children && item.active">
           <NuxtLink

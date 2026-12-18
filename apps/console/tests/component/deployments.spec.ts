@@ -447,6 +447,46 @@ describe('Correctifs Windows d’un appareil', () => {
     await waitFor(() => router.currentRoute.value.path === `/deployments/${DEP}`)
   })
 
+  it('classification et gravité traduites en pastilles ; bouton grisé expliqué, « Tout cocher : sécurité » (#202)', async () => {
+    const list = [
+      ...UPDATES,
+      { update_id: 'u-3', revision: 1, title: 'Mise à jour de sécurité Office', kb_article_ids: ['5002623'], classification: 'Mises à jour de sécurité', severity: 'Important', size_bytes: null, reboot_required: false, is_downloaded: false },
+      { update_id: 'u-4', revision: 1, title: 'Outil inconnu', kb_article_ids: [], classification: 'Something New', severity: 'Unspecified', size_bytes: null, reboot_required: false, is_downloaded: false },
+    ]
+    h.client = createFakeClient({ 'GET /machines/{id}/windows-updates': () => ok({ machine_id: M.id, collected_at: '2026-11-27T10:00:00Z', updates: list }) }).client
+    const w = await mount(UpdatesTab, { route: `/devices/${M.id}/updates`, ...context() })
+    await waitFor(() => w.findAll('[data-update]').length === 4)
+    // Plus de valeur Windows brute en anglais.
+    expect(w.get('[data-update="u-1"] [data-test="classification"]').text()).toBe('Mises à jour de sécurité')
+    expect(w.get('[data-update="u-1"] [data-test="severity"]').text()).toBe('Critique')
+    expect(w.get('[data-update="u-1"] [data-test="severity"]').classes()).toContain('bg-(--err-soft)')
+    expect(w.get('[data-update="u-2"] [data-test="classification"]').text()).toBe('Définitions')
+    expect(w.find('[data-update="u-2"] [data-test="severity"]').exists()).toBe(false)
+    expect(w.get('[data-update="u-3"] [data-test="classification"]').text()).toBe('Mises à jour de sécurité')
+    expect(w.get('[data-update="u-3"] [data-test="severity"]').text()).toBe('Important')
+    expect(w.get('[data-update="u-3"] [data-test="severity"]').classes()).toContain('bg-(--warn-soft)')
+    // Valeur inconnue : affichée telle quelle ; « Unspecified » n'est pas une gravité.
+    expect(w.get('[data-update="u-4"] [data-test="classification"]').text()).toBe('Something New')
+    expect(w.find('[data-update="u-4"] [data-test="severity"]').exists()).toBe(false)
+    for (const raw of ['Security Updates', 'Definition Updates', 'Critical']) expect(w.text()).not.toContain(raw)
+
+    // Rien de coché : le bouton grisé dit pourquoi, le raccourci coche les correctifs de sécurité.
+    const install = w.get('[data-test="install"]')
+    expect(install.attributes('disabled')).toBeDefined()
+    expect(install.attributes('title')).toBe('Cochez des correctifs à installer.')
+    expect(install.attributes('aria-describedby')).toBe('updates-install-hint')
+    expect(w.get('[data-test="install-hint"]').text()).toContain('Cochez des correctifs à installer.')
+    const security = w.get('[data-test="select-security"]')
+    expect(security.text()).toBe('Tout cocher : sécurité (2)')
+    await security.trigger('click')
+    await waitFor(() => !w.find('[data-test="install-hint"]').exists())
+    expect(w.get('[data-test="install"]').attributes('disabled')).toBeUndefined()
+    expect(w.get('[data-test="install"]').text()).toContain('Installer (2)')
+    expect(w.get('[data-update="u-1"] [role="checkbox"]').attributes('aria-checked')).toBe('true')
+    expect(w.get('[data-update="u-3"] [role="checkbox"]').attributes('aria-checked')).toBe('true')
+    expect(w.get('[data-update="u-2"] [role="checkbox"]').attributes('aria-checked')).toBe('false')
+  })
+
   it('machine hors ligne : refus 409 traduit', async () => {
     h.client = createFakeClient({
       'GET /machines/{id}/windows-updates': () => ok({ machine_id: M.id, collected_at: null, updates: [] }),
