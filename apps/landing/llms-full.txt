@@ -906,6 +906,8 @@ agents.example.com.    AAAA   2001:db8::10
 
 Dans le fichier .env, RMM_DOMAIN=example.com donne ces deux noms. Le certificat de console.example.com est obtenu automatiquement (ACME). agents.example.com n’a pas de certificat public : c’est le serveur PALMI qui présente le sien, que les agents épinglent par son empreinte. Les enregistrements AAAA ne sont à créer que si le serveur a une adresse IPv6 publique.
 
+Noms d’hôte libres, depuis la v0.17.0 : si vos noms ne sont pas console. et agents. suivis du domaine (par exemple rmm.example.com et rmm-agents.example.com), posez-les avec RMM_CONSOLE_HOST et RMM_AGENTS_HOST dans .env, ou avec les options --console-host et --agents-host du script d’installation. Les deux noms doivent différer : Caddy aiguille sur le nom demandé. Toutes les adresses publiques en dérivent (console, émetteur des jetons, adresse des agents, certificat des agents). En v0.16.0, seuls console.DOMAINE et agents.DOMAINE sont possibles, et le script refuse les options au lieu de les ignorer.
+
 ## Que faut-il savoir sur l’IPv6 ?
 
 La pile est en double pile (IPv4 et IPv6). Pour que les clients IPv6 gardent leur adresse réelle (liste d’IP, journaux, audit), Docker doit gérer l’IPv6 par ip6tables, actif par défaut depuis Docker Engine 27. Pour une installation à la main sur Docker Engine 25 ou 26 (le script d’installation exige la version 27), activez "ip6tables": true avec "experimental": true dans /etc/docker/daemon.json, ou publiez en IPv4 seul : ne créez alors pas d’enregistrement AAAA et posez dans .env :
@@ -945,23 +947,23 @@ Lancer l’installation
 sudo sh install.sh --domain example.com --admin-email alice@example.com
 ```
 
-Le script vérifie les prérequis (version de Docker, architecture, ports 80 et 443 libres, DNS des deux noms en simple avertissement), récupère les fichiers de déploiement au tag de la dernière version dans /opt/rmm, écrit .env en 0600 (secrets générés, jamais affichés, trois images publiques au tag choisi), tire les images et démarre la pile sans rien construire. Il crée ensuite le premier administrateur, l’organisation interne et un jeton d’enrôlement par la CLI d’amorçage. Le mot de passe de l’administrateur est saisi deux fois sans écho au terminal : jamais en argument.
+Le script vérifie les prérequis (version de Docker, architecture, ports 80 et 443 libres, DNS des deux noms en simple avertissement), récupère les fichiers de déploiement au tag de la dernière version dans /opt/rmm, écrit .env en 0600 (secrets générés, jamais affichés, trois images publiques au tag choisi), tire les images et démarre la pile sans rien construire. Il crée ensuite le premier administrateur, l’organisation interne et un jeton d’enrôlement par la CLI d’amorçage. Le mot de passe de l’administrateur est saisi deux fois sans écho au terminal : jamais en argument. Par défaut, le script installe la dernière version publiée (aujourd’hui 0.17.0). D’autres noms d’hôte que console. et agents. suivis du domaine se donnent avec --console-host et --agents-host, depuis la v0.17.0 (voir prérequis).
 
 Noter l’adresse et l’empreinte
-À la fin, le script affiche l’adresse de la console, l’adresse du plan agent et l’empreinte à épingler (--pin) : notez-la, c’est la valeur --pin de tous les agents. Connectez-vous à la console avec l’adresse et le mot de passe de l’administrateur. Le jeton d’enrôlement de l’organisation interne est dans /opt/rmm/deploy/compose/amorcage/ (fichier jeton-interne-postes).
+À la fin, le script affiche l’adresse de la console, l’adresse du plan agent et l’empreinte à épingler (--pin) : notez-la, c’est la valeur --pin de tous les agents. Connectez-vous à la console avec l’adresse et le mot de passe de l’administrateur. Le jeton d’enrôlement de l’organisation interne est dans /opt/rmm/deploy/compose/amorcage/ (fichier jeton-interne-postes, groupe « Postes », valable 7 jours pour 50 postes). Avant d’ajouter un appareil depuis la console, remplissez son catalogue d’agents : une commande importe les releases publiques.
 
 Vérifier la santé de l’installation
 ```
 sudo sh install.sh check
 ```
 
-check contrôle les conteneurs, les images en service, le DNS des deux noms, le HTTPS de la console (200, redirection ou 403 hors liste d’IP), le passage TCP des agents jusqu’au serveur et l’échéance du certificat de la console. Il répond avec le code 1 si un point échoue : la page dépannage traite les cas courants.
+check contrôle les conteneurs, les images en service, le DNS des deux noms, le HTTPS de la console (200, redirection ou 403 hors liste d’IP), le passage TCP des agents, en local puis par le nom public (l’empreinte vue doit être celle à épingler), et l’échéance du certificat de la console. Il répond avec le code 1 si un point échoue : la page dépannage traite les cas courants. Le script est aussi dans le dépôt de l’instance depuis la v0.17.0 : sudo sh /opt/rmm/deploy/install.sh check marche de n’importe quel dossier. Une instance installée en v0.16.0 n’a que la copie téléchargée : gardez-la, elle sert aussi aux mises à jour.
 
 ## Quelles options accepte le script ?
 
 - --domain DOMAINE : domaine de l’instance : noms console.DOMAINE et agents.DOMAINE
 
-- --console-host NOM --agents-host NOM : autres noms d’hôte (deux noms différents), par exemple rmm.example.com et rmm-agents.example.com
+- --console-host NOM --agents-host NOM : autres noms d’hôte (deux noms différents), par exemple rmm.example.com et rmm-agents.example.com ; depuis la v0.17.0 seulement : en v0.16.0, le script refuse ces options
 
 - --admin-email ADRESSE : adresse du premier administrateur ; --admin-name et --organisation pour son nom et celui de l’organisation interne
 
@@ -975,7 +977,11 @@ check contrôle les conteneurs, les images en service, le DNS des deux noms, le 
 
 - --construire : construit les images sur place au lieu de tirer les images publiques, seul moyen sur un serveur arm64 (de 10 à 30 minutes)
 
-Le script est relançable : il ne refait que ce qui manque, et refuse de changer en silence un domaine déjà posé. sh install.sh --help liste tout.
+- check : santé de bout en bout (code 1 si un point échoue)
+
+- update --version X.Y.Z : mise à jour, voir Mises à jour ; --sans-sauvegarde lève l’exigence d’une sauvegarde récente
+
+Le script est relançable : il ne refait que ce qui manque, et refuse de changer en silence un domaine ou un nom déjà posé, ainsi qu’un dossier non vide qui n’est pas une installation. Codes de sortie : 0 succès, 1 échec, 2 commande mal formée, 3 prérequis manquant, 5 refus. sh install.sh --help liste tout.
 
 ## Peut-on installer à la main ?
 
@@ -1008,7 +1014,7 @@ docker compose up -d --no-build
 docker compose ps
 ```
 
-Laissez RMM_CONSOLE_ALLOWED_CIDRS vide tant que vous n’avez pas vérifié votre adresse publique (liste d’IP, voir dépannage) ; renseignez les variables SMTP_* pour envoyer des courriels. Les secrets ne vont que dans .env. Le premier administrateur se crée alors comme à l’étape suivante. Vérifications :
+Laissez RMM_CONSOLE_ALLOWED_CIDRS vide tant que vous n’avez pas vérifié votre adresse publique (liste d’IP, voir dépannage) ; renseignez les variables SMTP_* pour envoyer des courriels ; RMM_CONSOLE_HOST et RMM_AGENTS_HOST pour d’autres noms d’hôte, depuis la v0.17.0. Les secrets ne vont que dans .env. Le premier administrateur se crée alors comme à l’étape suivante. Vérifications :
 
 ```
 curl -sSI https://console.example.com/ | head -1
@@ -1164,7 +1170,7 @@ Installer l’agent PALMI demande trois choses : l’adresse des agents, l’emp
 
 ## Que faut-il préparer avant d’installer un agent ?
 
-- Adresse des agents : wss://agents.example.com/agent : agents. suivi de votre domaine. Aussi donnée par la console (API GET /api/v1/enrollment/install-info).
+- Adresse des agents : wss://agents.example.com/agent : agents. suivi de votre domaine, ou le nom posé par RMM_AGENTS_HOST (depuis la v0.17.0). Affichée par le script d’installation et par la console (API GET /api/v1/enrollment/install-info).
 
 - Empreinte du certificat : Sur le serveur : docker compose exec rmm-server /usr/local/bin/rmm-server cert-fingerprint (hexadécimal, minuscules). C’est la valeur --pin.
 
@@ -1190,7 +1196,7 @@ Installer l’agent PALMI demande trois choses : l’adresse des agents, l’emp
 
 - Android : APK universel : Release 0.17.0
 
-La fenêtre Ajouter un appareil de la console propose aussi le téléchargement, à une condition : que le catalogue de l’instance contienne l’agent pour ce système. Sur une instance neuve il est vide, et l’administrateur de l’instance l’importe en une commande depuis les releases publiques (voir mises à jour) ; la console affiche cette commande tant que le catalogue est vide. Sinon, téléchargez depuis la release et installez avec les commandes des pages ci-dessus. Le jeton ne s’écrit jamais en argument d’une commande : il se lit au clavier ou dans un fichier.
+La fenêtre Ajouter un appareil de la console propose aussi le téléchargement, à une condition : que le catalogue de l’instance contienne l’agent pour ce système. Sur une instance neuve il est vide, et l’administrateur de l’instance l’importe en une commande depuis les releases publiques (voir mises à jour) ; depuis la v0.17.0, la console affiche cette commande tant que le catalogue est vide. Sinon, téléchargez depuis la release et installez avec les commandes des pages ci-dessus. Le jeton ne s’écrit jamais en argument d’une commande : il se lit au clavier ou dans un fichier.
 
 ## Pour continuer
 
@@ -1448,10 +1454,29 @@ $CLI enrollment create --org cabinet-dupont --group "Postes" --label "Déploieme
 Un usage est consommé par poste enrôlé : fixez --max-uses au nombre de postes du lot et une durée courte (--valid-days, 30 jours au plus). Le jeton est un secret : la base n’en garde que l’empreinte.
 
 Héberger l’agent et le jeton
-Téléchargez l’agent depuis les releases publiques et vérifiez son empreinte (SHA256SUMS) ; l’administrateur peut aussi remplir le catalogue de l’instance par l’import des mises à jour, après quoi la console affiche une variante d’installation sans saisie (jeton dans un fichier), avec l’adresse et l’empreinte de votre instance. Référence détaillée : déploiement en masse. Placez le fichier de l’agent et celui du jeton là où les postes les lisent (partage, paquet Intune, serveur d’automatisation) avec des droits de lecture limités aux postes concernés : le jeton ne doit pas être lisible de tous.
+Téléchargez l’agent depuis les releases publiques et vérifiez son empreinte (SHA256SUMS), ou remplissez d’abord le catalogue de l’instance par l’import des releases publiques : la fenêtre Ajouter un appareil propose alors le téléchargement et, depuis la v0.17.0, une variante « Déploiement scripté (sans saisie) » de la commande, avec l’adresse et l’empreinte de votre instance. Référence détaillée : déploiement en masse. Placez le fichier de l’agent et celui du jeton là où les postes les lisent (partage, paquet Intune, serveur d’automatisation) avec des droits de lecture limités aux postes concernés : le jeton ne doit pas être lisible de tous.
 
 Lancer l’installation sur chaque poste
-La commande est celle des pages par système, avec --enrollment-token-file suivi du chemin du fichier au lieu de -. Elle doit tourner en SYSTEM (Windows) ou en root (Linux, macOS). Voir les sections ci-dessous.
+La commande est celle des pages par système, avec --enrollment-token-file suivi du chemin du fichier au lieu de -. Elle doit tourner en SYSTEM (Windows) ou en root (Linux, macOS). Un fichier créé dans C:\ProgramData ou /etc n’est pas protégé par défaut : restreignez ses droits avant d’y écrire le jeton, puis supprimez-le après l’installation. Sous Windows, SYSTEM et les administrateurs seuls (SID indépendants de la langue de Windows) :
+
+```
+$f = 'C:\ProgramData\rmm-enrollment.token'
+$token = Read-Host -Prompt "Jeton d’enrôlement : "
+New-Item -ItemType File -Path $f -Force | Out-Null
+icacls $f /inheritance:r /grant:r '*S-1-5-18:(R)' '*S-1-5-32-544:(F)'
+Set-Content -Path $f -Value $token -NoNewline
+```
+
+Sous Linux et macOS, root seul :
+
+```
+IFS= read -rs -p 'Jeton d’enrôlement : ' RMM_TOKEN && echo
+sudo install -m 0600 -o root /dev/null /etc/rmm-enrollment.token
+printf '%s' "$RMM_TOKEN" | sudo tee /etc/rmm-enrollment.token > /dev/null
+unset RMM_TOKEN
+```
+
+Les recettes ci-dessous testent d’abord la présence du service ou de sa configuration : elles se rejouent sans effet de bord.
 
 Contrôler puis révoquer le jeton
 ```
@@ -1488,11 +1513,15 @@ Un agent poussé par script n’est pas concerné par la marque d’origine Inte
 
 ## Comment déployer avec Intune ?
 
-Le même script se déploie comme script PowerShell de la plateforme (contexte système) ou dans une application Win32, avec comme règle de détection le fichier C:\Program Files\rmm\rmm-agent.exe. Attention : un script Intune est lisible par les administrateurs du locataire, et le jeton ne doit pas y figurer en clair si vous pouvez l’éviter. Préférez un fichier de jeton livré avec l’application, un jeton à durée courte et à usages limités, révoqué dès la fin du lot.
+Le même script se déploie comme script PowerShell de la plateforme (contexte système) ou dans une application Win32, avec comme règle de détection le fichier C:\Program Files\rmm\rmm-agent.exe. Attention : un script Intune est lisible par les administrateurs du locataire, et le jeton ne doit pas y figurer en clair si vous pouvez l’éviter. Préférez un fichier de jeton livré avec l’application, un jeton à durée courte et à usages limités, révoqué dès la fin du lot. Pour une application Win32 : commande powershell.exe -ExecutionPolicy Bypass -File rmm-install.ps1, comportement d’installation Système.
+
+## Et avec PDQ Deploy ou SCCM ?
+
+Le même script, exécuté en SYSTEM : rmm-agent.exe install avec --server-url, --pin et --enrollment-token-file, le fichier de jeton créé aux droits restreints juste avant et supprimé juste après, ou lu depuis un partage restreint et passé sur l’entrée standard (--enrollment-token-file -). Règle de détection : le service rmm-agent.
 
 ## Comment déployer avec Ansible sur Linux ?
 
-Playbook pour des postes Debian ou Ubuntu : il copie le paquet, l’installe, dépose le jeton lisible de root seul, enrôle le poste (une seule fois grâce à creates) puis supprime le fichier. Sur Rocky, AlmaLinux ou Fedora, remplacez ansible.builtin.apt par ansible.builtin.dnf avec name: suivi du chemin du paquet.
+Playbook pour des postes Debian ou Ubuntu : il copie le paquet, l’installe, dépose le jeton lisible de root seul (gardé dans un coffre Ansible Vault), enrôle le poste (une seule fois grâce à creates) puis supprime le fichier. Sur Rocky, AlmaLinux ou Fedora, remplacez ansible.builtin.apt par ansible.builtin.dnf avec name: suivi du chemin du paquet et disable_gpg_check: true : le paquet Linux n’est pas signé. Le jeton n’apparaît pas dans la liste des processus : il est dans le fichier, pas dans la ligne de commande.
 
 ```
 - hosts: postes_debian
@@ -1534,7 +1563,21 @@ Playbook pour des postes Debian ou Ubuntu : il copie le paquet, l’installe, d�
 
 ## Peut-on déployer les Mac par MDM ?
 
-Pas de façon silencieuse aujourd’hui. L’agent macOS est signé par un certificat interne, sans Developer ID ni notarisation Apple, et un MDM n’installe de .pkg que signé Developer ID : PALMI ne livre pas de paquet .pkg. Ce qui est livré, c’est l’archive avec install.sh : un MDM capable d’exécuter un script en root peut la déployer, sans lever Gatekeeper. Les autorisations de macOS (accès complet au disque, enregistrement de l’écran, accessibilité) s’accordent à la main sur chaque Mac, car un profil PPPC ne peut pas les pré-accorder à cette signature. La procédure par poste est ici ; le détail est dans la documentation du dépôt.
+Oui, par script, sans paquet .pkg. L’agent macOS est signé par un certificat interne, sans Developer ID ni notarisation Apple, et un MDM n’installe de .pkg que signé Developer ID : PALMI n’en livre pas. Un MDM (Jamf, Mosyle, Kandji…) qui sait déposer un fichier et exécuter un script en root installe en revanche le binaire universel de la release macOS, avec le jeton déposé dans un fichier root en 0600 :
+
+```
+#!/bin/sh
+# Exécuté en root. Le MDM dépose le binaire et le fichier du jeton (root, 0600) : jamais le jeton dans le script.
+[ -f /Library/LaunchDaemons/fr.aidalinfo.rmm-agent.plist ] && exit 0
+AGENT=/private/tmp/rmm-agent
+TOKEN=/etc/rmm-enrollment.token
+xattr -d com.apple.quarantine "$AGENT" 2>/dev/null
+chmod +x "$AGENT"
+"$AGENT" install --server-url 'wss://agents.example.com/agent' --pin 'EMPREINTE' --enrollment-token-file "$TOKEN"
+rm -f "$TOKEN" "$AGENT"
+```
+
+Un fichier déposé par le MDM n’est en général pas en quarantaine ; la ligne xattr est sans effet dans le cas contraire. Pour les autorisations de macOS, un profil PPPC peut viser l’identité de signature de l’agent pour l’accès complet au disque et l’accessibilité, mais c’est à qualifier chez chaque client (un MDM peut exiger un Developer ID). L’enregistrement de l’écran, lui, ne s’accorde pas par profil : un clic reste nécessaire sur le Mac pour la prise en main. Sans MDM, la procédure par poste est ici ; le détail est dans le guide de déploiement en masse et la documentation macOS du dépôt.
 
 ## Pour continuer
 
@@ -1558,6 +1601,24 @@ Faites une sauvegarde complète (page dédiée) avant toute montée. Le script i
 sudo RMM_BACKUP_DIR=/srv/sauvegardes-rmm sh install.sh update --version X.Y.Z
 ```
 
+Pour que le script fasse lui-même la sauvegarde quand il n’en trouve pas de récente, donnez-lui aussi les clés publiques age et la clé de signature (sauvegarde) :
+
+```
+sudo RMM_BACKUP_DIR=/srv/sauvegardes-rmm \
+  RMM_BACKUP_RECIPIENTS=/etc/rmm/rmm-sauvegarde.age.pub \
+  RMM_BACKUP_KEYS_RECIPIENTS=/etc/rmm/rmm-materiel.age.pub \
+  RMM_BACKUP_SIGNING_KEY=/etc/rmm/rmm-sauvegarde-signature \
+  sh install.sh update --version X.Y.Z
+```
+
+--sans-sauvegarde lève cette exigence, sans aucun retour arrière possible : à réserver à une instance de test.
+
+```
+sudo sh install.sh update --version X.Y.Z --sans-sauvegarde
+```
+
+Le script de mise à jour est la copie téléchargée à l’installation (téléchargez à nouveau la dernière, même commande) ; depuis la v0.17.0, il est aussi dans /opt/rmm/deploy/install.sh. Il refuse une instance dont les images ne sont pas les images publiques (construites sur place avec --construire), un dossier qui n’est pas un clone git ou dont des fichiers suivis ont été modifiés : la mise à jour se fait alors à la main.
+
 À la main : remplacez NOUVEAU-TAG par le tag visé ; dans .env, les trois variables RMM_SERVER_IMAGE, RMM_CONSOLE_IMAGE et RMM_CADDY_IMAGE doivent porter ce même tag.
 
 ```
@@ -1578,7 +1639,26 @@ console-migrate rejoue la migration de la console, rmm-server applique ses migra
 ## Comment mettre à jour les agents ?
 
 Importer la nouvelle version dans la console
-Depuis la version 0.17.0, les agents sont publics sur le serveur de releases : une commande les importe dans le catalogue de l’instance (Mises à jour de l’agent › Versions publiées). Elle se lance depuis une copie du dépôt, sur le poste de l’administrateur de l’instance : le serveur n’ouvre aucune connexion sortante. Le jeton API est celui d’un administrateur de l’instance, lu au clavier sans écho : jamais en argument.
+Depuis la version v0.16.0, les agents sont publics sur le serveur de releases : une commande les importe dans le catalogue de l’instance (Mises à jour de l’agent › Versions publiées). Elle se lance sur le poste de l’administrateur de l’instance, avec Node 20 ou plus : le serveur n’ouvre aucune connexion sortante. Il faut une copie complète du dépôt, sur sa branche par défaut ou au tag de votre version depuis la v0.17.0 (le script d’import n’est pas dans le tag v0.16.0) : /opt/rmm ne contient que le déploiement.
+
+```
+# Sur le poste de l’administrateur de l’instance, PAS dans /opt/rmm (il n’a pas le dossier tools/)
+git clone https://github.com/aidalinfo/PROJET-RMM.git palmi
+cd palmi
+```
+
+Le jeton d’API est le JWT d’un administrateur de l’instance. Il s’obtient avec tools/recette/api.sh, le mot de passe seul dans un fichier en 0600 (jamais en argument) ; la dernière commande affiche le jeton :
+
+```
+# Le mot de passe seul dans un fichier 0600, jamais en argument
+install -m 0600 /dev/null "$HOME/.palmi-mdp" && $EDITOR "$HOME/.palmi-mdp"
+export RMM_BASE_URL=https://console.example.com
+RMM_PASSWORD_FILE="$HOME/.palmi-mdp" tools/recette/api.sh login alice@example.com
+tools/recette/api.sh token
+rm -f "$HOME/.palmi-mdp"
+```
+
+Lancez ensuite l’import et collez le jeton quand il est demandé (lu sans écho, passé par l’environnement, jamais en argument) :
 
 ```
 # Depuis une copie du dépôt (Node 20 ou plus), sur le poste de l’administrateur de l’instance.
@@ -1587,7 +1667,7 @@ node tools/release/publish-agents.mjs --from-public --api https://console.exampl
 unset RMM_JWT
 ```
 
---version fige la version (par défaut la dernière release publique) et --dry-run télécharge et vérifie sans rien publier. Pour chaque système, le script vérifie le SHA-256 de chaque fichier contre la page publique et le manifeste avant le premier envoi : une empreinte qui ne correspond pas arrête l’import sans rien publier. Il est rejouable, et la console affiche la commande avec l’adresse de votre instance quand le catalogue est vide. Ce qu’il publie :
+--version fige la version (par défaut la dernière release publique) et --dry-run télécharge et vérifie sans rien publier. Pour chaque système, le script vérifie le SHA-256 de chaque fichier contre la page publique et le manifeste avant le premier envoi : une empreinte qui ne correspond pas arrête l’import sans rien publier. Il est rejouable : un fichier déjà publié avec la même empreinte est sauté. Pour un miroir des releases, --public-url. Depuis la v0.17.0, la console affiche cette commande avec l’adresse de votre instance quand le catalogue est vide. Relancez l’import à chaque nouvelle version. Ce qu’il publie :
 
 - Windows : rmm-agent.exe, x64 et ARM64 (type Binaire : mise à jour et installeur)
 
@@ -1705,6 +1785,14 @@ Quand quelque chose ne démarre pas, commencez par les journaux : docker compose
 Les images du serveur et de la console n’ont ni shell ni outil : docker compose exec rmm-server sh échoue. Lancez d’abord sudo sh install.sh check (étape 4 de l’installation) : il contrôle conteneurs, DNS, HTTPS, passage des agents et certificat. On diagnostique ensuite depuis un autre conteneur du réseau, par exemple docker compose exec caddy wget -qO- http://rmm-server:8080/readyz (200 si la base et l’écouteur des agents sont prêts). Tout se fait dans /opt/rmm/deploy/compose.
 
 ## Installation du serveur
+
+### install.sh refuse --console-host ou --agents-host : pourquoi ?
+
+Message « la version 0.16.0 ne lit pas RMM_CONSOLE_HOST / RMM_AGENTS_HOST » : les noms d’hôte libres n’existent que depuis la v0.17.0. Installez avec les noms console.DOMAINE et agents.DOMAINE, ou une version plus récente avec --version. Le script refuse aussi deux noms identiques : la console et les agents partagent le port 443 et Caddy aiguille sur le nom.
+
+### install.sh update répond « aucune sauvegarde » : que faire ?
+
+La mise à jour exige une sauvegarde signée de moins de 24 heures dans RMM_BACKUP_DIR. Faites-la avec sauvegarder.sh (page Sauvegarde), ou donnez au script RMM_BACKUP_RECIPIENTS et RMM_BACKUP_SIGNING_KEY pour qu’il la fasse lui-même. Rien n’a changé sur l’instance.
 
 ### Un service redémarre en boucle : que regarder ?
 
@@ -2689,6 +2777,8 @@ agents.example.com.    AAAA   2001:db8::10
 
 In the .env file, RMM_DOMAIN=example.com gives these two names. The certificate for console.example.com is obtained automatically (ACME). agents.example.com has no public certificate: the PALMI server presents its own, which agents pin by fingerprint. Create AAAA records only if the server has a public IPv6 address.
 
+Free host names, since v0.17.0: if your names are not console. and agents. followed by the domain (for example rmm.example.com and rmm-agents.example.com), set them with RMM_CONSOLE_HOST and RMM_AGENTS_HOST in .env, or with the --console-host and --agents-host options of the install script. The two names must differ: Caddy routes on the requested name. Every public address derives from them (console, token issuer, agents address, agents certificate). In v0.16.0, only console.DOMAIN and agents.DOMAIN are possible, and the script refuses the options instead of ignoring them.
+
 ## What should I know about IPv6?
 
 The stack is dual-stack (IPv4 and IPv6). For IPv6 clients to keep their real address (IP list, logs, audit), Docker must handle IPv6 through ip6tables, enabled by default since Docker Engine 27. For a manual installation on Docker Engine 25 or 26 (the install script requires version 27), set "ip6tables": true with "experimental": true in /etc/docker/daemon.json, or publish on IPv4 only: do not create an AAAA record and set in .env:
@@ -2728,23 +2818,23 @@ Run the installation
 sudo sh install.sh --domain example.com --admin-email alice@example.com
 ```
 
-The script checks the requirements (Docker version, architecture, free ports 80 and 443, DNS of both names as a simple warning), fetches the deployment files at the tag of the latest version into /opt/rmm, writes .env at 0600 (generated secrets, never printed, three public images at the chosen tag), pulls the images and starts the stack without building anything. It then creates the first administrator, the internal organization and an enrollment token through the bootstrap CLI. The administrator password is typed twice without echo at the terminal: never as an argument.
+The script checks the requirements (Docker version, architecture, free ports 80 and 443, DNS of both names as a simple warning), fetches the deployment files at the tag of the latest version into /opt/rmm, writes .env at 0600 (generated secrets, never printed, three public images at the chosen tag), pulls the images and starts the stack without building anything. It then creates the first administrator, the internal organization and an enrollment token through the bootstrap CLI. The administrator password is typed twice without echo at the terminal: never as an argument. By default, the script installs the latest published version (currently 0.17.0). Host names other than console. and agents. followed by the domain are given with --console-host and --agents-host, since v0.17.0 (see requirements).
 
 Note the address and the fingerprint
-At the end, the script prints the console address, the agent plane address and the fingerprint to pin (--pin): write it down, it is the --pin value of every agent. Sign in to the console with the administrator address and password. The enrollment token of the internal organization is in /opt/rmm/deploy/compose/amorcage/ (file jeton-interne-postes).
+At the end, the script prints the console address, the agent plane address and the fingerprint to pin (--pin): write it down, it is the --pin value of every agent. Sign in to the console with the administrator address and password. The enrollment token of the internal organization is in /opt/rmm/deploy/compose/amorcage/ (file jeton-interne-postes, group “Postes”, valid 7 days for 50 devices). Before adding a device from the console, fill its agent catalog: one command imports the public releases.
 
 Check the health of the installation
 ```
 sudo sh install.sh check
 ```
 
-check verifies the containers, the images in service, the DNS of both names, the console HTTPS (200, redirect or 403 outside the IP list), the agents TCP passthrough to the server and the expiry of the console certificate. It exits with code 1 if a point fails: the troubleshooting page covers the common cases.
+check verifies the containers, the images in service, the DNS of both names, the console HTTPS (200, redirect or 403 outside the IP list), the agents TCP passthrough, locally then through the public name (the fingerprint seen must be the one to pin), and the expiry of the console certificate. It exits with code 1 if a point fails: the troubleshooting page covers the common cases. The script is also in the instance repository since v0.17.0: sudo sh /opt/rmm/deploy/install.sh check works from any folder. An instance installed in v0.16.0 only has the downloaded copy: keep it, it also serves for updates.
 
 ## Which options does the script accept?
 
 - --domain DOMAIN : instance domain: names console.DOMAIN and agents.DOMAIN
 
-- --console-host NAME --agents-host NAME : other host names (two different names), for example rmm.example.com and rmm-agents.example.com
+- --console-host NAME --agents-host NAME : other host names (two different names), for example rmm.example.com and rmm-agents.example.com; since v0.17.0 only: in v0.16.0, the script refuses these options
 
 - --admin-email ADDRESS : address of the first administrator; --admin-name and --organisation for their name and the internal organization name
 
@@ -2758,7 +2848,11 @@ check verifies the containers, the images in service, the DNS of both names, the
 
 - --construire : builds the images on the host instead of pulling the public images, the only way on an arm64 server (10 to 30 minutes)
 
-The script can be rerun: it only does what is missing, and refuses to silently change a domain already set. sh install.sh --help lists everything.
+- check : end-to-end health check (exit code 1 if a point fails)
+
+- update --version X.Y.Z : update, see Updates; --sans-sauvegarde lifts the recent-backup requirement
+
+The script can be rerun: it only does what is missing, and refuses to silently change a domain or a name already set, as well as a non-empty folder that is not an installation. Exit codes: 0 success, 1 failure, 2 malformed command, 3 missing requirement, 5 refusal. sh install.sh --help lists everything (the script messages are in French).
 
 ## Can I install by hand?
 
@@ -2791,7 +2885,7 @@ docker compose up -d --no-build
 docker compose ps
 ```
 
-Leave RMM_CONSOLE_ALLOWED_CIDRS empty until you have checked your public address (IP list, see troubleshooting); fill in the SMTP_* variables to send emails. Secrets live only in .env. The first administrator is then created as in the next step. Checks:
+Leave RMM_CONSOLE_ALLOWED_CIDRS empty until you have checked your public address (IP list, see troubleshooting); fill in the SMTP_* variables to send emails; RMM_CONSOLE_HOST and RMM_AGENTS_HOST for other host names, since v0.17.0. Secrets live only in .env. The first administrator is then created as in the next step. Checks:
 
 ```
 curl -sSI https://console.example.com/ | head -1
@@ -2947,7 +3041,7 @@ Installing the PALMI agent takes three things: the agents address, the fingerpri
 
 ## What should I prepare before installing an agent?
 
-- Agents address : wss://agents.example.com/agent: agents. followed by your domain. Also given by the console (API GET /api/v1/enrollment/install-info).
+- Agents address : wss://agents.example.com/agent: agents. followed by your domain, or the name set by RMM_AGENTS_HOST (since v0.17.0). Printed by the install script and shown by the console (API GET /api/v1/enrollment/install-info).
 
 - Certificate fingerprint : On the server: docker compose exec rmm-server /usr/local/bin/rmm-server cert-fingerprint (lowercase hexadecimal). It is the --pin value.
 
@@ -2973,7 +3067,7 @@ Installing the PALMI agent takes three things: the agents address, the fingerpri
 
 - Android : Universal APK : Release 0.17.0
 
-The console Add a device window also offers the download, on one condition: the instance catalog must contain the agent for that system. On a new instance it is empty, and the instance administrator imports it with one command from the public releases (see updates); the console shows that command while the catalog is empty. Otherwise, download from the release and install with the commands of the pages above. The token is never written as a command argument: it is read from the keyboard or from a file.
+The console Add a device window also offers the download, on one condition: the instance catalog must contain the agent for that system. On a new instance it is empty, and the instance administrator imports it with one command from the public releases (see updates); since v0.17.0, the console shows that command while the catalog is empty. Otherwise, download from the release and install with the commands of the pages above. The token is never written as a command argument: it is read from the keyboard or from a file.
 
 ## Keep going
 
@@ -3231,10 +3325,29 @@ $CLI enrollment create --org dupont-firm --group "Workstations" --label "Paris b
 One use is consumed per enrolled device: set --max-uses to the number of devices in the batch and a short validity (--valid-days, 30 days at most). The token is a secret: the database keeps only its fingerprint.
 
 Host the agent and the token
-Download the agent from the public releases and check its fingerprint (SHA256SUMS); the administrator can also fill the instance catalog with the import described in updates, after which the console shows an install variant without prompts (token in a file), with the address and fingerprint of your instance. Detailed reference: bulk deployment (in French). Put the agent file and the token file where devices read them (share, Intune package, automation server) with read rights limited to the devices concerned: the token must not be readable by everyone.
+Download the agent from the public releases and check its fingerprint (SHA256SUMS), or first fill the instance catalog with the import of the public releases: the Add a device window then offers the download and, since v0.17.0, a “Scripted deployment (no prompt)” variant of the command, with the address and fingerprint of your instance. Detailed reference: bulk deployment (in French). Put the agent file and the token file where devices read them (share, Intune package, automation server) with read rights limited to the devices concerned: the token must not be readable by everyone.
 
 Run the installation on each device
-The command is the one from the per-system pages, with --enrollment-token-file followed by the file path instead of -. It must run as SYSTEM (Windows) or root (Linux, macOS). See the sections below.
+The command is the one from the per-system pages, with --enrollment-token-file followed by the file path instead of -. It must run as SYSTEM (Windows) or root (Linux, macOS). A file created in C:\ProgramData or /etc is not protected by default: restrict its rights before writing the token into it, then delete it after the installation. On Windows, SYSTEM and administrators only (SIDs that do not depend on the Windows language):
+
+```
+$f = 'C:\ProgramData\rmm-enrollment.token'
+$token = Read-Host -Prompt "Enrollment token: "
+New-Item -ItemType File -Path $f -Force | Out-Null
+icacls $f /inheritance:r /grant:r '*S-1-5-18:(R)' '*S-1-5-32-544:(F)'
+Set-Content -Path $f -Value $token -NoNewline
+```
+
+On Linux and macOS, root only:
+
+```
+IFS= read -rs -p 'Enrollment token: ' RMM_TOKEN && echo
+sudo install -m 0600 -o root /dev/null /etc/rmm-enrollment.token
+printf '%s' "$RMM_TOKEN" | sudo tee /etc/rmm-enrollment.token > /dev/null
+unset RMM_TOKEN
+```
+
+The recipes below first check whether the service or its configuration is present: they can be rerun without side effects.
 
 Check, then revoke the token
 ```
@@ -3271,11 +3384,15 @@ An agent pushed by script is not subject to the Internet origin mark. Set the an
 
 ## How do I deploy with Intune?
 
-The same script deploys as a platform PowerShell script (system context) or inside a Win32 app, with the file C:\Program Files\rmm\rmm-agent.exe as detection rule. Beware: an Intune script is readable by tenant administrators, and the token should not appear in it in clear text if you can avoid it. Prefer a token file shipped with the app, a short-lived token with limited uses, revoked as soon as the batch is done.
+The same script deploys as a platform PowerShell script (system context) or inside a Win32 app, with the file C:\Program Files\rmm\rmm-agent.exe as detection rule. Beware: an Intune script is readable by tenant administrators, and the token should not appear in it in clear text if you can avoid it. Prefer a token file shipped with the app, a short-lived token with limited uses, revoked as soon as the batch is done. For a Win32 app: command powershell.exe -ExecutionPolicy Bypass -File rmm-install.ps1, System install behavior.
+
+## What about PDQ Deploy or SCCM?
+
+The same script, run as SYSTEM: rmm-agent.exe install with --server-url, --pin and --enrollment-token-file, the token file created with restricted rights just before and deleted just after, or read from a restricted share and passed on standard input (--enrollment-token-file -). Detection rule: the rmm-agent service.
 
 ## How do I deploy with Ansible on Linux?
 
-Playbook for Debian or Ubuntu devices: it copies the package, installs it, drops the token readable by root only, enrolls the device (only once thanks to creates) then deletes the file. On Rocky, AlmaLinux or Fedora, replace ansible.builtin.apt with ansible.builtin.dnf and name: set to the package path.
+Playbook for Debian or Ubuntu devices: it copies the package, installs it, drops the token readable by root only (kept in an Ansible Vault), enrolls the device (only once thanks to creates) then deletes the file. On Rocky, AlmaLinux or Fedora, replace ansible.builtin.apt with ansible.builtin.dnf, name: set to the package path and disable_gpg_check: true: the Linux package is not signed. The token does not appear in the process list: it is in the file, not on the command line.
 
 ```
 - hosts: debian_workstations
@@ -3317,7 +3434,21 @@ Playbook for Debian or Ubuntu devices: it copies the package, installs it, drops
 
 ## Can Macs be deployed through MDM?
 
-Not silently today. The macOS agent is signed with an internal certificate, without Developer ID or Apple notarization, and an MDM only installs a .pkg signed with a Developer ID: PALMI does not ship a .pkg package. What ships is the archive with install.sh: an MDM able to run a script as root can deploy it, without lifting Gatekeeper. The macOS permissions (full disk access, screen recording, accessibility) are granted by hand on each Mac, because a PPPC profile cannot pre-grant them to this signature. The per-device procedure is here; the detail is in the repository documentation (in French).
+Yes, by script, without a .pkg package. The macOS agent is signed with an internal certificate, without Developer ID or Apple notarization, and an MDM only installs a .pkg signed with a Developer ID: PALMI ships none. An MDM (Jamf, Mosyle, Kandji…) that can drop a file and run a script as root can, however, install the universal binary of the macOS release, with the token dropped in a root 0600 file:
+
+```
+#!/bin/sh
+# Run as root. The MDM drops the binary and the token file (root, 0600): the token is never in the script.
+[ -f /Library/LaunchDaemons/fr.aidalinfo.rmm-agent.plist ] && exit 0
+AGENT=/private/tmp/rmm-agent
+TOKEN=/etc/rmm-enrollment.token
+xattr -d com.apple.quarantine "$AGENT" 2>/dev/null
+chmod +x "$AGENT"
+"$AGENT" install --server-url 'wss://agents.example.com/agent' --pin 'FINGERPRINT' --enrollment-token-file "$TOKEN"
+rm -f "$TOKEN" "$AGENT"
+```
+
+A file dropped by the MDM is usually not quarantined; the xattr line does no harm otherwise. For the macOS permissions, a PPPC profile can target the agent signing identity for full disk access and accessibility, but this has to be qualified with each customer (an MDM may require a Developer ID). Screen recording cannot be granted by a profile: a click on the Mac is still needed for remote control. Without an MDM, the per-device procedure is here; the detail is in the bulk deployment guide (in French) and the macOS repository documentation (in French).
 
 ## Keep going
 
@@ -3341,6 +3472,24 @@ Make a full backup (dedicated page) before any upgrade. The install.sh script (s
 sudo RMM_BACKUP_DIR=/srv/sauvegardes-rmm sh install.sh update --version X.Y.Z
 ```
 
+For the script to make the backup itself when it finds no recent one, also give it the age public keys and the signing key (backup):
+
+```
+sudo RMM_BACKUP_DIR=/srv/sauvegardes-rmm \
+  RMM_BACKUP_RECIPIENTS=/etc/rmm/rmm-sauvegarde.age.pub \
+  RMM_BACKUP_KEYS_RECIPIENTS=/etc/rmm/rmm-materiel.age.pub \
+  RMM_BACKUP_SIGNING_KEY=/etc/rmm/rmm-sauvegarde-signature \
+  sh install.sh update --version X.Y.Z
+```
+
+--sans-sauvegarde lifts this requirement, with no possible rollback: keep it for a test instance.
+
+```
+sudo sh install.sh update --version X.Y.Z --sans-sauvegarde
+```
+
+The update script is the copy downloaded at installation (download the latest again, same command); since v0.17.0, it is also in /opt/rmm/deploy/install.sh. It refuses an instance whose images are not the public images (built on the host with --construire), a folder that is not a git clone or whose tracked files were modified: the update is then done by hand.
+
 By hand: replace NEW-TAG with the target tag; in .env, the three variables RMM_SERVER_IMAGE, RMM_CONSOLE_IMAGE and RMM_CADDY_IMAGE must carry that same tag.
 
 ```
@@ -3361,7 +3510,26 @@ console-migrate replays the console migration, rmm-server applies its migrations
 ## How do I update the agents?
 
 Import the new version into the console
-Since version 0.17.0, the agents are public on the release server: one command imports them into the instance catalog (Agent updates › Published versions). It runs from a copy of the repository, on the instance administrator workstation: the server opens no outbound connection. The API token is the one of an instance administrator, read from the keyboard without echo: never as an argument.
+Since version v0.16.0, the agents are public on the release server: one command imports them into the instance catalog (Agent updates › Published versions). It runs on the instance administrator workstation, with Node 20 or later: the server opens no outbound connection. It needs a full copy of the repository, on its default branch or at the tag of your version since v0.17.0 (the import script is not in tag v0.16.0): /opt/rmm only holds the deployment.
+
+```
+# On the instance administrator workstation, NOT in /opt/rmm (it has no tools/ folder)
+git clone https://github.com/aidalinfo/PROJET-RMM.git palmi
+cd palmi
+```
+
+The API token is the JWT of an instance administrator. Get it with tools/recette/api.sh, the password alone in a 0600 file (never as an argument); the last command prints the token:
+
+```
+# The password alone in a 0600 file, never as an argument
+install -m 0600 /dev/null "$HOME/.palmi-mdp" && $EDITOR "$HOME/.palmi-mdp"
+export RMM_BASE_URL=https://console.example.com
+RMM_PASSWORD_FILE="$HOME/.palmi-mdp" tools/recette/api.sh login alice@example.com
+tools/recette/api.sh token
+rm -f "$HOME/.palmi-mdp"
+```
+
+Then run the import and paste the token when prompted (read without echo, passed through the environment, never as an argument):
 
 ```
 # From a copy of the repository (Node 20 or later), on the instance administrator workstation.
@@ -3370,7 +3538,7 @@ node tools/release/publish-agents.mjs --from-public --api https://console.exampl
 unset RMM_JWT
 ```
 
---version pins the version (default: the latest public release) and --dry-run downloads and checks without publishing anything. For each system, the script checks the SHA-256 of every file against the public page and the manifest before the first upload: a mismatching fingerprint stops the import without publishing anything. It can be rerun, and the console shows the command with your instance address while the catalog is empty. What it publishes:
+--version pins the version (default: the latest public release) and --dry-run downloads and checks without publishing anything. For each system, the script checks the SHA-256 of every file against the public page and the manifest before the first upload: a mismatching fingerprint stops the import without publishing anything. It can be rerun: a file already published with the same fingerprint is skipped. For a mirror of the releases, --public-url. Since v0.17.0, the console shows this command with your instance address while the catalog is empty. Run the import again for every new version. What it publishes:
 
 - Windows : rmm-agent.exe, x64 and ARM64 (Binary type: update and installer)
 
@@ -3488,6 +3656,14 @@ When something does not start, begin with the logs: docker compose logs followed
 The server and console images have no shell or tool: docker compose exec rmm-server sh fails. Start with sudo sh install.sh check (step 4 of the installation): it verifies containers, DNS, HTTPS, agent passthrough and certificate. Then diagnose from another container of the network, for example docker compose exec caddy wget -qO- http://rmm-server:8080/readyz (200 when the database and the agent listener are ready). Everything runs in /opt/rmm/deploy/compose.
 
 ## Server installation
+
+### install.sh refuses --console-host or --agents-host: why?
+
+Message “la version 0.16.0 ne lit pas RMM_CONSOLE_HOST / RMM_AGENTS_HOST”: free host names only apply since v0.17.0. Install with the console.DOMAIN and agents.DOMAIN names, or a newer version with --version. The script also refuses two identical names: the console and the agents share port 443 and Caddy routes on the name.
+
+### install.sh update says “aucune sauvegarde” (no backup): what now?
+
+The update requires a signed backup less than 24 hours old in RMM_BACKUP_DIR. Make it with sauvegarder.sh (Backup page), or give the script RMM_BACKUP_RECIPIENTS and RMM_BACKUP_SIGNING_KEY so it makes it itself. Nothing changed on the instance.
 
 ### A service restarts in a loop: what should I check?
 

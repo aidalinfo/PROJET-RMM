@@ -105,6 +105,8 @@ console.example.com.   AAAA   2001:db8::10
 agents.example.com.    A      203.0.113.10
 agents.example.com.    AAAA   2001:db8::10</code></pre><div class="prose">
 <p>Dans le fichier <code>.env</code>, <code>RMM_DOMAIN=example.com</code> donne ces deux noms. Le certificat de <code>console.example.com</code> est obtenu automatiquement (ACME). <code>agents.example.com</code> n’a pas de certificat public : c’est le serveur PALMI qui présente le sien, que les agents épinglent par son empreinte. Les enregistrements AAAA ne sont à créer que si le serveur a une adresse IPv6 publique.</p>
+</div><div class="prose">
+<p><strong>Noms d’hôte libres</strong>, depuis la v0.17.0 : si vos noms ne sont pas <code>console.</code> et <code>agents.</code> suivis du domaine (par exemple <code>rmm.example.com</code> et <code>rmm-agents.example.com</code>), posez-les avec <code>RMM_CONSOLE_HOST</code> et <code>RMM_AGENTS_HOST</code> dans <code>.env</code>, ou avec les options <code>--console-host</code> et <code>--agents-host</code> du script d’installation. Les deux noms doivent différer : Caddy aiguille sur le nom demandé. Toutes les adresses publiques en dérivent (console, émetteur des jetons, adresse des agents, certificat des agents). En v0.16.0, seuls <code>console.DOMAINE</code> et <code>agents.DOMAINE</code> sont possibles, et le script refuse les options au lieu de les ignorer.</p>
 </div>
   </div>
 </section>

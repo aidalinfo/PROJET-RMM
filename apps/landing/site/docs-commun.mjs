@@ -4,7 +4,7 @@
 // deploy/compose/, deploy/backup/ et la CLI `console-admin` (apps/console/server/lib/cli/main.ts).
 // Les adresses de téléchargement viennent de telechargements.mjs (seule constante de configuration).
 import { cards, esc } from './composants.mjs'
-import { adresseRelease, IMAGES, TAG } from './telechargements.mjs'
+import { adresseRelease, IMAGES, TAG, VERSION_NOUVEAUTES } from './telechargements.mjs'
 import { LIENS } from './textes.mjs'
 
 /**
@@ -344,6 +344,65 @@ export const CMD_INSTALL = 'sudo sh install.sh --domain example.com --admin-emai
 /** Santé de bout en bout et mise à jour de l'instance par le même script. */
 export const CMD_CHECK = 'sudo sh install.sh check'
 export const CMD_MAJ_SCRIPT = (tag) => `sudo RMM_BACKUP_DIR=/srv/sauvegardes-rmm sh install.sh update --version ${tag}`
+
+/**
+ * Mention des nouveautés de #209 et #210 (noms d'hôte libres, install.sh dans le dépôt de l'instance, import
+ * affiché par la console), apportées par la version `VERSION_NOUVEAUTES` : « depuis la v0.17.0 ».
+ */
+export const APRES_VERSION = {
+  fr: `depuis la v${VERSION_NOUVEAUTES}`,
+  en: `since v${VERSION_NOUVEAUTES}`
+}
+
+/** Mise à jour sans sauvegarde (install.sh update --sans-sauvegarde) : aucun retour arrière possible. */
+export const CMD_MAJ_SANS_SAUVEGARDE = (tag) => `sudo sh install.sh update --version ${tag} --sans-sauvegarde`
+
+/** Mise à jour avec sauvegarde faite par le script (sauvegarder.sh lit ces variables, sauvegarde.md § 3). */
+export const CMD_MAJ_AVEC_SAUVEGARDE = (tag) => `sudo RMM_BACKUP_DIR=/srv/sauvegardes-rmm \\
+  RMM_BACKUP_RECIPIENTS=/etc/rmm/rmm-sauvegarde.age.pub \\
+  RMM_BACKUP_KEYS_RECIPIENTS=/etc/rmm/rmm-materiel.age.pub \\
+  RMM_BACKUP_SIGNING_KEY=/etc/rmm/rmm-sauvegarde-signature \\
+  sh install.sh update --version ${tag}`
+
+/** Copie des outils du dépôt (branche par défaut) sur le poste de l'administrateur, pour l'import des agents. */
+export const CMD_CLONE_OUTILS = (urlDepot, lang) => `${lang === 'en' ? '# On the instance administrator workstation, NOT in /opt/rmm (it has no tools/ folder)' : '# Sur le poste de l’administrateur de l’instance, PAS dans /opt/rmm (il n’a pas le dossier tools/)'}
+git clone ${urlDepot}.git palmi
+cd palmi`
+
+/**
+ * Jeton d'API (JWT) d'un administrateur de l'instance par tools/recette/api.sh (login puis token) : mot de
+ * passe seul dans un fichier 0600 (RMM_PASSWORD_FILE), jamais en argument.
+ */
+export const CMD_JETON_API = (lang) => `${lang === 'en' ? '# The password alone in a 0600 file, never as an argument' : '# Le mot de passe seul dans un fichier 0600, jamais en argument'}
+install -m 0600 /dev/null "$HOME/.palmi-mdp" && $EDITOR "$HOME/.palmi-mdp"
+export RMM_BASE_URL=https://console.example.com
+RMM_PASSWORD_FILE="$HOME/.palmi-mdp" tools/recette/api.sh login alice@example.com
+tools/recette/api.sh token
+rm -f "$HOME/.palmi-mdp"`
+
+/** Fichier de jeton réservé à SYSTEM et aux administrateurs (Windows), avant d'y écrire le jeton. */
+export const CMD_FICHIER_JETON_WINDOWS = (prompt) => `$f = 'C:\\ProgramData\\rmm-enrollment.token'
+$token = Read-Host -Prompt "${prompt}"
+New-Item -ItemType File -Path $f -Force | Out-Null
+icacls $f /inheritance:r /grant:r '*S-1-5-18:(R)' '*S-1-5-32-544:(F)'
+Set-Content -Path $f -Value $token -NoNewline`
+
+/** Fichier de jeton lisible de root seul (Linux, macOS), créé en 0600 avant d'y écrire le jeton. */
+export const CMD_FICHIER_JETON_UNIX = (prompt) => `IFS= read -rs -p '${prompt}' RMM_TOKEN && echo
+sudo install -m 0600 -o root /dev/null /etc/rmm-enrollment.token
+printf '%s' "$RMM_TOKEN" | sudo tee /etc/rmm-enrollment.token > /dev/null
+unset RMM_TOKEN`
+
+/** Script MDM macOS (Jamf, Mosyle, Kandji…), exécuté en root : binaire universel et jeton déposés par le MDM. */
+export const SCRIPT_MDM_MACOS = (lang) => `#!/bin/sh
+${lang === 'en' ? '# Run as root. The MDM drops the binary and the token file (root, 0600): the token is never in the script.' : '# Exécuté en root. Le MDM dépose le binaire et le fichier du jeton (root, 0600) : jamais le jeton dans le script.'}
+[ -f /Library/LaunchDaemons/fr.aidalinfo.rmm-agent.plist ] && exit 0
+AGENT=/private/tmp/rmm-agent
+TOKEN=/etc/rmm-enrollment.token
+xattr -d com.apple.quarantine "$AGENT" 2>/dev/null
+chmod +x "$AGENT"
+"$AGENT" install --server-url 'wss://agents.example.com/agent' --pin '${lang === 'en' ? 'FINGERPRINT' : 'EMPREINTE'}' --enrollment-token-file "$TOKEN"
+rm -f "$TOKEN" "$AGENT"`
 
 /** Import des agents depuis les releases publiques dans le catalogue de l'instance (tools/release/publish-agents.mjs --from-public). */
 export const CMD_IMPORT_AGENTS = (lang) => `# ${lang === 'en' ? 'From a copy of the repository (Node 20 or later), on the instance administrator workstation.' : 'Depuis une copie du dépôt (Node 20 ou plus), sur le poste de l’administrateur de l’instance.'}

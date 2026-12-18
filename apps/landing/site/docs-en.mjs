@@ -1,13 +1,16 @@
 // Self-hosting documentation, in English (issue #211): mirror of docs-fr.mjs, same commands (docs-commun.mjs),
 // same download configuration (telechargements.mjs). The repository guides linked for reference are in French.
+// What version VERSION_SANS_NOUVEAUTES did not have yet (free host names, import command shown by the
+// console) carries the APRES_VERSION mention (“since v0.17.0”).
 import { cards, prose, table } from './composants.mjs'
 import {
-  AMORCAGE_YAML_EN, ajouterSuites, ANSIBLE_DEBIAN_EN, c, CMD_AMORCAGE, CMD_CHECK, CMD_DEFENDER, CMD_DEMARRAGE, CMD_DEPOT, CMD_DOSSIER_AMORCAGE,
-  CMD_EMPREINTE, CMD_ENV, CMD_IMPORT_AGENTS, CMD_INSTALL, CMD_INSTALL_TELECHARGER, CMD_JETON, CMD_LINUX_INSTALL, CMD_LISTE_IP, CMD_LISTE_IP_INSTANCE, CMD_MACOS_INSTALL, CMD_MAJ, CMD_MAJ_SCRIPT,
+  AMORCAGE_YAML_EN, ajouterSuites, ANSIBLE_DEBIAN_EN, APRES_VERSION, c, CMD_AMORCAGE, CMD_CHECK, CMD_CLONE_OUTILS, CMD_DEFENDER, CMD_DEMARRAGE, CMD_DEPOT, CMD_DOSSIER_AMORCAGE,
+  CMD_EMPREINTE, CMD_ENV, CMD_FICHIER_JETON_UNIX, CMD_FICHIER_JETON_WINDOWS, CMD_IMPORT_AGENTS, CMD_INSTALL, CMD_INSTALL_TELECHARGER, CMD_JETON, CMD_JETON_API, CMD_LINUX_INSTALL, CMD_LISTE_IP, CMD_LISTE_IP_INSTANCE, CMD_MACOS_INSTALL, CMD_MAJ,
+  CMD_MAJ_AVEC_SAUVEGARDE, CMD_MAJ_SANS_SAUVEGARDE, CMD_MAJ_SCRIPT,
   CMD_RESTAURER, CMD_SAUVEGARDE_CLES, CMD_SAUVEGARDER, CMD_VERIFIER, CMD_VERIFIER_SAUVEGARDE, CMD_WINDOWS, construire,
-  CRON_SAUVEGARDE, ENV_IMAGES, pre, releaseLien, SCRIPT_WINDOWS_EN, tableauTelechargements
+  CRON_SAUVEGARDE, ENV_IMAGES, pre, releaseLien, SCRIPT_MDM_MACOS, SCRIPT_WINDOWS_EN, tableauTelechargements
 } from './docs-commun.mjs'
-import { TAG, V } from './telechargements.mjs'
+import { TAG, V, VERSION_SANS_NOUVEAUTES } from './telechargements.mjs'
 import { LIENS } from './textes.mjs'
 
 const a = (href, text) => `<a href="${href}">${text}</a>`
@@ -17,6 +20,8 @@ const tel = tableauTelechargements('en', V)
 const TABLE_DOWNLOADS = table(tel.tete, tel.lignes, tel.legende)
 const jeton = 'Enrollment token: '
 const empreinte = (cmd) => cmd.replace('EMPREINTE', 'FINGERPRINT')
+const APRES = APRES_VERSION.en
+const VA = `v${VERSION_SANS_NOUVEAUTES}`
 
 const NOTE_REFERENCE = `<p>This page follows the procedure for version ${V}. The exhaustive reference (variables, edge cases, incident recovery) is in the ${depot('docs/exploitation/installation.md', 'installation guide of the repository')}.</p>`
 
@@ -111,7 +116,8 @@ export const DOCS_EN = {
         html: pre(`console.example.com.   A      203.0.113.10
 console.example.com.   AAAA   2001:db8::10
 agents.example.com.    A      203.0.113.10
-agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>In the ${c('.env')} file, ${c('RMM_DOMAIN=example.com')} gives these two names. The certificate for ${c('console.example.com')} is obtained automatically (ACME). ${c('agents.example.com')} has no public certificate: the PALMI server presents its own, which agents pin by fingerprint. Create AAAA records only if the server has a public IPv6 address.</p>`)
+agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>In the ${c('.env')} file, ${c('RMM_DOMAIN=example.com')} gives these two names. The certificate for ${c('console.example.com')} is obtained automatically (ACME). ${c('agents.example.com')} has no public certificate: the PALMI server presents its own, which agents pin by fingerprint. Create AAAA records only if the server has a public IPv6 address.</p>`) +
+          prose(`<p><strong>Free host names</strong>, ${APRES}: if your names are not ${c('console.')} and ${c('agents.')} followed by the domain (for example ${c('rmm.example.com')} and ${c('rmm-agents.example.com')}), set them with ${c('RMM_CONSOLE_HOST')} and ${c('RMM_AGENTS_HOST')} in ${c('.env')}, or with the ${c('--console-host')} and ${c('--agents-host')} options of the install script. The two names must differ: Caddy routes on the requested name. Every public address derives from them (console, token issuer, agents address, agents certificate). In ${VA}, only ${c('console.DOMAIN')} and ${c('agents.DOMAIN')} are possible, and the script refuses the options instead of ignoring them.</p>`)
       },
       {
         title: 'What should I know about IPv6?',
@@ -144,15 +150,15 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>In the ${c('.env')} fil
           },
           {
             t: 'Run the installation',
-            h: pre(CMD_INSTALL) + prose(`<p>The script checks the requirements (Docker version, architecture, free ports 80 and 443, DNS of both names as a simple warning), fetches the deployment files at the tag of the latest version into ${c('/opt/rmm')}, writes ${c('.env')} at 0600 (generated secrets, never printed, three public images at the chosen tag), pulls the images and starts the stack without building anything. It then creates the first administrator, the internal organization and an enrollment token through the bootstrap CLI. The administrator password is typed twice without echo at the terminal: never as an argument.</p>`)
+            h: pre(CMD_INSTALL) + prose(`<p>The script checks the requirements (Docker version, architecture, free ports 80 and 443, DNS of both names as a simple warning), fetches the deployment files at the tag of the latest version into ${c('/opt/rmm')}, writes ${c('.env')} at 0600 (generated secrets, never printed, three public images at the chosen tag), pulls the images and starts the stack without building anything. It then creates the first administrator, the internal organization and an enrollment token through the bootstrap CLI. The administrator password is typed twice without echo at the terminal: never as an argument. By default, the script installs the latest published version (currently ${V}). Host names other than ${c('console.')} and ${c('agents.')} followed by the domain are given with ${c('--console-host')} and ${c('--agents-host')}, ${APRES} (see ${a(P.prerequis + '#dns', 'requirements')}).</p>`)
           },
           {
             t: 'Note the address and the fingerprint',
-            h: prose(`<p>At the end, the script prints the console address, the agent plane address and the <strong>fingerprint to pin</strong> (${c('--pin')}): write it down, it is the ${c('--pin')} value of every agent. Sign in to the console with the administrator address and password. The enrollment token of the internal organization is in ${c('/opt/rmm/deploy/compose/amorcage/')} (file ${c('jeton-interne-postes')}).</p>`)
+            h: prose(`<p>At the end, the script prints the console address, the agent plane address and the <strong>fingerprint to pin</strong> (${c('--pin')}): write it down, it is the ${c('--pin')} value of every agent. Sign in to the console with the administrator address and password. The enrollment token of the internal organization is in ${c('/opt/rmm/deploy/compose/amorcage/')} (file ${c('jeton-interne-postes')}, group “Postes”, valid 7 days for 50 devices). Before adding a device from the console, fill its agent catalog: one command ${a(P.maj + '#agents', 'imports the public releases')}.</p>`)
           },
           {
             t: 'Check the health of the installation',
-            h: pre(CMD_CHECK) + prose(`<p>${c('check')} verifies the containers, the images in service, the DNS of both names, the console HTTPS (200, redirect or 403 outside the IP list), the agents TCP passthrough to the server and the expiry of the console certificate. It exits with code 1 if a point fails: the ${a(P.depannage, 'troubleshooting')} page covers the common cases.</p>`)
+            h: pre(CMD_CHECK) + prose(`<p>${c('check')} verifies the containers, the images in service, the DNS of both names, the console HTTPS (200, redirect or 403 outside the IP list), the agents TCP passthrough, locally then through the public name (the fingerprint seen must be the one to pin), and the expiry of the console certificate. It exits with code 1 if a point fails: the ${a(P.depannage, 'troubleshooting')} page covers the common cases. The script is also in the instance repository ${APRES}: ${c('sudo sh /opt/rmm/deploy/install.sh check')} works from any folder. An instance installed in ${VA} only has the downloaded copy: keep it, it also serves for ${a(P.maj, 'updates')}.</p>`)
           }
         ]
       },
@@ -161,21 +167,23 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>In the ${c('.env')} fil
         id: 'options',
         html: table(['Option', 'Effect'], [
           [c('--domain DOMAIN'), 'instance domain: names console.DOMAIN and agents.DOMAIN'],
-          [c('--console-host NAME') + ' ' + c('--agents-host NAME'), 'other host names (two different names), for example rmm.example.com and rmm-agents.example.com'],
+          [c('--console-host NAME') + ' ' + c('--agents-host NAME'), `other host names (two different names), for example rmm.example.com and rmm-agents.example.com; ${APRES} only: in ${VA}, the script refuses these options`],
           [c('--admin-email ADDRESS'), 'address of the first administrator; ' + c('--admin-name') + ' and ' + c('--organisation') + ' for their name and the internal organization name'],
           [c('--admin-password-file F'), 'password in a 0600 file; without a terminal or with ' + c('--yes') + ', it is generated in ' + c('amorcage/mot-de-passe-admin') + ' (store it safely, then delete it)'],
           [c('--version X.Y.Z'), 'version to install (default: the latest published tag)'],
           [c('--dir DIR'), 'installation folder (default ' + c('/opt/rmm') + ')'],
           [c('--yes'), 'no questions: for automation'],
-          [c('--construire'), 'builds the images on the host instead of pulling the public images, the only way on an arm64 server (10 to 30 minutes)']
-        ], 'install.sh options') + prose(`<p>The script can be rerun: it only does what is missing, and refuses to silently change a domain already set. ${c('sh install.sh --help')} lists everything.</p>`)
+          [c('--construire'), 'builds the images on the host instead of pulling the public images, the only way on an arm64 server (10 to 30 minutes)'],
+          [c('check'), 'end-to-end health check (exit code 1 if a point fails)'],
+          [c('update --version X.Y.Z'), `update, see ${a(P.maj, 'Updates')}; ${c('--sans-sauvegarde')} lifts the recent-backup requirement`]
+        ], 'install.sh options') + prose(`<p>The script can be rerun: it only does what is missing, and refuses to silently change a domain or a name already set, as well as a non-empty folder that is not an installation. Exit codes: 0 success, 1 failure, 2 malformed command, 3 missing requirement, 5 refusal. ${c('sh install.sh --help')} lists everything (the script messages are in French).</p>`)
       },
       {
         title: 'Can I install by hand?',
         id: 'a-la-main',
         html: prose(`<p>Yes: the script automates these commands, which remain the reference for a special case or a diagnosis. Fetch the repository at the version tag, create the ${c('.env')} file, point to the public images, then start the stack. Do not run ${c('docker compose build')} in this setup: it would rebuild the images locally under the names of the public images.</p>`) +
           pre(CMD_DEPOT(LIENS.code)) + pre(CMD_ENV) + pre(`RMM_DOMAIN=example.com\n${ENV_IMAGES}`) + pre(CMD_DEMARRAGE) +
-          prose(`<p>Leave ${c('RMM_CONSOLE_ALLOWED_CIDRS')} empty until you have checked your public address (IP list, see ${a(P.depannage, 'troubleshooting')}); fill in the ${c('SMTP_*')} variables to send emails. Secrets live only in ${c('.env')}. The first administrator is then created as in the ${a(P.admin, 'next step')}. Checks:</p>`) + pre(CMD_VERIFIER) +
+          prose(`<p>Leave ${c('RMM_CONSOLE_ALLOWED_CIDRS')} empty until you have checked your public address (IP list, see ${a(P.depannage, 'troubleshooting')}); fill in the ${c('SMTP_*')} variables to send emails; ${c('RMM_CONSOLE_HOST')} and ${c('RMM_AGENTS_HOST')} for other host names, ${APRES}. Secrets live only in ${c('.env')}. The first administrator is then created as in the ${a(P.admin, 'next step')}. Checks:</p>`) + pre(CMD_VERIFIER) +
           prose(`<p>The first command should answer ${c('200')} (or ${c('403')} outside the IP list), the second ${c('200')}. The third prints the fingerprint of the agents certificate: the ${c('--pin')} value.</p>`)
       },
       {
@@ -272,7 +280,7 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>In the ${c('.env')} fil
         title: 'What should I prepare before installing an agent?',
         id: 'preparer',
         html: table(['Item', 'Where to find it'], [
-          ['Agents address', `${c('wss://agents.example.com/agent')}: ${c('agents.')} followed by your domain. Also given by the console (API ${c('GET /api/v1/enrollment/install-info')}).`],
+          ['Agents address', `${c('wss://agents.example.com/agent')}: ${c('agents.')} followed by your domain, or the name set by ${c('RMM_AGENTS_HOST')} (${APRES}). Printed by the install script and shown by the console (API ${c('GET /api/v1/enrollment/install-info')}).`],
           ['Certificate fingerprint', `On the server: ${c(CMD_EMPREINTE)} (lowercase hexadecimal). It is the ${c('--pin')} value.`],
           ['Enrollment token', `Console: ${c('Devices')} › ${c('Add a device')} (shown only once); or ${c('console-admin enrollment create')}, see ${a(P.admin, 'step 3')}. One use per device.`],
           ['Device network', 'Outbound TCP 443 to the agents address. The agent opens no listening port.'],
@@ -283,7 +291,7 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>In the ${c('.env')} fil
         title: 'Where do I download the agents?',
         id: 'telechargements',
         intro: `Public releases of version ${V}, readable without an account.`,
-        html: TABLE_DOWNLOADS + prose(`<p>The console ${c('Add a device')} window also offers the download, on one condition: the instance catalog must contain the agent for that system. On a new instance it is empty, and the instance administrator imports it with one command from the public releases (see ${a(P.maj + '#agents', 'updates')}); the console shows that command while the catalog is empty. Otherwise, download from the release and install with the commands of the pages above. The token is never written as a command argument: it is read from the keyboard or from a file.</p>`)
+        html: TABLE_DOWNLOADS + prose(`<p>The console ${c('Add a device')} window also offers the download, on one condition: the instance catalog must contain the agent for that system. On a new instance it is empty, and the instance administrator imports it with one command from the public releases (see ${a(P.maj + '#agents', 'updates')}); ${APRES}, the console shows that command while the catalog is empty. Otherwise, download from the release and install with the commands of the pages above. The token is never written as a command argument: it is read from the keyboard or from a file.</p>`)
       }
     ])
   },
@@ -482,11 +490,13 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>In the ${c('.env')} fil
           },
           {
             t: 'Host the agent and the token',
-            h: prose(`<p>Download the agent from the ${a(P.appareil + '#telechargements', 'public releases')} and check its fingerprint (${c('SHA256SUMS')}); the administrator can also fill the instance catalog with the import described in ${a(P.maj + '#agents', 'updates')}, after which the console shows an install variant without prompts (token in a file), with the address and fingerprint of your instance. Detailed reference: ${depot('docs/exploitation/deploiement-en-masse.md', 'bulk deployment')}. Put the agent file and the token file where devices read them (share, Intune package, automation server) with read rights limited to the devices concerned: the token must not be readable by everyone.</p>`)
+            h: prose(`<p>Download the agent from the ${a(P.appareil + '#telechargements', 'public releases')} and check its fingerprint (${c('SHA256SUMS')}), or first fill the instance catalog with the ${a(P.maj + '#agents', 'import of the public releases')}: the ${c('Add a device')} window then offers the download and, ${APRES}, a “Scripted deployment (no prompt)” variant of the command, with the address and fingerprint of your instance. Detailed reference: ${depot('docs/exploitation/deploiement-en-masse.md', 'bulk deployment')}. Put the agent file and the token file where devices read them (share, Intune package, automation server) with read rights limited to the devices concerned: the token must not be readable by everyone.</p>`)
           },
           {
             t: 'Run the installation on each device',
-            h: prose(`<p>The command is the one from the per-system pages, with ${c('--enrollment-token-file')} followed by the file path instead of ${c('-')}. It must run as SYSTEM (Windows) or root (Linux, macOS). See the sections below.</p>`)
+            h: prose(`<p>The command is the one from the per-system pages, with ${c('--enrollment-token-file')} followed by the file path instead of ${c('-')}. It must run as SYSTEM (Windows) or root (Linux, macOS). A file created in ${c('C:\\ProgramData')} or ${c('/etc')} is not protected by default: restrict its rights <strong>before</strong> writing the token into it, then delete it after the installation. On Windows, SYSTEM and administrators only (SIDs that do not depend on the Windows language):</p>`) + pre(CMD_FICHIER_JETON_WINDOWS(jeton)) +
+              prose('<p>On Linux and macOS, root only:</p>') + pre(CMD_FICHIER_JETON_UNIX(jeton)) +
+              prose('<p>The recipes below first check whether the service or its configuration is present: they can be rerun without side effects.</p>')
           },
           {
             t: 'Check, then revoke the token',
@@ -503,17 +513,23 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>In the ${c('.env')} fil
       {
         title: 'How do I deploy with Intune?',
         id: 'intune',
-        html: prose(`<p>The same script deploys as a platform PowerShell script (system context) or inside a Win32 app, with the file ${c('C:\\Program Files\\rmm\\rmm-agent.exe')} as detection rule. Beware: an Intune script is readable by tenant administrators, and the token should not appear in it in clear text if you can avoid it. Prefer a token file shipped with the app, a short-lived token with limited uses, revoked as soon as the batch is done.</p>`)
+        html: prose(`<p>The same script deploys as a platform PowerShell script (system context) or inside a Win32 app, with the file ${c('C:\\Program Files\\rmm\\rmm-agent.exe')} as detection rule. Beware: an Intune script is readable by tenant administrators, and the token should not appear in it in clear text if you can avoid it. Prefer a token file shipped with the app, a short-lived token with limited uses, revoked as soon as the batch is done. For a Win32 app: command ${c('powershell.exe -ExecutionPolicy Bypass -File rmm-install.ps1')}, System install behavior.</p>`)
+      },
+      {
+        title: 'What about PDQ Deploy or SCCM?',
+        id: 'pdq-sccm',
+        html: prose(`<p>The same script, run as SYSTEM: ${c('rmm-agent.exe install')} with ${c('--server-url')}, ${c('--pin')} and ${c('--enrollment-token-file')}, the token file created with restricted rights just before and deleted just after, or read from a restricted share and passed on standard input (${c('--enrollment-token-file -')}). Detection rule: the ${c('rmm-agent')} service.</p>`)
       },
       {
         title: 'How do I deploy with Ansible on Linux?',
         id: 'ansible',
-        html: prose(`<p>Playbook for Debian or Ubuntu devices: it copies the package, installs it, drops the token readable by root only, enrolls the device (only once thanks to ${c('creates')}) then deletes the file. On Rocky, AlmaLinux or Fedora, replace ${c('ansible.builtin.apt')} with ${c('ansible.builtin.dnf')} and ${c('name:')} set to the package path.</p>`) + pre(ANSIBLE_DEBIAN_EN)
+        html: prose(`<p>Playbook for Debian or Ubuntu devices: it copies the package, installs it, drops the token readable by root only (kept in an Ansible Vault), enrolls the device (only once thanks to ${c('creates')}) then deletes the file. On Rocky, AlmaLinux or Fedora, replace ${c('ansible.builtin.apt')} with ${c('ansible.builtin.dnf')}, ${c('name:')} set to the package path and ${c('disable_gpg_check: true')}: the Linux package is not signed. The token does not appear in the process list: it is in the file, not on the command line.</p>`) + pre(ANSIBLE_DEBIAN_EN)
       },
       {
         title: 'Can Macs be deployed through MDM?',
         id: 'mdm-macos',
-        html: prose(`<p>Not silently today. The macOS agent is signed with an internal certificate, without Developer ID or Apple notarization, and an MDM only installs a ${c('.pkg')} signed with a Developer ID: PALMI does not ship a ${c('.pkg')} package. What ships is the archive with ${c('install.sh')}: an MDM able to run a script as root can deploy it, without lifting Gatekeeper. The macOS permissions (full disk access, screen recording, accessibility) are granted by hand on each Mac, because a PPPC profile cannot pre-grant them to this signature. The per-device procedure is ${a(P.macos, 'here')}; the detail is in the ${depot('docs/exploitation/agent-macos.md', 'repository documentation')}.</p>`)
+        html: prose(`<p>Yes, by script, without a ${c('.pkg')} package. The macOS agent is signed with an internal certificate, without Developer ID or Apple notarization, and an MDM only installs a ${c('.pkg')} signed with a Developer ID: PALMI ships none. An MDM (Jamf, Mosyle, Kandji…) that can drop a file and run a script as root can, however, install the universal binary of the macOS release, with the token dropped in a root 0600 file:</p>`) + pre(SCRIPT_MDM_MACOS('en')) +
+          prose(`<p>A file dropped by the MDM is usually not quarantined; the ${c('xattr')} line does no harm otherwise. For the macOS permissions, a PPPC profile can target the agent signing identity for full disk access and accessibility, but this has to be qualified with each customer (an MDM may require a Developer ID). Screen recording cannot be granted by a profile: a click on the Mac is still needed for remote control. Without an MDM, the per-device procedure is ${a(P.macos, 'here')}; the detail is in the ${depot('docs/exploitation/deploiement-en-masse.md', 'bulk deployment guide')} and the ${depot('docs/exploitation/agent-macos.md', 'macOS repository documentation')}.</p>`)
       }
     ])
   },
@@ -536,6 +552,9 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>In the ${c('.env')} fil
           {
             t: 'Update with the script',
             h: prose(`<p>Make a full backup (${a(P.sauvegarde, 'dedicated page')}) before any upgrade. The ${c('install.sh')} script (see ${a(P.installation, 'installation')}) refuses to update without a backup under 24 hours old in ${c('RMM_BACKUP_DIR')}, refuses an older version, switches the deployment files to the new tag, updates the three images, restarts the stack, checks that the agents certificate fingerprint has not changed, then runs ${c('check')}. Replace ${c('X.Y.Z')} with the target version (for example ${c(V)}).</p>`) + pre(CMD_MAJ_SCRIPT('X.Y.Z')) +
+              prose(`<p>For the script to make the backup itself when it finds no recent one, also give it the age public keys and the signing key (${a(P.sauvegarde, 'backup')}):</p>`) + pre(CMD_MAJ_AVEC_SAUVEGARDE('X.Y.Z')) +
+              prose(`<p>${c('--sans-sauvegarde')} lifts this requirement, with no possible rollback: keep it for a test instance.</p>`) + pre(CMD_MAJ_SANS_SAUVEGARDE('X.Y.Z')) +
+              prose(`<p>The update script is the copy downloaded at ${a(P.installation, 'installation')} (download the latest again, same command); ${APRES}, it is also in ${c('/opt/rmm/deploy/install.sh')}. It refuses an instance whose images are not the public images (built on the host with ${c('--construire')}), a folder that is not a git clone or whose tracked files were modified: the update is then done by hand.</p>`) +
               prose(`<p>By hand: replace ${c('NEW-TAG')} with the target tag; in ${c('.env')}, the three variables ${c('RMM_SERVER_IMAGE')}, ${c('RMM_CONSOLE_IMAGE')} and ${c('RMM_CADDY_IMAGE')} must carry that same tag.</p>`) + pre(CMD_MAJ('NEW-TAG'))
           },
           {
@@ -551,8 +570,10 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>In the ${c('.env')} fil
         steps: [
           {
             t: 'Import the new version into the console',
-            h: prose(`<p>Since version ${V}, the agents are public on the release server: one command imports them into the instance catalog (${c('Agent updates')} › ${c('Published versions')}). It runs from a copy of the repository, on the instance administrator workstation: the server opens no outbound connection. The API token is the one of an instance administrator, read from the keyboard without echo: never as an argument.</p>`) + pre(CMD_IMPORT_AGENTS('en')) +
-              prose(`<p>${c('--version')} pins the version (default: the latest public release) and ${c('--dry-run')} downloads and checks without publishing anything. For each system, the script checks the SHA-256 of every file against the public page and the manifest before the first upload: a mismatching fingerprint stops the import without publishing anything. It can be rerun, and the console shows the command with your instance address while the catalog is empty. What it publishes:</p>`) +
+            h: prose(`<p>Since version ${VA}, the agents are public on the release server: one command imports them into the instance catalog (${c('Agent updates')} › ${c('Published versions')}). It runs on the instance administrator workstation, with Node 20 or later: the server opens no outbound connection. It needs a full copy of the repository, on its default branch or at the tag of your version ${APRES} (the import script is not in tag ${VA}): ${c('/opt/rmm')} only holds the deployment.</p>`) + pre(CMD_CLONE_OUTILS(LIENS.code, 'en')) +
+              prose(`<p>The API token is the JWT of an instance administrator. Get it with ${c('tools/recette/api.sh')}, the password alone in a 0600 file (never as an argument); the last command prints the token:</p>`) + pre(CMD_JETON_API('en')) +
+              prose('<p>Then run the import and paste the token when prompted (read without echo, passed through the environment, never as an argument):</p>') + pre(CMD_IMPORT_AGENTS('en')) +
+              prose(`<p>${c('--version')} pins the version (default: the latest public release) and ${c('--dry-run')} downloads and checks without publishing anything. For each system, the script checks the SHA-256 of every file against the public page and the manifest before the first upload: a mismatching fingerprint stops the import without publishing anything. It can be rerun: a file already published with the same fingerprint is skipped. For a mirror of the releases, ${c('--public-url')}. ${APRES[0].toUpperCase() + APRES.slice(1)}, the console shows this command with your instance address while the catalog is empty. Run the import again for every new version. What it publishes:</p>`) +
               table(['System', 'Published'], [
                 ['Windows', `${c('rmm-agent.exe')}, x64 and ARM64 (Binary type: update and installer)`],
                 ['Linux', 'the bare binary, x86_64 and aarch64: it is what campaigns send. The .deb and .rpm packages (Package type) only serve to install from “Add a device”'],
@@ -646,6 +667,8 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>In the ${c('.env')} fil
       {
         titre: 'Server installation',
         questions: [
+          { q: 'install.sh refuses --console-host or --agents-host: why?', a: `<p>Message “la version ${VERSION_SANS_NOUVEAUTES} ne lit pas RMM_CONSOLE_HOST / RMM_AGENTS_HOST”: free host names only apply ${APRES}. Install with the <code>console.DOMAIN</code> and <code>agents.DOMAIN</code> names, or a newer version with <code>--version</code>. The script also refuses two identical names: the console and the agents share port 443 and Caddy routes on the name.</p>` },
+          { q: 'install.sh update says “aucune sauvegarde” (no backup): what now?', a: `<p>The update requires a signed backup less than 24 hours old in <code>RMM_BACKUP_DIR</code>. Make it with <code>sauvegarder.sh</code> (Backup page), or give the script <code>RMM_BACKUP_RECIPIENTS</code> and <code>RMM_BACKUP_SIGNING_KEY</code> so it makes it itself. Nothing changed on the instance.</p>` },
           { q: 'A service restarts in a loop: what should I check?', a: `<p>Its logs: <code>docker compose logs SERVICE-NAME</code>. The server and the console name the invalid variable. If <code>console-migrate</code> fails, database access or the password of the <code>rmm</code> role is at fault.</p>` },
           { q: 'The console has no certificate (ACME error): what can I do?', a: `<p>Check that the name <code>console.example.com</code> points to the server, that port 80 is open (ACME challenge) and read <code>docker compose logs caddy</code>. The certificate is requested on the first visit.</p>` },
           { q: 'console-admin says “bind source path does not exist”: why?', a: `<p>The <code>deploy/compose/amorcage</code> folder does not exist. Create it before any console-admin command: <code>mkdir -m 700 amorcage</code>.</p>` },

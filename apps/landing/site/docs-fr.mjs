@@ -1,16 +1,19 @@
 // Documentation d'auto-hébergement, en français (issue #211). Chaque commande et chaque option vient de
 // docs/exploitation/ (installation.md, sauvegarde.md, binaires-agent.md, agent-*.md), de
 // deploy/compose/ et de la CLI `console-admin` ; la doc du dépôt reste la référence détaillée.
-// Procédure de la version publiée (images publiques, telechargements.mjs). Quand le script d'installation
-// (#209) ou l'import des releases (#210) seront sur main, seules les étapes concernées changeront.
+// Procédure de la version publiée (images publiques, telechargements.mjs), avec l'installation en une
+// commande (deploy/install.sh, #209) et l'import des releases publiques des agents (#210). Ce que la
+// version VERSION_SANS_NOUVEAUTES n'avait pas encore (noms d'hôte libres, commande d'import affichée par la
+// console) porte la mention APRES_VERSION (« depuis la v0.17.0 »).
 import { cards, prose, table } from './composants.mjs'
 import {
-  AMORCAGE_YAML, ajouterSuites, ANSIBLE_DEBIAN, c, CMD_AMORCAGE, CMD_CHECK, CMD_DEFENDER, CMD_DEMARRAGE, CMD_DEPOT, CMD_DOSSIER_AMORCAGE,
-  CMD_EMPREINTE, CMD_ENV, CMD_IMPORT_AGENTS, CMD_INSTALL, CMD_INSTALL_TELECHARGER, CMD_JETON, CMD_LINUX_INSTALL, CMD_LISTE_IP, CMD_LISTE_IP_INSTANCE, CMD_MACOS_INSTALL, CMD_MAJ, CMD_MAJ_SCRIPT,
+  AMORCAGE_YAML, ajouterSuites, ANSIBLE_DEBIAN, APRES_VERSION, c, CMD_AMORCAGE, CMD_CHECK, CMD_CLONE_OUTILS, CMD_DEFENDER, CMD_DEMARRAGE, CMD_DEPOT, CMD_DOSSIER_AMORCAGE,
+  CMD_EMPREINTE, CMD_ENV, CMD_FICHIER_JETON_UNIX, CMD_FICHIER_JETON_WINDOWS, CMD_IMPORT_AGENTS, CMD_INSTALL, CMD_INSTALL_TELECHARGER, CMD_JETON, CMD_JETON_API, CMD_LINUX_INSTALL, CMD_LISTE_IP, CMD_LISTE_IP_INSTANCE, CMD_MACOS_INSTALL, CMD_MAJ,
+  CMD_MAJ_AVEC_SAUVEGARDE, CMD_MAJ_SANS_SAUVEGARDE, CMD_MAJ_SCRIPT,
   CMD_RESTAURER, CMD_SAUVEGARDE_CLES, CMD_SAUVEGARDER, CMD_VERIFIER, CMD_VERIFIER_SAUVEGARDE, CMD_WINDOWS, construire,
-  CRON_SAUVEGARDE, ENV_IMAGES, pre, releaseLien, SCRIPT_WINDOWS, STRUCTURE_DOCS, tableauTelechargements
+  CRON_SAUVEGARDE, ENV_IMAGES, pre, releaseLien, SCRIPT_MDM_MACOS, SCRIPT_WINDOWS, STRUCTURE_DOCS, tableauTelechargements
 } from './docs-commun.mjs'
-import { TAG, V } from './telechargements.mjs'
+import { TAG, V, VERSION_SANS_NOUVEAUTES } from './telechargements.mjs'
 import { LIENS } from './textes.mjs'
 
 const a = (href, text) => `<a href="${href}">${text}</a>`
@@ -19,6 +22,8 @@ const depot = (chemin, texte) => ext(`${LIENS.code}/blob/main/${chemin}`, texte)
 const tel = tableauTelechargements('fr', V)
 const TABLE_TELECHARGEMENTS = table(tel.tete, tel.lignes, tel.legende)
 const jeton = 'Jeton d’enrôlement : '
+const APRES = APRES_VERSION.fr
+const VA = `v${VERSION_SANS_NOUVEAUTES}`
 
 const NOTE_REFERENCE = `<p>Cette page suit la procédure de la version ${V}. Le détail exhaustif (variables, cas particuliers, reprise après incident) est dans ${depot('docs/exploitation/installation.md', 'le guide d’installation du dépôt')}.</p>`
 
@@ -113,7 +118,8 @@ export const DOCS_FR = {
         html: pre(`console.example.com.   A      203.0.113.10
 console.example.com.   AAAA   2001:db8::10
 agents.example.com.    A      203.0.113.10
-agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>Dans le fichier ${c('.env')}, ${c('RMM_DOMAIN=example.com')} donne ces deux noms. Le certificat de ${c('console.example.com')} est obtenu automatiquement (ACME). ${c('agents.example.com')} n’a pas de certificat public : c’est le serveur PALMI qui présente le sien, que les agents épinglent par son empreinte. Les enregistrements AAAA ne sont à créer que si le serveur a une adresse IPv6 publique.</p>`)
+agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>Dans le fichier ${c('.env')}, ${c('RMM_DOMAIN=example.com')} donne ces deux noms. Le certificat de ${c('console.example.com')} est obtenu automatiquement (ACME). ${c('agents.example.com')} n’a pas de certificat public : c’est le serveur PALMI qui présente le sien, que les agents épinglent par son empreinte. Les enregistrements AAAA ne sont à créer que si le serveur a une adresse IPv6 publique.</p>`) +
+          prose(`<p><strong>Noms d’hôte libres</strong>, ${APRES} : si vos noms ne sont pas ${c('console.')} et ${c('agents.')} suivis du domaine (par exemple ${c('rmm.example.com')} et ${c('rmm-agents.example.com')}), posez-les avec ${c('RMM_CONSOLE_HOST')} et ${c('RMM_AGENTS_HOST')} dans ${c('.env')}, ou avec les options ${c('--console-host')} et ${c('--agents-host')} du script d’installation. Les deux noms doivent différer : Caddy aiguille sur le nom demandé. Toutes les adresses publiques en dérivent (console, émetteur des jetons, adresse des agents, certificat des agents). En ${VA}, seuls ${c('console.DOMAINE')} et ${c('agents.DOMAINE')} sont possibles, et le script refuse les options au lieu de les ignorer.</p>`)
       },
       {
         title: 'Que faut-il savoir sur l’IPv6 ?',
@@ -146,15 +152,15 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>Dans le fichier ${c('.e
           },
           {
             t: 'Lancer l’installation',
-            h: pre(CMD_INSTALL) + prose(`<p>Le script vérifie les prérequis (version de Docker, architecture, ports 80 et 443 libres, DNS des deux noms en simple avertissement), récupère les fichiers de déploiement au tag de la dernière version dans ${c('/opt/rmm')}, écrit ${c('.env')} en 0600 (secrets générés, jamais affichés, trois images publiques au tag choisi), tire les images et démarre la pile sans rien construire. Il crée ensuite le premier administrateur, l’organisation interne et un jeton d’enrôlement par la CLI d’amorçage. Le mot de passe de l’administrateur est saisi deux fois sans écho au terminal : jamais en argument.</p>`)
+            h: pre(CMD_INSTALL) + prose(`<p>Le script vérifie les prérequis (version de Docker, architecture, ports 80 et 443 libres, DNS des deux noms en simple avertissement), récupère les fichiers de déploiement au tag de la dernière version dans ${c('/opt/rmm')}, écrit ${c('.env')} en 0600 (secrets générés, jamais affichés, trois images publiques au tag choisi), tire les images et démarre la pile sans rien construire. Il crée ensuite le premier administrateur, l’organisation interne et un jeton d’enrôlement par la CLI d’amorçage. Le mot de passe de l’administrateur est saisi deux fois sans écho au terminal : jamais en argument. Par défaut, le script installe la dernière version publiée (aujourd’hui ${V}). D’autres noms d’hôte que ${c('console.')} et ${c('agents.')} suivis du domaine se donnent avec ${c('--console-host')} et ${c('--agents-host')}, ${APRES} (voir ${a(P.prerequis + '#dns', 'prérequis')}).</p>`)
           },
           {
             t: 'Noter l’adresse et l’empreinte',
-            h: prose(`<p>À la fin, le script affiche l’adresse de la console, l’adresse du plan agent et l’<strong>empreinte à épingler</strong> (${c('--pin')}) : notez-la, c’est la valeur ${c('--pin')} de tous les agents. Connectez-vous à la console avec l’adresse et le mot de passe de l’administrateur. Le jeton d’enrôlement de l’organisation interne est dans ${c('/opt/rmm/deploy/compose/amorcage/')} (fichier ${c('jeton-interne-postes')}).</p>`)
+            h: prose(`<p>À la fin, le script affiche l’adresse de la console, l’adresse du plan agent et l’<strong>empreinte à épingler</strong> (${c('--pin')}) : notez-la, c’est la valeur ${c('--pin')} de tous les agents. Connectez-vous à la console avec l’adresse et le mot de passe de l’administrateur. Le jeton d’enrôlement de l’organisation interne est dans ${c('/opt/rmm/deploy/compose/amorcage/')} (fichier ${c('jeton-interne-postes')}, groupe « Postes », valable 7 jours pour 50 postes). Avant d’ajouter un appareil depuis la console, remplissez son catalogue d’agents : une commande ${a(P.maj + '#agents', 'importe les releases publiques')}.</p>`)
           },
           {
             t: 'Vérifier la santé de l’installation',
-            h: pre(CMD_CHECK) + prose(`<p>${c('check')} contrôle les conteneurs, les images en service, le DNS des deux noms, le HTTPS de la console (200, redirection ou 403 hors liste d’IP), le passage TCP des agents jusqu’au serveur et l’échéance du certificat de la console. Il répond avec le code 1 si un point échoue : la page ${a(P.depannage, 'dépannage')} traite les cas courants.</p>`)
+            h: pre(CMD_CHECK) + prose(`<p>${c('check')} contrôle les conteneurs, les images en service, le DNS des deux noms, le HTTPS de la console (200, redirection ou 403 hors liste d’IP), le passage TCP des agents, en local puis par le nom public (l’empreinte vue doit être celle à épingler), et l’échéance du certificat de la console. Il répond avec le code 1 si un point échoue : la page ${a(P.depannage, 'dépannage')} traite les cas courants. Le script est aussi dans le dépôt de l’instance ${APRES} : ${c('sudo sh /opt/rmm/deploy/install.sh check')} marche de n’importe quel dossier. Une instance installée en ${VA} n’a que la copie téléchargée : gardez-la, elle sert aussi aux ${a(P.maj, 'mises à jour')}.</p>`)
           }
         ]
       },
@@ -163,21 +169,23 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>Dans le fichier ${c('.e
         id: 'options',
         html: table(['Option', 'Effet'], [
           [c('--domain DOMAINE'), 'domaine de l’instance : noms console.DOMAINE et agents.DOMAINE'],
-          [c('--console-host NOM') + ' ' + c('--agents-host NOM'), 'autres noms d’hôte (deux noms différents), par exemple rmm.example.com et rmm-agents.example.com'],
+          [c('--console-host NOM') + ' ' + c('--agents-host NOM'), `autres noms d’hôte (deux noms différents), par exemple rmm.example.com et rmm-agents.example.com ; ${APRES} seulement : en ${VA}, le script refuse ces options`],
           [c('--admin-email ADRESSE'), 'adresse du premier administrateur ; ' + c('--admin-name') + ' et ' + c('--organisation') + ' pour son nom et celui de l’organisation interne'],
           [c('--admin-password-file F'), 'mot de passe dans un fichier en 0600 ; sans terminal ou avec ' + c('--yes') + ', il est généré dans ' + c('amorcage/mot-de-passe-admin') + ' (à mettre en lieu sûr puis supprimer)'],
           [c('--version X.Y.Z'), 'version à installer (par défaut : le dernier tag publié)'],
           [c('--dir DIR'), 'dossier d’installation (défaut ' + c('/opt/rmm') + ')'],
           [c('--yes'), 'aucune question : pour l’automatisation'],
-          [c('--construire'), 'construit les images sur place au lieu de tirer les images publiques, seul moyen sur un serveur arm64 (de 10 à 30 minutes)']
-        ], 'Options de install.sh') + prose(`<p>Le script est relançable : il ne refait que ce qui manque, et refuse de changer en silence un domaine déjà posé. ${c('sh install.sh --help')} liste tout.</p>`)
+          [c('--construire'), 'construit les images sur place au lieu de tirer les images publiques, seul moyen sur un serveur arm64 (de 10 à 30 minutes)'],
+          [c('check'), 'santé de bout en bout (code 1 si un point échoue)'],
+          [c('update --version X.Y.Z'), `mise à jour, voir ${a(P.maj, 'Mises à jour')} ; ${c('--sans-sauvegarde')} lève l’exigence d’une sauvegarde récente`]
+        ], 'Options de install.sh') + prose(`<p>Le script est relançable : il ne refait que ce qui manque, et refuse de changer en silence un domaine ou un nom déjà posé, ainsi qu’un dossier non vide qui n’est pas une installation. Codes de sortie : 0 succès, 1 échec, 2 commande mal formée, 3 prérequis manquant, 5 refus. ${c('sh install.sh --help')} liste tout.</p>`)
       },
       {
         title: 'Peut-on installer à la main ?',
         id: 'a-la-main',
         html: prose(`<p>Oui : le script automatise ces commandes, qui restent la référence pour un cas particulier ou un diagnostic. Récupérez le dépôt au tag de la version, créez le fichier ${c('.env')}, désignez les images publiques puis démarrez la pile. Ne lancez pas ${c('docker compose build')} dans cette configuration : il reconstruirait les images sur place sous le nom des images publiques.</p>`) +
           pre(CMD_DEPOT(LIENS.code)) + pre(CMD_ENV) + pre(`RMM_DOMAIN=example.com\n${ENV_IMAGES}`) + pre(CMD_DEMARRAGE) +
-          prose(`<p>Laissez ${c('RMM_CONSOLE_ALLOWED_CIDRS')} vide tant que vous n’avez pas vérifié votre adresse publique (liste d’IP, voir ${a(P.depannage, 'dépannage')}) ; renseignez les variables ${c('SMTP_*')} pour envoyer des courriels. Les secrets ne vont que dans ${c('.env')}. Le premier administrateur se crée alors comme à l’${a(P.admin, 'étape suivante')}. Vérifications :</p>`) + pre(CMD_VERIFIER) +
+          prose(`<p>Laissez ${c('RMM_CONSOLE_ALLOWED_CIDRS')} vide tant que vous n’avez pas vérifié votre adresse publique (liste d’IP, voir ${a(P.depannage, 'dépannage')}) ; renseignez les variables ${c('SMTP_*')} pour envoyer des courriels ; ${c('RMM_CONSOLE_HOST')} et ${c('RMM_AGENTS_HOST')} pour d’autres noms d’hôte, ${APRES}. Les secrets ne vont que dans ${c('.env')}. Le premier administrateur se crée alors comme à l’${a(P.admin, 'étape suivante')}. Vérifications :</p>`) + pre(CMD_VERIFIER) +
           prose(`<p>La première commande doit répondre ${c('200')} (ou ${c('403')} hors liste d’IP), la deuxième ${c('200')}. La troisième affiche l’empreinte du certificat des agents : la valeur ${c('--pin')}.</p>`)
       },
       {
@@ -274,7 +282,7 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>Dans le fichier ${c('.e
         title: 'Que faut-il préparer avant d’installer un agent ?',
         id: 'preparer',
         html: table(['Élément', 'Où le trouver'], [
-          ['Adresse des agents', `${c('wss://agents.example.com/agent')} : ${c('agents.')} suivi de votre domaine. Aussi donnée par la console (API ${c('GET /api/v1/enrollment/install-info')}).`],
+          ['Adresse des agents', `${c('wss://agents.example.com/agent')} : ${c('agents.')} suivi de votre domaine, ou le nom posé par ${c('RMM_AGENTS_HOST')} (${APRES}). Affichée par le script d’installation et par la console (API ${c('GET /api/v1/enrollment/install-info')}).`],
           ['Empreinte du certificat', `Sur le serveur : ${c(CMD_EMPREINTE)} (hexadécimal, minuscules). C’est la valeur ${c('--pin')}.`],
           ['Jeton d’enrôlement', `Console : ${c('Appareils')} › ${c('Ajouter un appareil')} (affiché une seule fois) ; ou ${c('console-admin enrollment create')}, voir ${a(P.admin, 'l’étape 3')}. Un usage par poste.`],
           ['Réseau du poste', 'Sortie TCP 443 vers l’adresse des agents. L’agent n’ouvre aucun port en écoute.'],
@@ -285,7 +293,7 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>Dans le fichier ${c('.e
         title: 'Où télécharger les agents ?',
         id: 'telechargements',
         intro: `Releases publiques de la version ${V}, lisibles sans compte.`,
-        html: TABLE_TELECHARGEMENTS + prose(`<p>La fenêtre ${c('Ajouter un appareil')} de la console propose aussi le téléchargement, à une condition : que le catalogue de l’instance contienne l’agent pour ce système. Sur une instance neuve il est vide, et l’administrateur de l’instance l’importe en une commande depuis les releases publiques (voir ${a(P.maj + '#agents', 'mises à jour')}) ; la console affiche cette commande tant que le catalogue est vide. Sinon, téléchargez depuis la release et installez avec les commandes des pages ci-dessus. Le jeton ne s’écrit jamais en argument d’une commande : il se lit au clavier ou dans un fichier.</p>`)
+        html: TABLE_TELECHARGEMENTS + prose(`<p>La fenêtre ${c('Ajouter un appareil')} de la console propose aussi le téléchargement, à une condition : que le catalogue de l’instance contienne l’agent pour ce système. Sur une instance neuve il est vide, et l’administrateur de l’instance l’importe en une commande depuis les releases publiques (voir ${a(P.maj + '#agents', 'mises à jour')}) ; ${APRES}, la console affiche cette commande tant que le catalogue est vide. Sinon, téléchargez depuis la release et installez avec les commandes des pages ci-dessus. Le jeton ne s’écrit jamais en argument d’une commande : il se lit au clavier ou dans un fichier.</p>`)
       }
     ])
   },
@@ -484,11 +492,13 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>Dans le fichier ${c('.e
           },
           {
             t: 'Héberger l’agent et le jeton',
-            h: prose(`<p>Téléchargez l’agent depuis les ${a(P.appareil + '#telechargements', 'releases publiques')} et vérifiez son empreinte (${c('SHA256SUMS')}) ; l’administrateur peut aussi remplir le catalogue de l’instance par l’import des ${a(P.maj + '#agents', 'mises à jour')}, après quoi la console affiche une variante d’installation sans saisie (jeton dans un fichier), avec l’adresse et l’empreinte de votre instance. Référence détaillée : ${depot('docs/exploitation/deploiement-en-masse.md', 'déploiement en masse')}. Placez le fichier de l’agent et celui du jeton là où les postes les lisent (partage, paquet Intune, serveur d’automatisation) avec des droits de lecture limités aux postes concernés : le jeton ne doit pas être lisible de tous.</p>`)
+            h: prose(`<p>Téléchargez l’agent depuis les ${a(P.appareil + '#telechargements', 'releases publiques')} et vérifiez son empreinte (${c('SHA256SUMS')}), ou remplissez d’abord le catalogue de l’instance par l’${a(P.maj + '#agents', 'import des releases publiques')} : la fenêtre ${c('Ajouter un appareil')} propose alors le téléchargement et, ${APRES}, une variante « Déploiement scripté (sans saisie) » de la commande, avec l’adresse et l’empreinte de votre instance. Référence détaillée : ${depot('docs/exploitation/deploiement-en-masse.md', 'déploiement en masse')}. Placez le fichier de l’agent et celui du jeton là où les postes les lisent (partage, paquet Intune, serveur d’automatisation) avec des droits de lecture limités aux postes concernés : le jeton ne doit pas être lisible de tous.</p>`)
           },
           {
             t: 'Lancer l’installation sur chaque poste',
-            h: prose(`<p>La commande est celle des pages par système, avec ${c('--enrollment-token-file')} suivi du chemin du fichier au lieu de ${c('-')}. Elle doit tourner en SYSTEM (Windows) ou en root (Linux, macOS). Voir les sections ci-dessous.</p>`)
+            h: prose(`<p>La commande est celle des pages par système, avec ${c('--enrollment-token-file')} suivi du chemin du fichier au lieu de ${c('-')}. Elle doit tourner en SYSTEM (Windows) ou en root (Linux, macOS). Un fichier créé dans ${c('C:\\ProgramData')} ou ${c('/etc')} n’est pas protégé par défaut : restreignez ses droits <strong>avant</strong> d’y écrire le jeton, puis supprimez-le après l’installation. Sous Windows, SYSTEM et les administrateurs seuls (SID indépendants de la langue de Windows) :</p>`) + pre(CMD_FICHIER_JETON_WINDOWS(jeton)) +
+              prose('<p>Sous Linux et macOS, root seul :</p>') + pre(CMD_FICHIER_JETON_UNIX(jeton)) +
+              prose('<p>Les recettes ci-dessous testent d’abord la présence du service ou de sa configuration : elles se rejouent sans effet de bord.</p>')
           },
           {
             t: 'Contrôler puis révoquer le jeton',
@@ -505,17 +515,23 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>Dans le fichier ${c('.e
       {
         title: 'Comment déployer avec Intune ?',
         id: 'intune',
-        html: prose(`<p>Le même script se déploie comme script PowerShell de la plateforme (contexte système) ou dans une application Win32, avec comme règle de détection le fichier ${c('C:\\Program Files\\rmm\\rmm-agent.exe')}. Attention : un script Intune est lisible par les administrateurs du locataire, et le jeton ne doit pas y figurer en clair si vous pouvez l’éviter. Préférez un fichier de jeton livré avec l’application, un jeton à durée courte et à usages limités, révoqué dès la fin du lot.</p>`)
+        html: prose(`<p>Le même script se déploie comme script PowerShell de la plateforme (contexte système) ou dans une application Win32, avec comme règle de détection le fichier ${c('C:\\Program Files\\rmm\\rmm-agent.exe')}. Attention : un script Intune est lisible par les administrateurs du locataire, et le jeton ne doit pas y figurer en clair si vous pouvez l’éviter. Préférez un fichier de jeton livré avec l’application, un jeton à durée courte et à usages limités, révoqué dès la fin du lot. Pour une application Win32 : commande ${c('powershell.exe -ExecutionPolicy Bypass -File rmm-install.ps1')}, comportement d’installation Système.</p>`)
+      },
+      {
+        title: 'Et avec PDQ Deploy ou SCCM ?',
+        id: 'pdq-sccm',
+        html: prose(`<p>Le même script, exécuté en SYSTEM : ${c('rmm-agent.exe install')} avec ${c('--server-url')}, ${c('--pin')} et ${c('--enrollment-token-file')}, le fichier de jeton créé aux droits restreints juste avant et supprimé juste après, ou lu depuis un partage restreint et passé sur l’entrée standard (${c('--enrollment-token-file -')}). Règle de détection : le service ${c('rmm-agent')}.</p>`)
       },
       {
         title: 'Comment déployer avec Ansible sur Linux ?',
         id: 'ansible',
-        html: prose(`<p>Playbook pour des postes Debian ou Ubuntu : il copie le paquet, l’installe, dépose le jeton lisible de root seul, enrôle le poste (une seule fois grâce à ${c('creates')}) puis supprime le fichier. Sur Rocky, AlmaLinux ou Fedora, remplacez ${c('ansible.builtin.apt')} par ${c('ansible.builtin.dnf')} avec ${c('name:')} suivi du chemin du paquet.</p>`) + pre(ANSIBLE_DEBIAN)
+        html: prose(`<p>Playbook pour des postes Debian ou Ubuntu : il copie le paquet, l’installe, dépose le jeton lisible de root seul (gardé dans un coffre Ansible Vault), enrôle le poste (une seule fois grâce à ${c('creates')}) puis supprime le fichier. Sur Rocky, AlmaLinux ou Fedora, remplacez ${c('ansible.builtin.apt')} par ${c('ansible.builtin.dnf')} avec ${c('name:')} suivi du chemin du paquet et ${c('disable_gpg_check: true')} : le paquet Linux n’est pas signé. Le jeton n’apparaît pas dans la liste des processus : il est dans le fichier, pas dans la ligne de commande.</p>`) + pre(ANSIBLE_DEBIAN)
       },
       {
         title: 'Peut-on déployer les Mac par MDM ?',
         id: 'mdm-macos',
-        html: prose(`<p>Pas de façon silencieuse aujourd’hui. L’agent macOS est signé par un certificat interne, sans Developer ID ni notarisation Apple, et un MDM n’installe de ${c('.pkg')} que signé Developer ID : PALMI ne livre pas de paquet ${c('.pkg')}. Ce qui est livré, c’est l’archive avec ${c('install.sh')} : un MDM capable d’exécuter un script en root peut la déployer, sans lever Gatekeeper. Les autorisations de macOS (accès complet au disque, enregistrement de l’écran, accessibilité) s’accordent à la main sur chaque Mac, car un profil PPPC ne peut pas les pré-accorder à cette signature. La procédure par poste est ${a(P.macos, 'ici')} ; le détail est dans ${depot('docs/exploitation/agent-macos.md', 'la documentation du dépôt')}.</p>`)
+        html: prose(`<p>Oui, par script, sans paquet ${c('.pkg')}. L’agent macOS est signé par un certificat interne, sans Developer ID ni notarisation Apple, et un MDM n’installe de ${c('.pkg')} que signé Developer ID : PALMI n’en livre pas. Un MDM (Jamf, Mosyle, Kandji…) qui sait déposer un fichier et exécuter un script en root installe en revanche le binaire universel de la release macOS, avec le jeton déposé dans un fichier root en 0600 :</p>`) + pre(SCRIPT_MDM_MACOS('fr')) +
+          prose(`<p>Un fichier déposé par le MDM n’est en général pas en quarantaine ; la ligne ${c('xattr')} est sans effet dans le cas contraire. Pour les autorisations de macOS, un profil PPPC peut viser l’identité de signature de l’agent pour l’accès complet au disque et l’accessibilité, mais c’est à qualifier chez chaque client (un MDM peut exiger un Developer ID). L’enregistrement de l’écran, lui, ne s’accorde pas par profil : un clic reste nécessaire sur le Mac pour la prise en main. Sans MDM, la procédure par poste est ${a(P.macos, 'ici')} ; le détail est dans ${depot('docs/exploitation/deploiement-en-masse.md', 'le guide de déploiement en masse')} et ${depot('docs/exploitation/agent-macos.md', 'la documentation macOS du dépôt')}.</p>`)
       }
     ])
   },
@@ -538,6 +554,9 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>Dans le fichier ${c('.e
           {
             t: 'Mettre à jour avec le script',
             h: prose(`<p>Faites une sauvegarde complète (${a(P.sauvegarde, 'page dédiée')}) avant toute montée. Le script ${c('install.sh')} (voir ${a(P.installation, 'installation')}) refuse de mettre à jour sans sauvegarde de moins de 24 heures dans ${c('RMM_BACKUP_DIR')}, refuse une version antérieure, bascule les fichiers de déploiement au nouveau tag, met à jour les trois images, relance la pile, vérifie que l’empreinte du certificat des agents n’a pas changé puis lance ${c('check')}. Remplacez ${c('X.Y.Z')} par la version visée (par exemple ${c(V)}).</p>`) + pre(CMD_MAJ_SCRIPT('X.Y.Z')) +
+              prose(`<p>Pour que le script fasse lui-même la sauvegarde quand il n’en trouve pas de récente, donnez-lui aussi les clés publiques age et la clé de signature (${a(P.sauvegarde, 'sauvegarde')}) :</p>`) + pre(CMD_MAJ_AVEC_SAUVEGARDE('X.Y.Z')) +
+              prose(`<p>${c('--sans-sauvegarde')} lève cette exigence, sans aucun retour arrière possible : à réserver à une instance de test.</p>`) + pre(CMD_MAJ_SANS_SAUVEGARDE('X.Y.Z')) +
+              prose(`<p>Le script de mise à jour est la copie téléchargée à l’${a(P.installation, 'installation')} (téléchargez à nouveau la dernière, même commande) ; ${APRES}, il est aussi dans ${c('/opt/rmm/deploy/install.sh')}. Il refuse une instance dont les images ne sont pas les images publiques (construites sur place avec ${c('--construire')}), un dossier qui n’est pas un clone git ou dont des fichiers suivis ont été modifiés : la mise à jour se fait alors à la main.</p>`) +
               prose(`<p>À la main : remplacez ${c('NOUVEAU-TAG')} par le tag visé ; dans ${c('.env')}, les trois variables ${c('RMM_SERVER_IMAGE')}, ${c('RMM_CONSOLE_IMAGE')} et ${c('RMM_CADDY_IMAGE')} doivent porter ce même tag.</p>`) + pre(CMD_MAJ('NOUVEAU-TAG'))
           },
           {
@@ -553,8 +572,10 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>Dans le fichier ${c('.e
         steps: [
           {
             t: 'Importer la nouvelle version dans la console',
-            h: prose(`<p>Depuis la version ${V}, les agents sont publics sur le serveur de releases : une commande les importe dans le catalogue de l’instance (${c('Mises à jour de l’agent')} › ${c('Versions publiées')}). Elle se lance depuis une copie du dépôt, sur le poste de l’administrateur de l’instance : le serveur n’ouvre aucune connexion sortante. Le jeton API est celui d’un administrateur de l’instance, lu au clavier sans écho : jamais en argument.</p>`) + pre(CMD_IMPORT_AGENTS('fr')) +
-              prose(`<p>${c('--version')} fige la version (par défaut la dernière release publique) et ${c('--dry-run')} télécharge et vérifie sans rien publier. Pour chaque système, le script vérifie le SHA-256 de chaque fichier contre la page publique et le manifeste avant le premier envoi : une empreinte qui ne correspond pas arrête l’import sans rien publier. Il est rejouable, et la console affiche la commande avec l’adresse de votre instance quand le catalogue est vide. Ce qu’il publie :</p>`) +
+            h: prose(`<p>Depuis la version ${VA}, les agents sont publics sur le serveur de releases : une commande les importe dans le catalogue de l’instance (${c('Mises à jour de l’agent')} › ${c('Versions publiées')}). Elle se lance sur le poste de l’administrateur de l’instance, avec Node 20 ou plus : le serveur n’ouvre aucune connexion sortante. Il faut une copie complète du dépôt, sur sa branche par défaut ou au tag de votre version ${APRES} (le script d’import n’est pas dans le tag ${VA}) : ${c('/opt/rmm')} ne contient que le déploiement.</p>`) + pre(CMD_CLONE_OUTILS(LIENS.code, 'fr')) +
+              prose(`<p>Le jeton d’API est le JWT d’un administrateur de l’instance. Il s’obtient avec ${c('tools/recette/api.sh')}, le mot de passe seul dans un fichier en 0600 (jamais en argument) ; la dernière commande affiche le jeton :</p>`) + pre(CMD_JETON_API('fr')) +
+              prose('<p>Lancez ensuite l’import et collez le jeton quand il est demandé (lu sans écho, passé par l’environnement, jamais en argument) :</p>') + pre(CMD_IMPORT_AGENTS('fr')) +
+              prose(`<p>${c('--version')} fige la version (par défaut la dernière release publique) et ${c('--dry-run')} télécharge et vérifie sans rien publier. Pour chaque système, le script vérifie le SHA-256 de chaque fichier contre la page publique et le manifeste avant le premier envoi : une empreinte qui ne correspond pas arrête l’import sans rien publier. Il est rejouable : un fichier déjà publié avec la même empreinte est sauté. Pour un miroir des releases, ${c('--public-url')}. ${APRES[0].toUpperCase() + APRES.slice(1)}, la console affiche cette commande avec l’adresse de votre instance quand le catalogue est vide. Relancez l’import à chaque nouvelle version. Ce qu’il publie :</p>`) +
               table(['Système', 'Publié'], [
                 ['Windows', `${c('rmm-agent.exe')}, x64 et ARM64 (type Binaire : mise à jour et installeur)`],
                 ['Linux', 'le binaire nu, x86_64 et aarch64 : c’est lui que les campagnes envoient. Les paquets .deb et .rpm (type Paquet) servent seulement à installer depuis « Ajouter un appareil »'],
@@ -648,6 +669,8 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>Dans le fichier ${c('.e
       {
         titre: 'Installation du serveur',
         questions: [
+          { q: 'install.sh refuse --console-host ou --agents-host : pourquoi ?', a: `<p>Message « la version ${VERSION_SANS_NOUVEAUTES} ne lit pas RMM_CONSOLE_HOST / RMM_AGENTS_HOST » : les noms d’hôte libres n’existent que ${APRES}. Installez avec les noms <code>console.DOMAINE</code> et <code>agents.DOMAINE</code>, ou une version plus récente avec <code>--version</code>. Le script refuse aussi deux noms identiques : la console et les agents partagent le port 443 et Caddy aiguille sur le nom.</p>` },
+          { q: 'install.sh update répond « aucune sauvegarde » : que faire ?', a: `<p>La mise à jour exige une sauvegarde signée de moins de 24 heures dans <code>RMM_BACKUP_DIR</code>. Faites-la avec <code>sauvegarder.sh</code> (page Sauvegarde), ou donnez au script <code>RMM_BACKUP_RECIPIENTS</code> et <code>RMM_BACKUP_SIGNING_KEY</code> pour qu’il la fasse lui-même. Rien n’a changé sur l’instance.</p>` },
           { q: 'Un service redémarre en boucle : que regarder ?', a: `<p>Ses journaux : <code>docker compose logs NOM-DU-SERVICE</code>. Le serveur et la console nomment la variable invalide. Si <code>console-migrate</code> échoue, l’accès à la base ou le mot de passe du rôle <code>rmm</code> est en cause.</p>` },
           { q: 'La console n’a pas de certificat (erreur ACME) : que faire ?', a: `<p>Vérifiez que le nom <code>console.example.com</code> pointe vers le serveur, que le port 80 est ouvert (défi ACME) et lisez <code>docker compose logs caddy</code>. Le certificat est demandé à la première visite.</p>` },
           { q: 'console-admin répond « bind source path does not exist » : pourquoi ?', a: `<p>Le dossier <code>deploy/compose/amorcage</code> n’existe pas. Créez-le avant toute commande console-admin : <code>mkdir -m 700 amorcage</code>.</p>` },
