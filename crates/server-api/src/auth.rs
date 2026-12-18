@@ -325,12 +325,26 @@ pub(crate) fn request_ip(
         .map_err(|_| ApiError::invalid("en-tête X-Forwarded-For illisible"))
 }
 
-/// Pose sur la portée les interrupteurs de son organisation, relus en base (ADR 0026). Partagée avec
-/// le serveur MCP.
+/// Refus d'une organisation résiliée (issue #234) : fermée à ses membres dès la fin de contrat,
+/// jeton déjà émis compris.
+pub(crate) fn organization_closed() -> ApiError {
+    ApiError::new(
+        StatusCode::FORBIDDEN,
+        "organization_closed",
+        "organisation résiliée : son accès est fermé",
+    )
+}
+
+/// Pose sur la portée les interrupteurs de son organisation, relus en base (ADR 0026), après avoir
+/// vérifié qu'elle n'est pas résiliée (403 `organization_closed`, issue #234). Partagée avec le
+/// serveur MCP.
 pub(crate) async fn with_org_features(
     state: &ApiState,
     scope: OrgScope,
-) -> Result<OrgScope, rmm_server_core::Error> {
+) -> Result<OrgScope, ApiError> {
+    if state.db().organization_closed(scope.org_id()).await? {
+        return Err(organization_closed());
+    }
     let features = state.db().org_features(&scope).await?;
     Ok(scope.with_features(features))
 }

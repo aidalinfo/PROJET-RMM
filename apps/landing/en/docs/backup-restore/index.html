@@ -140,7 +140,16 @@ sudo ssh-keygen -t ed25519 -N '' -C rmm-sauvegarde -f /etc/rmm/rmm-sauvegarde-si
   </div>
 </section>
 
-<section class="s">
+<section class="s" id="retention">
+  <div class="wrap">
+<div class="head"><div><h2>How long is data kept?</h2></div></div>
+<div class="prose">
+<p>Purges are run by the application itself, at startup then every hour, with no manual step. History (audit logs, terminal recordings, finished executions and deployments, expired sessions) is deleted after <code>RMM_AUDIT_RETENTION_DAYS</code> days (365 by default). An organization closed by the instance operator (<code>console-admin org end-contract</code>) is locked at once, then deleted with its accounts <code>RMM_CONTRACT_PURGE_DAYS</code> days later (30 by default); the closure can be cancelled until then. Billing data is never deleted by the application.</p><p>Deleted data stays in backups for as long as they exist: with one backup a day and the default 14 copies kept, an organization deleted on day 30 is gone from backups by day 44 at the latest. <code>RMM_RETENTION_DRY_RUN=true</code> tries the purges without deleting anything: <a href="https://github.com/aidalinfo/PROJET-RMM/blob/main/docs/exploitation/conservation.md" rel="noopener">repository retention guide (in French)</a>.</p>
+</div>
+  </div>
+</section>
+
+<section class="s alt">
   <div class="wrap">
 <div class="head"><div><h2>Where is the detail?</h2></div></div>
 <div class="prose">

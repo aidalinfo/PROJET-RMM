@@ -40,6 +40,7 @@ use axum::Router;
 use rmm_server_api::{ApiConfig, ApiState, CertificateValidity, McpConfig, PackageRepository};
 use rmm_server_auth::{HttpJwksFetcher, JwksVerifier, VerifierConfig};
 use rmm_server_core::Database;
+use rmm_server_core::repo::retention::PurgeMode;
 use rmm_server_core::store::PackageStore;
 use rmm_server_gateway::{Gateway, ServerIdentity, bind_listener};
 use rmm_server_relay::{Relay, RelayConfig};
@@ -286,8 +287,14 @@ pub async fn run_with_listeners(
             clock.clone(),
             config.scheduler.clone(),
         )
-        // Rétention des journaux d'audit et des enregistrements des terminaux (ADR 0011, 0024).
-        .with_retention_days(config.core.audit_retention_days),
+        // Conservation : historique (ADR 0011, 0024, issue #92) et organisations résiliées (#234).
+        .with_retention_days(config.core.audit_retention_days)
+        .with_retention_mode(if config.core.retention_dry_run {
+            PurgeMode::DryRun
+        } else {
+            PurgeMode::Apply
+        })
+        .with_package_store(store.clone()),
     );
     let scheduler_task = tokio::spawn(Arc::clone(&scheduler).run(shutdown.clone()));
     // Dépôt des binaires : servi par l'écouteur agents, même nom, même port, même certificat

@@ -352,20 +352,8 @@ impl Database {
     /// (`RMM_AUDIT_RETENTION_DAYS`, la même que le journal d'audit) et leurs lots. Maintenance
     /// système : elle ne rend aucune donnée. Rend le nombre d'enregistrements supprimés.
     pub async fn purge_terminal_recordings_older_than(&self, retention_days: u32) -> Result<u64> {
-        let days = i32::try_from(retention_days).unwrap_or(i32::MAX);
-        let done = sqlx::query(
-            "DELETE FROM rmm.terminal_recordings \
-             WHERE opened_at < now() - make_interval(days => $1)",
-        )
-        .bind(days)
-        .execute(self.pool())
-        .await?;
-        let deleted = done.rows_affected();
-        tracing::info!(
-            retention_days,
-            deleted,
-            "purge des enregistrements de terminal"
-        );
-        Ok(deleted)
+        use crate::repo::retention::{PurgeMode, TERMINAL_RECORDINGS};
+        self.history_rule(&TERMINAL_RECORDINGS, retention_days, PurgeMode::Apply)
+            .await
     }
 }

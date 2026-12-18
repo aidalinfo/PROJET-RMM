@@ -8,7 +8,7 @@ import { DOWNLOAD_PAGE_IP_EXEMPT_PATHS, LEAD_IP_EXEMPT_PATHS, DOWNLOAD_PAGE_IP_E
 import { createIpFilterHandler } from '../lib/ip-filter-handler'
 import { loadIpFilterConfig, organizationCheckApplies, type OrgIpAllowlist } from '../lib/ip-filter'
 import { mcpIpExemptions } from '../lib/mcp-oauth'
-import { serverAuth, serverOrgIpAllowlist } from '../utils/auth'
+import { serverAuth, serverClosedOrganizations, serverOrgIpAllowlist } from '../utils/auth'
 
 // Routes laissées hors de la liste de l'organisation active : elles ne lisent aucune donnée de
 // l'organisation et permettent de changer d'organisation ou de se déconnecter depuis une IP refusée.
@@ -53,6 +53,9 @@ export default createIpFilterHandler({
   exemptPatterns: DOWNLOAD_PAGE_IP_EXEMPT_PATTERNS,
   // Listes par organisation : table `rmm.ip_allowlist_entries` des services Rust, lue dès qu'elle existe.
   orgAllowlist: lazyOrgAllowlist(),
+  // Organisation résiliée (issue #234, rmm.organization_contracts) : fermée dès la fin de contrat. Les
+  // chemins de ORG_CHECK_EXEMPT restent ouverts : la personne peut changer d'organisation ou se déconnecter.
+  closedOrganization: (organizationId) => serverClosedOrganizations().isClosed(organizationId),
   activeOrganization: async (event) => {
     // Liste de l'organisation : sur l'API seulement (les fichiers de l'interface ne portent aucune donnée),
     // et seulement pour une requête munie d'un cookie de session. Le chemin est normalisé (décodage,

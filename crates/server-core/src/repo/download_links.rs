@@ -281,14 +281,9 @@ impl Database {
     /// système, rétention du journal) : leur création et leurs téléchargements restent dans
     /// l'audit. Rend le nombre de liens supprimés.
     pub async fn purge_agent_download_links_expired_before(&self, days: u32) -> Result<u64> {
-        let done = sqlx::query(
-            "DELETE FROM rmm.agent_download_links \
-             WHERE expires_at < now() - make_interval(days => $1)",
-        )
-        .bind(i32::try_from(days).unwrap_or(i32::MAX))
-        .execute(self.pool())
-        .await?;
-        Ok(done.rows_affected())
+        use crate::repo::retention::{DOWNLOAD_LINKS, PurgeMode};
+        self.history_rule(&DOWNLOAD_LINKS, days, PurgeMode::Apply)
+            .await
     }
 }
 

@@ -5,6 +5,7 @@
 //! rmm-server cert-fingerprint affiche l'empreinte SHA-256 du certificat de l'écouteur agents
 //! rmm-server transfer-machine change une machine d'organisation (C4), voir `rmm_server::admin`
 //! rmm-server record-backup    déclare une sauvegarde réussie (écran « Serveur » de la console)
+//! rmm-server purge-retention  mode test des purges de conservation (`--dry-run`, rien n'est supprimé)
 //! ```
 
 // Les tests peuvent `expect` (lint `expect_used` du workspace). Dispense portée par chaque crate
@@ -21,7 +22,7 @@ use tokio_util::sync::CancellationToken;
 use tracing_subscriber::util::SubscriberInitExt;
 
 const USAGE: &str =
-    "usage : rmm-server [serve | cert-fingerprint | transfer-machine … | record-backup …]
+    "usage : rmm-server [serve | cert-fingerprint | transfer-machine … | record-backup … | purge-retention …]
 
   serve             démarre le serveur (défaut) ; configuration par variables d'environnement
   cert-fingerprint  affiche l'empreinte SHA-256 du certificat de l'écouteur agents, à donner aux
@@ -29,6 +30,8 @@ const USAGE: &str =
   transfer-machine  change une machine d'organisation (C4) ; `rmm-server transfer-machine --help`
   record-backup     déclare une sauvegarde réussie (appelée par le script de sauvegarde) ;
                     `rmm-server record-backup --help`
+  purge-retention   `--dry-run` : ce que les purges de conservation supprimeraient (historique,
+                    organisations résiliées), sans rien supprimer ; `rmm-server purge-retention --help`
 ";
 
 fn main() -> ExitCode {
@@ -38,6 +41,7 @@ fn main() -> ExitCode {
         Some("cert-fingerprint") => cert_fingerprint(),
         Some("transfer-machine") => transfer_machine(&args[1..]),
         Some("record-backup") => record_backup(&args[1..]),
+        Some("purge-retention") => purge_retention(&args[1..]),
         Some("-h" | "--help" | "help") => {
             print!("{USAGE}");
             ExitCode::SUCCESS
@@ -170,6 +174,52 @@ fn record_backup(args: &[String]) -> ExitCode {
         }
         Err(error) => {
             eprintln!("enregistrement de la sauvegarde refusé : {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// `purge-retention --dry-run` : mode test des purges de conservation (issue #234).
+fn purge_retention(args: &[String]) -> ExitCode {
+    if args
+        .iter()
+        .any(|arg| matches!(arg.as_str(), "-h" | "--help"))
+    {
+        print!("{}", admin::PURGE_USAGE);
+        return ExitCode::SUCCESS;
+    }
+    if let Err(error) = admin::parse_purge_args(args) {
+        eprintln!("{error}\n\n{}", admin::PURGE_USAGE);
+        return ExitCode::from(2);
+    }
+    let core = match ServerConfig::from_env() {
+        Ok(core) => core,
+        Err(error) => {
+            eprintln!("configuration invalide : {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let runtime = match tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+    {
+        Ok(runtime) => runtime,
+        Err(error) => {
+            eprintln!("démarrage du moteur asynchrone impossible : {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let outcome = runtime.block_on(async {
+        let db = Database::connect(&core.database).await?;
+        admin::purge_retention_dry_run(&db, &core).await
+    });
+    match outcome {
+        Ok(summary) => {
+            println!("{summary}");
+            ExitCode::SUCCESS
+        }
+        Err(error) => {
+            eprintln!("purge de conservation impossible : {error}");
             ExitCode::FAILURE
         }
     }
