@@ -2,7 +2,7 @@
 // Same rule: no invented fact. Paths are translated; each page pairs with its French twin through hreflang.
 import { cards, esc, points, prose, table } from './composants.mjs'
 import { LIENS } from './textes.mjs'
-import { TARIFS as T, bouton, boutonsAttente, eur, formulaireTarifs, mensuelCloud } from './tarifs.mjs'
+import { TARIFS as T, bouton, boutonsAttente, eur, MENTION_MCP, formulaireTarifs, mensuelCloud } from './tarifs.mjs'
 
 const L = 'en'
 const a = (href, text) => href.startsWith('http') ? `<a href="${href}" rel="noopener">${text}</a>` : `<a href="${href}">${text}</a>`
@@ -539,6 +539,10 @@ export const EN = {
           ['Visual troubleshooting', 'Session of 5 to 30 minutes, watched live, stopped at once; no Ctrl+Alt+Del or clipboard'],
           ['Traceability', 'AI agent actions can be filtered in the audit log']
         ], 'What an AI agent can do')
+      },
+      {
+        title: 'Does it cost extra?',
+        body: prose(`<p><strong>${MENTION_MCP.en.inclus}</strong> ${MENTION_MCP.en.fournisseur} <a href="/en/pricing/">See pricing</a>.</p>`)
       }
     ]
   },
@@ -780,7 +784,7 @@ export const EN = {
           { icon: 'i-check-circle', title: 'Every feature', text: 'No reserved feature, self-hosted or as SaaS.' },
           { icon: 'i-policy', title: 'Unlimited AI agents, your AI over MCP', text: 'Your own AI connects over MCP, at no extra cost.' },
           { icon: 'i-dns', title: 'Hosting in France planned', text: 'The provider and data scope will be confirmed before launch.' }
-        ])
+        ]) + prose(`<p><strong>${MENTION_MCP.en.inclus}</strong> Applies to every offer: self-hosted open source, SaaS and support. ${MENTION_MCP.en.fournisseur} <a href="/en/features/ai-agents/">See the AI agents page</a>.</p>`)
       },
       {
         title: 'How much for my fleet, as SaaS?',

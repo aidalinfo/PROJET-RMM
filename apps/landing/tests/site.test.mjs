@@ -13,7 +13,7 @@ import { navigation, pagesDeLaNavigation } from '../site/navigation.mjs'
 
 const has = (key) => pages().some((p) => p.key === key)
 import { LIENS, TEXTES } from '../site/textes.mjs'
-import { TARIFS, bouton, eur, mensuelCloud, repli } from '../site/tarifs.mjs'
+import { MENTION_MCP, TARIFS, bouton, eur, mensuelCloud, repli } from '../site/tarifs.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const LANGS = ['fr', 'en']
@@ -696,4 +696,19 @@ test('aucun bouton « Installer PALMI » / « Install PALMI » ne mène à la pa
       assert.equal(m[1], page('doc-installation')[lang].path, `${f} : « Installer PALMI » mène au guide d’installation`)
     }
   }
+})
+
+test('serveur MCP et agents IA inclus : mention FR/EN sur Tarifs, Agents IA et llms (#242)', () => {
+  for (const l of ['fr', 'en']) {
+    const m = MENTION_MCP[l]
+    for (const cle of ['tarifs', 'agents-ia']) {
+      const html = read(fileOf(cle, l))
+      assert.ok(html.includes(m.inclus), `${cle}/${l} : mention « inclus »`)
+      assert.ok(html.includes(m.fournisseur), `${cle}/${l} : précision fournisseur d'IA`)
+    }
+    assert.ok(read(fileOf('tarifs', l)).includes(`href="${page('agents-ia')[l].path}"`), `tarifs/${l} : lien vers Agents IA`)
+    assert.ok(read(fileOf('agents-ia', l)).includes(`href="${page('tarifs')[l].path}"`), `agents-ia/${l} : lien vers Tarifs`)
+  }
+  assert.ok(read('llms.txt').includes(MENTION_MCP.fr.inclus), 'llms.txt : mention')
+  assert.ok(read('llms-full.txt').includes(MENTION_MCP.en.inclus), 'llms-full.txt : mention EN')
 })

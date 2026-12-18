@@ -4,7 +4,7 @@
 // Chaque page s'ouvre sur une réponse directe (lede), puis le détail en listes et tableaux.
 import { cards, esc, points, prose, table } from './composants.mjs'
 import { LIENS } from './textes.mjs'
-import { TARIFS as T, bouton, boutonsAttente, eur, formulaireTarifs, mensuelCloud } from './tarifs.mjs'
+import { TARIFS as T, bouton, boutonsAttente, eur, MENTION_MCP, formulaireTarifs, mensuelCloud } from './tarifs.mjs'
 
 const L = 'fr'
 const a = (href, text) => href.startsWith('http') ? `<a href="${href}" rel="noopener">${text}</a>` : `<a href="${href}">${text}</a>`
@@ -542,6 +542,10 @@ export const FR = {
           ['Dépannage visuel', 'Session de 5 à 30 minutes, suivie en direct, arrêt immédiat ; sans Ctrl+Alt+Suppr ni presse-papiers'],
           ['Traçabilité', 'Les actions des agents IA sont filtrables dans le journal d’audit']
         ], 'Actions possibles d’un agent IA')
+      },
+      {
+        title: 'Est-ce payant ?',
+        body: prose(`<p><strong>${MENTION_MCP.fr.inclus}</strong> ${MENTION_MCP.fr.fournisseur} <a href="/tarifs/">Voir les tarifs</a>.</p>`)
       }
     ]
   },
@@ -784,7 +788,7 @@ export const FR = {
           { icon: 'i-check-circle', title: 'Toutes les fonctions', text: 'Aucune fonction réservée, en auto-hébergement comme en SaaS.' },
           { icon: 'i-policy', title: 'Agents IA illimités, votre IA en MCP', text: 'Votre propre IA se branche par MCP, sans surcoût.' },
           { icon: 'i-dns', title: 'Hébergement en France prévu', text: 'Le fournisseur et le périmètre des données seront confirmés avant l’ouverture.' }
-        ])
+        ]) + prose(`<p><strong>${MENTION_MCP.fr.inclus}</strong> Valable pour toutes les offres : libre auto-hébergé, SaaS et support. ${MENTION_MCP.fr.fournisseur} <a href="/fonctionnalites/agents-ia/">Voir la page Agents IA</a>.</p>`)
       },
       {
         title: 'Combien pour mon parc, en SaaS ?',
