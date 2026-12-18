@@ -767,7 +767,6 @@ export const EN = {
         title: 'Planned pricing at SaaS launch',
         id: 'saas',
         body: table(['Offer', 'Planned price excl. VAT', 'Planned terms'], [
-          ['Trial', 'Free', `${T.essai.jours} days, up to ${T.essai.appareils} devices, no credit card`],
           ['SaaS', `${eur(T.cloud.mensuel, L)} per device per month`, 'From 1 device, no minimum'],
           ['SaaS, annual payment', `${eur(T.cloud.annuel, L)} per device per month`, `${T.cloud.moisOfferts} months free`],
           [`SaaS, ${T.cloud.palier.de} to ${T.cloud.palier.a} devices`, `${eur(T.cloud.palier.mensuel, L)} per device per month; ${eur(T.cloud.palier.annuel, L)} with annual payment`, `For each device beyond the ${T.cloud.palier.de - 1}th (progressive); on quotation beyond ${T.cloud.devisAuDela}`],

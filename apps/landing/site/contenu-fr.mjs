@@ -771,7 +771,6 @@ export const FR = {
         title: 'Tarifs prévus à l’ouverture du SaaS',
         id: 'saas',
         body: table(['Offre', 'Prix HT prévu', 'Conditions prévues'], [
-          ['Essai', 'Gratuit', `${T.essai.jours} jours, jusqu’à ${T.essai.appareils} appareils, sans carte bancaire`],
           ['SaaS', `${eur(T.cloud.mensuel, L)} par appareil et par mois`, 'Dès 1 appareil, sans minimum'],
           ['SaaS, paiement annuel', `${eur(T.cloud.annuel, L)} par appareil et par mois`, `${T.cloud.moisOfferts} mois offerts`],
           [`SaaS, de ${T.cloud.palier.de} à ${T.cloud.palier.a} appareils`, `${eur(T.cloud.palier.mensuel, L)} par appareil et par mois ; ${eur(T.cloud.palier.annuel, L)} en paiement annuel`, `Pour chaque appareil au-delà du ${T.cloud.palier.de - 1}e (progressif) ; sur devis au-delà de ${T.cloud.devisAuDela}`],
