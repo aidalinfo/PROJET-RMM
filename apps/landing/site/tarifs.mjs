@@ -14,8 +14,6 @@ export const TARIFS = {
   devise: 'EUR',
   /** Tous les prix sont hors taxes (JSON-LD : `valueAddedTaxIncluded: false`). */
   ht: true,
-  /** Essai de l'offre cloud, prévu à l'ouverture du SaaS. */
-  essai: { jours: 14, appareils: 10 },
   /** Offre cloud, hébergée par Pulse myIT : prix par appareil et par mois. */
   cloud: {
     mensuel: 150,

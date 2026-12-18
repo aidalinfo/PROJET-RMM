@@ -682,8 +682,6 @@ Le libre s’installe sans nous : voir le guide d’installation et la page Héb
 
 ## Tarifs prévus à l’ouverture du SaaS
 
-- Essai : Gratuit : 14 jours, jusqu’à 10 appareils, sans carte bancaire
-
 - SaaS : 1,50 € par appareil et par mois : Dès 1 appareil, sans minimum
 
 - SaaS, paiement annuel : 1,25 € par appareil et par mois : 2 mois offerts
@@ -2458,8 +2456,6 @@ Self-hosted PALMI, under the AGPL-3.0 license, is available right now: free, unl
 The open-source edition installs without us: see the installation guide (in French) and the Hosting page.
 
 ## Planned pricing at SaaS launch
-
-- Trial : Free : 14 days, up to 10 devices, no credit card
 
 - SaaS : €1.50 per device per month : From 1 device, no minimum
 

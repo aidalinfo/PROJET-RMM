@@ -404,6 +404,12 @@ test('SaaS pas encore ouvert : aucun essai promis comme disponible (#201)', () =
   }
 })
 
+test('aucun essai gratuit de 14 jours dans les pages publiques ni dans llms*.txt (#228)', () => {
+  for (const f of [...htmlFiles(), 'llms.txt', 'llms-full.txt']) {
+    assert.ok(!/14 jours|14 days|14-day|essai gratuit|free trial/i.test(read(f)), `${f} : essai de 14 jours`)
+  }
+})
+
 test('« Pas un RMM complet » a disparu du site (#201)', () => {
   for (const f of [...htmlFiles(), 'llms.txt', 'llms-full.txt', 'site/contenu-fr.mjs', 'site/contenu-en.mjs']) {
     assert.ok(!/RMM complet|full RMM/i.test(read(f)), f)
