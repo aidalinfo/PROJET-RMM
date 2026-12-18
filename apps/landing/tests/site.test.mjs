@@ -610,3 +610,12 @@ test('offre hébergée : aucun fournisseur nommé, aucun PreOrder, libellés et 
   for (const f of [fileOf('accueil', 'fr'), fileOf('tarifs', 'fr'), fileOf('hebergement', 'fr')]) assert.ok(read(f).includes('Demander à rejoindre la liste d’attente SaaS'), f)
   for (const f of [fileOf('accueil', 'en'), fileOf('tarifs', 'en'), fileOf('hebergement', 'en')]) assert.ok(read(f).includes('Request to join the SaaS waitlist'), f)
 })
+
+test('la maquette du héros affiche la version courante, jamais un numéro en dur (issue #230)', () => {
+  for (const file of ['index.html', 'en/index.html']) {
+    const raw = read(file)
+    assert.match(raw, /agent \{\{VERSION\}\}/, `${file} : version en jeton`)
+    assert.doesNotMatch(raw, /agent \d+\.\d+\.\d+/, `${file} : version en dur`)
+    assert.ok(renderPage(raw).includes(`agent ${VERSION}</small>`), `${file} : version rendue`)
+  }
+})
