@@ -8,7 +8,7 @@ Il apporte une analyse statique des frontières de sécurité, un projet de cibl
 
 ## Lire le dossier
 
-Pour décider du projet, commencer par **00, 01, 02 et 15**. Pour réaliser les corrections et rassembler les preuves, utiliser **03 à 11 et 14**. Pour consulter un laboratoire et préparer la remise, utiliser **12 et 13**, en conservant toutes les réserves de version et de périmètre.
+Pour décider du projet, commencer par **00, 01, 02, 15 et 16**. Pour réaliser les corrections et rassembler les preuves, utiliser **03 à 11 et 14**. Pour consulter un laboratoire et préparer la remise, utiliser **12 et 13**, en conservant toutes les réserves de version et de périmètre.
 
 | Document | Usage | Nature / état |
 | --- | --- | --- |
@@ -28,6 +28,7 @@ Pour décider du projet, commencer par **00, 01, 02 et 15**. Pour réaliser les 
 | [13 — Manifeste d'évaluation](13-manifeste-evaluation.json) | Source de référence, empreintes documentaires et statut des preuves | Inventaire préparatoire ; aucun binaire ni certificat inventé |
 | [14 — Registre des issues](14-registre-issues.md) | 81 lignes de suivi, état de revue et preuve de clôture | Photographie du 4 décembre, à actualiser |
 | [15 — Suivi de l'évaluation](15-suivi-evaluation.md) | Décisions, rôles à affecter, étapes, échanges et remise | Tableau de pilotage initial |
+| [16 — Périmètre et applicabilité](16-perimetre-et-applicabilite.md) | Inventaire fermé des composants, variantes, interfaces et dépendances ; options de périmètre ; applicabilité du référentiel ; questions au CESTI | Choix retenus par délégation (« réponse de l'agent local, pas un accord humain ») : D-01 option A, Windows x86_64 seul, auto-hébergement seul, accès dédié au dépôt privé ; nom et parties en attente de l'éditeur ([#62](https://github.com/aidalinfo/PROJET-RMM/issues/62)) |
 
 La numérotation est un classement interne. Elle ne prétend pas être la liste officielle de formulaires ANSSI. Le document 01 distingue les fournitures de l'éditeur, les documents d'appui, le rapport du CESTI et la décision de certification. Le formulaire CER-F-01 devra être renseigné dans sa version officielle applicable ; le document 12 en prépare les données sans le remplacer.
 

@@ -143,9 +143,15 @@
       "status": "draft_not_approved"
     },
     {
+      "path": "docs/certification/cspn/16-perimetre-et-applicabilite.md",
+      "sha256": "611d7aa14c61305406c6befdb70cb448e64e2d49bde972a837c720df113315e2",
+      "bytes": 41029,
+      "status": "draft_not_approved"
+    },
+    {
       "path": "docs/certification/cspn/README.md",
-      "sha256": "668f2b563c6a6d8704a1b53830e061e4abf4750eabc081bd304531103296d6e4",
-      "bytes": 7937,
+      "sha256": "d3219dcc0be25fd00e7f9bf6c1a8d9738afe4fe4fc6444e0b057feee5cd722b4",
+      "bytes": 8457,
       "status": "draft_not_approved"
     }
   ],
