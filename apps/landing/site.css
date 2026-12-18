@@ -21,6 +21,8 @@ a{color:inherit}
 img{max-width:100%;display:block}
 .ic{width:20px;height:20px;flex:none;fill:currentColor}
 .wrap{max-width:var(--wrap);margin:0 auto;padding:0 32px}
+.skip{position:absolute;left:-999px;top:8px;background:#fff;color:var(--aub);padding:8px 12px;border-radius:8px;z-index:99}
+.skip:focus{left:8px}
 :focus-visible{outline:2px solid var(--vis);outline-offset:3px;border-radius:6px}
 .mono{font-family:var(--mono)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 20px;border-radius:8px;font:500 15px/1 var(--sans);text-decoration:none;border:1px solid transparent;cursor:pointer;transition:background .12s var(--ease),border-color .12s var(--ease),transform .12s var(--ease);white-space:nowrap}
@@ -35,6 +37,20 @@ img{max-width:100%;display:block}
 .cadre::before{left:-22px;top:-22px;border-right:0;border-bottom:0}
 .cadre::after{right:-22px;bottom:-22px;border-left:0;border-top:0}
 .cadre.bleu::before,.cadre.bleu::after{border-color:var(--vis)}
+.nav{position:fixed;inset:0 0 auto;z-index:50;transition:background .2s var(--ease),box-shadow .2s var(--ease)}
+.nav .wrap{display:flex;align-items:center;gap:28px;height:72px}
+.nav .logo{display:block;width:84px;flex:none}
+.nav .logo svg{display:block;width:100%;height:auto}
+.nav ul{display:flex;gap:4px;list-style:none;margin:0 0 0 12px;padding:0}
+.nav ul a{display:block;padding:8px 12px;border-radius:8px;text-decoration:none;font-size:14px;font-weight:500;color:rgba(236,235,255,.78)}
+.nav ul a:hover{color:#fff;background:rgba(236,235,255,.08)}
+.nav .act{margin-left:auto;display:flex;gap:8px}
+.nav .lang{margin-left:auto;display:inline-flex;align-items:center;height:36px;padding:0 10px;border-radius:8px;border:1px solid rgba(236,235,255,.2);font:500 13px/1 var(--mono);letter-spacing:.04em;text-decoration:none;color:rgba(236,235,255,.78)}
+.nav .lang:hover{color:#fff;border-color:rgba(236,235,255,.45)}
+.nav .lang+.act{margin-left:-16px}
+.nav.solid{background:rgba(43,14,52,.94);backdrop-filter:blur(12px);box-shadow:0 1px 0 rgba(236,235,255,.08)}
+.burger{display:none;margin-left:auto;background:none;border:1px solid rgba(236,235,255,.28);color:var(--lav);width:44px;height:44px;border-radius:8px;place-items:center;cursor:pointer}
+.drawer{display:none}
 .kick{display:inline-flex;align-items:center;gap:10px;font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--vis)}
 .kick::before{content:"";width:14px;height:14px;border:3px solid currentColor;border-right:0;border-bottom:0}
 .on-dark .kick{color:var(--vis-c)}
@@ -62,6 +78,15 @@ footer h4{color:var(--lav);font-size:13px;font-weight:600;margin:0 0 12px}
 footer ul{list-style:none;padding:0;margin:0;display:grid;gap:8px}
 footer a{text-decoration:none}footer a:hover{color:#fff}
 .fbot{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;border-top:1px solid rgba(236,235,255,.1);margin-top:48px;padding-top:20px;font-size:13px}
+@media (max-width:1000px){
+  .nav ul,.nav .act{display:none}
+  .burger{display:grid}
+  .nav .lang{height:44px;padding:0 14px}
+  .nav .lang+.act+.burger{margin-left:-16px}
+  .drawer.open{display:block;position:fixed;inset:72px 0 auto;background:var(--aub);padding:8px 24px 24px;z-index:49;border-top:1px solid rgba(236,235,255,.1)}
+  .drawer a{display:flex;align-items:center;min-height:48px;color:var(--lav);text-decoration:none;font-weight:500;border-bottom:1px solid rgba(236,235,255,.08)}
+  .drawer .btn{margin-top:16px;width:100%}
+}
 @media (max-width:640px){
   .wrap{padding:0 20px}
   .cadre::before,.cadre::after{width:28px;height:28px;border-width:4px}
@@ -78,6 +103,23 @@ footer .fgrid p{margin:16px 0 0;max-width:30ch}
 .fbot a{text-decoration:none}
 
 /* Barre : toujours foncée ; page en cours soulignée ; rien ne passe à la ligne. */
+.inner .nav ul a,.inner .nav .ouvre{white-space:nowrap}
+.inner .nav .wrap>ul>li>a[aria-current=page],.inner .nav .wrap>ul>li>a.courant,.inner .nav .ouvre.courant{color:#fff;text-decoration:underline 2px var(--vis-c);text-underline-offset:8px}
+.nav .deroule{position:relative}
+.nav .ouvre{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border:0;border-radius:8px;background:none;cursor:pointer;font:500 14px/1.6 var(--sans);color:rgba(236,235,255,.78)}
+.nav .ouvre:hover,.nav .ouvre[aria-expanded=true]{color:#fff;background:rgba(236,235,255,.08)}
+.chev{width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg);transition:transform .16s var(--ease)}
+[aria-expanded=true] .chev{transform:translateY(1px) rotate(-135deg)}
+.nav .panneau{position:absolute;top:calc(100% + 14px);left:0;width:min(680px,calc(100vw - 64px));background:var(--aub);border:1px solid rgba(236,235,255,.1);border-radius:14px;padding:12px;box-shadow:0 24px 48px -20px rgba(0,0,0,.5)}
+.nav .panneau[hidden]{display:none}
+.nav .panneau ul{display:grid;grid-template-columns:1fr 1fr;gap:2px;margin:0}
+.nav .panneau ul a{display:grid;gap:2px;padding:10px 12px;white-space:normal}
+.nav .panneau .n{font-size:14px;font-weight:500;color:var(--lav)}
+.nav .panneau .d{font-size:13px;font-weight:400;line-height:1.4;color:#c3bcd2}
+.nav .panneau ul a:hover .n,.nav .panneau ul a[aria-current=page] .n{color:#fff}
+.nav .panneau .tout{display:flex;align-items:center;gap:8px;margin-top:8px;padding:12px;border-top:1px solid rgba(236,235,255,.1);font-size:14px;font-weight:500;color:var(--vis-c);text-decoration:none}
+.nav .panneau .tout .ic{width:16px;height:16px}
+.nav .panneau .tout:hover{color:#fff}
 
 /* En-tête de page : bandeau aubergine et motif de l'ouverture, sans animation. */
 .phead{position:relative;background:var(--aub);color:var(--lav);overflow:hidden;padding:128px 0 56px}
@@ -173,6 +215,22 @@ code{font-family:var(--mono);font-size:.9em}
 /* Texte réservé aux lecteurs d'écran (légendes de tableaux, lien retour). */
 .sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 
+/* Tiroir mobile des pages intérieures : pleine hauteur, fonctions en accordéon ; burger dès 1100px. */
+body.verrou{overflow:hidden}
+@media (max-width:1100px){
+  .inner .nav ul,.inner .nav .act{display:none}
+  .inner .burger{display:grid}
+  .inner .nav .lang{height:44px;padding:0 14px}
+  .inner .nav .lang+.act+.burger{margin-left:-16px}
+  .inner .drawer.open{display:flex;flex-direction:column;position:fixed;inset:72px 0 0;overflow-y:auto;overscroll-behavior:contain;background:var(--aub);padding:8px 24px 24px;z-index:49;border-top:1px solid rgba(236,235,255,.1)}
+  .inner .drawer>a,.inner .drawer>.ouvre{display:flex;align-items:center;justify-content:space-between;flex:none;min-height:48px;padding:0;border:0;border-bottom:1px solid rgba(236,235,255,.08);background:none;color:var(--lav);text-decoration:none;font:500 16px/1.4 var(--sans);text-align:left;cursor:pointer}
+  .inner .drawer .sous{display:grid;padding:4px 0 8px 16px;border-bottom:1px solid rgba(236,235,255,.08)}
+  .inner .drawer .sous[hidden]{display:none}
+  .inner .drawer .sous a{display:flex;align-items:center;min-height:44px;font-size:15px;color:#c3bcd2;text-decoration:none}
+  .inner .drawer .sous a:hover,.inner .drawer>a:hover{color:#fff}
+  .inner .drawer .btn{flex:none;margin-top:auto;width:100%}
+  .inner .drawer>a:nth-last-child(2){margin-bottom:24px}
+}
 @media (max-width:1000px){
   .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
   .plan{grid-template-columns:repeat(2,minmax(0,1fr))}

@@ -1,6 +1,6 @@
-/* Script du site (issues #178 et #237) : menus de la barre (entrée-lien changée en bouton, au clic ou au clavier,
-   un seul ouvert, flèche bas pour entrer, Échap et clic ailleurs ferment, le focus qui sort ferme), tiroir mobile
-   pleine hauteur (page bloquée, focus piégé, accordéon à un seul groupe ouvert), barre de l'accueil qui se fonce au défilement ; un lien du tiroir le ferme. Sans script, le contenu reste
+/* Script des pages (issue #178, gabarit de la designeuse) : sous-menu « Fonctionnalités » de la
+   barre, tiroir mobile pleine hauteur (page bloquée, focus piégé, fonctions en accordéon). Échap ferme ce qui
+   est ouvert ; un clic hors du sous-menu le ferme ; un lien du tiroir le ferme. Sans script, le contenu reste
    lisible et le pied mène à toutes les pages. Libellés du bouton lus dans data-open / data-close (une seule
    copie du script pour les deux langues).
    Formulaires `form[data-lead]` (issue #205) : envoi en JSON à la console, qui les relaie à Brevo. L'adresse du
@@ -121,94 +121,35 @@
     })
   })
 
-  // ---------- Navigation (issue #237) : menus de la barre, tiroir mobile ----------
-  var nav = document.getElementById('nav')
   var bg = document.getElementById('burger')
   var dr = document.getElementById('drawer')
-  if (!nav) return
-  document.documentElement.classList.add('js')
+  var sub = document.querySelector('.nav .ouvre')
+  if (!bg || !dr) return
 
   /** Ouvre ou ferme le bloc que commande un bouton `aria-controls`. */
   function toggle (btn, open) {
     btn.setAttribute('aria-expanded', open)
     document.getElementById(btn.getAttribute('aria-controls')).hidden = !open
   }
-  // barre : l'entrée-lien d'un menu (repli sans script) devient un bouton de menu (motif « disclosure »)
-  var menus = [].slice.call(nav.querySelectorAll('a.ouvre')).map(function (link) {
-    var b = document.createElement('button')
-    b.type = 'button'
-    b.className = link.className
-    b.innerHTML = link.innerHTML
-    b.setAttribute('aria-controls', link.getAttribute('aria-controls'))
-    b.setAttribute('aria-expanded', 'false')
-    link.parentNode.replaceChild(b, link)
-    document.getElementById(b.getAttribute('aria-controls')).hidden = true
-    return b
+  document.querySelectorAll('button.ouvre').forEach(function (b) {
+    b.addEventListener('click', function () { toggle(b, b.getAttribute('aria-expanded') !== 'true') })
   })
-  /** Bouton de menu de la barre dont le panneau est ouvert, s'il y en a un. */
-  function opened () { return menus.filter(function (b) { return b.getAttribute('aria-expanded') === 'true' })[0] }
-  function closeMenus () { menus.forEach(function (b) { toggle(b, false) }) }
-  // un seul menu ouvert à la fois, au clic ou au clavier (Entrée, Espace), jamais au survol seul
-  menus.forEach(function (b) {
-    b.addEventListener('click', function () {
-      var open = b.getAttribute('aria-expanded') !== 'true'
-      closeMenus()
-      toggle(b, open)
-      paint()
-    })
-    // flèche vers le bas : ouvre et place le focus sur le premier lien
-    b.addEventListener('keydown', function (e) {
-      if (e.key !== 'ArrowDown') return
-      e.preventDefault()
-      closeMenus()
-      toggle(b, true)
-      paint()
-      var first = document.getElementById(b.getAttribute('aria-controls')).querySelector('a')
-      if (first) first.focus()
-    })
-  })
-  // un clic ailleurs, ou le focus qui quitte le menu (Tab), le ferme
   document.addEventListener('click', function (e) {
-    var o = opened()
-    if (o && !o.parentNode.contains(e.target)) { toggle(o, false); paint() }
-  })
-  nav.addEventListener('focusin', function (e) {
-    var o = opened()
-    if (o && !o.parentNode.contains(e.target)) { toggle(o, false); paint() }
-  })
-  // tiroir : accordéon, un seul groupe ouvert à la fois
-  var accords = dr ? [].slice.call(dr.querySelectorAll('button.ouvre')) : []
-  accords.forEach(function (b) {
-    b.addEventListener('click', function () {
-      var open = b.getAttribute('aria-expanded') !== 'true'
-      accords.forEach(function (o) { toggle(o, false) })
-      toggle(b, open)
-    })
+    if (sub && sub.getAttribute('aria-expanded') === 'true' && !sub.parentNode.contains(e.target)) toggle(sub, false)
   })
 
-  // accueil : barre transparente en haut de page, foncée dès le défilement (ou menu ouvert) ; pages intérieures : toujours foncée
-  var always = nav.classList.contains('solid')
-  function paint () { nav.classList.toggle('solid', always || scrollY > 24 || !!opened() || (dr && dr.classList.contains('open'))) }
-  addEventListener('scroll', paint, { passive: true })
-  paint()
-
-  if (!bg || !dr) return
   function isOpen () { return dr.classList.contains('open') }
   function set (open) {
     dr.classList.toggle('open', open)
     document.body.classList.toggle('verrou', open)
     bg.setAttribute('aria-expanded', open)
     bg.setAttribute('aria-label', open ? bg.dataset.close : bg.dataset.open)
-    // le symbole garde son préfixe (symboles en ligne de l'accueil ou /icones.svg)
-    var use = bg.querySelector('use')
-    use.setAttribute('href', use.getAttribute('href').replace(open ? '#i-menu' : '#i-close', open ? '#i-close' : '#i-menu'))
-    if (open) closeMenus()
-    paint()
+    bg.querySelector('use').setAttribute('href', open ? '/icones.svg#i-close' : '/icones.svg#i-menu')
   }
   bg.addEventListener('click', function () { set(!isOpen()) })
   dr.querySelectorAll('a').forEach(function (a) { a.addEventListener('click', function () { set(false) }) })
-  // le tiroir n'existe qu'en dessous de 960px : il se referme si la fenêtre s'élargit
-  matchMedia('(min-width:961px)').addEventListener('change', function (m) { if (m.matches && isOpen()) set(false) })
+  // le tiroir n'existe qu'en dessous de 1100px : il se referme si la fenêtre s'élargit
+  matchMedia('(min-width:1101px)').addEventListener('change', function (m) { if (m.matches && isOpen()) set(false) })
 
   /** Éléments atteignables au clavier quand le tiroir est ouvert : le bouton, puis le tiroir. */
   function focusables () {
@@ -216,8 +157,7 @@
   }
   addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {
-      var o = opened()
-      if (o) { toggle(o, false); paint(); o.focus() } else if (isOpen()) { set(false); bg.focus() }
+      if (sub && sub.getAttribute('aria-expanded') === 'true') { toggle(sub, false); sub.focus() } else if (isOpen()) { set(false); bg.focus() }
       return
     }
     if (e.key !== 'Tab' || !isOpen()) return

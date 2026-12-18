@@ -10,9 +10,6 @@ import { fileURLToPath } from 'node:url'
 import { SITE_URL, VERSION, contentSecurityPolicy, landingServer, renderPage } from '../serve.mjs'
 import { AI_BOTS, generate, indexables, legalPages } from '../site/generer.mjs'
 import { MAJ_SITE, fileOf, page, pages } from '../site/pages.mjs'
-import { navigation, pagesDeLaNavigation } from '../site/navigation.mjs'
-
-const has = (key) => pages().some((p) => p.key === key)
 import { LIENS, TEXTES } from '../site/textes.mjs'
 import { MENTION_MCP, TARIFS, bouton, eur, mensuelCloud, repli } from '../site/tarifs.mjs'
 
@@ -257,7 +254,7 @@ test('chaque page intérieure a un fil d’Ariane, le menu principal et le pied 
         assert.ok(foot.includes(`href="/juridique/${slug}.html"`), `${name} : ${slug} absent du pied`)
       }
       const nav = html.match(/<header class="nav on-dark(?: solid)?" id="nav">[\s\S]*?<\/header>/)?.[0]
-      for (const k of pagesDeLaNavigation()) assert.ok(nav.includes(`href="${page(k)[l].path}"`), `${name} : ${k} absent du menu`)
+      for (const k of LIENS.menu) assert.ok(nav.includes(`href="${page(k)[l].path}"`), `${name} : ${k} absent du menu`)
       if (p.parent) assert.match(html, /<nav class="crumbs" aria-label="[^"]+"><ol>/, `${name} : fil d’Ariane`)
     }
   }
@@ -515,7 +512,7 @@ test("l'image de production copie chaque fichier et dossier public de la landing
   }
 })
 
-test('gabarit des pages intérieures : barre foncée, menus, tiroir en accordéon, page en cours (#237)', () => {
+test('gabarit des pages intérieures : barre foncée, sous-menu des fonctions, tiroir en accordéon, page en cours', () => {
   const features = pages().filter((p) => p.parent === 'fonctionnalites')
   for (const p of pages().filter((x) => !x.home)) {
     for (const l of LANGS) {
@@ -523,30 +520,21 @@ test('gabarit des pages intérieures : barre foncée, menus, tiroir en accordéo
       const name = `${p.key}/${l}`
       const nav = html.match(/<header class="nav on-dark solid" id="nav">[\s\S]*?<\/header>/)?.[0]
       assert.ok(nav, `${name} : barre toujours foncée`)
-      // deux boutons à droite : « Voir le code » (secondaire) puis « Installer PALMI » (principal) vers l'installation
-      const act = nav.match(/<div class="act">([\s\S]*?)<\/div>/)[1]
-      assert.deepEqual(act.match(/class="btn [^"]+"/g), ['class="btn btn-s btn-sm"', 'class="btn btn-p btn-sm"'], `${name} : boutons`)
-      assert.ok(act.includes(`<a class="btn btn-p btn-sm" href="${page('doc-installation')[l].path}">`), `${name} : « Installer PALMI » mène à l’installation`)
+      // une entrée par page du menu (sept depuis Tarifs, #201), langue, un seul bouton (pas de « Voir le code »)
+      assert.equal(nav.match(/<div class="act">([\s\S]*?)<\/div>/)[1].match(/class="btn/g).length, 1, `${name} : bouton principal seul`)
       const top = nav.match(/<div class="wrap">[\s\S]*?<ul>([\s\S]*)<\/ul>\s*<a class="lang"/)[1]
-      assert.equal(top.match(/^ {6}<li/gm).length, navigation(l).length, `${name} : entrées du menu`)
-      // chaque menu : entrée-lien vers sa page d'index (repli sans script) et panneau que commande `aria-controls`
-      for (const e of navigation(l).filter((x) => x.type !== 'lien')) {
-        assert.match(nav, new RegExp(`<a class="ouvre[^"]*" href="${e.href}" aria-controls="m-${e.id}">`), `${name} : entrée ${e.id}`)
-        assert.match(nav, new RegExp(`<div class="panneau (?:mega|simple)" id="m-${e.id}" data-menu="${e.id}">`), `${name} : panneau ${e.id}`)
-      }
-      assert.deepEqual(navigation(l).map((e) => e.id), has('comparatifs') ? ['produit', 'solutions', 'comparer', 'ressources', 'tarifs'] : ['produit', 'solutions', 'ressources', 'tarifs'], `${name} : entrées`)
-      const mega = nav.match(/<div class="panneau mega" id="m-produit"[\s\S]*?<\/aside><\/div><\/div>/)?.[0] ?? ''
-      assert.equal((mega.match(/<div class="col">/g) ?? []).length, 3, `${name} : trois colonnes`)
-      for (const k of ['bureau-a-distance', 'terminal-a-distance', 'transfert-de-fichiers', 'agent', 'scripts', 'taches-planifiees', 'deploiement-logiciels', 'correctifs-windows', 'inventaire', 'journaux-windows', 'journal-d-audit', 'agents-ia', 'fonctionnalites', 'securite', 'fenetres-de-maintenance']) assert.ok(mega.includes(`href="${page(k)[l].path}"`), `${name} : ${k} absent du méga-menu`)
-      // page en cours : aria-current sur son lien, entrée « courante » sur le menu qui la contient
-      if (pagesDeLaNavigation().has(p.key) && p.key !== 'doc-installation') assert.ok(nav.includes(`href="${p[l].path}" aria-current="page"`), `${name} : page en cours`)
-      if (p.parent === 'fonctionnalites') assert.match(nav, /<a class="ouvre courant" href="[^"]*" aria-controls="m-produit">/, `${name} : rubrique en cours`)
-      // tiroir : un accordéon par menu, celui de la page courante ouvert, boutons puis langue en pied
+      assert.equal(top.match(/^ {6}<li/gm).length, LIENS.menu.length, `${name} : entrées du menu`)
+      assert.match(nav, /<button type="button" class="ouvre[^"]*" aria-expanded="false" aria-controls="sous-menu">/, `${name} : sous-menu`)
+      const panel = nav.match(/<div class="panneau" id="sous-menu" hidden>[\s\S]*?<\/div><\/li>/)?.[0] ?? ''
+      for (const f of features) assert.ok(panel.includes(`href="${f[l].path}"`), `${name} : ${f.key} absent du sous-menu`)
+      assert.ok(panel.includes(`<a class="tout" href="${page('fonctionnalites')[l].path}"`), `${name} : « Toutes les fonctionnalités »`)
+      // page en cours : aria-current sur son seul lien du menu
+      if (LIENS.menu.includes(p.key) && p.key !== 'fonctionnalites') assert.ok(top.includes(`<a href="${p[l].path}" aria-current="page">`), `${name} : page en cours`)
+      if (p.parent === 'fonctionnalites') assert.match(top, /class="ouvre courant"/, `${name} : rubrique en cours`)
       const drawer = html.match(/<nav class="drawer" id="drawer"[\s\S]*?<\/nav>/)[0]
-      for (const e of navigation(l).filter((x) => x.type !== 'lien')) assert.match(drawer, new RegExp(`<button type="button" class="ouvre[^"]*" aria-expanded="(?:true|false)" aria-controls="t-${e.id}">`), `${name} : accordéon ${e.id}`)
-      assert.ok((drawer.match(/aria-expanded="true"/g) ?? []).length <= 1, `${name} : un seul accordéon ouvert d’office`)
+      assert.match(drawer, /<button type="button" class="ouvre" aria-expanded="false" aria-controls="tiroir-fonctions">/, `${name} : accordéon`)
       for (const f of features) assert.ok(drawer.includes(`href="${f[l].path}"`), `${name} : ${f.key} absent du tiroir`)
-      assert.match(drawer, /<div class="dpied">\s*<a class="btn btn-p" href="[^"]+">[^<]+<\/a>\s*<a class="btn btn-s"[^>]*>[^<]+<\/a>\s*<a class="langue"[^>]*>[^<]+<\/a>\s*<\/div>\s*<\/nav>$/, `${name} : pied du tiroir`)
+      assert.match(drawer, /<a class="btn btn-p" href="[^"]+">[^<]+<\/a>\s*<\/nav>$/, `${name} : bouton principal en bas du tiroir`)
       // fil d'Ariane : séparateurs décoratifs, lien retour vers le parent pour le téléphone
       if (p.parent) {
         const c = html.match(/<nav class="crumbs"[\s\S]*?<\/nav>/)[0]
@@ -555,40 +543,6 @@ test('gabarit des pages intérieures : barre foncée, menus, tiroir en accordéo
       }
     }
   }
-})
-
-test('navigation (#237) : une seule source, même en-tête et même tiroir sur toutes les pages d’une langue', () => {
-  /** En-tête et tiroir sans ce qui dépend de la page (page en cours, accordéon ouvert, barre foncée, préfixe des symboles). */
-  const norm = (html) => (html.match(/<header class="nav[\s\S]*?<\/nav>/)?.[0] ?? '')
-    .replace(/ aria-current="page"/g, '').replace(/ class="courant"/g, '').replace(/ courant/g, '')
-    .replace(/ aria-expanded="true"/g, ' aria-expanded="false"').replace(/(<div class="sous" id="t-[a-z]+")( hidden)?>/g, '$1 hidden>')
-    .replace(' solid"', '"').replace(/href="(?:\/icones\.svg|\/palmi-logos\.svg)?#/g, 'href="#')
-    .replace(/<a class="lang"[^>]*>[^<]*<\/a>/, '').replace(/<a class="langue"[^>]*>[^<]*<\/a>/, '')
-  for (const l of LANGS) {
-    const files = pages().filter((p) => p.home || !p.noindex || p.key === 'introuvable').map((p) => (p.home ? (l === 'fr' ? 'index.html' : 'en/index.html') : fileOf(p.key, l)))
-    const ref = norm(read(files[0]))
-    assert.ok(ref.includes('id="m-produit"'), `${l} : en-tête de référence`)
-    for (const f of files) assert.equal(norm(read(f)), ref, `${f} : en-tête différent de celui de l’accueil`)
-  }
-})
-
-test('navigation (#237) : toute page est dans l’en-tête ou un clic plus loin ; comparatifs masqués tant qu’ils n’existent pas', () => {
-  const linked = pagesDeLaNavigation()
-  for (const p of pages()) {
-    if (p.noindex || p.home) continue
-    assert.ok(linked.has(p.key) || linked.has(p.parent), `${p.key} : hors de la navigation et de ses pages d’index (site/navigation.mjs)`)
-  }
-  for (const l of LANGS) assert.equal(navigation(l).some((e) => e.id === 'comparer'), has('comparatifs'), `${l} : menu Comparer`)
-})
-
-test('navigation (#237) : script et styles de la barre', () => {
-  const js = read('site.js')
-  assert.ok(js.includes("e.key === 'Escape'") && js.includes("aria-expanded") && js.includes("'ArrowDown'") && js.includes("classList.add('js')"), 'site.js : Échap, aria-expanded, flèche bas, classe js')
-  assert.ok(!/mouseenter|mouseover/.test(js), 'site.js : jamais de menu au survol seul')
-  const css = read('nav.css')
-  assert.ok(css.includes('html:not(.js) .nav .deroule:hover>.panneau') && css.includes('.js .nav .panneau:not([hidden])') && css.includes('@media (max-width:960px)') && css.includes(':focus-visible') && css.includes('prefers-reduced-motion'), 'nav.css : repli sans script, panneau masqué, tiroir sous 960 px, focus visible, mouvement réduit')
-  assert.ok(!/#[0-9a-f]{3,8}\b/i.test(css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/#fff\b/g, '')), 'nav.css : aucune couleur écrite (jetons de palmi.css)')
-  for (const f of ['index.html', 'en/index.html']) assert.ok(read(f).includes(`<link rel="stylesheet" href="${f.startsWith('en/') ? '../' : ''}nav.css">`), `${f} : nav.css liée`)
 })
 
 test('404 : en-tête sans fil d’Ariane, h1 « Page introuvable », trois liens (accueil, fonctionnalités, FAQ)', () => {
