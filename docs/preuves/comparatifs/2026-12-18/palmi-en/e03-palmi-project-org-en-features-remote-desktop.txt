@@ -1,0 +1,235 @@
+                                                                                FR
+
+
+
+
+Home › Features › Remote desktop
+
+
+   TAKE ACTION
+
+
+
+Remote desktop: take control
+from the browser.
+Take control of the screen from the browser, consent per group.
+
+
+
+
+        IN BRIEF
+
+
+    With PALMI, a technician takes control of the screen of a Windows, Linux,
+    macOS or Android device from the browser, with nothing to install on their
+    side and no port to open at the customer site. User consent is set per
+    device group, and each session is recorded in the audit log.
+
+
+
+
+Is the user told?
+
+  GROUP SETTING                WHAT HAPPENS
+
+
+
+  Ask                          The device user must accept each remote control session;
+                               refusal or no answer means no session.
+
+
+  Notify                       The user is told, without having to accept.
+  GROUP SETTING                  WHAT HAPPENS
+                                                                                     FR
+
+
+  None                           No request and no notice: meant for servers and computers
+                                 without a user.
+
+
+  Android                        The user always accepts screen sharing, at each session.
+
+
+
+On Windows, in Ask or Notify mode: if a user signs in during a session started on the sign-in
+screen, image and input are paused and that mode’s consent applies to them; a refusal or no
+answer closes the session.
+
+
+
+
+What can you do in a session?
+
+     One screen or all screens                           Windows secure desktop
+     Choice of displayed screen, Economy,                User Account Control and the lock
+     Balanced or High quality; H.264 video,              screen stay visible; Ctrl+Alt+Del is sent
+     with an image fallback.                             on Windows.
+
+
+     Clipboard                                           Shared session
+     Text copy and paste between the                     Several technicians can follow the
+     browser and the device, up to 128 KiB.              same session.
+
+
+
+
+On which systems?
+
+  SYSTEM                         REMOTE CONTROL
+ SYSTEM                         REMOTE CONTROL
+                                                                                   FR
+
+
+ Windows                        Yes
+
+
+ Linux                          X11 session, or Wayland on GNOME or KDE Plasma; other
+                                Wayland desktops are not supported
+
+
+ macOS                          Signed-in session, with the Screen Recording and
+                                Accessibility permissions granted to the agent
+
+
+ Android                        Attended support, with the user’s consent at each session
+
+
+
+
+Who can take control, and how is it
+tracked?
+
+   Allowed roles                                        Audit log
+   Owner, administrator and technician;                 Opening, connected technicians and
+   the read-only role cannot take control.              duration of each session are recorded.
+
+
+   Can be turned off
+   An owner or administrator can turn
+   remote control off for the whole
+   organization; open sessions close at
+   once.
+
+
+
+
+  GO FURTHER
+
+
+Other features
+                                                                                    FR
+
+
+   Remote terminal                                    File transfer
+   PowerShell, cmd, sh or Bash in the                 Browse, upload and download files, hash
+   console, session recorded.                         checked.
+
+   Discover                                           Discover
+
+
+
+
+   Audit log
+   Each action, success or failure, with
+   author, target and date.
+
+   Discover
+
+
+
+
+See also: Security
+
+
+
+
+                              Read the code before
+                                 you install it.
+
+         Documentation, contribution guide and code of conduct are public.
+                              Vulnerabilities are reported privately.
+                              View the source code         Install PALMI
+                                                                             FR
+
+
+
+
+                                                     Product
+
+                                                     Features
+
+                                                     IT providers and MSPs
+Open-source console to manage and
+remotely control your fleet, under the               Security
+AGPL-3.0 license.
+                                                     Hosting
+
+                                                     Pricing
+
+                                                     FAQ
+
+
+
+Features                                             Community
+
+Fleet inventory                                      Open source
+
+Agent and enrollment                                 Source code
+
+Remote desktop                                       Documentation
+
+Remote terminal                                      Contribute
+
+File transfer
+
+Scripts
+
+Scheduled tasks
+
+Software deployment
+
+Windows updates
+
+Maintenance windows
+
+Windows event logs
+
+Audit log
+
+AI agents
+
+
+
+Legal (in French)
+
+Legal notice
+Privacy
+
+Terms of use                                                                                    FR
+
+Terms of sale
+
+GDPR appendix
+
+Site terms
+
+
+
+
+Get PALMI news
+
+Email address
+
+
+
+
+    I agree that my email address may be used to reply to me. Privacy policy (in French).
+
+
+   Subscribe
+
+
+
+
+A project backed by Pulse myIT             Site map              Français             Source code · AGPL-3.0
+

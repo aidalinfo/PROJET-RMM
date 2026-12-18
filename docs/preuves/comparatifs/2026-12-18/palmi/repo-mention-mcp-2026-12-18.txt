@@ -1,0 +1,13 @@
+Passages de la mention MCP dans le dépôt (sources des pages Tarifs et Agents IA, commit 7ce2db7a, issue #242, relevé le 18/12/2026). Ces passages sont sur la branche `main` ; leur mise en ligne sur palmi-project.org n'est pas constatée ici.
+
+## apps/landing/tarifs/index.html
+Serveur MCP et agents IA inclus, sans supplément par utilisateur ni par connexion d’agent IA. Valable pour toutes les offres : libre auto-hébergé, SaaS et support. L’abonnement au fournisseur d’IA reste à la charge du client. Voir la page Agents IA.
+
+## apps/landing/en/pricing/index.html
+MCP server and AI agents included, at no extra charge per user or per AI agent connection. Applies to every offer: self-hosted open source, SaaS and support. The subscription to the AI provider remains the customer’s own cost. See the AI agents page.
+
+## apps/landing/fonctionnalites/agents-ia/index.html
+Serveur MCP et agents IA inclus, sans supplément par utilisateur ni par connexion d’agent IA. L’abonnement au fournisseur d’IA reste à la charge du client. Voir les tarifs.
+
+## apps/landing/en/features/ai-agents/index.html
+MCP server and AI agents included, at no extra charge per user or per AI agent connection. The subscription to the AI provider remains the customer’s own cost. See pricing.

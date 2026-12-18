@@ -1,0 +1,208 @@
+                                                                                       FR
+
+
+
+
+Home › Features › Fleet inventory
+
+
+   KNOW YOUR FLEET
+
+
+
+Fleet inventory: each device,
+its hardware, its software.
+Hardware, system and software of each device, search by version.
+
+
+
+
+        IN BRIEF
+
+
+    PALMI keeps the inventory of each enrolled device: system, hardware,
+    disks, network and installed software, reported by the agent. The console
+    finds, in one search, the devices that have a given program in a given
+    version.
+
+
+
+
+What does a device record contain?
+
+  SECTION                           INFORMATION REPORTED BY THE AGENT
+
+
+
+  System                            Host name, domain, operating system (name, version, build,
+                                    architecture), boot time, signed-in users
+ SECTION                             INFORMATION REPORTED BY THE AGENT
+                                                                                           FR
+
+
+ Hardware                            Manufacturer, model, serial number, processor, cores and
+                                     threads, memory
+
+
+ Disks                               Mount point, file system, total and free space
+
+
+ Network                             Interfaces, MAC addresses and IP addresses
+
+
+ Software                            Name, version, publisher and install date of each installed
+                                     program
+
+
+ Phones and tablets                  Mobile-specific information: battery, security patch level,
+                                     network
+
+
+
+
+How do you find a program across
+the fleet?
+
+   Search by program and version                              Software on a device
+   Which devices have a given program,                        The program list of each device,
+   and in which version: exact name (case-                    filterable by name, publisher or version.
+   insensitive), optional version.
+
+
+   CSV export
+   The device list can be exported as CSV.
+
+
+
+
+How is the fleet organized?
+    One organization per customer                Device groups
+    Each organization sees only its own                                     FR a group
+                                                 Devices are sorted into groups;
+    devices. See the MSP page.                   is a target for scripts and scheduled
+                                                 tasks, and sets consent to remote
+                                                 control.
+
+
+    A removed device keeps its history           Who sees, who manages
+    Removal is soft: host name and history       Every role sees devices; only owners
+    stay available.                              and administrators manage devices and
+                                                 groups.
+
+
+
+
+  GO FURTHER
+
+
+Other features
+
+
+
+  Agent and enrollment                       Software deployment
+  Supported systems, token enrollment,       MSI, EXE, winget, .deb and .rpm, tracked
+  staged updates.                            device by device.
+
+  Discover                                   Discover
+
+
+
+
+  Windows updates
+  Pending updates per computer, installed
+  now or scheduled.
+
+  Discover
+See also: IT providers and MSPs
+                                                                             FR
+
+
+
+
+                             Read the code before
+                                you install it.
+
+           Documentation, contribution guide and code of conduct are public.
+                              Vulnerabilities are reported privately.
+
+
+                              View the source code         Install PALMI
+
+
+
+
+                                                     Product
+
+                                                     Features
+
+Open-source console to manage and                    IT providers and MSPs
+
+remotely control your fleet, under the               Security
+AGPL-3.0 license.
+                                                     Hosting
+
+                                                     Pricing
+
+                                                     FAQ
+
+
+
+Features                                             Community
+
+Fleet inventory                                      Open source
+Agent and enrollment                                        Source code
+
+Remote desktop                                              Documentation                   FR
+
+Remote terminal                                             Contribute
+
+File transfer
+
+Scripts
+
+Scheduled tasks
+
+Software deployment
+
+Windows updates
+
+Maintenance windows
+
+Windows event logs
+
+Audit log
+
+AI agents
+
+
+
+Legal (in French)
+
+Legal notice
+
+Privacy
+
+Terms of use
+
+Terms of sale
+
+GDPR appendix
+
+Site terms
+
+
+
+
+Get PALMI news
+
+Email address
+
+
+
+
+    I agree that my email address may be used to reply to me. Privacy policy (in French).
+
+
+   Subscribe
+A project backed by Pulse myIT   Site map   Français   Source codeFR· AGPL-3.0
+

@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PALMI vs MeshCentral : deux outils libres comparés</title>
+<meta name="description" content="MeshCentral (Apache-2.0) et PALMI (AGPL-3.0) : prise en main, scripts, déploiement, correctifs, multi-clients. Ce que fait chacun, sources datées.">
+<meta name="theme-color" content="#2b0e34">
+<!-- Page générée par site/generer.mjs (issue #178) : se modifie dans site/, jamais ici. -->
+<link rel="canonical" href="{{SITE_URL}}/comparatifs/palmi-vs-meshcentral/">
+<link rel="alternate" hreflang="fr" href="{{SITE_URL}}/comparatifs/palmi-vs-meshcentral/">
+<link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/compare/palmi-vs-meshcentral/">
+<link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/comparatifs/palmi-vs-meshcentral/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PALMI">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:url" content="{{SITE_URL}}/comparatifs/palmi-vs-meshcentral/">
+<meta property="og:title" content="PALMI vs MeshCentral : deux outils libres comparés">
+<meta property="og:description" content="MeshCentral (Apache-2.0) et PALMI (AGPL-3.0) : prise en main, scripts, déploiement, correctifs, multi-clients. Ce que fait chacun, sources datées.">
+<meta property="og:image" content="{{SITE_URL}}/partage/palmi-fr.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="PALMI, Vos infrastructures, en main. Logiciel libre sous AGPL-3.0.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="PALMI vs MeshCentral : deux outils libres comparés">
+<meta name="twitter:description" content="MeshCentral (Apache-2.0) et PALMI (AGPL-3.0) : prise en main, scripts, déploiement, correctifs, multi-clients. Ce que fait chacun, sources datées.">
+<meta name="twitter:image" content="{{SITE_URL}}/partage/palmi-fr.png">
+<meta name="twitter:image:alt" content="PALMI, Vos infrastructures, en main. Logiciel libre sous AGPL-3.0.">
+<link rel="icon" href="/palmi-tuile.svg" type="image/svg+xml">
+<link rel="preload" href="/vendor/fonts/geist/fonts/geist-sans/Geist-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/vendor/fonts/geist/fonts/geist-sans/Geist-Medium.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/palmi.css">
+<link rel="stylesheet" href="/site.css">
+<script src="/site.js" defer></script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"{{SITE_URL}}/#editeur","name":"Pulse myIT","legalName":"PULSE MYIT","url":"https://www.pulsemyit.fr","email":"hello@pulsemyit.fr","sameAs":["https://github.com/aidalinfo"],"address":{"@type":"PostalAddress","streetAddress":"38 route de Saint-Hilaire","postalCode":"44190","addressLocality":"Clisson","addressCountry":"FR"}},{"@type":"WebSite","@id":"{{SITE_URL}}/#site","url":"{{SITE_URL}}/","name":"PALMI","inLanguage":["fr","en"],"publisher":{"@id":"{{SITE_URL}}/#editeur"}},{"@type":"SoftwareApplication","@id":"{{SITE_URL}}/#palmi","name":"PALMI","url":"{{SITE_URL}}/","description":"Console libre (AGPL-3.0) d’administration et de prise en main à distance du parc : bureau distant, terminal, scripts, déploiements, correctifs et journaux Windows, journal d’audit, organisation par organisation.","applicationCategory":"BusinessApplication","applicationSubCategory":"Administration et prise en main à distance du parc","operatingSystem":"Windows, Linux, macOS, Android","license":"https://www.gnu.org/licenses/agpl-3.0.html","isAccessibleForFree":true,"softwareVersion":"{{VERSION}}","offers":[{"@type":"Offer","name":"Libre (auto-hébergé)","price":"0.00","priceCurrency":"EUR","url":"{{SITE_URL}}/tarifs/","availability":"https://schema.org/InStock"},{"@type":"Offer","name":"SaaS (ouverture prévue)","price":"1.50","priceCurrency":"EUR","url":"{{SITE_URL}}/tarifs/","priceSpecification":{"@type":"UnitPriceSpecification","price":"1.50","priceCurrency":"EUR","valueAddedTaxIncluded":false,"unitText":"par appareil et par mois"}}],"featureList":["Inventaire du parc","Agent et enrôlement","Bureau à distance","Terminal à distance","Transfert de fichiers","Scripts","Tâches planifiées","Déploiement de logiciels","Correctifs Windows","Fenêtres de maintenance","Journaux Windows","Journal d’audit","Agents IA"],"publisher":{"@id":"{{SITE_URL}}/#editeur"},"sameAs":["https://github.com/aidalinfo/PROJET-RMM"]},{"@type":["WebPage","FAQPage"],"@id":"{{SITE_URL}}/comparatifs/palmi-vs-meshcentral/","url":"{{SITE_URL}}/comparatifs/palmi-vs-meshcentral/","name":"PALMI vs MeshCentral : deux outils libres comparés","description":"MeshCentral (Apache-2.0) et PALMI (AGPL-3.0) : prise en main, scripts, déploiement, correctifs, multi-clients. Ce que fait chacun, sources datées.","inLanguage":"fr","isPartOf":{"@id":"{{SITE_URL}}/#site"},"about":{"@id":"{{SITE_URL}}/#palmi"},"dateModified":"2026-12-17","breadcrumb":{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Accueil","item":"{{SITE_URL}}/"},{"@type":"ListItem","position":2,"name":"Comparatifs","item":"{{SITE_URL}}/comparatifs/"},{"@type":"ListItem","position":3,"name":"PALMI vs MeshCentral","item":"{{SITE_URL}}/comparatifs/palmi-vs-meshcentral/"}]},"mainEntity":[{"@type":"Question","name":"Les deux sont-ils gratuits ?","acceptedAnswer":{"@type":"Answer","text":"Les deux logiciels s'auto-hébergent sans frais de licence . PALMI prévoit en plus une offre hébergée payante en France, pas encore ouverte (liste d'attente SaaS) ; tarifs prévus à l'ouverture : à partir de 1,50 € HT par appareil et par mois (1,25 € HT avec paiement annuel ; de 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,00 € HT par mois, ou 0,85 € HT en annuel ; exemple pour 250 appareils : 300 € HT par mois en mensuel, 252,50 € HT par mois en annuel)."}}]}]}</script>
+</head>
+<body class="inner">
+<a class="skip" href="#contenu">Aller au contenu</a>
+<header class="nav on-dark solid" id="nav">
+  <div class="wrap">
+    <a class="logo" href="/" aria-label="PALMI, accueil"><svg viewBox="0 0 284.75 144.25" aria-hidden="true"><use href="/palmi-logos.svg#k-logo_inverse"/></svg></a>
+    <ul>
+      <li class="deroule"><button type="button" class="ouvre" aria-expanded="false" aria-controls="sous-menu">Fonctionnalités<span class="chev" aria-hidden="true"></span></button>
+        <div class="panneau" id="sous-menu" hidden><ul><li><a href="/fonctionnalites/inventaire/"><span class="n">Inventaire du parc</span><span class="d">Matériel, système et logiciels de chaque appareil, recherche par version.</span></a></li><li><a href="/fonctionnalites/agent/"><span class="n">Agent et enrôlement</span><span class="d">Systèmes pris en charge, enrôlement par jeton, mises à jour par campagne.</span></a></li><li><a href="/fonctionnalites/bureau-a-distance/"><span class="n">Bureau à distance</span><span class="d">Prendre la main sur l’écran depuis le navigateur, consentement par groupe.</span></a></li><li><a href="/fonctionnalites/terminal-a-distance/"><span class="n">Terminal à distance</span><span class="d">PowerShell, cmd, sh ou Bash dans la console, session enregistrée.</span></a></li><li><a href="/fonctionnalites/transfert-de-fichiers/"><span class="n">Transfert de fichiers</span><span class="d">Parcourir, envoyer et récupérer des fichiers, empreinte vérifiée.</span></a></li><li><a href="/fonctionnalites/scripts/"><span class="n">Scripts</span><span class="d">Bibliothèque de scripts, sortie et code de retour par appareil.</span></a></li><li><a href="/fonctionnalites/taches-planifiees/"><span class="n">Tâches planifiées</span><span class="d">Scripts relancés selon une récurrence cron, rattrapage des appareils hors ligne.</span></a></li><li><a href="/fonctionnalites/deploiement-logiciels/"><span class="n">Déploiement de logiciels</span><span class="d">MSI, EXE, winget, .deb et .rpm, suivis appareil par appareil.</span></a></li><li><a href="/fonctionnalites/correctifs-windows/"><span class="n">Correctifs Windows</span><span class="d">Correctifs en attente par poste, installés tout de suite ou planifiés.</span></a></li><li><a href="/fonctionnalites/fenetres-de-maintenance/"><span class="n">Fenêtres de maintenance</span><span class="d">Plages horaires dans lesquelles déploiements et tâches démarrent.</span></a></li><li><a href="/fonctionnalites/journaux-windows/"><span class="n">Journaux Windows</span><span class="d">L’Observateur d’événements des postes, lu depuis la console.</span></a></li><li><a href="/fonctionnalites/journal-d-audit/"><span class="n">Journal d’audit</span><span class="d">Chaque action, réussite ou échec, avec auteur, cible et date.</span></a></li><li><a href="/fonctionnalites/agents-ia/"><span class="n">Agents IA</span><span class="d">Un assistant IA lit le parc et propose ; un humain valide.</span></a></li></ul><a class="tout" href="/fonctionnalites/">Toutes les fonctionnalités<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></a></div></li>
+      <li><a href="/msp/">MSP</a></li>
+      <li><a href="/securite/">Sécurité</a></li>
+      <li><a href="/open-source/">Open source</a></li>
+      <li><a href="/hebergement/">Hébergement</a></li>
+      <li><a href="/tarifs/">Tarifs</a></li>
+      <li><a href="/comparatifs/" class="courant">Comparatifs</a></li>
+      <li><a href="/faq/">FAQ</a></li>
+    </ul>
+    <a class="lang" href="/en/compare/palmi-vs-meshcentral/" hreflang="en" lang="en" aria-label="EN, English version">EN</a>
+    <div class="act"><a class="btn btn-p btn-sm" href="/documentation/installation/">Installer PALMI</a></div>
+    <button class="burger" id="burger" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="drawer" data-open="Ouvrir le menu" data-close="Fermer le menu"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-menu"/></svg></button>
+  </div>
+</header>
+<nav class="drawer" id="drawer" aria-label="Menu">
+  <button type="button" class="ouvre" aria-expanded="false" aria-controls="tiroir-fonctions">Fonctionnalités<span class="chev" aria-hidden="true"></span></button>
+  <div class="sous" id="tiroir-fonctions" hidden><a href="/fonctionnalites/">Toutes les fonctionnalités</a><a href="/fonctionnalites/inventaire/">Inventaire du parc</a><a href="/fonctionnalites/agent/">Agent et enrôlement</a><a href="/fonctionnalites/bureau-a-distance/">Bureau à distance</a><a href="/fonctionnalites/terminal-a-distance/">Terminal à distance</a><a href="/fonctionnalites/transfert-de-fichiers/">Transfert de fichiers</a><a href="/fonctionnalites/scripts/">Scripts</a><a href="/fonctionnalites/taches-planifiees/">Tâches planifiées</a><a href="/fonctionnalites/deploiement-logiciels/">Déploiement de logiciels</a><a href="/fonctionnalites/correctifs-windows/">Correctifs Windows</a><a href="/fonctionnalites/fenetres-de-maintenance/">Fenêtres de maintenance</a><a href="/fonctionnalites/journaux-windows/">Journaux Windows</a><a href="/fonctionnalites/journal-d-audit/">Journal d’audit</a><a href="/fonctionnalites/agents-ia/">Agents IA</a></div>
+  <a href="/msp/">MSP</a>
+  <a href="/securite/">Sécurité</a>
+  <a href="/open-source/">Open source</a>
+  <a href="/hebergement/">Hébergement</a>
+  <a href="/tarifs/">Tarifs</a>
+  <a href="/comparatifs/">Comparatifs</a>
+  <a href="/faq/">FAQ</a>
+  <a href="/en/compare/palmi-vs-meshcentral/" hreflang="en" lang="en">English</a>
+  <a class="btn btn-p" href="/documentation/installation/">Installer PALMI</a>
+</nav>
+
+<main id="contenu">
+<section class="phead on-dark">
+  <div class="wrap">
+    <nav class="crumbs" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a><span class="sep" aria-hidden="true">›</span></li><li><a href="/comparatifs/">Comparatifs</a><span class="sep" aria-hidden="true">›</span></li><li><span aria-current="page">PALMI vs MeshCentral</span></li></ol><a class="retour" href="/comparatifs/"><span aria-hidden="true">‹</span><span class="sr">Retour à </span>Comparatifs</a></nav>
+    <span class="kick">Comparatif</span>
+    <h1>PALMI ou MeshCentral : lequel choisir ?</h1>
+    <div class="ctas"><a class="btn btn-p btn-sm" href="/tarifs/#liste-attente">Demander à rejoindre la liste d'attente SaaS</a><a class="btn btn-s btn-sm" href="/documentation/installation/">Installer PALMI chez soi</a></div>
+  </div>
+</section>
+<div class="wrap"><div class="bref"><span class="kick">En bref</span><p class="lede">MeshCentral et PALMI sont deux logiciels libres qu'on peut installer sur son serveur : MeshCentral sous Apache-2.0, PALMI sous AGPL-3.0. MeshCentral est une console web de prise en main et de gestion à distance, compatible Intel AMT ; PALMI propose, dans une même console, le bureau et le terminal à distance, le déploiement de logiciels (MSI, winget, .deb, .rpm), les correctifs Windows, les scripts planifiés et une organisation cloisonnée par client. PALMI ne propose pas de supervision ni d'alertes dans la version examinée. Pour MeshCentral, consultez la documentation de la version utilisée afin de vérifier les fonctions d'alerte.</p></div><p class="vsnote"><em>PALMI est en bêta (version 0.17).</em></p></div>
+
+<section class="s">
+  <div class="wrap">
+<div class="head"><div><h2>En quoi PALMI et MeshCentral diffèrent-ils ?</h2></div></div>
+<div class="tbl-scroll"><table class="tbl vs"><caption class="sr">En quoi PALMI et MeshCentral diffèrent-ils ?</caption>
+<thead><tr><th scope="col">Critère</th><th scope="col">PALMI</th><th scope="col">MeshCentral</th><th scope="col">Source MeshCentral (vérifiée le 18/12/2026)</th></tr></thead>
+<tbody>
+<tr><th scope="row">Prix</th><td data-label="PALMI">Offre hébergée PALMI (SaaS), pas encore ouverte ; tarifs prévus à l'ouverture : 1,50 € HT par appareil et par mois dès un appareil, sans minimum ; ou 1,25 € HT par appareil et par mois avec paiement annuel. De 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,00 € HT par mois, ou 0,85 € HT par mois avec paiement annuel ; les 100 premiers restent à 1,50 € HT (ou 1,25 € HT en annuel). Exemple pour 250 appareils : 300 € HT par mois en mensuel, 252,50 € HT par mois en annuel. Au-delà de 500 : sur devis. Liste d'attente SaaS. Auto-hébergé : disponible dès maintenant, sans frais de licence (AGPL-3.0).</td><td data-label="MeshCentral">Logiciel libre sous Apache-2.0, sans frais de licence</td><td data-label="Source MeshCentral (vérifiée le 18/12/2026)"><a href="https://github.com/Ylianst/MeshCentral" rel="nofollow noopener">https://github.com/Ylianst/MeshCentral</a></td></tr>
+<tr><th scope="row">Licence</th><td data-label="PALMI">AGPL-3.0</td><td data-label="MeshCentral">Apache-2.0</td><td data-label="Source MeshCentral (vérifiée le 18/12/2026)"><a href="https://github.com/Ylianst/MeshCentral" rel="nofollow noopener">https://github.com/Ylianst/MeshCentral</a></td></tr>
+<tr><th scope="row">Auto-hébergement</th><td data-label="PALMI">Disponible dès maintenant, sans frais de licence (AGPL-3.0) : serveur et agents PALMI 0.17.0 téléchargeables publiquement (Windows, Linux, macOS, Android ; l'agent macOS n'est pas notarisé par Apple).</td><td data-label="MeshCentral">Oui (serveur notamment sous Windows ou Linux)</td><td data-label="Source MeshCentral (vérifiée le 18/12/2026)"><a href="https://docs.meshcentral.com/meshcentral/" rel="nofollow noopener">https://docs.meshcentral.com/meshcentral/</a></td></tr>
+<tr><th scope="row">Lieu d'hébergement annoncé pour l'offre examinée</th><td data-label="PALMI">Votre serveur (auto-hébergement disponible) ; offre hébergée par Pulse myIT en France prévue, pas encore ouverte (liste d'attente SaaS)</td><td data-label="MeshCentral">Votre serveur</td><td data-label="Source MeshCentral (vérifiée le 18/12/2026)"><a href="https://docs.meshcentral.com/meshcentral/" rel="nofollow noopener">https://docs.meshcentral.com/meshcentral/</a></td></tr>
+<tr><th scope="row">Multi-clients</th><td data-label="PALMI">Organisation cloisonnée par client, 4 rôles, audit par organisation</td><td data-label="MeshCentral">« Domaines (Domains) » : chaque domaine a ses propres comptes et administrateurs ; groupes d'appareils</td><td data-label="Source MeshCentral (vérifiée le 18/12/2026)"><a href="https://docs.meshcentral.com/meshcentral/#domains" rel="nofollow noopener">https://docs.meshcentral.com/meshcentral/#domains</a></td></tr>
+<tr><th scope="row">Bureau à distance</th><td data-label="PALMI">Navigateur, consentement par groupe, Linux X11 et Wayland (GNOME, KDE Plasma)</td><td data-label="MeshCentral">Navigateur, via l'agent Mesh, RDP ou Intel AMT ; terminal et fichiers</td><td data-label="Source MeshCentral (vérifiée le 18/12/2026)"><a href="https://docs.meshcentral.com/meshcentral/" rel="nofollow noopener">https://docs.meshcentral.com/meshcentral/</a></td></tr>
+<tr><th scope="row">Scripts</th><td data-label="PALMI">Bibliothèque par organisation, sortie par appareil, tâches planifiées avec rattrapage</td><td data-label="MeshCentral">Terminal pour « scripting or quick tasks with CLI tools »</td><td data-label="Source MeshCentral (vérifiée le 18/12/2026)"><a href="https://docs.meshcentral.com/meshcentral/" rel="nofollow noopener">https://docs.meshcentral.com/meshcentral/</a></td></tr>
+<tr><th scope="row">Supervision et alertes</th><td data-label="PALMI">&mdash;</td><td data-label="MeshCentral">Notifications par messageries (Telegram, Discord, XMPP, CallMeBot) ; interface avec vues d'événements et de statistiques du serveur</td><td data-label="Source MeshCentral (vérifiée le 18/12/2026)"><a href="https://docs.meshcentral.com/messaging/" rel="nofollow noopener">https://docs.meshcentral.com/messaging/</a> et <a href="https://docs.meshcentral.com/meshcentral/" rel="nofollow noopener">https://docs.meshcentral.com/meshcentral/</a></td></tr>
+<tr><th scope="row">Systèmes</th><td data-label="PALMI">Windows, Linux, macOS, Android</td><td data-label="MeshCentral">Agents Windows, Linux, macOS (11 et plus) et Android, Intel AMT sans agent ; le dépôt mentionne aussi un ajout de support de l'agent iOS (commit du 30/11/2026)</td><td data-label="Source MeshCentral (vérifiée le 18/12/2026)"><a href="https://docs.meshcentral.com/meshcentral/agents/" rel="nofollow noopener">https://docs.meshcentral.com/meshcentral/agents/</a> et <a href="https://github.com/Ylianst/MeshCentral" rel="nofollow noopener">https://github.com/Ylianst/MeshCentral</a></td></tr>
+</tbody></table></div>
+  </div>
+</section>
+
+<section class="s alt">
+  <div class="wrap">
+<div class="head"><div><h2>Quand choisir MeshCentral plutôt que PALMI ?</h2></div></div>
+<div class="prose">
+<ul><li>Vous utilisez <strong>Intel AMT</strong> (gestion hors bande) : MeshCentral le prend en charge.</li><li>Le dépôt MeshCentral affiche environ 7 900 étoiles GitHub au 18/12/2026 ; cet indicateur ne mesure pas le nombre d'utilisateurs.</li><li>Vous préférez une <strong>licence permissive</strong> (Apache-2.0) plutôt qu'une licence à réciprocité (AGPL-3.0).</li><li>Votre besoin se limite à la prise en main, au terminal et aux fichiers.</li></ul>
+</div>
+  </div>
+</section>
+
+<section class="s">
+  <div class="wrap">
+<div class="head"><div><h2>Quand choisir PALMI ?</h2></div></div>
+<div class="prose">
+<ul><li>Vous voulez, dans la même console, le <strong>déploiement de logiciels</strong>, les <strong>correctifs Windows</strong> et des <strong>scripts planifiés</strong> avec résultat par appareil.</li><li>Vous gérez <strong>plusieurs clients</strong> et voulez une organisation cloisonnée par client, avec rôles et journal d'audit par organisation.</li><li>Vous préférez un <strong>service hébergé en France</strong> plutôt que d'exploiter votre serveur : l'offre hébergée de PALMI est prévue en France (l'hébergeur sera annoncé avant l'ouverture), inscrivez-vous sur la liste d'attente SaaS.</li><li>Vous voulez brancher <strong>votre propre assistant IA</strong> par le connecteur MCP. Serveur MCP et agents IA inclus, sans supplément par utilisateur ni par connexion d’agent IA. L’abonnement au fournisseur d’IA reste à la charge du client.</li></ul>
+</div>
+  </div>
+</section>
+
+<section class="s alt">
+  <div class="wrap">
+<div class="head"><div><h2>Comment passer de MeshCentral à PALMI ?</h2></div></div>
+<div class="prose">
+<ol><li>Installez le serveur auto-hébergé (Docker Compose), disponible dès maintenant sans frais de licence (AGPL-3.0), ou inscrivez-vous sur la liste d'attente de l'offre hébergée en France.</li><li>Créez une organisation par client (ou par domaine MeshCentral), puis invitez vos techniciens.</li><li>Recréez vos scripts habituels dans la bibliothèque PALMI et planifiez-les.</li><li>Gardez MeshCentral pour les machines gérées par Intel AMT si vous en avez.</li><li>Installez l'agent PALMI 0.17.0 (Windows, Linux, macOS ou Android, voir « Où télécharger la version 0.17.0 ? » dans la documentation PALMI) sur les appareils de chaque organisation ; faites tourner les deux outils en parallèle et ne retirez l'ancien agent qu'après avoir vérifié que PALMI couvre les besoins de chaque appareil.</li></ol>
+</div>
+  </div>
+</section>
+
+<section class="s" id="telecharger-agents">
+  <div class="wrap">
+<div class="head"><div><h2>Télécharger les agents PALMI</h2></div></div>
+<div class="prose">
+<p>Les agents PALMI 0.17.0 sont téléchargeables publiquement, sans compte, avec l'empreinte SHA-256 de chaque fichier. L'agent macOS n'est pas notarisé par Apple.</p>
+<ul><li>Windows x64 : <a href="https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.0" rel="noopener">https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.0</a></li><li>Windows arm64 : <a href="https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.0" rel="noopener">https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.0</a></li><li>Linux, paquets .deb et .rpm : <a href="https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.0" rel="noopener">https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.0</a></li><li>Linux x86_64, binaire : <a href="https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.0" rel="noopener">https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.0</a></li><li>Linux aarch64, binaire : <a href="https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.0" rel="noopener">https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.0</a></li><li>macOS (non notarisé) : <a href="https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.0" rel="noopener">https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.0</a></li><li>Android (APK) : <a href="https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.0" rel="noopener">https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.0</a></li></ul>
+</div>
+  </div>
+</section>
+
+<section class="s alt">
+  <div class="wrap">
+<div class="head"><div><h2>Questions fréquentes</h2></div></div>
+<div class="qa">
+<details><summary><h3>Les deux sont-ils gratuits ?</h3></summary><div><p>Les deux logiciels s'auto-hébergent sans frais de licence . PALMI prévoit en plus une offre hébergée payante en France, pas encore ouverte (liste d'attente SaaS) ; tarifs prévus à l'ouverture : à partir de 1,50 € HT par appareil et par mois (1,25 € HT avec paiement annuel ; de 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,00 € HT par mois, ou 0,85 € HT en annuel ; exemple pour 250 appareils : 300 € HT par mois en mensuel, 252,50 € HT par mois en annuel).</p></div></details>
+</div>
+  </div>
+</section>
+
+<section class="s">
+  <div class="wrap">
+<p class="voir">À lire aussi : <a href="/tarifs/">Tarifs</a>, <a href="/hebergement/">Hébergement</a>, <a href="/fonctionnalites/">Fonctionnalités</a></p>
+  </div>
+</section>
+<section class="s"><div class="wrap"><p class="vsnote"><em>Comparaison réalisée par Pulse myIT. Versions, offres, périmètres et sources indiqués ci-dessus ; dernière vérification des sources : 18/12/2026. Les caractéristiques et tarifs peuvent évoluer. Les noms de produits cités servent à les identifier ; Pulse myIT n'est affilié à aucun des éditeurs cités. Signaler une erreur : hello@pulsemyit.fr.</em></p></div></section>
+<section class="final">
+  <div class="wrap">
+    <div class="cadre bleu"><h2>Lisez le code avant de l’installer.</h2></div>
+    <p class="sub">Documentation, guide de contribution et code de conduite sont publics. Les vulnérabilités se signalent en privé.</p>
+    <div class="ctas"><a class="btn btn-p" href="/tarifs/#liste-attente">Demander à rejoindre la liste d'attente SaaS</a><a class="btn btn-s" href="/documentation/installation/">Installer PALMI chez soi</a></div>
+  </div>
+</section>
+</main>
+
+<footer id="contact">
+  <div class="wrap">
+    <div class="fgrid">
+      <div><svg class="logo" viewBox="0 0 284.75 179.989" role="img" aria-label="PALMI, Vos infrastructures, en main."><use href="/palmi-logos.svg#k-logo-signature_inverse"/></svg><p>Console libre d’administration et de prise en main à distance du parc, sous licence AGPL-3.0.</p></div>
+      <nav aria-label="Produit"><h4>Produit</h4><ul><li><a href="/fonctionnalites/">Fonctionnalités</a></li><li><a href="/msp/">Prestataires et MSP</a></li><li><a href="/securite/">Sécurité</a></li><li><a href="/hebergement/">Hébergement</a></li><li><a href="/tarifs/">Tarifs</a></li><li><a href="/comparatifs/">Comparatifs</a></li><li><a href="/faq/">Questions fréquentes</a></li></ul></nav>
+      <nav aria-label="Fonctions"><h4>Fonctions</h4><ul><li><a href="/fonctionnalites/inventaire/">Inventaire du parc</a></li><li><a href="/fonctionnalites/agent/">Agent et enrôlement</a></li><li><a href="/fonctionnalites/bureau-a-distance/">Bureau à distance</a></li><li><a href="/fonctionnalites/terminal-a-distance/">Terminal à distance</a></li><li><a href="/fonctionnalites/transfert-de-fichiers/">Transfert de fichiers</a></li><li><a href="/fonctionnalites/scripts/">Scripts</a></li><li><a href="/fonctionnalites/taches-planifiees/">Tâches planifiées</a></li><li><a href="/fonctionnalites/deploiement-logiciels/">Déploiement de logiciels</a></li><li><a href="/fonctionnalites/correctifs-windows/">Correctifs Windows</a></li><li><a href="/fonctionnalites/fenetres-de-maintenance/">Fenêtres de maintenance</a></li><li><a href="/fonctionnalites/journaux-windows/">Journaux Windows</a></li><li><a href="/fonctionnalites/journal-d-audit/">Journal d’audit</a></li><li><a href="/fonctionnalites/agents-ia/">Agents IA</a></li></ul></nav>
+      <nav aria-label="Communauté"><h4>Communauté</h4><ul><li><a href="/open-source/">Code ouvert</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM" rel="noopener">Code source</a></li><li><a href="/documentation/">Documentation</a></li><li><a href="https://github.com/aidalinfo/PROJET-RMM/blob/main/CONTRIBUTING.md" rel="noopener">Contribuer</a></li></ul></nav>
+      <nav aria-label="Informations légales"><h4>Informations légales</h4><ul><li><a href="/juridique/mentions-legales.html">Mentions légales</a></li><li><a href="/juridique/confidentialite.html">Confidentialité</a></li><li><a href="/juridique/cgu.html">CGU</a></li><li><a href="/juridique/cgv.html">CGV</a></li><li><a href="/juridique/annexe-rgpd.html">Annexe RGPD</a></li><li><a href="/juridique/conditions.html">Conditions du site</a></li></ul></nav>
+    </div>
+    <div class="fnews"><form class="lead" data-lead="newsletter" data-ok="Merci, c’est bien enregistré." data-error="L’envoi a échoué, réessayez dans un instant." data-invalid="Vérifiez l’adresse e-mail et les champs du formulaire." data-consent="Cochez la case pour accepter." data-limit="Trop d’envois depuis votre adresse, réessayez plus tard." data-unavailable="Ce formulaire n’est pas disponible pour le moment." data-wait="Envoi en cours…" data-captcha="Cochez « Je ne suis pas un robot » avant d’envoyer." novalidate aria-labelledby="lead-newsletter-t">
+<h4 id="lead-newsletter-t">Recevoir les nouvelles de PALMI</h4>
+<div class="lead-f"><label for="lead-newsletter-email">Adresse e-mail</label><input id="lead-newsletter-email" name="email" type="email" required autocomplete="email" maxlength="254"></div>
+
+<div class="lead-pot" aria-hidden="true"><label>Ne pas remplir<input name="website" type="text" tabindex="-1" autocomplete="off"></label></div>
+<altcha-widget class="lead-altcha" name="altcha" language="fr-fr" hidefooter></altcha-widget>
+<label class="lead-c"><input type="checkbox" name="consent" required> <span>J’accepte que mon adresse e-mail soit utilisée pour me répondre. <a href="/juridique/confidentialite.html">Politique de confidentialité</a>.</span></label>
+<button class="btn btn-p" type="submit">S’inscrire</button>
+<p class="lead-s" role="status" aria-live="polite"></p>
+</form></div>
+    <div class="fbot"><span>Un projet porté par Pulse myIT</span><a href="/plan-du-site/">Plan du site</a><a href="/en/compare/palmi-vs-meshcentral/" hreflang="en" lang="en">English</a><span class="mono">Code source · AGPL-3.0</span></div>
+  </div>
+</footer>
+</body>
+</html>

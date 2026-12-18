@@ -1,0 +1,200 @@
+                                                                              FR
+
+
+
+
+Home › IT providers and MSPs
+
+
+   IT PROVIDERS AND MSPS
+
+
+
+Many customers, one console.
+One isolated organization per customer, roles and audit per organization.
+
+
+  Install PALMI     See security
+
+
+
+
+        IN BRIEF
+
+
+    With PALMI, an IT provider or MSP manages all its customers’ fleets from
+    one console: one isolated organization per customer, with its members,
+    roles, settings and audit log. Isolation between organizations is checked by
+    a test on every continuous integration run.
+
+
+
+
+How are customers kept apart?
+
+     One organization per customer                Filtering in the data access layer
+     Devices, groups, scripts, packages, logs     Each request carries an organization,
+     and audit belong to an organization; an      and the filter applies next to the
+     organization never sees its neighbor.        database, not only in the interface.
+
+
+     Tested on every integration
+     An isolation test creates two
+     organizations and one resource of each                                                 FR
+
+     type: any cross read or write must fail. A
+     table missing from the test makes it fail.
+
+
+
+
+Who can do what in an organization?
+
+  ROLE                               RIGHTS
+
+
+
+  Owner                              Everything, billing included
+
+
+  Administrator                      Everything except billing: members, audit, IP list, Security log,
+                                     settings
+
+
+  Technician                         See the fleet, terminal, remote desktop, files, scripts,
+                                     packages, updates, logs (except Security), enrollment tokens
+
+
+  Read-only                          See devices and read logs (except Security)
+
+
+
+Members are invited by email (invitation valid for 7 days); there is no open sign-up. One
+account can belong to several organizations, with a role in each.
+
+
+
+
+What do you set customer by
+customer?
+   Features                                       IP list
+                                                                                  FR
+   Turn off remote control, terminal, scripts,    The console and its API answer only the
+   files, packages and updates, or logs for       addresses listed for the organization.
+   a whole organization.
+
+
+
+
+   Terminal recording                             Consent
+   On by default, can be turned off per           Ask, notify or nothing, per device group.
+   organization.
+
+
+
+
+   Android download page                          AI agent access
+   One permanent link per organization,           Off by default, opened organization by
+   password-protected if needed.                  organization.
+
+
+
+
+How do you start a new customer?
+
+The instance administrator creates the organization and invites its members; an enrollment
+token and an install command are then enough for each device, with no network setup at the
+customer site. See the agent and enrollment.
+                                                                             FR
+
+
+
+
+                             Read the code before
+                                you install it.
+
+           Documentation, contribution guide and code of conduct are public.
+                              Vulnerabilities are reported privately.
+
+
+
+                              View the source code         Install PALMI
+
+
+
+
+                                                     Product
+
+                                                     Features
+
+                                                     IT providers and MSPs
+Open-source console to manage and
+remotely control your fleet, under the               Security
+AGPL-3.0 license.
+                                                     Hosting
+
+                                                     Pricing
+
+                                                     FAQ
+
+
+
+Features                                             Community
+
+Fleet inventory                                      Open source
+
+Agent and enrollment                                 Source code
+
+Remote desktop                                       Documentation
+
+Remote terminal                                      Contribute
+
+File transfer
+Scripts
+
+Scheduled tasks                                                                             FR
+
+Software deployment
+
+Windows updates
+
+Maintenance windows
+
+Windows event logs
+
+Audit log
+
+AI agents
+
+
+
+Legal (in French)
+
+Legal notice
+
+Privacy
+
+Terms of use
+
+Terms of sale
+
+GDPR appendix
+
+Site terms
+
+
+
+
+Get PALMI news
+
+Email address
+
+
+
+
+    I agree that my email address may be used to reply to me. Privacy policy (in French).
+
+
+   Subscribe
+A project backed by Pulse myIT   Site map   Français   Source codeFR· AGPL-3.0
+

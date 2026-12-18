@@ -24,9 +24,9 @@ export const LIENS = {
   editeur: 'https://www.pulsemyit.fr',
   editeurGithub: 'https://github.com/aidalinfo',
   /** Pages du menu principal, dans l'ordre. */
-  menu: ['fonctionnalites', 'msp', 'securite', 'open-source', 'hebergement', 'tarifs', 'faq'],
+  menu: ['fonctionnalites', 'msp', 'securite', 'open-source', 'hebergement', 'tarifs', 'comparatifs', 'faq'],
   /** Colonne « Produit » du pied. */
-  piedProduit: ['fonctionnalites', 'msp', 'securite', 'hebergement', 'tarifs', 'faq'],
+  piedProduit: ['fonctionnalites', 'msp', 'securite', 'hebergement', 'tarifs', 'comparatifs', 'faq'],
   /** Liens de la page 404. */
   introuvable: ['accueil', 'fonctionnalites', 'faq']
 }

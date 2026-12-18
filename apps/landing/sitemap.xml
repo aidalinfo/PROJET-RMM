@@ -478,6 +478,90 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/documentation/depannage/"/>
   </url>
   <url>
+    <loc>{{SITE_URL}}/comparatifs/</loc>
+    <lastmod>2026-12-17</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/comparatifs/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/compare/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/comparatifs/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/en/compare/</loc>
+    <lastmod>2026-12-17</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/comparatifs/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/compare/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/comparatifs/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/comparatifs/palmi-vs-tactical-rmm/</loc>
+    <lastmod>2026-12-17</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/comparatifs/palmi-vs-tactical-rmm/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/compare/palmi-vs-tactical-rmm/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/comparatifs/palmi-vs-tactical-rmm/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/en/compare/palmi-vs-tactical-rmm/</loc>
+    <lastmod>2026-12-17</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/comparatifs/palmi-vs-tactical-rmm/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/compare/palmi-vs-tactical-rmm/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/comparatifs/palmi-vs-tactical-rmm/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/comparatifs/palmi-vs-teamviewer/</loc>
+    <lastmod>2026-12-17</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/comparatifs/palmi-vs-teamviewer/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/compare/palmi-vs-teamviewer/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/comparatifs/palmi-vs-teamviewer/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/en/compare/palmi-vs-teamviewer/</loc>
+    <lastmod>2026-12-17</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/comparatifs/palmi-vs-teamviewer/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/compare/palmi-vs-teamviewer/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/comparatifs/palmi-vs-teamviewer/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/comparatifs/palmi-vs-meshcentral/</loc>
+    <lastmod>2026-12-17</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/comparatifs/palmi-vs-meshcentral/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/compare/palmi-vs-meshcentral/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/comparatifs/palmi-vs-meshcentral/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/en/compare/palmi-vs-meshcentral/</loc>
+    <lastmod>2026-12-17</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/comparatifs/palmi-vs-meshcentral/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/compare/palmi-vs-meshcentral/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/comparatifs/palmi-vs-meshcentral/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/comparatifs/palmi-vs-rustdesk/</loc>
+    <lastmod>2026-12-17</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/comparatifs/palmi-vs-rustdesk/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/compare/palmi-vs-rustdesk/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/comparatifs/palmi-vs-rustdesk/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/en/compare/palmi-vs-rustdesk/</loc>
+    <lastmod>2026-12-17</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/comparatifs/palmi-vs-rustdesk/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/compare/palmi-vs-rustdesk/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/comparatifs/palmi-vs-rustdesk/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/comparatifs/palmi-vs-ninjaone/</loc>
+    <lastmod>2026-12-17</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/comparatifs/palmi-vs-ninjaone/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/compare/palmi-vs-ninjaone/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/comparatifs/palmi-vs-ninjaone/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/en/compare/palmi-vs-ninjaone/</loc>
+    <lastmod>2026-12-17</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/comparatifs/palmi-vs-ninjaone/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/compare/palmi-vs-ninjaone/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/comparatifs/palmi-vs-ninjaone/"/>
+  </url>
+  <url>
     <loc>{{SITE_URL}}/plan-du-site/</loc>
     <lastmod>2026-12-17</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/plan-du-site/"/>

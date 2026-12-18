@@ -1,0 +1,225 @@
+                                                                                  FR
+
+
+
+
+Home › Security
+
+
+   SECURITY
+
+
+
+An agent that runs as SYSTEM
+should be readable.
+Outbound connection, pinned TLS, two-factor authentication, audit.
+
+
+
+
+       IN BRIEF
+
+
+    The PALMI agent opens an encrypted connection to your server by itself:
+    no port is opened at the customer site. It accepts only the certificate
+    pinned at install time, every action goes through an authenticated account
+    and leaves a trace in the audit log, and the agent’s code is public.
+
+
+
+
+How does the agent connect to the
+server?
+
+  MECHANISM                  WHAT PALMI DOES
+
+
+
+  Connection direction       The agent opens an outbound connection to the server
+                             (usually on port 443); it opens no listening port on the device
+  MECHANISM                      WHAT PALMI DOES
+                                                                                       FR
+
+
+  Encryption                     TLS 1.3
+
+
+  Server check                   The agent accepts only the certificate whose SHA-256
+                                 fingerprint was pinned at install time, without asking any
+                                 certificate authority; a proxy that reissues certificates makes
+                                 the connection fail
+
+
+  Agent identity                 Ed25519 signature authentication with replay protection; the
+                                 private key never leaves the device
+
+
+  Enrollment token               Shown only once, stored as a hash, never passed as a
+                                 command argument
+
+
+The desktop and terminal relay adds no end-to-end encryption between the browser and the
+agent: each leg is encrypted, and the server relays.
+
+
+
+
+How is console access protected?
+    Two-factor authentication                    Invitation-only accounts
+    Authenticator app (TOTP) and backup          No open sign-up; passwordFR
+                                                                           of at least
+    codes.                                       12 characters, verified address, rate
+                                                 limiting.
+
+
+    IP list per organization                     Roles
+    IPv4 and IPv6, CIDR ranges, optional         Four roles per organization, decided in a
+    expiry; each change is logged.               single place on the server.
+
+
+
+
+How are actions tracked?
+
+
+
+  Audit log                                  Recorded terminal sessions
+  Append-only, written in the same           Output and keystrokes, replayed only by
+  transaction as the action, successes and   owners and administrators.
+  failures.
+
+  Discover                                   Discover
+
+
+
+
+  Consent to remote control
+  Ask, notify or nothing, set per device
+  group.
+
+  Discover
+
+
+
+
+Are the agent binaries signed?
+  SYSTEM                          STATUS
+                                                                                       FR
+
+
+  Windows                         Authenticode-signed with Azure Artifact Signing, publisher
+                                  PULSE MyIT, timestamped, since version 0.14; SmartScreen
+                                  reputation builds up over time
+
+
+  macOS                           Signed with a stable internal certificate, without Developer ID
+                                  or notarization: Gatekeeper warns on first launch
+
+
+  Linux                           Not signed at this time
+
+
+  All                             The console shows the binary’s SHA-256 hash, to check on
+                                  the device
+
+
+
+
+How do you report a vulnerability?
+
+Do not open a public issue. Use GitHub private reporting or write to hello@pulsemyit.fr.
+Acknowledgment within 5 business days; the security advisory is published with the fixed
+version. Only the latest published version receives security fixes. Details: security policy (in
+French).
+                                                                             FR
+
+
+
+
+                             Read the code before
+                                you install it.
+
+           Documentation, contribution guide and code of conduct are public.
+                              Vulnerabilities are reported privately.
+
+
+                              View the source code         Install PALMI
+
+
+
+
+                                                     Product
+
+                                                     Features
+
+                                                     IT providers and MSPs
+Open-source console to manage and
+remotely control your fleet, under the               Security
+AGPL-3.0 license.
+                                                     Hosting
+
+                                                     Pricing
+
+                                                     FAQ
+
+
+
+Features                                             Community
+
+Fleet inventory                                      Open source
+
+Agent and enrollment                                 Source code
+
+Remote desktop                                       Documentation
+
+Remote terminal                                      Contribute
+
+File transfer
+Scripts
+
+Scheduled tasks                                                                             FR
+
+Software deployment
+
+Windows updates
+
+Maintenance windows
+
+Windows event logs
+
+Audit log
+
+AI agents
+
+
+
+Legal (in French)
+
+Legal notice
+
+Privacy
+
+Terms of use
+
+Terms of sale
+
+GDPR appendix
+
+Site terms
+
+
+
+
+Get PALMI news
+
+Email address
+
+
+
+
+    I agree that my email address may be used to reply to me. Privacy policy (in French).
+
+
+   Subscribe
+A project backed by Pulse myIT   Site map   Français   Source codeFR· AGPL-3.0
+

@@ -49,6 +49,7 @@ COPY apps/landing/securite /app/public/securite
 COPY apps/landing/open-source /app/public/open-source
 COPY apps/landing/hebergement /app/public/hebergement
 COPY apps/landing/tarifs /app/public/tarifs
+COPY apps/landing/comparatifs /app/public/comparatifs
 COPY apps/landing/faq /app/public/faq
 COPY apps/landing/documentation /app/public/documentation
 COPY apps/landing/plan-du-site /app/public/plan-du-site

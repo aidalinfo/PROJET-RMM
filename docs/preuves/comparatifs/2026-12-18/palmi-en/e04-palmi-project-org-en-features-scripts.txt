@@ -1,0 +1,178 @@
+                                                                             FR
+
+
+
+
+Home › Features › Scripts
+
+
+   AUTOMATE
+
+
+
+Scripts: one command, a
+whole group, one result per
+device.
+Script library, output and exit code per device.
+
+
+
+
+        IN BRIEF
+
+
+    PALMI runs a PowerShell, cmd, sh or Bash script on a device, a selection or
+    a group, and shows the output, exit code and duration of each device.
+    Scripts are kept in a library that belongs to each organization.
+
+
+
+
+How does a run work?
+
+     Organization library                          Confirm before acting
+     Scripts are saved once and reused;            The execution account (SYSTEM or
+     PowerShell, cmd, sh and Bash.                 signed-in user) is required and shown
+                                                   with the number of target devices
+                                                   before launch.
+
+
+     Parameters and secret parameters              Result per device
+     Script parameters are passed as                    Output, exit code and duration; “timed
+     environment variables; a parameter can                                         FR a device
+                                                        out” and “offline” states when
+     be declared secret.                                does not answer.
+
+
+
+
+Does the agent embed a script
+engine?
+
+No. The agent starts the system’s own interpreter (PowerShell, cmd, sh, Bash): PALMI adds
+no scripting language to the agent. Scripts are not offered on Android.
+
+To run a script on a schedule, see scheduled tasks; for an interactive session, the remote
+terminal.
+
+
+
+
+   GO FURTHER
+
+
+Other features
+
+
+
+   Scheduled tasks                                  Remote terminal
+   Scripts run on a cron schedule, catch-up         PowerShell, cmd, sh or Bash in the
+   for offline devices.                             console, session recorded.
+
+   Discover                                         Discover
+
+
+
+
+   AI agents
+   An AI assistant reads the fleet and
+   proposes; a person approves.                                              FR
+
+
+   Discover
+
+
+
+
+See also: IT providers and MSPs
+
+
+
+
+                             Read the code before
+                                you install it.
+
+          Documentation, contribution guide and code of conduct are public.
+                              Vulnerabilities are reported privately.
+
+
+
+                              View the source code        Install PALMI
+
+
+
+
+                                                     Product
+
+                                                     Features
+
+                                                     IT providers and MSPs
+Open-source console to manage and
+remotely control your fleet, under the               Security
+AGPL-3.0 license.
+                                                     Hosting
+
+                                                     Pricing
+                       FAQ
+                                       FR
+
+Features               Community
+
+Fleet inventory        Open source
+
+Agent and enrollment   Source code
+
+Remote desktop         Documentation
+
+Remote terminal        Contribute
+
+File transfer
+
+Scripts
+
+Scheduled tasks
+
+Software deployment
+
+Windows updates
+
+Maintenance windows
+
+Windows event logs
+
+Audit log
+
+AI agents
+
+
+
+Legal (in French)
+
+Legal notice
+
+Privacy
+
+Terms of use
+
+Terms of sale
+
+GDPR appendix
+
+Site terms
+
+
+
+
+Get PALMI news
+
+Email address
+    I agree that my email address may be used to reply to me. Privacy policy (in French).
+                                                                                                FR
+
+   Subscribe
+
+
+
+
+A project backed by Pulse myIT             Site map              Français             Source code · AGPL-3.0
+

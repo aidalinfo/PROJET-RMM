@@ -1,0 +1,238 @@
+                                                                            FR
+
+
+
+
+Home › Features › Agent and enrollment
+
+
+   AGENT
+
+
+
+The PALMI agent: install it
+once, it joins the console on its
+own.
+Supported systems, token enrollment, staged updates.
+
+
+
+
+        IN BRIEF
+
+
+    The agent is a service installed on each device you manage, written in Rust
+    and published under AGPL-3.0 like the rest of PALMI. It opens an outbound
+    connection to your server by itself and opens no listening port on the
+    device. One enrollment token is enough for it to show up in the console.
+
+
+
+
+Which systems does the agent run
+on?
+
+  SYSTEM                         SUPPORTED VERSIONS                  ARCHITECTURES
+
+
+
+  Windows                        Windows 10 and 11, Windows Server   x64; Windows 11
+                                                                     on ARM64
+  SYSTEM                        SUPPORTED VERSIONS                       ARCHITECTURES
+                                                                                FR
+
+
+  Linux                         Debian 12 and 13, Ubuntu 24.04 and       x86_64, aarch64
+                                26.04 (.deb package); Rocky Linux 9,
+                                AlmaLinux 9, Fedora 44 and 45 (.rpm
+                                package), with systemd
+
+
+  macOS                         The two latest major versions            Apple Silicon and
+                                                                         Intel
+
+
+  Android                       Android 10 or later, for attended        Phones and
+                                support                                  tablets
+
+
+
+On another system or version, the agent may start, but nothing there is tested or guaranteed.
+iOS and iPadOS are not supported.
+
+
+
+
+How do you enroll a device?
+   1. Create an enrollment token                           2. Run the install command
+   Label, target group, validity from 1 hour                                         FR and the
+                                                           The console provides the agent
+   to 30 days, number of uses. The token                   command for the chosen system, with
+   is shown only once: the server keeps                    the server address and its certificate
+   only its hash.                                          fingerprint.
+
+
+   3. Type the token                                       4. The device shows up in the
+   The token is never passed as an                         console
+   argument: it is typed and sent through                  In the group chosen when the token
+   standard input, so it stays out of the                  was created. On Android, a QR code
+   shell history and the process list.                     links the phone.
+
+
+
+
+How does the agent run on the
+device?
+
+ SYSTEM                          HOW IT RUNS
+
+
+
+ Windows                         Windows service with automatic start, SYSTEM account
+
+
+ Linux                           systemd service, root account
+
+
+ macOS                           launchd service, root account; remote control needs the
+                                 Screen Recording and Accessibility permissions
+
+
+ Android                         App (outside the Play Store, installed from an APK file),
+                                 without terminal, files or scripts
+
+
+
+
+How does the agent update itself?
+    Campaigns, in batches                          Automatic rollback
+    The instance administrator publishes a         The agent checks the file it FR
+                                                                                receives,
+    version; a campaign offers it to devices       tries the new version and goes back to
+    in batches.                                    the previous one on its own if it cannot
+                                                   connect to the server.
+
+
+    Server first                                   Uninstall
+    The server is updated before the               Uninstalling keeps the device identity,
+    agents: it refuses an agent newer than         so a reinstall needs no new token; an
+    itself.                                        option wipes everything.
+
+
+
+
+  GO FURTHER
+
+
+Other features
+
+
+
+  Fleet inventory                              Remote desktop
+  Hardware, system and software of each        Take control of the screen from the
+  device, search by version.                   browser, consent per group.
+
+  Discover                                     Discover
+
+
+
+
+  Software deployment
+  MSI, EXE, winget, .deb and .rpm, tracked
+  device by device.
+
+  Discover
+See also: Security
+                                                                             FR
+
+
+
+
+                             Read the code before
+                                you install it.
+
+           Documentation, contribution guide and code of conduct are public.
+                              Vulnerabilities are reported privately.
+
+
+
+                              View the source code         Install PALMI
+
+
+
+
+                                                     Product
+
+                                                     Features
+
+Open-source console to manage and                    IT providers and MSPs
+
+remotely control your fleet, under the               Security
+AGPL-3.0 license.
+                                                     Hosting
+
+                                                     Pricing
+
+                                                     FAQ
+
+
+
+Features                                             Community
+
+Fleet inventory                                      Open source
+Agent and enrollment                                        Source code
+
+Remote desktop                                              Documentation                   FR
+
+Remote terminal                                             Contribute
+
+File transfer
+
+Scripts
+
+Scheduled tasks
+
+Software deployment
+
+Windows updates
+
+Maintenance windows
+
+Windows event logs
+
+Audit log
+
+AI agents
+
+
+
+Legal (in French)
+
+Legal notice
+
+Privacy
+
+Terms of use
+
+Terms of sale
+
+GDPR appendix
+
+Site terms
+
+
+
+
+Get PALMI news
+
+Email address
+
+
+
+
+    I agree that my email address may be used to reply to me. Privacy policy (in French).
+
+
+   Subscribe
+A project backed by Pulse myIT   Site map   Français   Source codeFR· AGPL-3.0
+
