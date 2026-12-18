@@ -218,6 +218,26 @@ test('JSON-LD valide : éditeur, site, logiciel sur chaque page ; fil d’Ariane
   }
 })
 
+test('FAQ : « PALMI est-il un RMM ? » et « Comment installer PALMI ? » en FR/EN, dans le HTML et le JSON-LD (#232)', () => {
+  const attendues = { fr: ['PALMI est-il un RMM ?', 'Comment installer PALMI ?'], en: ['Is PALMI an RMM?', 'How do you install PALMI?'] }
+  for (const l of LANGS) {
+    const questions = page('faq')[l].faq.flatMap((g) => g.questions)
+    const html = read(fileOf('faq', l))
+    const ld = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1])['@graph']
+    const web = ld.find((n) => [].concat(n['@type']).includes('FAQPage'))
+    for (const q of attendues[l]) {
+      const entry = questions.find((x) => x.q === q)
+      assert.ok(entry, `${l} : ${q}`)
+      assert.ok(html.includes(`>${q}<`), `${l} : « ${q} » absente du HTML`)
+      assert.ok(web.mainEntity.some((m) => m.name === q), `${l} : « ${q} » absente du JSON-LD`)
+    }
+    // adresses internes dérivées des helpers, jamais une adresse absolue en dur
+    const install = questions.find((x) => x.q === attendues[l][1]).a
+    assert.ok(install.includes(l === 'fr' ? LIENS.installation : LIENS.installationEn))
+    assert.ok(!/https?:\/\/(?!github\.com)/.test(install))
+  }
+})
+
 test('chaque page intérieure a un fil d’Ariane, le menu principal et le pied complet', () => {
   const pageFiles = pages().filter((p) => !p.home && !p.noindex)
   for (const p of pages()) {
