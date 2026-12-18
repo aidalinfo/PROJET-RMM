@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Prérequis pour auto-héberger PALMI : serveur, Docker, DNS, ports</title>
-<meta name="description" content="Ce qu’il faut avant d’installer PALMI : serveur Linux, Docker Engine 27, deux noms DNS, ports 80 et 443, IPv6, accès sortant pour les certificats.">
+<title>Prérequis pour auto-héberger PALMI : serveur, Docker, DNS, ports</title>
+<meta name="description" content="Ce qu’il faut avant d’installer PALMI : serveur Linux, Docker Engine 27, deux noms DNS, ports 80 et 443, IPv6, accès sortant pour les certificats.">
 <meta name="theme-color" content="#2b0e34">
 <!-- Page générée par site/generer.mjs (issue #178) : se modifie dans site/, jamais ici. -->
 <link rel="canonical" href="{{SITE_URL}}/documentation/prerequis/">
@@ -16,16 +16,16 @@
 <meta property="og:locale" content="fr_FR">
 <meta property="og:locale:alternate" content="en_US">
 <meta property="og:url" content="{{SITE_URL}}/documentation/prerequis/">
-<meta property="og:title" content="Prérequis pour auto-héberger PALMI : serveur, Docker, DNS, ports">
-<meta property="og:description" content="Ce qu’il faut avant d’installer PALMI : serveur Linux, Docker Engine 27, deux noms DNS, ports 80 et 443, IPv6, accès sortant pour les certificats.">
+<meta property="og:title" content="Prérequis pour auto-héberger PALMI : serveur, Docker, DNS, ports">
+<meta property="og:description" content="Ce qu’il faut avant d’installer PALMI : serveur Linux, Docker Engine 27, deux noms DNS, ports 80 et 443, IPv6, accès sortant pour les certificats.">
 <meta property="og:image" content="{{SITE_URL}}/partage/palmi-fr.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="PALMI, Vos infrastructures, en main. Logiciel libre sous AGPL-3.0.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Prérequis pour auto-héberger PALMI : serveur, Docker, DNS, ports">
-<meta name="twitter:description" content="Ce qu’il faut avant d’installer PALMI : serveur Linux, Docker Engine 27, deux noms DNS, ports 80 et 443, IPv6, accès sortant pour les certificats.">
+<meta name="twitter:title" content="Prérequis pour auto-héberger PALMI : serveur, Docker, DNS, ports">
+<meta name="twitter:description" content="Ce qu’il faut avant d’installer PALMI : serveur Linux, Docker Engine 27, deux noms DNS, ports 80 et 443, IPv6, accès sortant pour les certificats.">
 <meta name="twitter:image" content="{{SITE_URL}}/partage/palmi-fr.png">
 <meta name="twitter:image:alt" content="PALMI, Vos infrastructures, en main. Logiciel libre sous AGPL-3.0.">
 <link rel="icon" href="/palmi-tuile.svg" type="image/svg+xml">
@@ -35,7 +35,7 @@
 <link rel="stylesheet" href="/site.css">
 <link rel="stylesheet" href="/nav.css">
 <script src="/site.js" defer></script>
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"{{SITE_URL}}/#editeur","name":"Pulse myIT","legalName":"PULSE MYIT","url":"https://www.pulsemyit.fr","email":"hello@pulsemyit.fr","sameAs":["https://github.com/aidalinfo"],"address":{"@type":"PostalAddress","streetAddress":"38 route de Saint-Hilaire","postalCode":"44190","addressLocality":"Clisson","addressCountry":"FR"}},{"@type":"WebSite","@id":"{{SITE_URL}}/#site","url":"{{SITE_URL}}/","name":"PALMI","inLanguage":["fr","en"],"publisher":{"@id":"{{SITE_URL}}/#editeur"}},{"@type":"SoftwareApplication","@id":"{{SITE_URL}}/#palmi","name":"PALMI","url":"{{SITE_URL}}/","description":"Console libre (AGPL-3.0) d’administration et de prise en main à distance du parc : bureau distant, terminal, scripts, déploiements, correctifs et journaux Windows, journal d’audit, organisation par organisation.","applicationCategory":"BusinessApplication","applicationSubCategory":"Administration et prise en main à distance du parc","operatingSystem":"Windows, Linux, macOS, Android","license":"https://www.gnu.org/licenses/agpl-3.0.html","isAccessibleForFree":true,"softwareVersion":"{{VERSION}}","offers":[{"@type":"Offer","name":"Libre (auto-hébergé)","price":"0.00","priceCurrency":"EUR","url":"{{SITE_URL}}/tarifs/","availability":"https://schema.org/InStock"},{"@type":"Offer","name":"SaaS (ouverture prévue)","price":"1.50","priceCurrency":"EUR","url":"{{SITE_URL}}/tarifs/","priceSpecification":{"@type":"UnitPriceSpecification","price":"1.50","priceCurrency":"EUR","valueAddedTaxIncluded":false,"unitText":"par appareil et par mois"}}],"featureList":["Inventaire du parc","Agent et enrôlement","Bureau à distance","Terminal à distance","Transfert de fichiers","Scripts","Tâches planifiées","Déploiement de logiciels","Correctifs Windows","Fenêtres de maintenance","Journaux Windows","Journal d’audit","Agents IA"],"publisher":{"@id":"{{SITE_URL}}/#editeur"},"sameAs":["https://github.com/aidalinfo/PROJET-RMM"]},{"@type":"WebPage","@id":"{{SITE_URL}}/documentation/prerequis/","url":"{{SITE_URL}}/documentation/prerequis/","name":"Prérequis pour auto-héberger PALMI : serveur, Docker, DNS, ports","description":"Ce qu’il faut avant d’installer PALMI : serveur Linux, Docker Engine 27, deux noms DNS, ports 80 et 443, IPv6, accès sortant pour les certificats.","inLanguage":"fr","isPartOf":{"@id":"{{SITE_URL}}/#site"},"about":{"@id":"{{SITE_URL}}/#palmi"},"breadcrumb":{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Accueil","item":"{{SITE_URL}}/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"{{SITE_URL}}/documentation/"},{"@type":"ListItem","position":3,"name":"Prérequis","item":"{{SITE_URL}}/documentation/prerequis/"}]}},{"@type":"TechArticle","@id":"{{SITE_URL}}/documentation/prerequis/#article","headline":"Prérequis pour auto-héberger PALMI : serveur, Docker, DNS, ports","description":"Ce qu’il faut avant d’installer PALMI : serveur Linux, Docker Engine 27, deux noms DNS, ports 80 et 443, IPv6, accès sortant pour les certificats.","url":"{{SITE_URL}}/documentation/prerequis/","inLanguage":"fr","datePublished":"2026-12-17","dateModified":"2026-12-17","mainEntityOfPage":{"@id":"{{SITE_URL}}/documentation/prerequis/"},"isPartOf":{"@id":"{{SITE_URL}}/#site"},"about":{"@id":"{{SITE_URL}}/#palmi"},"author":{"@id":"{{SITE_URL}}/#editeur"},"publisher":{"@id":"{{SITE_URL}}/#editeur"}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"{{SITE_URL}}/#editeur","name":"Pulse myIT","legalName":"PULSE MYIT","url":"https://www.pulsemyit.fr","email":"hello@pulsemyit.fr","sameAs":["https://github.com/aidalinfo"],"address":{"@type":"PostalAddress","streetAddress":"38 route de Saint-Hilaire","postalCode":"44190","addressLocality":"Clisson","addressCountry":"FR"}},{"@type":"WebSite","@id":"{{SITE_URL}}/#site","url":"{{SITE_URL}}/","name":"PALMI","inLanguage":["fr","en"],"publisher":{"@id":"{{SITE_URL}}/#editeur"}},{"@type":"SoftwareApplication","@id":"{{SITE_URL}}/#palmi","name":"PALMI","url":"{{SITE_URL}}/","description":"Console libre (AGPL-3.0) d’administration et de prise en main à distance du parc : bureau distant, terminal, scripts, déploiements, correctifs et journaux Windows, journal d’audit, organisation par organisation.","applicationCategory":"BusinessApplication","applicationSubCategory":"Administration et prise en main à distance du parc","operatingSystem":"Windows, Linux, macOS, Android","license":"https://www.gnu.org/licenses/agpl-3.0.html","isAccessibleForFree":true,"softwareVersion":"{{VERSION}}","offers":[{"@type":"Offer","name":"Libre (auto-hébergé)","price":"0.00","priceCurrency":"EUR","url":"{{SITE_URL}}/tarifs/","availability":"https://schema.org/InStock"},{"@type":"Offer","name":"SaaS (ouverture prévue)","price":"1.50","priceCurrency":"EUR","url":"{{SITE_URL}}/tarifs/","priceSpecification":{"@type":"UnitPriceSpecification","price":"1.50","priceCurrency":"EUR","valueAddedTaxIncluded":false,"unitText":"par appareil et par mois"}}],"featureList":["Inventaire du parc","Agent et enrôlement","Bureau à distance","Terminal à distance","Transfert de fichiers","Scripts","Tâches planifiées","Déploiement de logiciels","Correctifs Windows","Fenêtres de maintenance","Journaux Windows","Journal d’audit","Agents IA"],"publisher":{"@id":"{{SITE_URL}}/#editeur"},"sameAs":["https://github.com/aidalinfo/PROJET-RMM"]},{"@type":"WebPage","@id":"{{SITE_URL}}/documentation/prerequis/","url":"{{SITE_URL}}/documentation/prerequis/","name":"Prérequis pour auto-héberger PALMI : serveur, Docker, DNS, ports","description":"Ce qu’il faut avant d’installer PALMI : serveur Linux, Docker Engine 27, deux noms DNS, ports 80 et 443, IPv6, accès sortant pour les certificats.","inLanguage":"fr","isPartOf":{"@id":"{{SITE_URL}}/#site"},"about":{"@id":"{{SITE_URL}}/#palmi"},"breadcrumb":{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Accueil","item":"{{SITE_URL}}/"},{"@type":"ListItem","position":2,"name":"Documentation","item":"{{SITE_URL}}/documentation/"},{"@type":"ListItem","position":3,"name":"Prérequis","item":"{{SITE_URL}}/documentation/prerequis/"}]}},{"@type":"TechArticle","@id":"{{SITE_URL}}/documentation/prerequis/#article","headline":"Prérequis pour auto-héberger PALMI : serveur, Docker, DNS, ports","description":"Ce qu’il faut avant d’installer PALMI : serveur Linux, Docker Engine 27, deux noms DNS, ports 80 et 443, IPv6, accès sortant pour les certificats.","url":"{{SITE_URL}}/documentation/prerequis/","inLanguage":"fr","datePublished":"2026-12-17","dateModified":"2026-12-17","mainEntityOfPage":{"@id":"{{SITE_URL}}/documentation/prerequis/"},"isPartOf":{"@id":"{{SITE_URL}}/#site"},"about":{"@id":"{{SITE_URL}}/#palmi"},"author":{"@id":"{{SITE_URL}}/#editeur"},"publisher":{"@id":"{{SITE_URL}}/#editeur"}}]}</script>
 </head>
 <body class="inner">
 <a class="skip" href="#contenu">Aller au contenu</a>
@@ -78,7 +78,7 @@
   <div class="wrap">
     <nav class="crumbs" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a><span class="sep" aria-hidden="true">›</span></li><li><a href="/documentation/">Documentation</a><span class="sep" aria-hidden="true">›</span></li><li><span aria-current="page">Prérequis</span></li></ol><a class="retour" href="/documentation/"><span aria-hidden="true">‹</span><span class="sr">Retour à </span>Documentation</a></nav>
     <span class="kick">Documentation · Étape 1</span>
-    <h1>Prérequis : ce qu’il faut avant d’installer.</h1>
+    <h1>Prérequis : ce qu’il faut avant d’installer.</h1>
     <p class="sub">Serveur Linux, Docker, deux noms DNS, ports 80 et 443, IPv6.</p>
   </div>
 </section>
@@ -86,16 +86,16 @@
 
 <section class="s">
   <div class="wrap">
-<div class="head"><div><h2>De quoi a-t-on besoin sur le serveur ?</h2></div></div>
+<div class="head"><div><h2>De quoi a-t-on besoin sur le serveur ?</h2></div></div>
 <table class="tbl"><caption class="sr">Prérequis du serveur</caption>
 <thead><tr><th scope="col">Élément</th><th scope="col">Prérequis</th></tr></thead>
 <tbody>
-<tr><th scope="row">Serveur</th><td>Linux, amd64 ou arm64 ; 2 vCPU et 4 Go de mémoire pour une centaine d’agents. Les images publiques sont en linux/amd64 seulement : sur arm64, il faut construire les images sur place (docker compose build, de 10 à 30 minutes).</td></tr>
-<tr><th scope="row">Logiciels</th><td>Docker Engine 27 ou plus récent avec le greffon Compose v2, <code>openssl</code>, <code>git</code> et <code>curl</code>. Sur Debian et Ubuntu, le paquet <code>docker.io</code> de la distribution est trop ancien : installez <code>docker-ce</code> et <code>docker-compose-plugin</code> depuis le dépôt apt de Docker.</td></tr>
+<tr><th scope="row">Serveur</th><td>Linux, amd64 ou arm64 ; 2 vCPU et 4 Go de mémoire pour une centaine d’agents. Les images publiques sont en linux/amd64 seulement : sur arm64, il faut construire les images sur place (docker compose build, de 10 à 30 minutes).</td></tr>
+<tr><th scope="row">Logiciels</th><td>Docker Engine 27 ou plus récent avec le greffon Compose v2, <code>openssl</code>, <code>git</code> et <code>curl</code>. Sur Debian et Ubuntu, le paquet <code>docker.io</code> de la distribution est trop ancien : installez <code>docker-ce</code> et <code>docker-compose-plugin</code> depuis le dépôt apt de Docker.</td></tr>
 <tr><th scope="row">Compte</th><td>Un compte d’exploitation non root, membre du groupe <code>docker</code> (<code>sudo usermod -aG docker COMPTE</code>, effet à la session suivante).</td></tr>
-<tr><th scope="row">Ports</th><td>TCP 80 et 443 ouverts en entrée (443 : console et agents ; 80 : défi ACME et redirection vers HTTPS). Rien d’autre n’est publié.</td></tr>
+<tr><th scope="row">Ports</th><td>TCP 80 et 443 ouverts en entrée (443 : console et agents ; 80 : défi ACME et redirection vers HTTPS). Rien d’autre n’est publié.</td></tr>
 <tr><th scope="row">Accès sortant</th><td>HTTPS vers Let’s Encrypt ou ZeroSSL pour les certificats de la console, sans compte.</td></tr>
-<tr><th scope="row">Courriel</th><td>Un relais SMTP, facultatif : invitations et réinitialisations de mot de passe.</td></tr>
+<tr><th scope="row">Courriel</th><td>Un relais SMTP, facultatif : invitations et réinitialisations de mot de passe.</td></tr>
 <tr><th scope="row">Base de données</th><td>PostgreSQL 17, fourni par la pile Docker Compose (base dédiée). Ne pointez pas PALMI vers une base déjà utilisée par un autre logiciel.</td></tr>
 </tbody></table>
   </div>
@@ -103,26 +103,26 @@
 
 <section class="s alt" id="dns">
   <div class="wrap">
-<div class="head"><div><h2>Quels noms DNS créer ?</h2></div><p class="sub">Deux noms vers l’adresse publique du serveur : un pour la console, un pour les agents.</p></div>
+<div class="head"><div><h2>Quels noms DNS créer ?</h2></div><p class="sub">Deux noms vers l’adresse publique du serveur : un pour la console, un pour les agents.</p></div>
 <pre class="code"><code>console.example.com.   A      203.0.113.10
 console.example.com.   AAAA   2001:db8::10
 agents.example.com.    A      203.0.113.10
 agents.example.com.    AAAA   2001:db8::10</code></pre><div class="prose">
-<p>Dans le fichier <code>.env</code>, <code>RMM_DOMAIN=example.com</code> donne ces deux noms. Le certificat de <code>console.example.com</code> est obtenu automatiquement (ACME). <code>agents.example.com</code> n’a pas de certificat public : c’est le serveur PALMI qui présente le sien, que les agents épinglent par son empreinte. Les enregistrements AAAA ne sont à créer que si le serveur a une adresse IPv6 publique.</p>
+<p>Dans le fichier <code>.env</code>, <code>RMM_DOMAIN=example.com</code> donne ces deux noms. Le certificat de <code>console.example.com</code> est obtenu automatiquement (ACME). <code>agents.example.com</code> n’a pas de certificat public : c’est le serveur PALMI qui présente le sien, que les agents épinglent par son empreinte. Les enregistrements AAAA ne sont à créer que si le serveur a une adresse IPv6 publique.</p>
 </div><div class="prose">
-<p><strong>Noms d’hôte libres</strong>, depuis la v0.17.0 : si vos noms ne sont pas <code>console.</code> et <code>agents.</code> suivis du domaine (par exemple <code>rmm.example.com</code> et <code>rmm-agents.example.com</code>), posez-les avec <code>RMM_CONSOLE_HOST</code> et <code>RMM_AGENTS_HOST</code> dans <code>.env</code>, ou avec les options <code>--console-host</code> et <code>--agents-host</code> du script d’installation. Les deux noms doivent différer : Caddy aiguille sur le nom demandé. Toutes les adresses publiques en dérivent (console, émetteur des jetons, adresse des agents, certificat des agents). En v0.16.0, seuls <code>console.DOMAINE</code> et <code>agents.DOMAINE</code> sont possibles, et le script refuse les options au lieu de les ignorer.</p>
+<p><strong>Noms d’hôte libres</strong>, depuis la v0.17.0 : si vos noms ne sont pas <code>console.</code> et <code>agents.</code> suivis du domaine (par exemple <code>rmm.example.com</code> et <code>rmm-agents.example.com</code>), posez-les avec <code>RMM_CONSOLE_HOST</code> et <code>RMM_AGENTS_HOST</code> dans <code>.env</code>, ou avec les options <code>--console-host</code> et <code>--agents-host</code> du script d’installation. Les deux noms doivent différer : Caddy aiguille sur le nom demandé. Toutes les adresses publiques en dérivent (console, émetteur des jetons, adresse des agents, certificat des agents). En v0.16.0, seuls <code>console.DOMAINE</code> et <code>agents.DOMAINE</code> sont possibles, et le script refuse les options au lieu de les ignorer.</p>
 </div>
   </div>
 </section>
 
 <section class="s" id="ipv6">
   <div class="wrap">
-<div class="head"><div><h2>Que faut-il savoir sur l’IPv6 ?</h2></div></div>
+<div class="head"><div><h2>Que faut-il savoir sur l’IPv6 ?</h2></div></div>
 <div class="prose">
-<p>La pile est en double pile (IPv4 et IPv6). Pour que les clients IPv6 gardent leur adresse réelle (liste d’IP, journaux, audit), Docker doit gérer l’IPv6 par <code>ip6tables</code>, actif par défaut depuis Docker Engine 27. Pour une installation à la main sur Docker Engine 25 ou 26 (le script d’installation exige la version 27), activez <code>&quot;ip6tables&quot;: true</code> avec <code>&quot;experimental&quot;: true</code> dans <code>/etc/docker/daemon.json</code>, ou publiez en IPv4 seul : ne créez alors pas d’enregistrement AAAA et posez dans <code>.env</code> :</p>
+<p>La pile est en double pile (IPv4 et IPv6). Pour que les clients IPv6 gardent leur adresse réelle (liste d’IP, journaux, audit), Docker doit gérer l’IPv6 par <code>ip6tables</code>, actif par défaut depuis Docker Engine 27. Pour une installation à la main sur Docker Engine 25 ou 26 (le script d’installation exige la version 27), activez <code>&quot;ip6tables&quot;: true</code> avec <code>&quot;experimental&quot;: true</code> dans <code>/etc/docker/daemon.json</code>, ou publiez en IPv4 seul : ne créez alors pas d’enregistrement AAAA et posez dans <code>.env</code> :</p>
 </div><pre class="code"><code>RMM_HTTP_PORT=0.0.0.0:80
 RMM_HTTPS_PORT=0.0.0.0:443</code></pre><div class="prose">
-<p>Sur un hôte où le réseau en double pile ne se crée pas (IPv6 désactivé dans le noyau), la surcharge <code>docker-compose.ipv4.yml</code> remet tout en IPv4 : <code>COMPOSE_FILE=docker-compose.yml:docker-compose.ipv4.yml</code> dans <code>.env</code>. Détails : <a href="https://github.com/aidalinfo/PROJET-RMM/blob/main/docs/exploitation/installation.md" rel="noopener">guide du dépôt, § 3.1</a>.</p>
+<p>Sur un hôte où le réseau en double pile ne se crée pas (IPv6 désactivé dans le noyau), la surcharge <code>docker-compose.ipv4.yml</code> remet tout en IPv4 : <code>COMPOSE_FILE=docker-compose.yml:docker-compose.ipv4.yml</code> dans <code>.env</code>. Détails : <a href="https://github.com/aidalinfo/PROJET-RMM/blob/main/docs/exploitation/installation.md" rel="noopener">guide du dépôt, § 3.1</a>.</p>
 </div>
   </div>
 </section>

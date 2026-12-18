@@ -2,13 +2,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { ordinaire } from './ordinaire.mjs'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, extname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { SITE_URL, contentSecurityPolicy, inlineScriptHashes, landingServer, renderPage, siteUrl } from '../serve.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
-const html = readFileSync(join(ROOT, 'index.html'), 'utf8')
+const html = ordinaire(readFileSync(join(ROOT, 'index.html'), 'utf8'))
 // Version anglaise (issue #167), servie à /en/.
 const htmlEn = readFileSync(join(ROOT, 'en/index.html'), 'utf8')
 const PAGES = { 'index.html': html, 'en/index.html': htmlEn }
