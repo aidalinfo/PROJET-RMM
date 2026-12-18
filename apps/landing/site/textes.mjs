@@ -20,6 +20,8 @@ export const LIENS = {
   /** Site de l'éditeur et son organisation GitHub (« Pulse myIT - aidalinfo »), pour le JSON-LD Organization. */
   editeur: 'https://www.pulsemyit.fr',
   editeurGithub: 'https://github.com/aidalinfo',
+  /** Pages du menu principal, dans l'ordre. */
+  menu: ['fonctionnalites', 'msp', 'securite', 'open-source', 'hebergement', 'tarifs', 'faq'],
   /** Colonne « Produit » du pied. */
   piedProduit: ['fonctionnalites', 'msp', 'securite', 'hebergement', 'tarifs', 'faq'],
   /** Liens de la page 404. */
