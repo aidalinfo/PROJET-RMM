@@ -105,7 +105,7 @@ offre hébergée sur devis, aucun prix chiffré), `/faq/`, `/plan-du-site/` et u
 - **Gabarit** (designeuse, 13/12/2026) : bandeau aubergine avec fil d'Ariane (lien retour seul au
   téléphone), sur-titre, h1 et sous-titre ; bloc « En bref » (réponse directe, 60 mots au plus) ; cartes
   entièrement cliquables par le lien du titre ; « Autres fonctions » (trois cartes) en fin de page fonction ;
-  barre toujours foncée, tiroir mobile pleine hauteur dès 1100 px (la barre elle-même : voir « Navigation » ci-dessous) ; pied
+  barre toujours foncée, « Fonctionnalités » en sous-menu, tiroir mobile pleine hauteur dès 1100 px ; pied
   à quatre colonnes (Produit, Fonctions, Communauté, Informations légales), plan du site en bas ; 404 à
   trois liens. L'accueil garde son en-tête validé (#167) et partage le pied.
 - **Pages intérieures** : `site.css` (partie « Commun » identique aux styles de l'accueil, vérifiée par les
@@ -167,24 +167,3 @@ le manifeste dans `site/pages.mjs` ; on ne retouche jamais le HTML.
   contacter » mène à la section offre hébergée et à hello@pulsemyit.fr (#178).
 - Les pages juridiques nomment encore le service « Pulse RMM » : leur texte attend le nom arrêté.
 - Pages juridiques en français seulement, liées depuis la version anglaise avec `hreflang="fr"`.
-
-## Navigation (issue #237)
-
-L'en-tête est le même sur l'accueil et les pages intérieures, en français et en anglais : **une seule source**,
-`site/navigation.mjs`, rendue par `header()` de `site/gabarit.mjs`. Elle suit la spécification de la designeuse
-(« nouvelle barre de navigation v1 », 18/12/2026) : **Produit** (méga-menu à trois colonnes, Accès à distance,
-Automatiser, Voir et tracer, avec encart), **Solutions**, **Comparer**, **Ressources** (menus simples) et
-**Tarifs** (lien direct) ; à droite, la langue, « Voir le code » et « Installer PALMI » (vers la documentation
-d'installation). Ajouter une page à un menu se fait dans `navigation.mjs`, puis `pnpm --filter @rmm/landing pages` ;
-`tests/site.test.mjs` refuse une page du manifeste hors de la navigation (à un clic de ses pages d'index près) et
-tout écart d'en-tête entre deux pages d'une langue.
-
-- **Comparer** n'apparaît que si la page `comparatifs` existe au manifeste (issue #212) ; ses entrées sont les
-  pages dont le parent est `comparatifs`.
-- **Interaction** : l'entrée d'un menu est un lien vers sa page d'index (le site marche sans script ; le panneau
-  s'ouvre alors au survol ou au focus, en CSS) ; `site.js` la change en bouton `aria-expanded` (motif
-  « disclosure ») : clic, Entrée ou Espace, jamais le survol seul, un seul menu ouvert, Échap rend le focus,
-  clic ailleurs ou focus qui sort ferment, flèche bas entre dans le panneau.
-- **Tiroir** sous 960 px : plein écran, accordéon à un seul groupe ouvert (celui de la page courante d'abord),
-  boutons fixés en bas puis la langue, page bloquée, focus piégé.
-- **Styles** : `nav.css`, jetons de `palmi.css` seulement. Recherche dans le site : hors v1.
