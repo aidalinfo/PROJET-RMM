@@ -105,6 +105,8 @@ console.example.com.   AAAA   2001:db8::10
 agents.example.com.    A      203.0.113.10
 agents.example.com.    AAAA   2001:db8::10</code></pre><div class="prose">
 <p>In the <code>.env</code> file, <code>RMM_DOMAIN=example.com</code> gives these two names. The certificate for <code>console.example.com</code> is obtained automatically (ACME). <code>agents.example.com</code> has no public certificate: the PALMI server presents its own, which agents pin by fingerprint. Create AAAA records only if the server has a public IPv6 address.</p>
+</div><div class="prose">
+<p><strong>Free host names</strong>, since v0.17.0: if your names are not <code>console.</code> and <code>agents.</code> followed by the domain (for example <code>rmm.example.com</code> and <code>rmm-agents.example.com</code>), set them with <code>RMM_CONSOLE_HOST</code> and <code>RMM_AGENTS_HOST</code> in <code>.env</code>, or with the <code>--console-host</code> and <code>--agents-host</code> options of the install script. The two names must differ: Caddy routes on the requested name. Every public address derives from them (console, token issuer, agents address, agents certificate). In v0.16.0, only <code>console.DOMAIN</code> and <code>agents.DOMAIN</code> are possible, and the script refuses the options instead of ignoring them.</p>
 </div>
   </div>
 </section>

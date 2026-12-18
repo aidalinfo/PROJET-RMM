@@ -28,6 +28,15 @@ export const RELEASES = {
   registre: 'rg.fr-par.scw.cloud/pulsemyit-public'
 }
 
+/**
+ * Nouveautés de #209 et #210 : noms d'hôte libres (`RMM_CONSOLE_HOST`, `RMM_AGENTS_HOST`), `install.sh` dans le
+ * dépôt de l'instance, commande d'import et variante scriptée affichées par la console, `publish-agents.mjs
+ * --from-public` dans le tag. Première version qui les porte (tag v0.17.0 vérifié) et dernière qui ne les a
+ * pas (instances encore à mettre à jour). Ne changent pas quand `version` monte : les phrases restent vraies.
+ */
+export const VERSION_NOUVEAUTES = '0.17.0'
+export const VERSION_SANS_NOUVEAUTES = '0.16.0'
+
 /** Version publiée, telle qu'affichée dans les pages (`0.17.0`) et son tag Git (`v0.17.0`). */
 export const V = RELEASES.version
 export const TAG = `v${RELEASES.version}`

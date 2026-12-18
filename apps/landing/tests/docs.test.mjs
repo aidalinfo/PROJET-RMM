@@ -8,9 +8,9 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { SITE_URL } from '../serve.mjs'
-import { STRUCTURE_DOCS } from '../site/docs-commun.mjs'
+import { APRES_VERSION, STRUCTURE_DOCS } from '../site/docs-commun.mjs'
 import { fileOf, page, pages } from '../site/pages.mjs'
-import { adresseRelease, IMAGES, RELEASES } from '../site/telechargements.mjs'
+import { adresseRelease, IMAGES, RELEASES, VERSION_NOUVEAUTES, VERSION_SANS_NOUVEAUTES } from '../site/telechargements.mjs'
 import { LIENS } from '../site/textes.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
@@ -190,10 +190,10 @@ test('les pages doc sont servies en 200 avec leur canonique absolue', async () =
 // ---------- Contenu vérifié contre le code ----------
 
 const lire = (chemin) => readFileSync(join(REPO, chemin), 'utf8')
-/** Texte des blocs de code et du code en ligne de toutes les pages doc (français). */
-function codes () {
+/** Texte des blocs de code et du code en ligne de toutes les pages doc (français par défaut). */
+function codes (lang = 'fr') {
   return docs().flatMap((p) => {
-    const html = read(fileOf(p.key, 'fr'))
+    const html = read(fileOf(p.key, lang))
     return [...html.matchAll(/<code>([\s\S]*?)<\/code>/g)].map((m) => m[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&'))
   })
 }
@@ -207,8 +207,10 @@ test('chaque sous-commande et option de console-admin documentée existe dans la
   for (const option of ['--org', '--group', '--label', '--valid-days', '--max-uses', '--output', '--reason', '--consent', '--cidr', '--expires-days', '--email', '--name', '--owner', '--role', '--generate-password', '--config', '--id']) {
     assert.ok(cli.includes(option), `option ${option} absente de la CLI console-admin`)
   }
-  const ouvertes = texte.match(/--(?:password|token)\b(?!-)/g)
-  assert.equal(ouvertes, null, 'aucun secret en argument dans les commandes documentées')
+  for (const l of LANGS) {
+    const ouvertes = codes(l).join('\n').match(/--(?:password|token)\b(?!-)/g)
+    assert.equal(ouvertes, null, `${l} : aucun secret en argument dans les commandes documentées`)
+  }
 })
 
 test('services, variables, scripts et fichiers cités existent dans deploy/compose et deploy/backup', () => {
@@ -232,6 +234,18 @@ test('services, variables, scripts et fichiers cités existent dans deploy/compo
   assert.ok(lire('deploy/compose/amorcage.example.yml').includes('from: stdin'))
 })
 
+test('déploiement en masse : fichier de jeton et variante scriptée conformes à la console', () => {
+  const commandes = lire('apps/console/app/utils/install-command.ts')
+  for (const chemin of ['C:\\\\ProgramData\\\\rmm-enrollment.token', '/etc/rmm-enrollment.token']) assert.ok(commandes.includes(chemin), `install-command.ts : ${chemin}`)
+  for (const l of LANGS) {
+    const texte = codes(l).join('\n')
+    for (const cmd of ['C:\\ProgramData\\rmm-enrollment.token', '/etc/rmm-enrollment.token', "icacls $f /inheritance:r", 'install -m 0600 -o root', 'fr.aidalinfo.rmm-agent.plist']) {
+      assert.ok(texte.includes(cmd), `${l} : ${cmd} documenté`)
+    }
+  }
+  assert.ok(lire('docs/exploitation/agent-macos.md').includes('fr.aidalinfo.rmm-agent.plist'), 'démon launchd de l’agent macOS')
+})
+
 test('rmm-agent install : options documentées présentes dans les agents Windows, Linux et macOS, jeton jamais en argument', () => {
   for (const f of ['crates/agent-linux/src/install.rs', 'crates/agent-macos/src/install.rs', 'crates/agent-windows/src/install/mod.rs']) {
     const src = lire(f)
@@ -248,15 +262,57 @@ test('install.sh : sous-commandes et options documentées existent dans le scrip
     assert.ok(script.includes(option), `install.sh : ${option} absente`)
   }
   for (const mot of ['check', 'update', 'jeton-interne-postes', 'mot-de-passe-admin', 'MIN_DOCKER_MAJOR=27', 'RMM_BACKUP_DIR']) assert.ok(script.includes(mot), `install.sh : ${mot} absent`)
-  const texte = codes().join('\n')
-  assert.ok(texte.includes('sh install.sh --domain'), 'commande d’installation documentée')
-  assert.ok(!/install\.sh[^\n]*--(password|admin-password)\b(?!-)/.test(texte), 'aucun mot de passe en argument')
+  for (const l of LANGS) {
+    const texte = codes(l).join('\n')
+    for (const cmd of ['sh install.sh --domain', 'sh install.sh check', 'install.sh update --version', '--sans-sauvegarde', 'RMM_BACKUP_SIGNING_KEY=']) {
+      assert.ok(texte.includes(cmd), `${l} : ${cmd} documenté`)
+    }
+    assert.ok(!/install\.sh[^\n]*--(password|admin-password)\b(?!-)/.test(texte), `${l} : aucun mot de passe en argument`)
+  }
+  // la sauvegarde faite par update lit ces variables (deploy/backup/sauvegarder.sh)
+  const sauvegarder = lire('deploy/backup/sauvegarder.sh')
+  for (const v of ['RMM_BACKUP_RECIPIENTS', 'RMM_BACKUP_KEYS_RECIPIENTS', 'RMM_BACKUP_SIGNING_KEY']) assert.ok(sauvegarder.includes(v), `sauvegarder.sh : ${v}`)
+})
+
+test('noms d’hôte libres : documentés dans les deux langues avec la version qui les apporte, et lus par le déploiement', () => {
+  // le déploiement de main les lit ; install.sh refuse les options sur une version qui ne les lit pas
+  assert.ok(lire('deploy/compose/docker-compose.yml').includes('RMM_CONSOLE_HOST:-'), 'docker-compose.yml : RMM_CONSOLE_HOST')
+  assert.ok(lire('deploy/compose/docker-compose.yml').includes('RMM_AGENTS_HOST:-'), 'docker-compose.yml : RMM_AGENTS_HOST')
+  const env = lire('deploy/compose/.env.example')
+  for (const v of ['RMM_CONSOLE_HOST', 'RMM_AGENTS_HOST']) assert.ok(env.includes(v), `.env.example : ${v}`)
+  const script = lire('deploy/install.sh')
+  assert.ok(script.includes('supports_free_hostnames') && script.includes('ne lit pas RMM_CONSOLE_HOST'), 'install.sh refuse les noms libres sur une version ancienne')
+  const num = (v) => v.split('.').map(Number)
+  const avant = (a, b) => { const [x, y] = [num(a), num(b)]; return x[0] < y[0] || (x[0] === y[0] && (x[1] < y[1] || (x[1] === y[1] && x[2] < y[2]))) }
+  for (const v of [VERSION_NOUVEAUTES, VERSION_SANS_NOUVEAUTES]) assert.match(v, /^\d+\.\d+\.\d+$/)
+  assert.ok(avant(VERSION_SANS_NOUVEAUTES, VERSION_NOUVEAUTES), 'la version sans les nouveautés précède celle qui les apporte')
+  assert.ok(!avant(RELEASES.version, VERSION_NOUVEAUTES), 'la version documentée porte les nouveautés qu’elle décrit')
+  for (const l of LANGS) {
+    assert.ok(APRES_VERSION[l].includes(`v${VERSION_NOUVEAUTES}`), `${l} : mention de version`)
+    for (const k of ['doc-prerequis', 'doc-installation', 'doc-appareil', 'doc-masse', 'doc-maj', 'doc-depannage']) {
+      const html = read(fileOf(k, l))
+      assert.ok(html.includes(APRES_VERSION[l]), `${k}/${l} : « ${APRES_VERSION[l]} » absent`)
+    }
+    for (const k of ['doc-prerequis', 'doc-installation']) {
+      const html = read(fileOf(k, l))
+      for (const v of ['RMM_CONSOLE_HOST', 'RMM_AGENTS_HOST', '--console-host', '--agents-host']) assert.ok(html.includes(v), `${k}/${l} : ${v}`)
+    }
+  }
 })
 
 test('l’import des agents documenté existe (publish-agents --from-public) et ses canaux sont ceux de public-releases.json', () => {
   const publier = lire('tools/release/publish-agents.mjs')
   for (const option of ['--from-public', '--api', '--version', '--dry-run']) assert.ok(publier.includes(option), `publish-agents.mjs : ${option}`)
-  assert.ok(codes().join('\n').includes('publish-agents.mjs --from-public'), 'import documenté')
+  for (const l of LANGS) {
+    const texte = codes(l).join('\n')
+    for (const cmd of ['publish-agents.mjs --from-public', 'tools/recette/api.sh login', 'tools/recette/api.sh token', 'RMM_PASSWORD_FILE=', 'git clone']) {
+      assert.ok(texte.includes(cmd), `${l} : ${cmd} documenté`)
+    }
+  }
+  // le jeton d'API : api.sh login (mot de passe dans un fichier 0600) puis token
+  const api = lire('tools/recette/api.sh')
+  for (const mot of ['login', 'token', 'RMM_PASSWORD_FILE', 'RMM_BASE_URL']) assert.ok(api.includes(mot), `api.sh : ${mot}`)
+  assert.ok(publier.includes('--public-url'), 'publish-agents.mjs : --public-url')
   const config = JSON.parse(lire('tools/release/public-releases.json'))
   assert.equal(`${RELEASES.base}/public/r`, config.baseUrl, 'serveur de releases : même adresse que public-releases.json')
   const du_depot = Object.values(config.channels).map((canal) => canal.id).sort()

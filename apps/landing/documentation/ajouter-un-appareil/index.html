@@ -98,7 +98,7 @@
 <table class="tbl"><caption class="sr">À préparer</caption>
 <thead><tr><th scope="col">Élément</th><th scope="col">Où le trouver</th></tr></thead>
 <tbody>
-<tr><th scope="row">Adresse des agents</th><td><code>wss://agents.example.com/agent</code> : <code>agents.</code> suivi de votre domaine. Aussi donnée par la console (API <code>GET /api/v1/enrollment/install-info</code>).</td></tr>
+<tr><th scope="row">Adresse des agents</th><td><code>wss://agents.example.com/agent</code> : <code>agents.</code> suivi de votre domaine, ou le nom posé par <code>RMM_AGENTS_HOST</code> (depuis la v0.17.0). Affichée par le script d’installation et par la console (API <code>GET /api/v1/enrollment/install-info</code>).</td></tr>
 <tr><th scope="row">Empreinte du certificat</th><td>Sur le serveur : <code>docker compose exec rmm-server /usr/local/bin/rmm-server cert-fingerprint</code> (hexadécimal, minuscules). C’est la valeur <code>--pin</code>.</td></tr>
 <tr><th scope="row">Jeton d’enrôlement</th><td>Console : <code>Appareils</code> › <code>Ajouter un appareil</code> (affiché une seule fois) ; ou <code>console-admin enrollment create</code>, voir <a href="/documentation/premier-administrateur/">l’étape 3</a>. Un usage par poste.</td></tr>
 <tr><th scope="row">Réseau du poste</th><td>Sortie TCP 443 vers l’adresse des agents. L’agent n’ouvre aucun port en écoute.</td></tr>
@@ -121,7 +121,7 @@
 <tr><th scope="row">macOS</th><td>Archive d’installation <code>.tar.gz</code> et binaire universel</td><td><a href="https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.0" rel="noopener">Release 0.17.0</a></td></tr>
 <tr><th scope="row">Android</th><td>APK universel</td><td><a href="https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.0" rel="noopener">Release 0.17.0</a></td></tr>
 </tbody></table><div class="prose">
-<p>La fenêtre <code>Ajouter un appareil</code> de la console propose aussi le téléchargement, à une condition : que le catalogue de l’instance contienne l’agent pour ce système. Sur une instance neuve il est vide, et l’administrateur de l’instance l’importe en une commande depuis les releases publiques (voir <a href="/documentation/mises-a-jour/#agents">mises à jour</a>) ; la console affiche cette commande tant que le catalogue est vide. Sinon, téléchargez depuis la release et installez avec les commandes des pages ci-dessus. Le jeton ne s’écrit jamais en argument d’une commande : il se lit au clavier ou dans un fichier.</p>
+<p>La fenêtre <code>Ajouter un appareil</code> de la console propose aussi le téléchargement, à une condition : que le catalogue de l’instance contienne l’agent pour ce système. Sur une instance neuve il est vide, et l’administrateur de l’instance l’importe en une commande depuis les releases publiques (voir <a href="/documentation/mises-a-jour/#agents">mises à jour</a>) ; depuis la v0.17.0, la console affiche cette commande tant que le catalogue est vide. Sinon, téléchargez depuis la release et installez avec les commandes des pages ci-dessus. Le jeton ne s’écrit jamais en argument d’une commande : il se lit au clavier ou dans un fichier.</p>
 </div>
   </div>
 </section>
