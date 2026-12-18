@@ -80,7 +80,16 @@
 </section>
 <div class="wrap"><div class="bref"><span class="kick">En bref</span><p class="lede">Le script install.sh tire les images publiques v0.17.0 de PALMI, démarre PostgreSQL, le serveur, la console et le proxy Caddy, puis crée le premier administrateur. Quatre étapes en ligne de commande, sans interface graphique et sans secret en argument.</p></div></div>
 
-<section class="s" id="procedure">
+<section class="s" id="avant-de-deployer">
+  <div class="wrap">
+<div class="head"><div><h2>Avant de déployer</h2></div></div>
+<div class="prose">
+<p>Avant tout déploiement, évaluez les risques liés aux privilèges d’administration de PALMI. Limitez l’accès à la console et aux comptes autorisés, protégez les identifiants, prévoyez des sauvegardes et testez leur restauration. Consultez la <a href="https://github.com/aidalinfo/PROJET-RMM/blob/main/SECURITY.md" rel="noopener">politique de sécurité</a> pour les versions prises en charge et les alertes ; testez les mises à jour dans votre environnement avant de les appliquer selon vos procédures.</p>
+</div>
+  </div>
+</section>
+
+<section class="s alt" id="procedure">
   <div class="wrap">
 <div class="head"><div><h2>Comment installer la pile ?</h2></div><p class="sub">Sur un serveur Linux amd64 neuf (Debian ou Ubuntu), une fois les prérequis remplis : deux noms DNS pointent déjà sur le serveur.</p></div>
 <ol class="pas" start="1">
@@ -101,7 +110,7 @@ less install.sh   # le lire avant de le lancer en root</code></pre></li>
   </div>
 </section>
 
-<section class="s alt" id="options">
+<section class="s" id="options">
   <div class="wrap">
 <div class="head"><div><h2>Quelles options accepte le script ?</h2></div></div>
 <table class="tbl"><caption class="sr">Options de install.sh</caption>
@@ -124,7 +133,7 @@ less install.sh   # le lire avant de le lancer en root</code></pre></li>
   </div>
 </section>
 
-<section class="s" id="a-la-main">
+<section class="s alt" id="a-la-main">
   <div class="wrap">
 <div class="head"><div><h2>Peut-on installer à la main ?</h2></div></div>
 <div class="prose">
@@ -150,7 +159,7 @@ docker compose exec rmm-server /usr/local/bin/rmm-server cert-fingerprint</code>
   </div>
 </section>
 
-<section class="s alt">
+<section class="s">
   <div class="wrap">
 <div class="head"><div><h2>Quels services tournent ensuite ?</h2></div></div>
 <table class="tbl"><caption class="sr">Services de la pile</caption>

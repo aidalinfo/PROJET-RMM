@@ -80,7 +80,16 @@
 </section>
 <div class="wrap"><div class="bref"><span class="kick">En bref</span><p class="lede">On met à jour le serveur d’abord, puis les agents : la passerelle refuse un agent plus récent qu’elle. Sauvegardez, changez le tag des images, relancez la pile, puis publiez la nouvelle version des agents et lancez une campagne depuis la console.</p></div></div>
 
-<section class="s" id="instance">
+<section class="s" id="avant-de-deployer">
+  <div class="wrap">
+<div class="head"><div><h2>Avant de déployer</h2></div></div>
+<div class="prose">
+<p>Avant tout déploiement, évaluez les risques liés aux privilèges d’administration de PALMI. Limitez l’accès à la console et aux comptes autorisés, protégez les identifiants, prévoyez des sauvegardes et testez leur restauration. Consultez la <a href="https://github.com/aidalinfo/PROJET-RMM/blob/main/SECURITY.md" rel="noopener">politique de sécurité</a> pour les versions prises en charge et les alertes ; testez les mises à jour dans votre environnement avant de les appliquer selon vos procédures.</p>
+</div>
+  </div>
+</section>
+
+<section class="s alt" id="instance">
   <div class="wrap">
 <div class="head"><div><h2>Comment mettre à jour l’instance ?</h2></div><p class="sub">Les agents perdent leur session pendant le redémarrage du serveur et se reconnectent seuls.</p></div>
 <ol class="pas" start="1">
@@ -114,7 +123,7 @@ docker compose logs console-migrate rmm-server</code></pre></li>
   </div>
 </section>
 
-<section class="s alt" id="agents">
+<section class="s" id="agents">
   <div class="wrap">
 <div class="head"><div><h2>Comment mettre à jour les agents ?</h2></div><p class="sub">Les mises à jour se lancent par campagne, lot par lot ; un agent qui ne se reconnecte pas revient seul à l’ancienne version.</p></div>
 <ol class="pas" start="3">

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 
-const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }
+const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string, repository?: { url?: string } }
 
 /**
  * En-têtes de sécurité de TOUTE la console (issue #23), repris par Caddy (deploy/compose/caddy/Caddyfile,
@@ -49,6 +49,9 @@ export default defineNuxtConfig({
       // console.<domaine>/api/v1 vers le service Rust. Surchargée par NUXT_PUBLIC_RMM_API_BASE.
       rmmApiBase: '',
       appVersion: pkg.version,
+      // Dépôt du code (champ `repository` du package.json) : base des liens Licence et Sécurité de l'aide
+      // (app/utils/about.ts, issue #254). NUXT_PUBLIC_REPOSITORY_URL le surcharge pour un fork.
+      repositoryUrl: (pkg.repository?.url ?? '').replace(/\.git$/, ''),
       // Feedback Hub, facultatif (app/utils/feedback.ts, docs/exploitation/feedback.md) : vide = désactivé.
       // NUXT_PUBLIC_FEEDBACK_ENDPOINT, _PROJECT_KEY, _SCRIPT_URL et _ACTIVATION (`query` par défaut).
       feedback: { endpoint: '', projectKey: '', scriptUrl: '', activation: '' },

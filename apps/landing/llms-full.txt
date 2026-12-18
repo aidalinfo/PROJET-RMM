@@ -938,6 +938,10 @@ URL: {{SITE_URL}}/documentation/installation/
 
 Le script install.sh tire les images publiques v0.17.0 de PALMI, démarre PostgreSQL, le serveur, la console et le proxy Caddy, puis crée le premier administrateur. Quatre étapes en ligne de commande, sans interface graphique et sans secret en argument.
 
+## Avant de déployer
+
+Avant tout déploiement, évaluez les risques liés aux privilèges d’administration de PALMI. Limitez l’accès à la console et aux comptes autorisés, protégez les identifiants, prévoyez des sauvegardes et testez leur restauration. Consultez la politique de sécurité pour les versions prises en charge et les alertes ; testez les mises à jour dans votre environnement avant de les appliquer selon vos procédures.
+
 ## Comment installer la pile ?
 
 Télécharger et lire le script
@@ -1599,6 +1603,10 @@ Un fichier déposé par le MDM n’est en général pas en quarantaine ; la li
 URL: {{SITE_URL}}/documentation/mises-a-jour/
 
 On met à jour le serveur d’abord, puis les agents : la passerelle refuse un agent plus récent qu’elle. Sauvegardez, changez le tag des images, relancez la pile, puis publiez la nouvelle version des agents et lancez une campagne depuis la console.
+
+## Avant de déployer
+
+Avant tout déploiement, évaluez les risques liés aux privilèges d’administration de PALMI. Limitez l’accès à la console et aux comptes autorisés, protégez les identifiants, prévoyez des sauvegardes et testez leur restauration. Consultez la politique de sécurité pour les versions prises en charge et les alertes ; testez les mises à jour dans votre environnement avant de les appliquer selon vos procédures.
 
 ## Comment mettre à jour l’instance ?
 
@@ -2822,6 +2830,10 @@ URL: {{SITE_URL}}/en/docs/installation/
 
 The install.sh script pulls the public v0.17.0 images of PALMI, starts PostgreSQL, the server, the console and the Caddy proxy, then creates the first administrator. Four command-line steps, no graphical interface and no secret passed as an argument.
 
+## Before you deploy
+
+Before any deployment, assess the risks associated with PALMI’s administration privileges. Limit access to the console and to authorised accounts, protect credentials, plan for backups and test their restoration. Consult the security policy for the supported versions and for alerts; test updates in your own environment before applying them, according to your procedures.
+
 ## How do I install the stack?
 
 Download and read the script
@@ -3483,6 +3495,10 @@ A file dropped by the MDM is usually not quarantined; the xattr line does no har
 URL: {{SITE_URL}}/en/docs/updates/
 
 Update the server first, then the agents: the gateway refuses an agent newer than itself. Back up, change the image tag, restart the stack, then publish the new agent version and start a campaign from the console.
+
+## Before you deploy
+
+Before any deployment, assess the risks associated with PALMI’s administration privileges. Limit access to the console and to authorised accounts, protect credentials, plan for backups and test their restoration. Consult the security policy for the supported versions and for alerts; test updates in your own environment before applying them, according to your procedures.
 
 ## How do I update the instance?
 

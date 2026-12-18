@@ -216,6 +216,13 @@
     }
   },
   "help": {
+    "about": {
+      "text": "PALMI, free software under the GNU AGPL v3. Licence and warranty information:",
+      "license": "LICENSE (local copy)",
+      "repository": "repository",
+      "securityIntro": "Security policy and supported versions:",
+      "security": "SECURITY.md"
+    },
     "title": "Help",
     "subtitle": "Install agents, update and uninstall them, and solve common problems.",
     "pages": "Help pages",
