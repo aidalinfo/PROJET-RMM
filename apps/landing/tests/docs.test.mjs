@@ -105,7 +105,7 @@ test('adresses de téléchargement : une seule constante, jamais répétée dans
   const ids = Object.values(RELEASES.canaux)
   assert.equal(ids.length, 7)
   for (const id of ids) assert.match(id, /^[0-9a-f]{32}$/)
-  assert.equal(RELEASES.version, '0.16.0')
+  assert.equal(RELEASES.version, '0.17.0')
   // les sources du site ne contiennent ni l'adresse du serveur de releases, ni un identifiant de canal
   // ni le registre public (hors telechargements.mjs)
   const hote = new URL(base).host

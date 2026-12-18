@@ -13,7 +13,7 @@ export const RELEASES = {
   /** Serveur Sève qui publie les releases publiques des agents. */
   base: 'https://seve.pulsemyit.fr',
   /** Version publiée, sans « v » (le tag Git est `v<version>`). */
-  version: '0.16.0',
+  version: '0.17.0',
   /** Identifiants opaques des canaux publics (un canal = un lot de fichiers de la release). */
   canaux: {
     'windows-x64': 'e7147b16a3c9e9ff9d6fbaf500433c43',
@@ -28,7 +28,7 @@ export const RELEASES = {
   registre: 'rg.fr-par.scw.cloud/pulsemyit-public'
 }
 
-/** Version publiée, telle qu'affichée dans les pages (`0.16.0`) et son tag Git (`v0.16.0`). */
+/** Version publiée, telle qu'affichée dans les pages (`0.17.0`) et son tag Git (`v0.17.0`). */
 export const V = RELEASES.version
 export const TAG = `v${RELEASES.version}`
 
