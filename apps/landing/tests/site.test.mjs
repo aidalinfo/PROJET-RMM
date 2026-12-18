@@ -503,7 +503,7 @@ test('icones.svg reprend les symboles de index.html ; site.js est le seul script
 test("l'image de production copie chaque fichier et dossier public de la landing", () => {
   const dockerfile = readFileSync(join(ROOT, '../../build/landing/Dockerfile'), 'utf8')
   const copied = [...dockerfile.matchAll(/^COPY (apps\/landing\/[^\n]+) \/app\/public\/?[^\s]*$/gm)].flatMap((m) => m[1].split(' ')).map((s) => s.replace('apps/landing/', ''))
-  const PRIVATE = new Set(['README.md', 'package.json', 'serve.mjs', 'site', 'tests', 'node_modules'])
+  const PRIVATE = new Set(['README.md', 'package.json', 'serve.mjs', 'indexnow.mjs', 'site', 'tests', 'node_modules'])
   for (const name of readdirSync(ROOT).filter((n) => !PRIVATE.has(n) && !n.startsWith('.'))) {
     const ok = copied.includes(name) || (name.endsWith('.svg') && copied.includes('*.svg'))
     assert.ok(ok, `${name} n'est pas copié dans l'image (build/landing/Dockerfile)`)

@@ -41,6 +41,8 @@ COPY apps/landing/index.html apps/landing/palmi.css apps/landing/*.svg /app/publ
 # Site multi-pages (issue #178) : pages produites par apps/landing/site/generer.mjs et engagées (aucune
 # construction ici), feuille et script des pages intérieures, 404, plan du site, robots.txt, llms.txt.
 COPY apps/landing/site.css apps/landing/site.js apps/landing/404.html apps/landing/sitemap.xml apps/landing/robots.txt apps/landing/llms.txt apps/landing/llms-full.txt /app/public/
+# Fichier de clé IndexNow (#226) : `<clé>.txt`, nom tiré de site/indexnow.mjs (à garder identique).
+COPY apps/landing/77d8d71246d20ced54e13e8bf8b89043.txt /app/public/
 COPY apps/landing/fonctionnalites /app/public/fonctionnalites
 COPY apps/landing/msp /app/public/msp
 COPY apps/landing/securite /app/public/securite
