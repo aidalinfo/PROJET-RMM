@@ -113,6 +113,7 @@ less install.sh   # le lire avant de le lancer en root</code></pre></li>
 <tr><th scope="row"><code>--admin-password-file F</code></th><td>mot de passe dans un fichier en 0600 ; sans terminal ou avec <code>--yes</code>, il est généré dans <code>amorcage/mot-de-passe-admin</code> (à mettre en lieu sûr puis supprimer)</td></tr>
 <tr><th scope="row"><code>--version X.Y.Z</code></th><td>version à installer (par défaut : le dernier tag publié)</td></tr>
 <tr><th scope="row"><code>--dir DIR</code></th><td>dossier d’installation (défaut <code>/opt/rmm</code>)</td></tr>
+<tr><th scope="row"><code>--lang fr|en</code></th><td>langue des messages : anglais sauf si la locale (<code>LC_ALL</code>, <code>LANG</code>) commence par <code>fr</code> ; les codes de sortie sont les mêmes</td></tr>
 <tr><th scope="row"><code>--yes</code></th><td>aucune question : pour l’automatisation</td></tr>
 <tr><th scope="row"><code>--construire</code></th><td>construit les images sur place au lieu de tirer les images publiques, seul moyen sur un serveur arm64 (de 10 à 30 minutes)</td></tr>
 <tr><th scope="row"><code>check</code></th><td>santé de bout en bout (code 1 si un point échoue)</td></tr>

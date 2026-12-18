@@ -30,7 +30,8 @@
 #   deploy/backup/sauvegarder.sh si RMM_BACKUP_DIR, RMM_BACKUP_RECIPIENTS et RMM_BACKUP_SIGNING_KEY sont
 #   posées ; bascule deploy/ au tag, met à jour les images, redémarre, vérifie l'empreinte puis la santé.
 #
-# Options communes : --dir DIR (défaut /opt/rmm, ou RMM_INSTALL_DIR), -h/--help.
+# Options communes : --dir DIR (défaut /opt/rmm, ou RMM_INSTALL_DIR), --lang fr|en, -h/--help.
+# Langue des messages : anglais, sauf si LC_ALL, LC_MESSAGES ou LANG commence par fr ; --lang l'impose.
 # Variables : RMM_REPO_URL (dépôt), RMM_REGISTRY (registre des images publiques), RMM_DOCKER (commande
 # docker). Aucun secret n'est accepté en argument ni affiché ; aucune adresse publique n'est écrite en dur.
 # Codes de sortie : 0 succès, 1 échec, 2 usage, 3 prérequis, 5 refus. Doc : docs/exploitation/installation.md.
@@ -55,18 +56,72 @@ ADMIN_PASSWORD_FILE=mot-de-passe-admin
 ENROLLMENT_TOKEN_FILE=jeton-interne-postes
 BOOTSTRAP_DONE=.amorcage-termine
 
+# --- Langue des messages : anglais par défaut, français si la locale (LC_ALL, LC_MESSAGES puis LANG, le
+# premier non vide) commence par fr, ou si --lang fr. Seuls les textes changent : jamais le comportement
+# ni les codes de sortie. `m "français" "english"` écrit le texte de la langue active.
+detect_lang() {
+  for _l in "${LC_ALL:-}" "${LC_MESSAGES:-}" "${LANG:-}"; do
+    [ -n "$_l" ] || continue
+    case $_l in fr | fr[_.@]*) printf fr ;; *) printf en ;; esac
+    return 0
+  done
+  printf en
+}
+LANG_UI=$(detect_lang)
+m() { if [ "$LANG_UI" = fr ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
+
 log() { printf '%s\n' "$*"; }
-warn() { printf 'attention : %s\n' "$*" >&2; }
+warn() { printf '%s%s\n' "$(m 'attention : ' 'warning: ')" "$*" >&2; }
 die() {
   _code=$1
   shift
-  printf 'erreur : %s\n' "$*" >&2
+  printf '%s%s\n' "$(m 'erreur : ' 'error: ')" "$*" >&2
   exit "$_code"
 }
 
 usage() {
-  sed -n '2,38p' "$0" | sed 's/^# \{0,1\}//'
+  if [ "$LANG_UI" = fr ]; then
+    sed -n '2,38p' "$0" | sed 's/^# \{0,1\}//'
+  else
+    usage_en
+  fi
   exit "$EXIT_USAGE"
+}
+
+usage_en() {
+  cat <<'EOF'
+Self-hosted instance in one command, from the public images (issue #209): install, health check, update.
+
+  sh install.sh [install] --domain example.com --admin-email alice@example.com [options]
+  sh install.sh check  [--dir DIR]
+  sh install.sh update --version X.Y.Z [--dir DIR] [--sans-sauvegarde]
+
+install: checks prerequisites (Docker Engine 27+, compose v2, amd64, ports 80/443, DNS), fetches deploy/
+  of the repository AT THE TAG of the version, writes .env (0600; secrets never displayed), pulls the public
+  images, starts the stack, creates the first administrator, then prints the addresses and the fingerprint
+  to pin. Can be run again: only does what is missing.
+    --domain DOMAIN          instance domain (default names console.DOMAIN, agents.DOMAIN)
+    --console-host NAME      console name if it differs (e.g. rmm.example.com)
+    --agents-host NAME       agents name if it differs (e.g. rmm-agents.example.com)
+    --admin-email ADDRESS    first administrator (global admin role)
+    --admin-name NAME        display name (default: local part of the address)
+    --organisation NAME      internal organisation name (default "Organisation interne")
+    --admin-password-file F  password in a 0600 file (otherwise typed without echo at the terminal, or,
+                             without a terminal or with --yes, generated in amorcage/mot-de-passe-admin)
+    --version X.Y.Z          version to install (default: latest vX.Y.Z tag of the repository)
+    --construire             build the images on the spot (arm64 host: 10 to 30 min) instead of pulling
+                             the public images (linux/amd64 only)
+    --yes                    no questions (automation)
+check: containers, images, DNS of both names, console HTTPS, agents TCP passthrough, certificate expiry.
+  Exit code 1 if a point fails.
+update: refuses without a recent backup (RMM_BACKUP_DIR, under 24 h) unless --sans-sauvegarde; switches
+  deploy/ to the tag, updates the images, restarts, then checks the fingerprint and the health.
+
+Common options: --dir DIR (default /opt/rmm, or RMM_INSTALL_DIR), --lang fr|en, -h/--help.
+Language: English unless LC_ALL, LC_MESSAGES or LANG starts with fr; --lang overrides it.
+Variables: RMM_REPO_URL, RMM_REGISTRY, RMM_DOCKER. No secret is accepted on the command line or displayed.
+Exit codes: 0 success, 1 failure, 2 usage, 3 prerequisites, 5 refused. Doc: docs/exploitation/installation.md.
+EOF
 }
 
 # --- Validation des valeurs (toutes écrites dans .env ou dans le YAML d'amorçage) -----------------------
@@ -141,7 +196,7 @@ env_set() {
       if (!target) print k "=" v
     }' "$1" > "$_tmp"; then
     rm -f "$_tmp"
-    die "$EXIT_ERROR" "écriture de $2 dans $1 impossible"
+    die "$EXIT_ERROR" "$(m "écriture de $2 dans $1 impossible" "cannot write $2 in $1")"
   fi
   chmod 600 "$_tmp"
   mv "$_tmp" "$1"
@@ -155,7 +210,7 @@ env_set_checked() {
   [ "$_cur" = "$3" ] && return 0
   case $_cur in
     '' | example.com | console.example.com | agents.example.com) env_set "$1" "$2" "$3" ;;
-    *) die "$EXIT_REFUSED" "$2 vaut déjà $_cur dans $1 (demandé : $3) : changer de nom d'hôte se fait à la main (docs/exploitation/installation.md)" ;;
+    *) die "$EXIT_REFUSED" "$(m "$2 vaut déjà $_cur dans $1 (demandé : $3) : changer de nom d'hôte se fait à la main (docs/exploitation/installation.md)" "$2 is already $_cur in $1 (requested: $3): changing a host name is done by hand (docs/exploitation/installation.md)")" ;;
   esac
 }
 
@@ -178,21 +233,21 @@ read_addresses() {
   JWT_ISSUER=$(compose_env rmm-server RMM_JWT_ISSUER)
   AGENT_URL=$(compose_env rmm-server RMM_AGENT_PUBLIC_URL)
   [ -n "$CONSOLE_HOST" ] && [ -n "$AGENTS_HOST" ] && [ -n "$CONSOLE_URL" ] && [ -n "$AGENT_URL" ] \
-    || die "$EXIT_ERROR" "configuration illisible (docker compose config dans $COMPOSE_DIR) : .env complet ?"
+    || die "$EXIT_ERROR" "$(m "configuration illisible (docker compose config dans $COMPOSE_DIR) : .env complet ?" "unreadable configuration (docker compose config in $COMPOSE_DIR): is .env complete?")"
   check_addresses
 }
 
 check_addresses() {
   [ "$CONSOLE_HOST" != "$AGENTS_HOST" ] \
-    || die "$EXIT_REFUSED" "console et agents ont le même nom ($CONSOLE_HOST) : le passage TCP des agents capterait la console"
-  valid_hostname "$CONSOLE_HOST" || die "$EXIT_REFUSED" "nom de la console invalide : $CONSOLE_HOST"
-  valid_hostname "$AGENTS_HOST" || die "$EXIT_REFUSED" "nom des agents invalide : $AGENTS_HOST"
+    || die "$EXIT_REFUSED" "$(m "console et agents ont le même nom ($CONSOLE_HOST) : le passage TCP des agents capterait la console" "console and agents have the same name ($CONSOLE_HOST): the agents TCP passthrough would capture the console")"
+  valid_hostname "$CONSOLE_HOST" || die "$EXIT_REFUSED" "$(m "nom de la console invalide : $CONSOLE_HOST" "invalid console name: $CONSOLE_HOST")"
+  valid_hostname "$AGENTS_HOST" || die "$EXIT_REFUSED" "$(m "nom des agents invalide : $AGENTS_HOST" "invalid agents name: $AGENTS_HOST")"
   [ "$(url_scheme "$CONSOLE_URL")" = https ] && [ "$(url_host "$CONSOLE_URL")" = "$CONSOLE_HOST" ] \
-    || die "$EXIT_REFUSED" "RMM_CONSOLE_URL ($CONSOLE_URL) ne désigne pas https://$CONSOLE_HOST : une seule source, RMM_CONSOLE_HOST"
+    || die "$EXIT_REFUSED" "$(m "RMM_CONSOLE_URL ($CONSOLE_URL) ne désigne pas https://$CONSOLE_HOST : une seule source, RMM_CONSOLE_HOST" "RMM_CONSOLE_URL ($CONSOLE_URL) does not point to https://$CONSOLE_HOST: a single source, RMM_CONSOLE_HOST")"
   [ "$JWT_ISSUER" = "$CONSOLE_URL" ] \
-    || die "$EXIT_REFUSED" "émetteur des jetons ($JWT_ISSUER) différent de l'URL de la console ($CONSOLE_URL)"
+    || die "$EXIT_REFUSED" "$(m "émetteur des jetons ($JWT_ISSUER) différent de l'URL de la console ($CONSOLE_URL)" "token issuer ($JWT_ISSUER) differs from the console URL ($CONSOLE_URL)")"
   [ "$(url_scheme "$AGENT_URL")" = wss ] && [ "$(url_host "$AGENT_URL")" = "$AGENTS_HOST" ] \
-    || die "$EXIT_REFUSED" "RMM_AGENT_PUBLIC_URL ($AGENT_URL) ne désigne pas wss://$AGENTS_HOST : une seule source, RMM_AGENTS_HOST"
+    || die "$EXIT_REFUSED" "$(m "RMM_AGENT_PUBLIC_URL ($AGENT_URL) ne désigne pas wss://$AGENTS_HOST : une seule source, RMM_AGENTS_HOST" "RMM_AGENT_PUBLIC_URL ($AGENT_URL) does not point to wss://$AGENTS_HOST: a single source, RMM_AGENTS_HOST")"
 }
 
 fingerprint() {
@@ -203,17 +258,17 @@ fingerprint() {
 # depuis Caddy, et que la console tourne. La console n'est pas sondée en HTTP : avec une liste d'IP,
 # une requête venue de Caddy sans X-Forwarded-For est refusée (403), à raison.
 wait_ready() {
-  log "attente des services (au plus ${READY_TIMEOUT} s)…"
+  log "$(m "attente des services (au plus ${READY_TIMEOUT} s)…" "waiting for services (up to ${READY_TIMEOUT} s)…")"
   _start=$(date +%s)
   while :; do
     if dc exec -T caddy wget -qO /dev/null http://rmm-server:8080/readyz >/dev/null 2>&1 \
       && dc ps --status running --services 2>/dev/null | grep -qx console; then
-      log "services prêts"
+      log "$(m "services prêts" "services ready")"
       return 0
     fi
     [ $(($(date +%s) - _start)) -lt "$READY_TIMEOUT" ] || {
       dc ps >&2 || true
-      die "$EXIT_ERROR" "services pas prêts après ${READY_TIMEOUT} s : docker compose logs rmm-server console-migrate console (dans $COMPOSE_DIR)"
+      die "$EXIT_ERROR" "$(m "services pas prêts après ${READY_TIMEOUT} s : docker compose logs rmm-server console-migrate console (dans $COMPOSE_DIR)" "services not ready after ${READY_TIMEOUT} s: docker compose logs rmm-server console-migrate console (in $COMPOSE_DIR)")"
     }
     sleep 5
   done
@@ -222,18 +277,18 @@ wait_ready() {
 # --- Prérequis -----------------------------------------------------------------------------------------
 
 require_tool() {
-  command -v "$1" >/dev/null 2>&1 || die "$EXIT_PREREQ" "outil introuvable : $1${2:+ ($2)}"
+  command -v "$1" >/dev/null 2>&1 || die "$EXIT_PREREQ" "$(m "outil introuvable : $1${2:+ ($2)}" "tool not found: $1${2:+ ($2)}")"
 }
 
 check_docker() {
   require_tool "$DOCKER" "Docker Engine $MIN_DOCKER_MAJOR ou plus récent : https://docs.docker.com/engine/install/"
   _v=$("$DOCKER" version --format '{{.Server.Version}}' 2>/dev/null) \
-    || die "$EXIT_PREREQ" "démon Docker injoignable (droits sur /var/run/docker.sock ? lancer en root ou dans le groupe docker)"
+    || die "$EXIT_PREREQ" "$(m "démon Docker injoignable (droits sur /var/run/docker.sock ? lancer en root ou dans le groupe docker)" "Docker daemon unreachable (rights on /var/run/docker.sock? run as root or in the docker group)")"
   [ "${_v%%.*}" -ge "$MIN_DOCKER_MAJOR" ] 2>/dev/null \
-    || die "$EXIT_PREREQ" "Docker Engine $_v : $MIN_DOCKER_MAJOR ou plus récent attendu (réseau en double pile, docs/exploitation/installation.md § 2)"
-  _c=$("$DOCKER" compose version --short 2>/dev/null) || die "$EXIT_PREREQ" "plugin docker compose v2 introuvable"
+    || die "$EXIT_PREREQ" "$(m "Docker Engine $_v : $MIN_DOCKER_MAJOR ou plus récent attendu (réseau en double pile, docs/exploitation/installation.md § 2)" "Docker Engine $_v: $MIN_DOCKER_MAJOR or newer expected (dual-stack network, docs/exploitation/installation.md § 2)")"
+  _c=$("$DOCKER" compose version --short 2>/dev/null) || die "$EXIT_PREREQ" "$(m "plugin docker compose v2 introuvable" "docker compose v2 plugin not found")"
   _c=${_c#v}
-  [ "${_c%%.*}" -ge 2 ] 2>/dev/null || die "$EXIT_PREREQ" "docker compose $_c : v2 ou plus récent attendu"
+  [ "${_c%%.*}" -ge 2 ] 2>/dev/null || die "$EXIT_PREREQ" "$(m "docker compose $_c : v2 ou plus récent attendu" "docker compose $_c: v2 or newer expected")"
   log "Docker Engine $_v, compose $_c"
 }
 
@@ -242,10 +297,11 @@ check_arch() {
   case $_m in
     x86_64 | amd64) ;;
     aarch64 | arm64)
-      [ "$BUILD" = 1 ] || die "$EXIT_PREREQ" "hôte $_m : les images publiques sont linux/amd64 seulement. Relancer avec \
---construire (construction sur place, 10 à 30 min, tout le dépôt), ou installer sur un hôte amd64"
+      [ "$BUILD" = 1 ] || die "$EXIT_PREREQ" "$(m "hôte $_m : les images publiques sont linux/amd64 seulement. Relancer avec \
+--construire (construction sur place, 10 à 30 min, tout le dépôt), ou installer sur un hôte amd64" "host $_m: public images are linux/amd64 only. Run again with \
+--construire (build on the spot, 10 to 30 min, whole repository), or install on an amd64 host")"
       ;;
-    *) die "$EXIT_PREREQ" "architecture $_m non prise en charge (amd64, ou arm64 avec --construire)" ;;
+    *) die "$EXIT_PREREQ" "$(m "architecture $_m non prise en charge (amd64, ou arm64 avec --construire)" "architecture $_m not supported (amd64, or arm64 with --construire)")" ;;
   esac
 }
 
@@ -260,10 +316,10 @@ check_ports() {
   if dc ps --status running --services 2>/dev/null | grep -qx caddy; then
     return 0 # relance : ports tenus par notre propre Caddy
   fi
-  command -v ss >/dev/null 2>&1 || { warn "ss introuvable : ports 80/443 non vérifiés"; return 0; }
+  command -v ss >/dev/null 2>&1 || { warn "$(m "ss introuvable : ports 80/443 non vérifiés" "ss not found: ports 80/443 not checked")"; return 0; }
   for _port in "$(published_port RMM_HTTP_PORT 80)" "$(published_port RMM_HTTPS_PORT 443)"; do
     if ss -Hltn 2>/dev/null | awk '{ print $4 }' | grep -Eq ":$_port\$"; then
-      die "$EXIT_PREREQ" "port $_port déjà utilisé sur cet hôte (ss -ltnp) : Caddy doit le publier (agents et console sur 443)"
+      die "$EXIT_PREREQ" "$(m "port $_port déjà utilisé sur cet hôte (ss -ltnp) : Caddy doit le publier (agents et console sur 443)" "port $_port already in use on this host (ss -ltnp): Caddy must publish it (agents and console on 443)")"
     fi
   done
 }
@@ -301,8 +357,8 @@ check_dns_warn() {
     _s=0
     dns_status "$_h" || _s=$?
     case $_s in
-      1) warn "$_h ne se résout pas encore : enregistrement A/AAAA à créer (le certificat ACME en dépend)" ;;
-      2) warn "$_h désigne $(resolve "$_h" | tr '\n' ' ')et pas une adresse de cet hôte (normal derrière un NAT)" ;;
+      1) warn "$(m "$_h ne se résout pas encore : enregistrement A/AAAA à créer (le certificat ACME en dépend)" "$_h does not resolve yet: create an A/AAAA record (the ACME certificate depends on it)")" ;;
+      2) warn "$(m "$_h désigne $(resolve "$_h" | tr '\n' ' ')et pas une adresse de cet hôte (normal derrière un NAT)" "$_h points to $(resolve "$_h" | tr '\n' ' ')and not an address of this host (normal behind a NAT)")" ;;
     esac
   done
 }
@@ -314,7 +370,7 @@ latest_version() {
   _v=$(git ls-remote --tags --refs "$REPO_URL" 'refs/tags/v*' 2>/dev/null \
     | sed -n 's#.*refs/tags/v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)$#\1#p' \
     | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)
-  [ -n "$_v" ] || die "$EXIT_PREREQ" "aucune version vX.Y.Z trouvée sur $REPO_URL : préciser --version"
+  [ -n "$_v" ] || die "$EXIT_PREREQ" "$(m "aucune version vX.Y.Z trouvée sur $REPO_URL : préciser --version" "no vX.Y.Z version found on $REPO_URL: give --version")"
   printf '%s' "$_v"
 }
 
@@ -327,31 +383,31 @@ fetch_repo() {
   require_tool git
   if [ -d "$ROOT/.git" ]; then
     _have=$(checkout_version)
-    [ "$_have" = "$VERSION" ] && { log "dépôt déjà au tag v$VERSION ($ROOT)"; return 0; }
-    die "$EXIT_REFUSED" "$ROOT est au tag ${_have:-inconnu}, pas v$VERSION : mise à jour par « sh install.sh update --version $VERSION »"
+    [ "$_have" = "$VERSION" ] && { log "$(m "dépôt déjà au tag v$VERSION ($ROOT)" "repository already at tag v$VERSION ($ROOT)")"; return 0; }
+    die "$EXIT_REFUSED" "$(m "$ROOT est au tag ${_have:-inconnu}, pas v$VERSION : mise à jour par « sh install.sh update --version $VERSION »" "$ROOT is at tag ${_have:-unknown}, not v$VERSION: update with 'sh install.sh update --version $VERSION'")"
   fi
   if [ -e "$ROOT" ] && [ -n "$(ls -A "$ROOT" 2>/dev/null)" ]; then
-    die "$EXIT_REFUSED" "$ROOT existe et n'est pas vide : choisir un autre --dir"
+    die "$EXIT_REFUSED" "$(m "$ROOT existe et n'est pas vide : choisir un autre --dir" "$ROOT exists and is not empty: choose another --dir")"
   fi
-  log "récupération de v$VERSION ($REPO_URL) dans $ROOT"
+  log "$(m "récupération de v$VERSION ($REPO_URL) dans $ROOT" "fetching v$VERSION ($REPO_URL) into $ROOT")"
   if [ "$BUILD" = 1 ]; then
     git clone --quiet --depth 1 --branch "v$VERSION" "$REPO_URL" "$ROOT"
   else
     git clone --quiet --depth 1 --branch "v$VERSION" --filter=blob:none --sparse "$REPO_URL" "$ROOT" 2>/dev/null \
-      || die "$EXIT_PREREQ" "tag v$VERSION introuvable sur $REPO_URL (ou git trop ancien : 2.25 au moins)"
+      || die "$EXIT_PREREQ" "$(m "tag v$VERSION introuvable sur $REPO_URL (ou git trop ancien : 2.25 au moins)" "tag v$VERSION not found on $REPO_URL (or git too old: 2.25 at least)")"
     # shellcheck disable=SC2086 # liste de chemins
     git -C "$ROOT" sparse-checkout set $SPARSE_PATHS
   fi
 }
 
 switch_repo() {
-  [ -d "$ROOT/.git" ] || die "$EXIT_PREREQ" "$ROOT n'est pas un clone git : mise à jour manuelle (docs/exploitation/installation.md § 10)"
+  [ -d "$ROOT/.git" ] || die "$EXIT_PREREQ" "$(m "$ROOT n'est pas un clone git : mise à jour manuelle (docs/exploitation/installation.md § 10)" "$ROOT is not a git clone: manual update (docs/exploitation/installation.md § 10)")"
   [ -z "$(git -C "$ROOT" status --porcelain --untracked-files=no)" ] \
-    || die "$EXIT_REFUSED" "fichiers suivis modifiés dans $ROOT (git status) : les remettre (git checkout -- .) ou les reporter dans .env"
+    || die "$EXIT_REFUSED" "$(m "fichiers suivis modifiés dans $ROOT (git status) : les remettre (git checkout -- .) ou les reporter dans .env" "tracked files modified in $ROOT (git status): restore them (git checkout -- .) or move the changes to .env")"
   git -C "$ROOT" fetch --quiet --depth 1 origin "refs/tags/v$VERSION:refs/tags/v$VERSION" \
-    || die "$EXIT_PREREQ" "tag v$VERSION introuvable sur $(git -C "$ROOT" remote get-url origin)"
+    || die "$EXIT_PREREQ" "$(m "tag v$VERSION introuvable sur $(git -C "$ROOT" remote get-url origin)" "tag v$VERSION not found on $(git -C "$ROOT" remote get-url origin)")"
   git -C "$ROOT" checkout --quiet "v$VERSION"
-  log "dépôt basculé au tag v$VERSION"
+  log "$(m "dépôt basculé au tag v$VERSION" "repository switched to tag v$VERSION")"
 }
 
 # --- Configuration -------------------------------------------------------------------------------------
@@ -368,8 +424,9 @@ set_images() {
 
 write_env() {
   if [ "$CONSOLE_HOST_OPT$AGENTS_HOST_OPT" != "" ] && ! supports_free_hostnames; then
-    die "$EXIT_REFUSED" "la version $VERSION ne lit pas RMM_CONSOLE_HOST / RMM_AGENTS_HOST : noms console.$DOMAIN et \
-agents.$DOMAIN seulement, ou une version plus récente"
+    die "$EXIT_REFUSED" "$(m "la version $VERSION ne lit pas RMM_CONSOLE_HOST / RMM_AGENTS_HOST : noms console.$DOMAIN et \
+agents.$DOMAIN seulement, ou une version plus récente" "version $VERSION does not read RMM_CONSOLE_HOST / RMM_AGENTS_HOST: only the names console.$DOMAIN and \
+agents.$DOMAIN, or a newer version")"
   fi
   umask 077
   if [ -f "$ENV_FILE" ]; then
@@ -383,22 +440,22 @@ agents.$DOMAIN seulement, ou une version plus récente"
   if [ -n "$DOMAIN" ]; then
     env_set_checked "$_target" RMM_DOMAIN "$DOMAIN"
   fi
-  [ -n "$(env_get "$_target" RMM_DOMAIN)" ] || die "$EXIT_USAGE" "--domain manquant"
+  [ -n "$(env_get "$_target" RMM_DOMAIN)" ] || die "$EXIT_USAGE" "$(m "--domain manquant" "--domain missing")"
   [ -z "$CONSOLE_HOST_OPT" ] || env_set_checked "$_target" RMM_CONSOLE_HOST "$CONSOLE_HOST_OPT"
   [ -z "$AGENTS_HOST_OPT" ] || env_set_checked "$_target" RMM_AGENTS_HOST "$AGENTS_HOST_OPT"
   [ "$BUILD" = 1 ] || set_images "$_target"
   sh "$COMPOSE_DIR/generate-secrets.sh" "$_target" >/dev/null
   [ "$_target" = "$ENV_FILE" ] || mv "$_target" "$ENV_FILE"
-  log ".env prêt ($ENV_FILE, 0600 ; secrets générés, non affichés)"
+  log "$(m ".env prêt ($ENV_FILE, 0600 ; secrets générés, non affichés)" ".env ready ($ENV_FILE, 0600; secrets generated, not displayed)")"
 }
 
 start_stack() {
   if [ "$BUILD" = 1 ]; then
-    log "construction des images sur place (10 à 30 min)…"
+    log "$(m "construction des images sur place (10 à 30 min)…" "building images on the spot (10 to 30 min)…")"
     dc build
     dc up -d
   else
-    log "téléchargement des images v$VERSION ($REGISTRY)…"
+    log "$(m "téléchargement des images v$VERSION ($REGISTRY)…" "downloading images v$VERSION ($REGISTRY)…")"
     dc pull --quiet
     # --no-build : jamais de construction qui remplacerait les images publiques sous le même nom.
     dc up -d --no-build
@@ -430,53 +487,53 @@ write_bootstrap_file() {
 
 # Mot de passe saisi deux fois sans écho ; jamais en argument ni dans un fichier.
 read_password() {
-  [ -t 0 ] || die "$EXIT_USAGE" "pas de terminal pour saisir le mot de passe : --admin-password-file, ou --yes (généré)"
+  [ -t 0 ] || die "$EXIT_USAGE" "$(m "pas de terminal pour saisir le mot de passe : --admin-password-file, ou --yes (généré)" "no terminal to type the password: --admin-password-file, or --yes (generated)")"
   trap 'stty echo 2>/dev/null' EXIT
   trap 'stty echo 2>/dev/null; printf "\n" >&2; exit 130' INT TERM
   stty -echo
-  printf 'Mot de passe du premier administrateur (12 caractères au moins) : ' >&2
+  printf '%s' "$(m 'Mot de passe du premier administrateur (12 caractères au moins) : ' 'First administrator password (at least 12 characters): ')" >&2
   IFS= read -r PASSWORD_1 || PASSWORD_1=
-  printf '\nEncore une fois : ' >&2
+  printf '\n%s' "$(m 'Encore une fois : ' 'Once more: ')" >&2
   IFS= read -r PASSWORD_2 || PASSWORD_2=
   stty echo
   trap - EXIT INT TERM
   printf '\n' >&2
-  [ "$PASSWORD_1" = "$PASSWORD_2" ] || die "$EXIT_USAGE" "les deux saisies diffèrent"
-  [ "${#PASSWORD_1}" -ge 12 ] || die "$EXIT_USAGE" "12 caractères au moins"
+  [ "$PASSWORD_1" = "$PASSWORD_2" ] || die "$EXIT_USAGE" "$(m "les deux saisies diffèrent" "the two entries differ")"
+  [ "${#PASSWORD_1}" -ge 12 ] || die "$EXIT_USAGE" "$(m "12 caractères au moins" "at least 12 characters")"
 }
 
 check_secret_file() {
-  [ -f "$1" ] || die "$EXIT_USAGE" "$1 introuvable"
+  [ -f "$1" ] || die "$EXIT_USAGE" "$(m "$1 introuvable" "$1 not found")"
   # Droits lus par ls (POSIX ; stat diffère entre GNU et BSD), chemin donné par l'exploitant.
   # shellcheck disable=SC2012
   _mode=$(ls -ln "$1" | cut -c5-10)
-  [ "$_mode" = "------" ] || die "$EXIT_REFUSED" "$1 est lisible par d'autres comptes : chmod 600 $1"
+  [ "$_mode" = "------" ] || die "$EXIT_REFUSED" "$(m "$1 est lisible par d'autres comptes : chmod 600 $1" "$1 is readable by other accounts: chmod 600 $1")"
 }
 
 bootstrap() {
   _dir=$COMPOSE_DIR/amorcage
   if [ -d "$_dir" ]; then chmod 700 "$_dir"; else (umask 077 && mkdir "$_dir"); fi
   if [ -f "$_dir/$BOOTSTRAP_DONE" ]; then
-    log "premier administrateur : amorçage déjà fait ($_dir)"
+    log "$(m "premier administrateur : amorçage déjà fait ($_dir)" "first administrator: bootstrap already done ($_dir)")"
     return 0
   fi
   if [ ! -f "$_dir/amorcage.yml" ]; then
-    [ -n "$ADMIN_EMAIL" ] || die "$EXIT_USAGE" "--admin-email manquant"
+    [ -n "$ADMIN_EMAIL" ] || die "$EXIT_USAGE" "$(m "--admin-email manquant" "--admin-email missing")"
     write_bootstrap_file "$_dir/amorcage.yml"
   fi
-  log "création du premier administrateur (console-admin bootstrap)…"
+  log "$(m "création du premier administrateur (console-admin bootstrap)…" "creating the first administrator (console-admin bootstrap)…")"
   _run="run --rm -T --user $(id -u):$(id -g) console-admin bootstrap --config /amorcage/amorcage.yml"
   if ! grep -q 'from: stdin' "$_dir/amorcage.yml"; then
     # shellcheck disable=SC2086 # options fixes, sans secret
-    dc $_run < /dev/null || die "$EXIT_ERROR" "amorçage en échec (sortie ci-dessus) ; relançable tel quel"
+    dc $_run < /dev/null || die "$EXIT_ERROR" "$(m "amorçage en échec (sortie ci-dessus) ; relançable tel quel" "bootstrap failed (output above); can be run again as is")"
   elif [ -n "$PASSWORD_FILE" ]; then
     # shellcheck disable=SC2086
-    dc $_run < "$PASSWORD_FILE" || die "$EXIT_ERROR" "amorçage en échec (sortie ci-dessus) ; relançable tel quel"
+    dc $_run < "$PASSWORD_FILE" || die "$EXIT_ERROR" "$(m "amorçage en échec (sortie ci-dessus) ; relançable tel quel" "bootstrap failed (output above); can be run again as is")"
   else
     read_password
     # printf est une commande interne : le mot de passe n'apparaît dans aucune liste de processus.
     # shellcheck disable=SC2086
-    printf '%s\n' "$PASSWORD_1" | dc $_run || die "$EXIT_ERROR" "amorçage en échec (sortie ci-dessus) ; relançable tel quel"
+    printf '%s\n' "$PASSWORD_1" | dc $_run || die "$EXIT_ERROR" "$(m "amorçage en échec (sortie ci-dessus) ; relançable tel quel" "bootstrap failed (output above); can be run again as is")"
     PASSWORD_1=''
     PASSWORD_2=''
   fi
@@ -486,7 +543,7 @@ bootstrap() {
 # --- Sous-commandes ------------------------------------------------------------------------------------
 
 cmd_install() {
-  [ -n "$DOMAIN" ] || [ -f "$ENV_FILE" ] || die "$EXIT_USAGE" "--domain manquant"
+  [ -n "$DOMAIN" ] || [ -f "$ENV_FILE" ] || die "$EXIT_USAGE" "$(m "--domain manquant" "--domain missing")"
   if [ -n "$PASSWORD_FILE" ]; then
     check_secret_file "$PASSWORD_FILE"
     PASSWORD_MODE=stdin
@@ -496,12 +553,12 @@ cmd_install() {
     PASSWORD_MODE=stdin
   fi
   if [ -z "$ADMIN_EMAIL" ] && [ ! -f "$COMPOSE_DIR/amorcage/amorcage.yml" ]; then
-    die "$EXIT_USAGE" "--admin-email manquant (premier administrateur)"
+    die "$EXIT_USAGE" "$(m "--admin-email manquant (premier administrateur)" "--admin-email missing (first administrator)")"
   fi
   [ -n "$ADMIN_NAME" ] || ADMIN_NAME=${ADMIN_EMAIL%@*}
   [ -n "$ADMIN_NAME" ] || ADMIN_NAME=Administrateur
-  valid_label "$ADMIN_NAME" || die "$EXIT_USAGE" "--admin-name invalide (ni guillemet, ni barre oblique inverse, 100 caractères au plus)"
-  valid_label "$ORGANIZATION" || die "$EXIT_USAGE" "--organisation invalide (ni guillemet, ni barre oblique inverse, 100 caractères au plus)"
+  valid_label "$ADMIN_NAME" || die "$EXIT_USAGE" "$(m "--admin-name invalide (ni guillemet, ni barre oblique inverse, 100 caractères au plus)" "invalid --admin-name (no double quote, no backslash, 100 characters at most)")"
+  valid_label "$ORGANIZATION" || die "$EXIT_USAGE" "$(m "--organisation invalide (ni guillemet, ni barre oblique inverse, 100 caractères au plus)" "invalid --organisation (no double quote, no backslash, 100 characters at most)")"
   require_tool git
   require_tool openssl "generate-secrets.sh"
   check_arch
@@ -509,7 +566,7 @@ cmd_install() {
   # Relance d'une installation existante : sa version, pas la dernière (qui passe par update).
   [ -n "$VERSION" ] || [ ! -d "$ROOT/.git" ] || VERSION=$(checkout_version)
   [ -n "$VERSION" ] || VERSION=$(latest_version)
-  log "version : $VERSION"
+  log "$(m "version : $VERSION" "version: $VERSION")"
   fetch_repo
   check_ports
   write_env
@@ -519,26 +576,26 @@ cmd_install() {
   wait_ready
   bootstrap
   _fp=$(fingerprint)
-  [ -n "$_fp" ] || die "$EXIT_ERROR" "empreinte du certificat des agents illisible (docker compose exec rmm-server … cert-fingerprint)"
+  [ -n "$_fp" ] || die "$EXIT_ERROR" "$(m "empreinte du certificat des agents illisible (docker compose exec rmm-server … cert-fingerprint)" "agents certificate fingerprint unreadable (docker compose exec rmm-server … cert-fingerprint)")"
   log ""
-  log "Instance prête (v$VERSION)."
-  log "  Console              : $CONSOLE_URL"
-  log "  Plan agent           : $AGENT_URL"
-  log "  Empreinte (--pin)    : $_fp"
+  log "$(m "Instance prête (v$VERSION)." "Instance ready (v$VERSION).")"
+  log "$(m "  Console              : $CONSOLE_URL" "  Console              : $CONSOLE_URL")"
+  log "$(m "  Plan agent           : $AGENT_URL" "  Agent endpoint       : $AGENT_URL")"
+  log "$(m "  Empreinte (--pin)    : $_fp" "  Fingerprint (--pin)  : $_fp")"
   if [ -f "$COMPOSE_DIR/amorcage/$ADMIN_PASSWORD_FILE" ]; then
-    log "  Mot de passe admin   : fichier $COMPOSE_DIR/amorcage/$ADMIN_PASSWORD_FILE (0600), à mettre en lieu sûr puis supprimer"
+    log "$(m "  Mot de passe admin   : fichier $COMPOSE_DIR/amorcage/$ADMIN_PASSWORD_FILE (0600), à mettre en lieu sûr puis supprimer" "  Admin password       : file $COMPOSE_DIR/amorcage/$ADMIN_PASSWORD_FILE (0600), store it safely then delete it")"
   fi
   [ ! -f "$COMPOSE_DIR/amorcage/$ENROLLMENT_TOKEN_FILE" ] \
-    || log "  Jeton d'enrôlement   : fichier $COMPOSE_DIR/amorcage/$ENROLLMENT_TOKEN_FILE (0600, groupe « Postes », 7 jours)"
+    || log "$(m "  Jeton d'enrôlement   : fichier $COMPOSE_DIR/amorcage/$ENROLLMENT_TOKEN_FILE (0600, groupe « Postes », 7 jours)" "  Enrollment token     : file $COMPOSE_DIR/amorcage/$ENROLLMENT_TOKEN_FILE (0600, group Postes, 7 days)")"
   log ""
-  log "Ensuite : se connecter à la console, publier les binaires de l'agent (docs/exploitation/release.md § 2),"
-  log "puis « Ajouter un appareil ». Vérifier la santé à tout moment : sh install.sh check --dir $ROOT"
+  log "$(m "Ensuite : se connecter à la console, publier les binaires de l'agent (docs/exploitation/release.md § 2)," "Next: sign in to the console, publish the agent binaries (docs/exploitation/release.md § 2),")"
+  log "$(m "puis « Ajouter un appareil ». Vérifier la santé à tout moment : sh install.sh check --dir $ROOT" "then Add a device. Check health at any time: sh install.sh check --dir $ROOT")"
 }
 
 CHECK_FAILED=0
-check_ok() { log "ok      $*"; }
-check_warn() { log "attention $*"; }
-check_fail() { log "ÉCHEC   $*"; CHECK_FAILED=1; }
+check_ok() { log "$(m 'ok     ' 'ok     ') $*"; }
+check_warn() { log "$(m 'attention' 'warning  ') $*"; }
+check_fail() { log "$(m 'ÉCHEC  ' 'FAILED  ') $*"; CHECK_FAILED=1; }
 
 # openssl s_client borné dans le temps quand timeout existe (un port filtré ne bloque pas check).
 tls_probe() {
@@ -555,7 +612,7 @@ check_tls_fingerprint() { # hôte de connexion, port, SNI
 }
 
 cmd_check() {
-  [ -f "$ENV_FILE" ] || die "$EXIT_PREREQ" "$ENV_FILE introuvable : instance non installée dans $ROOT"
+  [ -f "$ENV_FILE" ] || die "$EXIT_PREREQ" "$(m "$ENV_FILE introuvable : instance non installée dans $ROOT" "$ENV_FILE not found: no instance installed in $ROOT")"
   require_tool openssl
   require_tool curl
   read_addresses
@@ -566,19 +623,19 @@ cmd_check() {
 
   _running=$(dc ps --status running --services 2>/dev/null || true)
   for _s in db rmm-server console caddy; do
-    if printf '%s\n' "$_running" | grep -qx "$_s"; then check_ok "conteneur $_s en marche"; else check_fail "conteneur $_s arrêté (docker compose ps)"; fi
+    if printf '%s\n' "$_running" | grep -qx "$_s"; then check_ok "$(m "conteneur $_s en marche" "container $_s running")"; else check_fail "$(m "conteneur $_s arrêté (docker compose ps)" "container $_s stopped (docker compose ps)")"; fi
   done
   _images=$(dc config --images 2>/dev/null | grep -E 'rmm-(server|console|caddy)' | sort -u | tr '\n' ' ')
-  check_ok "images : ${_images:-inconnues}"
+  check_ok "$(m "images : ${_images:-inconnues}" "images: ${_images:-unknown}")"
 
   _fp=$(fingerprint)
-  [ -n "$_fp" ] || check_fail "empreinte du serveur illisible (cert-fingerprint)"
+  [ -n "$_fp" ] || check_fail "$(m "empreinte du serveur illisible (cert-fingerprint)" "server fingerprint unreadable (cert-fingerprint)")"
   # Pile seule, sans DNS : passage TCP aiguillé sur le SNI des agents, en local.
   _seen=$(check_tls_fingerprint "$_local" "$_port" "$AGENTS_HOST")
   if [ -n "$_fp" ] && [ "$_seen" = "$_fp" ]; then
-    check_ok "passage TCP des agents en local ($_local:$_port, SNI $AGENTS_HOST) : certificat de rmm-server"
+    check_ok "$(m "passage TCP des agents en local ($_local:$_port, SNI $AGENTS_HOST) : certificat de rmm-server" "local agents TCP passthrough ($_local:$_port, SNI $AGENTS_HOST): rmm-server certificate")"
   else
-    check_fail "passage TCP des agents en local : empreinte vue ${_seen:-aucune}, attendue ${_fp:-inconnue} (Caddyfile, layer4)"
+    check_fail "$(m "passage TCP des agents en local : empreinte vue ${_seen:-aucune}, attendue ${_fp:-inconnue} (Caddyfile, layer4)" "local agents TCP passthrough: fingerprint seen ${_seen:-none}, expected ${_fp:-unknown} (Caddyfile, layer4)")"
   fi
 
   for _h in "$CONSOLE_HOST" "$AGENTS_HOST"; do
@@ -586,17 +643,17 @@ cmd_check() {
     dns_status "$_h" || _s=$?
     case $_s in
       0) check_ok "DNS $_h" ;;
-      1) check_fail "DNS $_h : ne se résout pas (enregistrement A/AAAA manquant)" ;;
-      2) check_warn "DNS $_h : désigne $(resolve "$_h" | tr '\n' ' ')et pas cet hôte (normal derrière un NAT)" ;;
+      1) check_fail "$(m "DNS $_h : ne se résout pas (enregistrement A/AAAA manquant)" "DNS $_h: does not resolve (A/AAAA record missing)")" ;;
+      2) check_warn "$(m "DNS $_h : désigne $(resolve "$_h" | tr '\n' ' ')et pas cet hôte (normal derrière un NAT)" "DNS $_h: points to $(resolve "$_h" | tr '\n' ' ')and not this host (normal behind a NAT)")" ;;
     esac
   done
 
   # Par le nom public : ce que voit un agent.
   _seen=$(check_tls_fingerprint "$AGENTS_HOST" "$_port" "$AGENTS_HOST")
   if [ -n "$_fp" ] && [ "$_seen" = "$_fp" ]; then
-    check_ok "agents $AGENTS_HOST:$_port : empreinte $_fp (celle à épingler)"
+    check_ok "$(m "agents $AGENTS_HOST:$_port : empreinte $_fp (celle à épingler)" "agents $AGENTS_HOST:$_port: fingerprint $_fp (the one to pin)")"
   else
-    check_fail "agents $AGENTS_HOST:$_port : empreinte vue ${_seen:-aucune (DNS ou port 443 injoignable)}, attendue ${_fp:-inconnue}"
+    check_fail "$(m "agents $AGENTS_HOST:$_port : empreinte vue ${_seen:-aucune (DNS ou port 443 injoignable)}, attendue ${_fp:-inconnue}" "agents $AGENTS_HOST:$_port: fingerprint seen ${_seen:-none (DNS or port 443 unreachable)}, expected ${_fp:-unknown}")"
   fi
 
   _ca=""
@@ -610,35 +667,36 @@ cmd_check() {
   _code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 ${_ca:+--cacert "$_ca"} "$CONSOLE_URL/" 2>/dev/null) || _code=000
   case $_code in
     2?? | 3?? | 403) check_ok "console $CONSOLE_URL : HTTP $_code" ;;
-    *) check_fail "console $CONSOLE_URL : HTTP $_code (certificat, DNS, ou console arrêtée)" ;;
+    *) check_fail "$(m "console $CONSOLE_URL : HTTP $_code (certificat, DNS, ou console arrêtée)" "console $CONSOLE_URL: HTTP $_code (certificate, DNS, or console stopped)")" ;;
   esac
   [ -z "$_ca" ] || rm -f "$_ca"
 
   _cert=$(tls_probe -connect "$CONSOLE_HOST:$_port" -servername "$CONSOLE_HOST" | openssl x509 2>/dev/null || true)
   if [ -z "$_cert" ]; then
-    check_fail "certificat de la console illisible ($CONSOLE_HOST:$_port)"
+    check_fail "$(m "certificat de la console illisible ($CONSOLE_HOST:$_port)" "console certificate unreadable ($CONSOLE_HOST:$_port)")"
   else
     _end=$(printf '%s\n' "$_cert" | openssl x509 -noout -enddate | sed 's/^notAfter=//')
     if ! printf '%s\n' "$_cert" | openssl x509 -noout -checkend 0 >/dev/null; then
-      check_fail "certificat de la console expiré ($_end)"
+      check_fail "$(m "certificat de la console expiré ($_end)" "console certificate expired ($_end)")"
     elif ! printf '%s\n' "$_cert" | openssl x509 -noout -checkend 1209600 >/dev/null; then
-      check_warn "certificat de la console : échéance proche ($_end), renouvellement ACME à surveiller (journal de caddy)"
+      check_warn "$(m "certificat de la console : échéance proche ($_end), renouvellement ACME à surveiller (journal de caddy)" "console certificate: expiry close ($_end), watch the ACME renewal (caddy log)")"
     else
-      check_ok "certificat de la console valable jusqu'au $_end"
+      check_ok "$(m "certificat de la console valable jusqu'au $_end" "console certificate valid until $_end")"
     fi
   fi
 
-  if [ "$CHECK_FAILED" = 0 ]; then log "santé : OK"; else log "santé : ÉCHEC (points ci-dessus)"; exit "$EXIT_ERROR"; fi
+  if [ "$CHECK_FAILED" = 0 ]; then log "$(m "santé : OK" "health: OK")"; else log "$(m "santé : ÉCHEC (points ci-dessus)" "health: FAILED (items above)")"; exit "$EXIT_ERROR"; fi
 }
 
 backup_gate() {
   if [ "$SKIP_BACKUP" = 1 ]; then
-    warn "mise à jour SANS sauvegarde (--sans-sauvegarde) : aucun retour arrière possible"
+    warn "$(m "mise à jour SANS sauvegarde (--sans-sauvegarde) : aucun retour arrière possible" "update WITHOUT backup (--sans-sauvegarde): no way back")"
     return 0
   fi
   _bdir=${RMM_BACKUP_DIR:-}
-  [ -n "$_bdir" ] || die "$EXIT_REFUSED" "aucune sauvegarde : poser RMM_BACKUP_DIR (et, pour la faire ici, \
-RMM_BACKUP_RECIPIENTS et RMM_BACKUP_SIGNING_KEY ; docs/exploitation/sauvegarde.md § 3), ou --sans-sauvegarde"
+  [ -n "$_bdir" ] || die "$EXIT_REFUSED" "$(m "aucune sauvegarde : poser RMM_BACKUP_DIR (et, pour la faire ici, \
+RMM_BACKUP_RECIPIENTS et RMM_BACKUP_SIGNING_KEY ; docs/exploitation/sauvegarde.md § 3), ou --sans-sauvegarde" "no backup: set RMM_BACKUP_DIR (and, to make it here, \
+RMM_BACKUP_RECIPIENTS and RMM_BACKUP_SIGNING_KEY; docs/exploitation/sauvegarde.md § 3), or --sans-sauvegarde")"
   _recent=""
   if [ -d "$_bdir" ]; then
     for _b in $(find "$_bdir" -mindepth 1 -maxdepth 1 -type d -name 'rmm-*' -mmin "-$BACKUP_MAX_AGE_MIN" 2>/dev/null | sort); do
@@ -646,33 +704,36 @@ RMM_BACKUP_RECIPIENTS et RMM_BACKUP_SIGNING_KEY ; docs/exploitation/sauvegarde.m
     done
   fi
   if [ -n "$_recent" ]; then
-    log "sauvegarde récente : $_recent"
+    log "$(m "sauvegarde récente : $_recent" "recent backup: $_recent")"
   elif [ -n "${RMM_BACKUP_RECIPIENTS:-}" ] && [ -n "${RMM_BACKUP_SIGNING_KEY:-}" ]; then
-    log "sauvegarde avant mise à jour (deploy/backup/sauvegarder.sh)…"
+    log "$(m "sauvegarde avant mise à jour (deploy/backup/sauvegarder.sh)…" "backup before update (deploy/backup/sauvegarder.sh)…")"
     sh "$ROOT/deploy/backup/sauvegarder.sh" --compose-dir "$COMPOSE_DIR" \
-      || die "$EXIT_ERROR" "sauvegarde en échec : mise à jour annulée, rien n'a changé"
+      || die "$EXIT_ERROR" "$(m "sauvegarde en échec : mise à jour annulée, rien n'a changé" "backup failed: update cancelled, nothing changed")"
   else
-    die "$EXIT_REFUSED" "aucune sauvegarde de moins de 24 h dans $_bdir : la faire (deploy/backup/sauvegarder.sh), \
-ou poser RMM_BACKUP_RECIPIENTS et RMM_BACKUP_SIGNING_KEY pour qu'elle soit faite ici"
+    die "$EXIT_REFUSED" "$(m "aucune sauvegarde de moins de 24 h dans $_bdir : la faire (deploy/backup/sauvegarder.sh), \
+ou poser RMM_BACKUP_RECIPIENTS et RMM_BACKUP_SIGNING_KEY pour qu'elle soit faite ici" "no backup less than 24 h old in $_bdir: make one (deploy/backup/sauvegarder.sh), \
+or set RMM_BACKUP_RECIPIENTS and RMM_BACKUP_SIGNING_KEY so it is made here")"
   fi
 }
 
 cmd_update() {
-  [ -n "$VERSION" ] || die "$EXIT_USAGE" "--version manquant"
-  [ -f "$ENV_FILE" ] || die "$EXIT_PREREQ" "$ENV_FILE introuvable : instance non installée dans $ROOT"
+  [ -n "$VERSION" ] || die "$EXIT_USAGE" "$(m "--version manquant" "--version missing")"
+  [ -f "$ENV_FILE" ] || die "$EXIT_PREREQ" "$(m "$ENV_FILE introuvable : instance non installée dans $ROOT" "$ENV_FILE not found: no instance installed in $ROOT")"
   require_tool git
   check_docker
   _image=$(env_get "$ENV_FILE" RMM_SERVER_IMAGE)
   case $_image in
     "$REGISTRY"/rmm-server:v*) _current=${_image##*:v} ;;
-    *) die "$EXIT_REFUSED" "RMM_SERVER_IMAGE (${_image:-construite sur place}) n'est pas une image publique de $REGISTRY : \
-mise à jour manuelle (docs/exploitation/installation.md § 10)" ;;
+    *) die "$EXIT_REFUSED" "$(m "RMM_SERVER_IMAGE (${_image:-construite sur place}) n'est pas une image publique de $REGISTRY : \
+mise à jour manuelle (docs/exploitation/installation.md § 10)" "RMM_SERVER_IMAGE (${_image:-built on the spot}) is not a public image of $REGISTRY: \
+manual update (docs/exploitation/installation.md § 10)")" ;;
   esac
-  valid_version "$_current" || die "$EXIT_PREREQ" "version actuelle illisible dans RMM_SERVER_IMAGE ($_image)"
+  valid_version "$_current" || die "$EXIT_PREREQ" "$(m "version actuelle illisible dans RMM_SERVER_IMAGE ($_image)" "current version unreadable in RMM_SERVER_IMAGE ($_image)")"
   case $(version_cmp "$VERSION" "$_current") in
-    -1) die "$EXIT_REFUSED" "v$VERSION est antérieure à la version en service (v$_current) : pas de migration descendante, \
-retour arrière par restauration (docs/exploitation/sauvegarde.md § 8)" ;;
-    0) log "déjà en v$_current : images retirées et services relancés à l'identique" ;;
+    -1) die "$EXIT_REFUSED" "$(m "v$VERSION est antérieure à la version en service (v$_current) : pas de migration descendante, \
+retour arrière par restauration (docs/exploitation/sauvegarde.md § 8)" "v$VERSION is older than the running version (v$_current): no downward migration, \
+roll back by restoring (docs/exploitation/sauvegarde.md § 8)")" ;;
+    0) log "$(m "déjà en v$_current : images retirées et services relancés à l'identique" "already at v$_current: images pulled and services restarted unchanged")" ;;
   esac
   read_addresses # configuration en service cohérente avant toute action
   backup_gate
@@ -686,15 +747,31 @@ retour arrière par restauration (docs/exploitation/sauvegarde.md § 8)" ;;
   wait_ready
   _after=$(fingerprint)
   if [ -n "$_before" ] && [ "$_before" != "$_after" ]; then
-    die "$EXIT_ERROR" "empreinte du certificat des agents changée ($_before -> ${_after:-illisible}) : les agents la refuseront. \
-Retour arrière : docs/exploitation/sauvegarde.md § 8"
+    die "$EXIT_ERROR" "$(m "empreinte du certificat des agents changée ($_before -> ${_after:-illisible}) : les agents la refuseront. \
+Retour arrière : docs/exploitation/sauvegarde.md § 8" "agents certificate fingerprint changed ($_before -> ${_after:-unreadable}): agents will refuse it. \
+Roll back: docs/exploitation/sauvegarde.md § 8")"
   fi
-  log "v$_current -> v$VERSION : empreinte inchangée"
-  log "Retour arrière si besoin : restaurer la sauvegarde d'avant la mise à jour (docs/exploitation/sauvegarde.md § 8)."
+  log "$(m "v$_current -> v$VERSION : empreinte inchangée" "v$_current -> v$VERSION: fingerprint unchanged")"
+  log "$(m "Retour arrière si besoin : restaurer la sauvegarde d'avant la mise à jour (docs/exploitation/sauvegarde.md § 8)." "Roll back if needed: restore the backup taken before the update (docs/exploitation/sauvegarde.md § 8).")"
   cmd_check
 }
 
 # --- Point d'entrée ------------------------------------------------------------------------------------
+
+# --lang fr|en, lue avant tout autre message pour que même les erreurs d'arguments soient dans la langue.
+set_lang_from_args() {
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --lang) [ $# -ge 2 ] || usage; _want=$2; shift 2 ;;
+      --lang=*) _want=${1#--lang=}; shift ;;
+      *) shift; continue ;;
+    esac
+    case $_want in
+      fr | en) LANG_UI=$_want ;;
+      *) die "$EXIT_USAGE" "$(m "--lang invalide : $_want (fr ou en)" "invalid --lang: $_want (fr or en)")" ;;
+    esac
+  done
+}
 
 main() {
   COMMAND=install
@@ -704,6 +781,7 @@ main() {
   ROOT=${RMM_INSTALL_DIR:-/opt/rmm}
   DOMAIN="" CONSOLE_HOST_OPT="" AGENTS_HOST_OPT="" ADMIN_EMAIL="" ADMIN_NAME=""
   ORGANIZATION="Organisation interne" PASSWORD_FILE="" VERSION="" BUILD=0 ASSUME_YES=0 SKIP_BACKUP=0
+  set_lang_from_args "$@"
   while [ $# -gt 0 ]; do
     case $1 in
       --dir) [ $# -ge 2 ] || usage; ROOT=$2; shift 2 ;;
@@ -716,23 +794,26 @@ main() {
       --admin-password-file) [ $# -ge 2 ] || usage; PASSWORD_FILE=$2; shift 2 ;;
       --version) [ $# -ge 2 ] || usage; VERSION=${2#v}; shift 2 ;;
       --construire) BUILD=1; shift ;;
+      --lang) [ $# -ge 2 ] || usage; shift 2 ;; # déjà lue par set_lang_from_args
+      --lang=*) shift ;;
       --yes | -y) ASSUME_YES=1; shift ;;
       --sans-sauvegarde) SKIP_BACKUP=1; shift ;;
       --password | --password=* | --admin-password | --admin-password=* | --mot-de-passe | --mot-de-passe=*)
-        die "$EXIT_REFUSED" "aucun mot de passe en argument (lisible par tous les comptes de la machine) : \
---admin-password-file FICHIER (0600), saisie sans écho, ou mot de passe généré" ;;
+        die "$EXIT_REFUSED" "$(m "aucun mot de passe en argument (lisible par tous les comptes de la machine) : \
+--admin-password-file FICHIER (0600), saisie sans écho, ou mot de passe généré" "no password on the command line (readable by every account on the machine): \
+--admin-password-file FILE (0600), hidden prompt, or generated password")" ;;
       -h | --help) usage ;;
-      *) printf 'option inconnue : %s\n' "$1" >&2; usage ;;
+      *) printf '%s%s\n' "$(m 'option inconnue : ' 'unknown option: ')" "$1" >&2; usage ;;
     esac
   done
-  [ -z "$DOMAIN" ] || valid_hostname "$DOMAIN" || die "$EXIT_USAGE" "--domain invalide : $DOMAIN (nom DNS, sans https:// ni port)"
-  [ -z "$CONSOLE_HOST_OPT" ] || valid_hostname "$CONSOLE_HOST_OPT" || die "$EXIT_USAGE" "--console-host invalide : $CONSOLE_HOST_OPT"
-  [ -z "$AGENTS_HOST_OPT" ] || valid_hostname "$AGENTS_HOST_OPT" || die "$EXIT_USAGE" "--agents-host invalide : $AGENTS_HOST_OPT"
+  [ -z "$DOMAIN" ] || valid_hostname "$DOMAIN" || die "$EXIT_USAGE" "$(m "--domain invalide : $DOMAIN (nom DNS, sans https:// ni port)" "invalid --domain: $DOMAIN (DNS name, without https:// or port)")"
+  [ -z "$CONSOLE_HOST_OPT" ] || valid_hostname "$CONSOLE_HOST_OPT" || die "$EXIT_USAGE" "$(m "--console-host invalide : $CONSOLE_HOST_OPT" "invalid --console-host: $CONSOLE_HOST_OPT")"
+  [ -z "$AGENTS_HOST_OPT" ] || valid_hostname "$AGENTS_HOST_OPT" || die "$EXIT_USAGE" "$(m "--agents-host invalide : $AGENTS_HOST_OPT" "invalid --agents-host: $AGENTS_HOST_OPT")"
   if [ -n "$CONSOLE_HOST_OPT" ] && [ "$CONSOLE_HOST_OPT" = "$AGENTS_HOST_OPT" ]; then
-    die "$EXIT_USAGE" "--console-host et --agents-host doivent différer (aiguillage TLS sur le nom)"
+    die "$EXIT_USAGE" "$(m "--console-host et --agents-host doivent différer (aiguillage TLS sur le nom)" "--console-host and --agents-host must differ (TLS routing on the name)")"
   fi
-  [ -z "$ADMIN_EMAIL" ] || valid_email "$ADMIN_EMAIL" || die "$EXIT_USAGE" "--admin-email invalide : $ADMIN_EMAIL"
-  [ -z "$VERSION" ] || valid_version "$VERSION" || die "$EXIT_USAGE" "--version invalide : $VERSION (X.Y.Z)"
+  [ -z "$ADMIN_EMAIL" ] || valid_email "$ADMIN_EMAIL" || die "$EXIT_USAGE" "$(m "--admin-email invalide : $ADMIN_EMAIL" "invalid --admin-email: $ADMIN_EMAIL")"
+  [ -z "$VERSION" ] || valid_version "$VERSION" || die "$EXIT_USAGE" "$(m "--version invalide : $VERSION (X.Y.Z)" "invalid --version: $VERSION (X.Y.Z)")"
   case $ROOT in /*) ;; *) ROOT=$(pwd)/$ROOT ;; esac
   COMPOSE_DIR=$ROOT/deploy/compose
   ENV_FILE=$COMPOSE_DIR/.env

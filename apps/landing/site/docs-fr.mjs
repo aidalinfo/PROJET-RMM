@@ -174,6 +174,7 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>Dans le fichier ${c('.e
           [c('--admin-password-file F'), 'mot de passe dans un fichier en 0600 ; sans terminal ou avec ' + c('--yes') + ', il est généré dans ' + c('amorcage/mot-de-passe-admin') + ' (à mettre en lieu sûr puis supprimer)'],
           [c('--version X.Y.Z'), 'version à installer (par défaut : le dernier tag publié)'],
           [c('--dir DIR'), 'dossier d’installation (défaut ' + c('/opt/rmm') + ')'],
+          [c('--lang fr|en'), 'langue des messages : anglais sauf si la locale (' + c('LC_ALL') + ', ' + c('LANG') + ') commence par ' + c('fr') + ' ; les codes de sortie sont les mêmes'],
           [c('--yes'), 'aucune question : pour l’automatisation'],
           [c('--construire'), 'construit les images sur place au lieu de tirer les images publiques, seul moyen sur un serveur arm64 (de 10 à 30 minutes)'],
           [c('check'), 'santé de bout en bout (code 1 si un point échoue)'],

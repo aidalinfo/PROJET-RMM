@@ -1,6 +1,9 @@
 // Textes communs du site (menus, pied, appels) et liens sortants, en français et en anglais (issue #178).
 // Aucune adresse du site ici : les adresses absolues passent par le jeton {{SITE_URL}} (serve.mjs).
 
+/** Page d'installation du site dans la langue de la page (jamais en dur dans un contenu traduit). */
+export const lienInstallation = (lang) => (lang === 'en' ? LIENS.installationEn : LIENS.installation)
+
 /** Liens sortants : dépôt public, documentation, contribution, contact (SECURITY.md, mentions légales). */
 export const LIENS = {
   code: 'https://github.com/aidalinfo/PROJET-RMM',
