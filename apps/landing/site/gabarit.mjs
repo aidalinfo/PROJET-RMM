@@ -353,7 +353,7 @@ function final (lang) {
   <div class="wrap">
     <div class="cadre bleu"><h2>${t.final.titre}</h2></div>
     <p class="sub">${t.final.texte}</p>
-    <div class="ctas">${ext(LIENS.code, t.final.code, 'btn btn-p')}<a class="btn btn-s" href="${page('hebergement')[lang].path}">${t.installer}</a></div>
+    <div class="ctas">${ext(LIENS.code, t.final.code, 'btn btn-p')}<a class="btn btn-s" href="${page('doc-installation')[lang].path}">${t.installer}</a></div>
   </div>
 </section>`
 }
