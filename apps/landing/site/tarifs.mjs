@@ -50,6 +50,16 @@ export const TARIFS = {
 }
 
 /**
+ * Mention « serveur MCP et agents IA inclus » (#242, décision du 18/12/2026) : valable pour toutes les offres
+ * (libre, SaaS, support). Une seule source : pages Tarifs et Agents IA, llms.txt et tests la lisent ici.
+ * Ne promet rien d'autre : l'abonnement au fournisseur d'IA reste à la charge du client.
+ */
+export const MENTION_MCP = {
+  fr: { inclus: 'Serveur MCP et agents IA inclus, sans supplément par utilisateur ni par connexion d’agent IA.', fournisseur: 'L’abonnement au fournisseur d’IA reste à la charge du client.' },
+  en: { inclus: 'MCP server and AI agents included, at no extra charge per user or per AI agent connection.', fournisseur: 'The subscription to the AI provider remains the customer’s own cost.' }
+}
+
+/**
  * Montant mensuel HT du SaaS pour `n` appareils, en centimes : les 100 premiers au prix de base, chacun des
  * suivants au prix de la tranche (progressif). `annuel` : prix du paiement annuel. Au-delà de 500 : devis.
  */

@@ -469,6 +469,10 @@ PALMI expose un serveur MCP qui permet à un assistant IA de lire le parc d’un
 
 - Traçabilité : Les actions des agents IA sont filtrables dans le journal d’audit
 
+## Est-ce payant ?
+
+Serveur MCP et agents IA inclus, sans supplément par utilisateur ni par connexion d’agent IA. L’abonnement au fournisseur d’IA reste à la charge du client. Voir les tarifs.
+
 ---
 
 # Plusieurs clients, une seule console.
@@ -701,6 +705,8 @@ Le SaaS n’est pas encore ouvert : ces prix sont ceux prévus à son ouverture,
 - Agents IA illimités, votre IA en MCP : Votre propre IA se branche par MCP, sans surcoût.
 
 - Hébergement en France prévu : Le fournisseur et le périmètre des données seront confirmés avant l’ouverture.
+
+Serveur MCP et agents IA inclus, sans supplément par utilisateur ni par connexion d’agent IA. Valable pour toutes les offres : libre auto-hébergé, SaaS et support. L’abonnement au fournisseur d’IA reste à la charge du client. Voir la page Agents IA.
 
 ## Combien pour mon parc, en SaaS ?
 
@@ -2345,6 +2351,10 @@ PALMI provides an MCP server that lets an AI assistant read an organization’s 
 
 - Traceability : AI agent actions can be filtered in the audit log
 
+## Does it cost extra?
+
+MCP server and AI agents included, at no extra charge per user or per AI agent connection. The subscription to the AI provider remains the customer’s own cost. See pricing.
+
 ---
 
 # Many customers, one console.
@@ -2577,6 +2587,8 @@ The SaaS is not open yet: these are the prices planned at launch, excluding VAT.
 - Unlimited AI agents, your AI over MCP : Your own AI connects over MCP, at no extra cost.
 
 - Hosting in France planned : The provider and data scope will be confirmed before launch.
+
+MCP server and AI agents included, at no extra charge per user or per AI agent connection. Applies to every offer: self-hosted open source, SaaS and support. The subscription to the AI provider remains the customer’s own cost. See the AI agents page.
 
 ## How much for my fleet, as SaaS?
 
