@@ -37,6 +37,7 @@ import type { Mailer } from './mailer'
 import { assertConsentAddressAllowed, authorizationCodeUser, MCP_CONSENT_IP_REFUSAL_CODES } from './mcp-consent-ip'
 import { revokeOAuthTokensOfUser } from './mcp-tokens'
 import { assertMcpRegistration, isOpenOAuthPath, MCP_ACCESS_TOKEN_TTL_SECONDS, MCP_OAUTH_SCOPES, MCP_RATE_LIMITS, MCP_REFRESH_TOKEN_TTL_SECONDS, normalizeMcpRegistration } from './mcp-oauth'
+import { onboardingSchemaPlugin } from './onboarding/schema'
 import { createAiAccessReader, createAiSessionReader, createOrgRemnantsReader, createRmmOrgIpAllowlist, type AiAccessReader, type AiSessionReader, type OrgRemnantsReader } from './rmm-schema'
 
 /** Nom Better Auth, émetteur TOTP et nom de la ressource MCP (« PALMI MCP ») : le nom affiché du produit. */
@@ -973,6 +974,8 @@ export function buildAuthOptions(deps: AuthDeps) {
         },
       }),
       ...billing,
+      // Onboarding d'une structure (issue #253) : schéma seul, routes Nitro (server/lib/onboarding/handlers.ts).
+      onboardingSchemaPlugin(),
     ],
   } satisfies BetterAuthOptions
 }

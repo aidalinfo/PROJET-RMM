@@ -105,7 +105,13 @@ export const AUTH_TABLE_FATES: Readonly<Record<string, AuthTableFate>> = {
   oauthResource: 'instance',
   oauthClientResource: 'instance',
   oauthClientAssertion: 'instance',
+  // Onboarding d'une structure (issue #253) : supprimé avec l'organisation activée, avec le compte, ou après
+  // ONBOARDING_ABANDONED_DAYS jours sans activité s'il n'a jamais abouti.
+  structureOnboarding: 'organization',
 }
+
+/** Onboarding jamais abouti (brouillon, refus, échec) : supprimé après ce nombre de jours sans activité. */
+export const ONBOARDING_ABANDONED_DAYS = 90
 
 /** Tables de facturation : aucune requête de purge ne les nomme, quelles que soient leurs colonnes. */
 export const BILLING_TABLES: ReadonlySet<string> = new Set(Object.entries(AUTH_TABLE_FATES).filter(([, fate]) => fate === 'billing').map(([t]) => t))
@@ -373,6 +379,8 @@ export interface ConsoleRetentionReport {
   dryRun: boolean
   expiredSessions: number
   expiredVerifications: number
+  /** Onboardings de structure jamais aboutis supprimés (issue #253). */
+  abandonedOnboardings: number
   organizations: OrganizationAccountsPurge[]
   errors: number
 }
@@ -398,7 +406,7 @@ export async function runConsoleRetention(deps: RetentionDeps): Promise<ConsoleR
     const got = await lock.query<{ ok: boolean }>('select pg_try_advisory_lock($1) as ok', [RETENTION_LOCK_KEY])
     if (!got.rows[0]?.ok) return null
     try {
-      const report: ConsoleRetentionReport = { dryRun, expiredSessions: 0, expiredVerifications: 0, organizations: [], errors: 0 }
+      const report: ConsoleRetentionReport = { dryRun, expiredSessions: 0, expiredVerifications: 0, abandonedOnboardings: 0, organizations: [], errors: 0 }
 
       const sessions = `from "session" where "expiresAt" < now() - make_interval(days => $1)`
       const verifications = `from "verification" where "expiresAt" < now()`
@@ -408,6 +416,15 @@ export async function runConsoleRetention(deps: RetentionDeps): Promise<ConsoleR
       } else {
         report.expiredSessions = (await deps.authPool.query(`delete ${sessions}`, [historyDays])).rowCount ?? 0
         report.expiredVerifications = (await deps.authPool.query(`delete ${verifications}`)).rowCount ?? 0
+      }
+      // Onboardings jamais aboutis (issue #253) : un onboarding en cours de signature ou d'activation est
+      // gardé ; la table n'existe pas avant la migration qui la crée.
+      const onboardings = `from "structureOnboarding" where "status" in ('draft', 'declined', 'failed') and "updatedAt" < now() - make_interval(days => $1)`
+      const hasOnboardings = (await deps.authPool.query<{ ok: boolean }>(`select to_regclass('"structureOnboarding"') is not null as ok`)).rows[0]?.ok
+      if (hasOnboardings) {
+        report.abandonedOnboardings = dryRun
+          ? Number((await deps.authPool.query<{ n: string }>(`select count(*) as n ${onboardings}`, [ONBOARDING_ABANDONED_DAYS])).rows[0]?.n ?? 0)
+          : ((await deps.authPool.query(`delete ${onboardings}`, [ONBOARDING_ABANDONED_DAYS])).rowCount ?? 0)
       }
 
       const present = await deps.dataPool.query<{ ok: boolean }>(`select to_regclass($1) is not null as ok`, [`${schema}.organization_contracts`])
@@ -423,7 +440,7 @@ export async function runConsoleRetention(deps: RetentionDeps): Promise<ConsoleR
         }
       }
 
-      if (report.expiredSessions > 0 || report.expiredVerifications > 0 || report.organizations.length > 0 || report.errors > 0) {
+      if (report.expiredSessions > 0 || report.expiredVerifications > 0 || report.abandonedOnboardings > 0 || report.organizations.length > 0 || report.errors > 0) {
         await deps.audit.record({
           occurredAt: new Date().toISOString(),
           action: 'instance.retention.purge',
@@ -437,6 +454,7 @@ export async function runConsoleRetention(deps: RetentionDeps): Promise<ConsoleR
             dryRun: String(dryRun),
             expiredSessions: String(report.expiredSessions),
             expiredVerifications: String(report.expiredVerifications),
+            abandonedOnboardings: String(report.abandonedOnboardings),
             organizations: report.organizations.map((o) => o.organizationId).join(',') || null,
             // Ce qui est supprimé (ou le serait, en mode test) côté comptes : identifiants et compteurs seulement.
             usersDeleted: String(report.organizations.reduce((n, o) => n + o.usersDeleted, 0)),

@@ -267,7 +267,8 @@
       "description": "Une organisation par client : ses membres, ses appareils et son journal restent cloisonnés.",
       "submit": "Créer l’organisation",
       "done": "Organisation « {name} » créée"
-    }
+    },
+    "onboard": "Ajouter une structure"
   },
   "auth": {
     "hero": {
@@ -3208,5 +3209,91 @@
     "privacy": "Confidentialité",
     "terms": "CGU",
     "sales": "CGV"
+  },
+  "onboarding": {
+    "title": "Ajouter une structure",
+    "subtitle": "Vérifiez votre entreprise, indiquez l’usage prévu et signez le contrat : l’organisation est créée après la signature.",
+    "loadError": "Impossible de charger l’onboarding.",
+    "disabled": "L’ajout d’une structure n’est pas disponible sur cette instance.",
+    "next": "Continuer",
+    "back": "Retour",
+    "steps": {
+      "company": "Structure",
+      "usage": "Usage",
+      "contract": "Contrat",
+      "done": "Activée"
+    },
+    "ended": {
+      "declined": "La signature du contrat a été refusée. Vous pouvez recommencer.",
+      "failed": "La signature du contrat n’a pas abouti chez le prestataire. Vous pouvez recommencer."
+    },
+    "company": {
+      "title": "Votre structure",
+      "description": "Saisissez le SIREN (9 chiffres) ou le SIRET (14 chiffres) de la structure. Sa fiche est lue dans le répertoire public des entreprises.",
+      "number": "SIREN ou SIRET",
+      "verify": "Vérifier",
+      "invalid": "Numéro invalide : vérifiez les chiffres saisis (clé de contrôle).",
+      "name": "Raison sociale",
+      "siren": "SIREN",
+      "siret": "SIRET",
+      "address": "Adresse",
+      "partial": "Non diffusée (diffusion partielle)",
+      "activity": "Code NAF",
+      "confirm": "C’est ma structure",
+      "change": "Changer de structure"
+    },
+    "usage": {
+      "title": "Comment {name} utilisera-t-elle le service ?",
+      "internal": {
+        "label": "Mon propre parc",
+        "description": "La structure administre ses propres postes, serveurs et téléphones."
+      },
+      "msp": {
+        "label": "Le parc de mes clients",
+        "description": "La structure administre le parc d’un ou plusieurs clients (prestataire infogéré)."
+      }
+    },
+    "contract": {
+      "title": "Contrat d’abonnement",
+      "draftNotice": "Modèle provisoire marqué BROUILLON : le texte définitif sera fourni par la relecture juridique.",
+      "description": "Indiquez la personne qui signe au nom de la structure. Elle reçoit un code à usage unique par e-mail au moment de signer.",
+      "firstName": "Prénom",
+      "lastName": "Nom",
+      "email": "Adresse e-mail",
+      "role": "Fonction (facultatif)",
+      "namesHint": "Les nom et prénom figurent tels quels au contrat.",
+      "send": "Générer et envoyer le contrat",
+      "download": "Télécharger le contrat",
+      "sign": "Signer le contrat",
+      "waiting": "Cette page se met à jour toute seule dès que la signature est enregistrée.",
+      "status": {
+        "sending": "Envoi du contrat au prestataire de signature…",
+        "signing": "Contrat prêt à signer par {email}.",
+        "completing": "Signature reçue : activation de l’organisation…"
+      }
+    },
+    "done": {
+      "title": "{name} est activée",
+      "toast": "Contrat signé : {name} est activée",
+      "internal": "L’organisation est prête : ajoutez vos premiers appareils.",
+      "msp": "L’organisation est prête : invitez vos techniciens et ajoutez les premiers appareils.",
+      "signed": "Contrat signé (PDF)",
+      "audit": "Preuve de signature (PDF)",
+      "another": "Ajouter une autre structure",
+      "open": "Ouvrir l’organisation"
+    },
+    "errors": {
+      "COMPANY_INVALID_NUMBER": "Numéro SIREN ou SIRET invalide.",
+      "COMPANY_NOT_FOUND": "Aucune entreprise ou aucun établissement ne correspond à ce numéro.",
+      "COMPANY_INACTIVE": "Cette entreprise est cessée ou cet établissement est fermé.",
+      "COMPANY_RATE_LIMITED": "Trop de recherches : réessayez dans un instant.",
+      "COMPANY_UNAVAILABLE": "Le répertoire des entreprises ne répond pas. Réessayez plus tard.",
+      "ESIGN_UNAVAILABLE": "Le prestataire de signature ne répond pas. Réessayez plus tard.",
+      "IN_PROGRESS": "Un contrat est déjà en cours de signature pour votre compte.",
+      "INVALID_STATE": "Cette étape n’est plus possible : rechargez la page.",
+      "INVALID_INPUT": "Vérifiez les informations saisies.",
+      "EMAIL_NOT_VERIFIED": "Vérifiez d’abord votre adresse e-mail.",
+      "IMPERSONATION_FORBIDDEN": "Impossible pendant une session d’usurpation."
+    }
   }
 }
