@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url'
 import { footer, header, jsonLd, renderPage, sansLienFinal, TOKEN, url } from './gabarit.mjs'
 import { fileOf, MAJ_SITE, page, pages } from './pages.mjs'
 import { LIENS, TEXTES } from './textes.mjs'
-import { TARIFS, boutonsAttente, eur } from './tarifs.mjs'
+import { MENTION_MCP, TARIFS, boutonsAttente, eur } from './tarifs.mjs'
 import { INDEXNOW_KEY } from './indexnow.mjs'
 
 export const ROOT = fileURLToPath(new URL('..', import.meta.url))
@@ -128,7 +128,7 @@ PALMI est un RMM open source : une console web d'administration et de prise en m
 
 - Licence : AGPL-3.0, agent compris, édité par Pulse myIT ; code public : ${LIENS.code}
 - État : bêta (accès anticipé, versions 0.x)
-- Prix (HT) : libre auto-hébergé gratuit et illimité, disponible dès maintenant ; SaaS pas encore ouvert (liste d'attente), tarifs prévus de ${eur(TARIFS.cloud.mensuel, 'fr')} par appareil et par mois dès 1 appareil (${eur(TARIFS.cloud.annuel, 'fr')} en paiement annuel, puis ${eur(TARIFS.cloud.palier.mensuel, 'fr')} (${eur(TARIFS.cloud.palier.annuel, 'fr')} en annuel) pour chaque appareil du ${TARIFS.cloud.palier.de}e au ${TARIFS.cloud.palier.a}e, devis au-delà) ; toutes les fonctions incluses, utilisateurs et agents IA illimités (${url(page('tarifs').fr.path)})
+- Prix (HT) : libre auto-hébergé gratuit et illimité, disponible dès maintenant ; SaaS pas encore ouvert (liste d'attente), tarifs prévus de ${eur(TARIFS.cloud.mensuel, 'fr')} par appareil et par mois dès 1 appareil (${eur(TARIFS.cloud.annuel, 'fr')} en paiement annuel, puis ${eur(TARIFS.cloud.palier.mensuel, 'fr')} (${eur(TARIFS.cloud.palier.annuel, 'fr')} en annuel) pour chaque appareil du ${TARIFS.cloud.palier.de}e au ${TARIFS.cloud.palier.a}e, devis au-delà) ; toutes les fonctions incluses, utilisateurs et agents IA illimités ; ${MENTION_MCP.fr.inclus} ${MENTION_MCP.fr.fournisseur} (${url(page('tarifs').fr.path)})
 - Hébergement : sur votre propre serveur Linux (Docker Compose), sans compte tiers, disponible dès maintenant ; offre hébergée par Pulse myIT, hébergement en France prévu, pas encore ouverte, liste d'attente
 - Systèmes de l'agent : Windows, Linux, macOS, Android ; l'agent ouvre une connexion sortante chiffrée vers le serveur, aucun port n'est ouvert chez le client
 - Organisations : une organisation par client, cloisonnées, avec un journal d'audit par organisation
