@@ -6,7 +6,7 @@
 //   pnpm --filter @rmm/landing pages     (node site/generer.mjs)
 //
 // Produit : les pages intérieures (fr, puis en/), les pages 404, icones.svg (symboles de index.html),
-// sitemap.xml, robots.txt, llms.txt, llms-full.txt ; et réécrit, dans index.html et en/index.html, les
+// sitemap.xml, robots.txt, le fichier de clé IndexNow (#226), llms.txt, llms-full.txt ; et réécrit, dans index.html et en/index.html, les
 // seules zones balisées <!-- site:… --> (en-tête, pied, données structurées).
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -15,6 +15,7 @@ import { footer, header, jsonLd, renderPage, sansLienFinal, TOKEN, url } from '.
 import { fileOf, MAJ_SITE, page, pages } from './pages.mjs'
 import { LIENS, TEXTES } from './textes.mjs'
 import { TARIFS, boutonsAttente, eur } from './tarifs.mjs'
+import { INDEXNOW_KEY } from './indexnow.mjs'
 
 export const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const LANGS = ['fr', 'en']
@@ -197,6 +198,7 @@ export function generate (root = ROOT) {
   out.set('icones.svg', icons(root))
   out.set('sitemap.xml', sitemap(root))
   out.set('robots.txt', robots())
+  out.set(`${INDEXNOW_KEY}.txt`, INDEXNOW_KEY) // fichier de clé IndexNow (#226) : contient la clé, rien d'autre
   out.set('llms.txt', llms())
   out.set('llms-full.txt', llmsFull())
   return out
