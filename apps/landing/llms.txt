@@ -1,18 +1,18 @@
 # PALMI
 
-> Console libre (AGPL-3.0) d’administration et de prise en main à distance du parc : bureau distant, terminal, scripts, déploiements, correctifs et journaux Windows, journal d’audit, organisation par organisation. Open-source (AGPL-3.0) console to manage and remotely control your fleet: remote desktop, terminal, scripts, deployments, Windows updates and event logs, audit log, one organization at a time.
+> Console libre (AGPL-3.0) d’administration et de prise en main à distance du parc : bureau distant, terminal, scripts, déploiements, correctifs et journaux Windows, journal d’audit, organisation par organisation. Open-source (AGPL-3.0) console to manage and remotely control your fleet: remote desktop, terminal, scripts, deployments, Windows updates and event logs, audit log, one organization at a time.
 
-PALMI est un RMM open source : une console web d'administration et de prise en main à distance des postes et serveurs, pour les prestataires informatiques (MSP) et les services informatiques. Le texte complet des pages est dans {{SITE_URL}}/llms-full.txt.
+PALMI est un RMM open source : une console web d'administration et de prise en main à distance des postes et serveurs, pour les prestataires informatiques (MSP) et les services informatiques. Le texte complet des pages est dans {{SITE_URL}}/llms-full.txt.
 
 ## Faits clés
 
-- Licence : AGPL-3.0, agent compris, édité par Pulse myIT ; code public : https://github.com/aidalinfo/PROJET-RMM
-- État : bêta (accès anticipé, versions 0.x)
-- Prix (HT) : libre auto-hébergé gratuit et illimité, disponible dès maintenant ; SaaS pas encore ouvert (liste d'attente), tarifs prévus de 1,50 € par appareil et par mois dès 1 appareil (1,25 € en paiement annuel, puis 1,00 € (0,85 € en annuel) pour chaque appareil du 101e au 500e, devis au-delà) ; toutes les fonctions incluses, utilisateurs et agents IA illimités ; Serveur MCP et agents IA inclus, sans supplément par utilisateur ni par connexion d’agent IA. L’abonnement au fournisseur d’IA reste à la charge du client. ({{SITE_URL}}/tarifs/)
-- Hébergement : sur votre propre serveur Linux (Docker Compose), sans compte tiers, disponible dès maintenant ; offre hébergée par Pulse myIT, hébergement en France prévu, pas encore ouverte, liste d'attente
-- Systèmes de l'agent : Windows, Linux, macOS, Android ; l'agent ouvre une connexion sortante chiffrée vers le serveur, aucun port n'est ouvert chez le client
-- Organisations : une organisation par client, cloisonnées, avec un journal d'audit par organisation
-- Ce que PALMI ne fait pas : ni supervision ni alertes, ni ticketing, ni CMDB, ni sauvegarde ou antivirus managés
+- Licence : AGPL-3.0, agent compris, édité par Pulse myIT ; code public : https://github.com/aidalinfo/PROJET-RMM
+- État : bêta (accès anticipé, versions 0.x)
+- Prix (HT) : libre auto-hébergé gratuit et illimité, disponible dès maintenant ; SaaS pas encore ouvert (liste d'attente), tarifs prévus de 1,50 € par appareil et par mois dès 1 appareil (1,25 € en paiement annuel, puis 1,00 € (0,85 € en annuel) pour chaque appareil du 101e au 500e, devis au-delà) ; toutes les fonctions incluses, utilisateurs et agents IA illimités ; Serveur MCP et agents IA inclus, sans supplément par utilisateur ni par connexion d’agent IA. L’abonnement au fournisseur d’IA reste à la charge du client. ({{SITE_URL}}/tarifs/)
+- Hébergement : sur votre propre serveur Linux (Docker Compose), sans compte tiers, disponible dès maintenant ; offre hébergée par Pulse myIT, hébergement en France prévu, pas encore ouverte, liste d'attente
+- Systèmes de l'agent : Windows, Linux, macOS, Android ; l'agent ouvre une connexion sortante chiffrée vers le serveur, aucun port n'est ouvert chez le client
+- Organisations : une organisation par client, cloisonnées, avec un journal d'audit par organisation
+- Ce que PALMI ne fait pas : ni supervision ni alertes, ni ticketing, ni CMDB, ni sauvegarde ou antivirus managés
 
 ## Pages
 
@@ -21,9 +21,9 @@ PALMI est un RMM open source : une console web d'administration et de prise en m
 - [Prestataires et MSP]({{SITE_URL}}/msp/): Une organisation cloisonnée par client, rôles et audit par organisation.
 - [Sécurité]({{SITE_URL}}/securite/): Connexion sortante, TLS épinglé, double authentification, audit.
 - [Code ouvert]({{SITE_URL}}/open-source/): AGPL-3.0, agent compris, aucune fonction réservée.
-- [Hébergement]({{SITE_URL}}/hebergement/): Auto-hébergement sous Docker Compose dès maintenant ; offre hébergée par Pulse myIT bientôt.
-- [Tarifs]({{SITE_URL}}/tarifs/): Libre auto-hébergé gratuit dès maintenant ; SaaS prévu dès 1,50 € HT par appareil et par mois.
-- [Questions fréquentes]({{SITE_URL}}/faq/): Réponses courtes : prix, réseau, systèmes, consentement, sécurité.
+- [Hébergement]({{SITE_URL}}/hebergement/): Auto-hébergement sous Docker Compose dès maintenant ; offre hébergée par Pulse myIT bientôt.
+- [Tarifs]({{SITE_URL}}/tarifs/): Libre auto-hébergé gratuit dès maintenant ; SaaS prévu dès 1,50 € HT par appareil et par mois.
+- [Questions fréquentes]({{SITE_URL}}/faq/): Réponses courtes : prix, réseau, systèmes, consentement, sécurité.
 - [Plan du site]({{SITE_URL}}/plan-du-site/): Toutes les pages du site.
 
 ## Fonctionnalités
@@ -40,11 +40,11 @@ PALMI est un RMM open source : une console web d'administration et de prise en m
 - [Fenêtres de maintenance]({{SITE_URL}}/fonctionnalites/fenetres-de-maintenance/): Plages horaires dans lesquelles déploiements et tâches démarrent.
 - [Journaux Windows]({{SITE_URL}}/fonctionnalites/journaux-windows/): L’Observateur d’événements des postes, lu depuis la console.
 - [Journal d’audit]({{SITE_URL}}/fonctionnalites/journal-d-audit/): Chaque action, réussite ou échec, avec auteur, cible et date.
-- [Agents IA]({{SITE_URL}}/fonctionnalites/agents-ia/): Un assistant IA lit le parc et propose ; un humain valide.
+- [Agents IA]({{SITE_URL}}/fonctionnalites/agents-ia/): Un assistant IA lit le parc et propose ; un humain valide.
 
 ## Documentation d'auto-hébergement
 
-- [Documentation]({{SITE_URL}}/documentation/): Du serveur vierge au parc enrôlé : prérequis, installation, agents, mises à jour, sauvegardes.
+- [Documentation]({{SITE_URL}}/documentation/): Du serveur vierge au parc enrôlé : prérequis, installation, agents, mises à jour, sauvegardes.
 - [Prérequis]({{SITE_URL}}/documentation/prerequis/): Serveur Linux, Docker, deux noms DNS, ports 80 et 443, IPv6.
 - [Installation]({{SITE_URL}}/documentation/installation/): Télécharger install.sh, le lancer avec votre domaine, noter l’empreinte, vérifier la santé.
 - [Premier administrateur]({{SITE_URL}}/documentation/premier-administrateur/): La commande console-admin bootstrap, idempotente, sans mot de passe en argument.
@@ -53,9 +53,9 @@ PALMI est un RMM open source : une console web d'administration et de prise en m
 - [Linux]({{SITE_URL}}/documentation/ajouter-un-appareil/linux/): Paquet .deb ou .rpm, puis sudo rmm-agent install avec le jeton sur l’entrée standard.
 - [macOS]({{SITE_URL}}/documentation/ajouter-un-appareil/macos/): Archive et install.sh, démon launchd, autorisations macOS à accorder sur chaque Mac.
 - [Android]({{SITE_URL}}/documentation/ajouter-un-appareil/android/): APK universel, enrôlement par QR code, assistance accompagnée.
-- [Déploiement en masse]({{SITE_URL}}/documentation/deploiement-en-masse/): Jeton multi-usages, installation non interactive : GPO, Intune, Ansible ; limites sur macOS.
+- [Déploiement en masse]({{SITE_URL}}/documentation/deploiement-en-masse/): Jeton multi-usages, installation non interactive : GPO, Intune, Ansible ; limites sur macOS.
 - [Mises à jour]({{SITE_URL}}/documentation/mises-a-jour/): Sauvegarde, nouveau tag, docker compose up, puis campagne de mise à jour des agents.
-- [Sauvegarde et restauration]({{SITE_URL}}/documentation/sauvegarde-restauration/): sauvegarder.sh, verifier.sh et restaurer.sh : chiffrés avec age, manifeste signé.
+- [Sauvegarde et restauration]({{SITE_URL}}/documentation/sauvegarde-restauration/): sauvegarder.sh, verifier.sh et restaurer.sh : chiffrés avec age, manifeste signé.
 - [Dépannage]({{SITE_URL}}/documentation/depannage/): Certificat ACME, empreinte, 403, liste d’IP, agent hors ligne, SmartScreen.
 
 ## English

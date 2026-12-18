@@ -1,475 +1,475 @@
-# PALMI : texte complet du site
+# PALMI : texte complet du site
 
-> Console libre (AGPL-3.0) d’administration et de prise en main à distance du parc : bureau distant, terminal, scripts, déploiements, correctifs et journaux Windows, journal d’audit, organisation par organisation.
+> Console libre (AGPL-3.0) d’administration et de prise en main à distance du parc : bureau distant, terminal, scripts, déploiements, correctifs et journaux Windows, journal d’audit, organisation par organisation.
 
 # Tout ce qu’on fait sur un poste, depuis la console.
 URL: {{SITE_URL}}/fonctionnalites/
 
 PALMI est une console web libre qui réunit l’inventaire du parc, la prise en main à distance, les scripts, les déploiements de logiciels, les correctifs et les journaux Windows. Chaque action passe par l’agent installé sur l’appareil et laisse une trace dans le journal d’audit de l’organisation. Toutes les fonctions sont incluses, aucune n’est réservée.
 
-## Que sait la console de chaque appareil ?
+## Que sait la console de chaque appareil ?
 
 -
 
-- Inventaire du parc : Matériel, système, disques, réseau et logiciels installés de chaque appareil, rangé par groupe.
+- Inventaire du parc : Matériel, système, disques, réseau et logiciels installés de chaque appareil, rangé par groupe.
 
-- Agent et enrôlement : Un jeton d’enrôlement, une commande d’installation, et l’appareil apparaît dans la console.
+- Agent et enrôlement : Un jeton d’enrôlement, une commande d’installation, et l’appareil apparaît dans la console.
 
-## Comment intervenir sur un appareil à distance ?
-
--
-
-- Bureau à distance : Prendre la main sur l’écran depuis le navigateur, avec le consentement réglé par groupe.
-
-- Terminal à distance : PowerShell, cmd, sh ou Bash, en SYSTEM ou au nom de l’utilisateur connecté, session enregistrée.
-
-- Transfert de fichiers : Parcourir, envoyer et récupérer des fichiers, avec une empreinte vérifiée de bout en bout.
-
-## Comment agir sur plusieurs appareils à la fois ?
+## Comment intervenir sur un appareil à distance ?
 
 -
 
-- Scripts : Une bibliothèque de scripts par organisation, lancés sur une sélection ou un groupe, résultat par appareil.
+- Bureau à distance : Prendre la main sur l’écran depuis le navigateur, avec le consentement réglé par groupe.
 
-- Tâches planifiées : Un script de la bibliothèque relancé selon une récurrence cron, avec rattrapage des appareils hors ligne.
+- Terminal à distance : PowerShell, cmd, sh ou Bash, en SYSTEM ou au nom de l’utilisateur connecté, session enregistrée.
 
-- Agents IA : Brancher un assistant IA en lecture ; il propose, un humain valide dans la console.
+- Transfert de fichiers : Parcourir, envoyer et récupérer des fichiers, avec une empreinte vérifiée de bout en bout.
 
-## Comment installer des logiciels et des correctifs ?
-
--
-
-- Déploiement de logiciels : MSI, EXE silencieux, winget, .deb et .rpm, suivis appareil par appareil.
-
-- Correctifs Windows : Les correctifs en attente de chaque poste, installés tout de suite ou à l’heure choisie.
-
-- Fenêtres de maintenance : Les plages horaires dans lesquelles déploiements et tâches ont le droit de démarrer.
-
-## Comment savoir ce qui s’est passé ?
+## Comment agir sur plusieurs appareils à la fois ?
 
 -
 
-- Journaux Windows : L’Observateur d’événements des postes, lu depuis la console sans ouvrir de session.
+- Scripts : Une bibliothèque de scripts par organisation, lancés sur une sélection ou un groupe, résultat par appareil.
 
-- Journal d’audit : Qui a fait quoi, sur quel appareil, et quand : réussites et échecs, en ajout seul.
+- Tâches planifiées : Un script de la bibliothèque relancé selon une récurrence cron, avec rattrapage des appareils hors ligne.
 
-## Quelles fonctions sur quel système ?
+- Agents IA : Brancher un assistant IA en lecture ; il propose, un humain valide dans la console.
 
-- Bureau à distance : Oui : Oui (X11, ou Wayland sous GNOME ou KDE Plasma) : Oui : Oui, avec l’accord de l’utilisateur à chaque session
+## Comment installer des logiciels et des correctifs ?
 
-- Terminal à distance : Oui (PowerShell, cmd) : Oui (sh, Bash) : Oui (sh, Bash) : Non
+-
 
-- Transfert de fichiers : Oui : Oui : Oui : Non
+- Déploiement de logiciels : MSI, EXE silencieux, winget, .deb et .rpm, suivis appareil par appareil.
 
-- Scripts et tâches planifiées : Oui (PowerShell, cmd) : Oui (sh, Bash) : Oui (sh, Bash) : Non
+- Correctifs Windows : Les correctifs en attente de chaque poste, installés tout de suite ou à l’heure choisie.
 
-- Déploiement de logiciels : Oui (MSI, EXE, winget) : Oui (.deb, .rpm) : Non : Non
+- Fenêtres de maintenance : Les plages horaires dans lesquelles déploiements et tâches ont le droit de démarrer.
 
-- Correctifs : Oui : Non : Non : Non
+## Comment savoir ce qui s’est passé ?
 
-- Journaux d’événements : Oui : Non : Non : Non
+-
 
-Systèmes et versions de l’agent : voir l’agent PALMI.
+- Journaux Windows : L’Observateur d’événements des postes, lu depuis la console sans ouvrir de session.
+
+- Journal d’audit : Qui a fait quoi, sur quel appareil, et quand : réussites et échecs, en ajout seul.
+
+## Quelles fonctions sur quel système ?
+
+- Bureau à distance : Oui : Oui (X11, ou Wayland sous GNOME ou KDE Plasma) : Oui : Oui, avec l’accord de l’utilisateur à chaque session
+
+- Terminal à distance : Oui (PowerShell, cmd) : Oui (sh, Bash) : Oui (sh, Bash) : Non
+
+- Transfert de fichiers : Oui : Oui : Oui : Non
+
+- Scripts et tâches planifiées : Oui (PowerShell, cmd) : Oui (sh, Bash) : Oui (sh, Bash) : Non
+
+- Déploiement de logiciels : Oui (MSI, EXE, winget) : Oui (.deb, .rpm) : Non : Non
+
+- Correctifs : Oui : Non : Non : Non
+
+- Journaux d’événements : Oui : Non : Non : Non
+
+Systèmes et versions de l’agent : voir l’agent PALMI.
 
 ---
 
-# Inventaire du parc : chaque appareil, son matériel, ses logiciels.
+# Inventaire du parc : chaque appareil, son matériel, ses logiciels.
 URL: {{SITE_URL}}/fonctionnalites/inventaire/
 
-PALMI tient l’inventaire de chaque appareil enrôlé : système, matériel, disques, réseau et logiciels installés, remontés par l’agent. La console retrouve en une recherche les appareils qui ont un logiciel donné, dans une version donnée.
+PALMI tient l’inventaire de chaque appareil enrôlé : système, matériel, disques, réseau et logiciels installés, remontés par l’agent. La console retrouve en une recherche les appareils qui ont un logiciel donné, dans une version donnée.
 
-## Que contient la fiche d’un appareil ?
+## Que contient la fiche d’un appareil ?
 
-- Système : Nom d’hôte, domaine, système d’exploitation (nom, version, build, architecture), heure de démarrage, utilisateurs connectés
+- Système : Nom d’hôte, domaine, système d’exploitation (nom, version, build, architecture), heure de démarrage, utilisateurs connectés
 
-- Matériel : Fabricant, modèle, numéro de série, processeur, cœurs et threads, mémoire
+- Matériel : Fabricant, modèle, numéro de série, processeur, cœurs et threads, mémoire
 
-- Disques : Point de montage, système de fichiers, espace total et libre
+- Disques : Point de montage, système de fichiers, espace total et libre
 
-- Réseau : Interfaces, adresses MAC et adresses IP
+- Réseau : Interfaces, adresses MAC et adresses IP
 
-- Logiciels : Nom, version, éditeur et date d’installation de chaque logiciel installé
+- Logiciels : Nom, version, éditeur et date d’installation de chaque logiciel installé
 
-- Téléphones et tablettes : Informations propres au mobile : batterie, niveau de correctif de sécurité, réseau
+- Téléphones et tablettes : Informations propres au mobile : batterie, niveau de correctif de sécurité, réseau
 
-## Comment retrouver un logiciel sur le parc ?
+## Comment retrouver un logiciel sur le parc ?
 
-- Recherche par logiciel et par version : Quels appareils ont tel logiciel, et dans quelle version : nom exact (casse indifférente), version facultative.
+- Recherche par logiciel et par version : Quels appareils ont tel logiciel, et dans quelle version : nom exact (casse indifférente), version facultative.
 
-- Logiciels d’un appareil : La liste des logiciels de chaque appareil, filtrable par nom, éditeur ou version.
+- Logiciels d’un appareil : La liste des logiciels de chaque appareil, filtrable par nom, éditeur ou version.
 
-- Export CSV : La liste des appareils s’exporte en CSV.
+- Export CSV : La liste des appareils s’exporte en CSV.
 
-## Comment le parc est-il organisé ?
+## Comment le parc est-il organisé ?
 
-- Une organisation par client : Chaque organisation ne voit que ses appareils. Voir la page Prestataires et MSP.
+- Une organisation par client : Chaque organisation ne voit que ses appareils. Voir la page Prestataires et MSP.
 
-- Groupes d’appareils : Les appareils se rangent par groupe ; un groupe sert de cible aux scripts, aux tâches planifiées et règle le consentement à la prise en main.
+- Groupes d’appareils : Les appareils se rangent par groupe ; un groupe sert de cible aux scripts, aux tâches planifiées et règle le consentement à la prise en main.
 
-- Un appareil retiré garde son historique : La suppression est logique : nom d’hôte et historique restent consultables.
+- Un appareil retiré garde son historique : La suppression est logique : nom d’hôte et historique restent consultables.
 
-- Qui voit, qui gère : Tous les rôles voient les appareils ; seuls propriétaires et administrateurs gèrent appareils et groupes.
+- Qui voit, qui gère : Tous les rôles voient les appareils ; seuls propriétaires et administrateurs gèrent appareils et groupes.
 
 ---
 
-# L’agent PALMI : installé une fois, il rejoint seul la console.
+# L’agent PALMI : installé une fois, il rejoint seul la console.
 URL: {{SITE_URL}}/fonctionnalites/agent/
 
 L’agent est un service installé sur chaque appareil à administrer, écrit en Rust et publié sous AGPL-3.0 comme le reste de PALMI. Il ouvre lui-même une connexion sortante vers votre serveur et n’ouvre aucun port en écoute sur l’appareil. Un jeton d’enrôlement suffit pour qu’il apparaisse dans la console.
 
-## Sur quels systèmes l’agent fonctionne-t-il ?
+## Sur quels systèmes l’agent fonctionne-t-il ?
 
-- Windows : Windows 10 et 11, Windows Server : x64 ; Windows 11 en ARM64
+- Windows : Windows 10 et 11, Windows Server : x64 ; Windows 11 en ARM64
 
-- Linux : Debian 12 et 13, Ubuntu 24.04 et 26.04 (paquet .deb) ; Rocky Linux 9, AlmaLinux 9, Fedora 44 et 45 (paquet .rpm), avec systemd : x86_64, aarch64
+- Linux : Debian 12 et 13, Ubuntu 24.04 et 26.04 (paquet .deb) ; Rocky Linux 9, AlmaLinux 9, Fedora 44 et 45 (paquet .rpm), avec systemd : x86_64, aarch64
 
-- macOS : Les deux dernières versions majeures : Apple Silicon et Intel
+- macOS : Les deux dernières versions majeures : Apple Silicon et Intel
 
-- Android : Android 10 ou plus récent, en assistance accompagnée : Téléphones et tablettes
+- Android : Android 10 ou plus récent, en assistance accompagnée : Téléphones et tablettes
 
 Sur un autre système ou une autre version, l’agent peut démarrer, mais rien n’y est testé ni garanti. iOS et iPadOS ne sont pas pris en charge.
 
-## Comment enrôler un appareil ?
+## Comment enrôler un appareil ?
 
-- 1. Créer un jeton d’enrôlement : Libellé, groupe de destination, validité de 1 heure à 30 jours, nombre d’usages. Le jeton n’est affiché qu’une fois : le serveur n’en garde que l’empreinte.
+- 1. Créer un jeton d’enrôlement : Libellé, groupe de destination, validité de 1 heure à 30 jours, nombre d’usages. Le jeton n’est affiché qu’une fois : le serveur n’en garde que l’empreinte.
 
-- 2. Lancer la commande d’installation : La console donne l’agent et la commande du système choisi, avec l’adresse du serveur et l’empreinte de son certificat.
+- 2. Lancer la commande d’installation : La console donne l’agent et la commande du système choisi, avec l’adresse du serveur et l’empreinte de son certificat.
 
-- 3. Saisir le jeton au clavier : Le jeton n’est jamais passé en argument : il est demandé au clavier et transmis par l’entrée standard, absent de l’historique et de la liste des processus.
+- 3. Saisir le jeton au clavier : Le jeton n’est jamais passé en argument : il est demandé au clavier et transmis par l’entrée standard, absent de l’historique et de la liste des processus.
 
-- 4. L’appareil apparaît dans la console : Dans le groupe choisi à la création du jeton. Sur Android, un QR code relie le téléphone.
+- 4. L’appareil apparaît dans la console : Dans le groupe choisi à la création du jeton. Sur Android, un QR code relie le téléphone.
 
-## Comment l’agent tourne-t-il sur l’appareil ?
+## Comment l’agent tourne-t-il sur l’appareil ?
 
-- Windows : Service Windows à démarrage automatique, compte SYSTEM
+- Windows : Service Windows à démarrage automatique, compte SYSTEM
 
-- Linux : Service systemd, compte root
+- Linux : Service systemd, compte root
 
-- macOS : Service launchd, compte root ; la prise en main demande les autorisations Enregistrement de l’écran et Accessibilité
+- macOS : Service launchd, compte root ; la prise en main demande les autorisations Enregistrement de l’écran et Accessibilité
 
-- Android : Application (hors Play Store, installée depuis un fichier APK), sans terminal, fichiers ni scripts
+- Android : Application (hors Play Store, installée depuis un fichier APK), sans terminal, fichiers ni scripts
 
-## Comment l’agent se met-il à jour ?
+## Comment l’agent se met-il à jour ?
 
-- Par campagne, par lots : L’administrateur de l’instance publie une version ; une campagne la propose aux appareils par lots.
+- Par campagne, par lots : L’administrateur de l’instance publie une version ; une campagne la propose aux appareils par lots.
 
-- Retour arrière automatique : L’agent vérifie le fichier reçu, essaie la nouvelle version et revient seul à l’ancienne si elle ne se connecte pas au serveur.
+- Retour arrière automatique : L’agent vérifie le fichier reçu, essaie la nouvelle version et revient seul à l’ancienne si elle ne se connecte pas au serveur.
 
-- Serveur d’abord : Le serveur se met à jour avant les agents : il refuse un agent plus récent que lui.
+- Serveur d’abord : Le serveur se met à jour avant les agents : il refuse un agent plus récent que lui.
 
-- Désinstallation : La désinstallation garde l’identité de l’appareil, pour une réinstallation sans nouveau jeton ; une option efface tout.
+- Désinstallation : La désinstallation garde l’identité de l’appareil, pour une réinstallation sans nouveau jeton ; une option efface tout.
 
 ---
 
-# Bureau à distance : prendre la main depuis le navigateur.
+# Bureau à distance : prendre la main depuis le navigateur.
 URL: {{SITE_URL}}/fonctionnalites/bureau-a-distance/
 
 Avec PALMI, un technicien prend la main sur l’écran d’un appareil Windows, Linux, macOS ou Android depuis le navigateur, sans logiciel à installer de son côté et sans port à ouvrir chez le client. Le consentement de l’utilisateur se règle par groupe d’appareils, et chaque session est consignée dans le journal d’audit.
 
-## L’utilisateur est-il prévenu ?
+## L’utilisateur est-il prévenu ?
 
-- Demander : L’utilisateur de l’appareil doit accepter chaque prise en main ; refus ou absence de réponse : pas de session.
+- Demander : L’utilisateur de l’appareil doit accepter chaque prise en main ; refus ou absence de réponse : pas de session.
 
-- Notifier : L’utilisateur est prévenu, sans avoir à accepter.
+- Notifier : L’utilisateur est prévenu, sans avoir à accepter.
 
-- Aucun : Ni demande ni notification : réservé aux serveurs et postes sans utilisateur.
+- Aucun : Ni demande ni notification : réservé aux serveurs et postes sans utilisateur.
 
-- Android : L’utilisateur accepte toujours le partage de son écran, à chaque session.
+- Android : L’utilisateur accepte toujours le partage de son écran, à chaque session.
 
-Sous Windows, en mode Demander ou Notifier : si un utilisateur ouvre sa session pendant une prise en main commencée sur l’écran de connexion, l’image et les entrées sont suspendues et le consentement de ce mode lui est appliqué ; un refus ou une absence de réponse ferme la session.
+Sous Windows, en mode Demander ou Notifier : si un utilisateur ouvre sa session pendant une prise en main commencée sur l’écran de connexion, l’image et les entrées sont suspendues et le consentement de ce mode lui est appliqué ; un refus ou une absence de réponse ferme la session.
 
-## Que permet une session ?
+## Que permet une session ?
 
-- Un écran ou tous les écrans : Choix de l’écran affiché, qualité Économe, Équilibrée ou Haute ; vidéo H.264, avec un repli en images.
+- Un écran ou tous les écrans : Choix de l’écran affiché, qualité Économe, Équilibrée ou Haute ; vidéo H.264, avec un repli en images.
 
-- Bureau sécurisé de Windows : Le contrôle de compte d’utilisateur et l’écran de verrouillage restent affichés ; Ctrl+Alt+Suppr est envoyé sous Windows.
+- Bureau sécurisé de Windows : Le contrôle de compte d’utilisateur et l’écran de verrouillage restent affichés ; Ctrl+Alt+Suppr est envoyé sous Windows.
 
-- Presse-papiers : Copier-coller de texte entre le navigateur et l’appareil, jusqu’à 128 Kio.
+- Presse-papiers : Copier-coller de texte entre le navigateur et l’appareil, jusqu’à 128 Kio.
 
-- Session partagée : Plusieurs techniciens peuvent suivre la même session.
+- Session partagée : Plusieurs techniciens peuvent suivre la même session.
 
-## Sur quels systèmes ?
+## Sur quels systèmes ?
 
-- Windows : Oui
+- Windows : Oui
 
-- Linux : Session X11, ou Wayland sous GNOME ou KDE Plasma ; les autres bureaux Wayland ne sont pas pris en charge
+- Linux : Session X11, ou Wayland sous GNOME ou KDE Plasma ; les autres bureaux Wayland ne sont pas pris en charge
 
-- macOS : Session ouverte, avec les autorisations Enregistrement de l’écran et Accessibilité accordées à l’agent
+- macOS : Session ouverte, avec les autorisations Enregistrement de l’écran et Accessibilité accordées à l’agent
 
-- Android : Assistance accompagnée, avec l’accord de l’utilisateur à chaque session
+- Android : Assistance accompagnée, avec l’accord de l’utilisateur à chaque session
 
-## Qui peut prendre la main, et comment est-ce tracé ?
+## Qui peut prendre la main, et comment est-ce tracé ?
 
-- Rôles autorisés : Propriétaire, administrateur et technicien ; le rôle lecture seule ne prend pas la main.
+- Rôles autorisés : Propriétaire, administrateur et technicien ; le rôle lecture seule ne prend pas la main.
 
-- Journal d’audit : Ouverture, techniciens connectés et durée de chaque session sont consignés.
+- Journal d’audit : Ouverture, techniciens connectés et durée de chaque session sont consignés.
 
-- Fonction désactivable : Un propriétaire ou un administrateur peut couper la prise en main pour toute l’organisation ; les sessions ouvertes se ferment aussitôt.
+- Fonction désactivable : Un propriétaire ou un administrateur peut couper la prise en main pour toute l’organisation ; les sessions ouvertes se ferment aussitôt.
 
 ---
 
-# Terminal à distance : PowerShell ou shell, sans prise en main.
+# Terminal à distance : PowerShell ou shell, sans prise en main.
 URL: {{SITE_URL}}/fonctionnalites/terminal-a-distance/
 
 PALMI ouvre un terminal PowerShell, cmd, sh ou Bash sur un appareil Windows, Linux ou macOS, directement dans la console. Le compte d’exécution est choisi à chaque fois, SYSTEM ou utilisateur connecté, et le contenu de la session est enregistré pour être relu.
 
-## Avec quels droits le terminal s’ouvre-t-il ?
+## Avec quels droits le terminal s’ouvre-t-il ?
 
-- SYSTEM : Compte système de l’appareil (root sous Linux et macOS) : tous les droits.
+- SYSTEM : Compte système de l’appareil (root sous Linux et macOS) : tous les droits.
 
-- Utilisateur connecté : Le terminal s’ouvre au nom de la personne connectée à l’appareil.
+- Utilisateur connecté : Le terminal s’ouvre au nom de la personne connectée à l’appareil.
 
-Le contexte est choisi explicitement, sans valeur par défaut. Interpréteurs proposés : PowerShell et cmd sous Windows, sh et Bash sous Linux et macOS. Le terminal n’est pas proposé sur Android.
+Le contexte est choisi explicitement, sans valeur par défaut. Interpréteurs proposés : PowerShell et cmd sous Windows, sh et Bash sous Linux et macOS. Le terminal n’est pas proposé sur Android.
 
-## Que garde-t-on d’une session terminal ?
+## Que garde-t-on d’une session terminal ?
 
-- Sortie et saisies enregistrées : Ce qui s’affiche, chaque touche tapée et par qui, les redimensionnements et la fin du processus ; un bandeau « Session enregistrée » l’indique.
+- Sortie et saisies enregistrées : Ce qui s’affiche, chaque touche tapée et par qui, les redimensionnements et la fin du processus ; un bandeau « Session enregistrée » l’indique.
 
-- Mots de passe compris : Les saisies sont enregistrées telles qu’elles sont tapées, même quand le terminal les masque : la console le rappelle.
+- Mots de passe compris : Les saisies sont enregistrées telles qu’elles sont tapées, même quand le terminal les masque : la console le rappelle.
 
-- Relecture réservée : Propriétaires et administrateurs relisent les sessions (vitesse 1× à 8×, vue des saisies) ; chaque relecture est elle-même consignée.
+- Relecture réservée : Propriétaires et administrateurs relisent les sessions (vitesse 1× à 8×, vue des saisies) ; chaque relecture est elle-même consignée.
 
-- Activé par défaut, désactivable : Conservé aussi longtemps que le journal d’audit (365 jours par défaut, réglable par l’exploitant).
+- Activé par défaut, désactivable : Conservé aussi longtemps que le journal d’audit (365 jours par défaut, réglable par l’exploitant).
 
-## Quand une session se ferme-t-elle ?
+## Quand une session se ferme-t-elle ?
 
-- Durée maximale et inactivité : Une session se ferme à sa durée maximale, ou après une longue période sans saisie.
+- Durée maximale et inactivité : Une session se ferme à sa durée maximale, ou après une longue période sans saisie.
 
-- Droits changés : Elle se ferme aussi, au plus tard au renouvellement de l’autorisation (quelques minutes), si les droits du technicien changent : rôle, organisation, ou adresse sortie de la liste d’IP.
+- Droits changés : Elle se ferme aussi, au plus tard au renouvellement de l’autorisation (quelques minutes), si les droits du technicien changent : rôle, organisation, ou adresse sortie de la liste d’IP.
 
-- À plusieurs : Un second technicien peut être invité dans la même session ; ses saisies portent son nom.
+- À plusieurs : Un second technicien peut être invité dans la même session ; ses saisies portent son nom.
 
 ---
 
-# Transfert de fichiers : envoyer et récupérer sans quitter la fiche.
+# Transfert de fichiers : envoyer et récupérer sans quitter la fiche.
 URL: {{SITE_URL}}/fonctionnalites/transfert-de-fichiers/
 
 Depuis la fiche d’un appareil Windows, Linux ou macOS, PALMI parcourt ses dossiers, envoie et récupère des fichiers. Chaque transfert est vérifié de bout en bout par une empreinte SHA-256.
 
-## Que peut-on faire dans l’explorateur de fichiers ?
+## Que peut-on faire dans l’explorateur de fichiers ?
 
-- Parcourir et rechercher : Navigation dans les dossiers de l’appareil, recherche, création de dossier.
+- Parcourir et rechercher : Navigation dans les dossiers de l’appareil, recherche, création de dossier.
 
-- Envoyer et télécharger : Dépôt d’un fichier sur l’appareil, récupération d’un fichier de l’appareil, suppression.
+- Envoyer et télécharger : Dépôt d’un fichier sur l’appareil, récupération d’un fichier de l’appareil, suppression.
 
-- Compte du service : L’accès aux fichiers se fait avec le compte de l’agent : SYSTEM sous Windows, root sous Linux et macOS.
+- Compte du service : L’accès aux fichiers se fait avec le compte de l’agent : SYSTEM sous Windows, root sous Linux et macOS.
 
-## Quelles sont les limites ?
+## Quelles sont les limites ?
 
-- Taille maximale d’un transfert : 8 Gio
+- Taille maximale d’un transfert : 8 Gio
 
-- Contrôle d’intégrité : Empreinte SHA-256 vérifiée de bout en bout
+- Contrôle d’intégrité : Empreinte SHA-256 vérifiée de bout en bout
 
-- Entrées listées par dossier : 5 000 au plus
+- Entrées listées par dossier : 5 000 au plus
 
-- Systèmes : Windows, Linux, macOS (pas Android)
+- Systèmes : Windows, Linux, macOS (pas Android)
 
-- Rôles autorisés : Propriétaire, administrateur, technicien
+- Rôles autorisés : Propriétaire, administrateur, technicien
 
 ---
 
-# Scripts : une commande, tout un groupe, un résultat par appareil.
+# Scripts : une commande, tout un groupe, un résultat par appareil.
 URL: {{SITE_URL}}/fonctionnalites/scripts/
 
 PALMI lance un script PowerShell, cmd, sh ou Bash sur un appareil, une sélection ou un groupe, et affiche pour chaque appareil sa sortie, son code de retour et sa durée. Les scripts sont rangés dans une bibliothèque propre à chaque organisation.
 
-## Comment se passe une exécution ?
+## Comment se passe une exécution ?
 
-- Bibliothèque de l’organisation : Les scripts sont enregistrés une fois et réutilisés ; langages PowerShell, cmd, sh et Bash.
+- Bibliothèque de l’organisation : Les scripts sont enregistrés une fois et réutilisés ; langages PowerShell, cmd, sh et Bash.
 
-- Confirmer avant d’agir : Le compte d’exécution (SYSTEM ou utilisateur connecté) est obligatoire et rappelé avec le nombre d’appareils visés avant de lancer.
+- Confirmer avant d’agir : Le compte d’exécution (SYSTEM ou utilisateur connecté) est obligatoire et rappelé avec le nombre d’appareils visés avant de lancer.
 
-- Paramètres et paramètres secrets : Les paramètres d’un script sont passés en variables d’environnement ; un paramètre peut être déclaré secret.
+- Paramètres et paramètres secrets : Les paramètres d’un script sont passés en variables d’environnement ; un paramètre peut être déclaré secret.
 
-- Résultat par appareil : Sortie, code de retour et durée ; états « délai dépassé » et « hors ligne » quand l’appareil ne répond pas.
+- Résultat par appareil : Sortie, code de retour et durée ; états « délai dépassé » et « hors ligne » quand l’appareil ne répond pas.
 
-## L’agent embarque-t-il un moteur de script ?
+## L’agent embarque-t-il un moteur de script ?
 
-Non. L’agent lance l’interpréteur du système (PowerShell, cmd, sh, Bash) : PALMI n’ajoute pas de langage de script à l’agent. Les scripts ne sont pas proposés sur Android.
-Pour relancer un script à intervalle régulier, voir les tâches planifiées ; pour une session interactive, le terminal à distance.
+Non. L’agent lance l’interpréteur du système (PowerShell, cmd, sh, Bash) : PALMI n’ajoute pas de langage de script à l’agent. Les scripts ne sont pas proposés sur Android.
+Pour relancer un script à intervalle régulier, voir les tâches planifiées ; pour une session interactive, le terminal à distance.
 
 ---
 
-# Tâches planifiées : le même script, à intervalle régulier.
+# Tâches planifiées : le même script, à intervalle régulier.
 URL: {{SITE_URL}}/fonctionnalites/taches-planifiees/
 
 Une tâche planifiée PALMI relance un script de la bibliothèque selon une récurrence cron, dans le fuseau horaire choisi, sur une sélection d’appareils ou un groupe. Un appareil hors ligne au passage reçoit le script à son retour, dans le délai de rattrapage choisi.
 
-## Comment une tâche planifiée est-elle définie ?
+## Comment une tâche planifiée est-elle définie ?
 
-- Script : Un script de la bibliothèque de l’organisation
+- Script : Un script de la bibliothèque de l’organisation
 
-- Appareils visés : Une sélection d’appareils, ou un groupe évalué à chaque passage : un appareil ajouté au groupe est servi au passage suivant
+- Appareils visés : Une sélection d’appareils, ou un groupe évalué à chaque passage : un appareil ajouté au groupe est servi au passage suivant
 
-- Récurrence : Expression cron (minute, heure, jour, mois, jour de la semaine), au plus un passage toutes les 5 minutes
+- Récurrence : Expression cron (minute, heure, jour, mois, jour de la semaine), au plus un passage toutes les 5 minutes
 
-- Fuseau horaire : Heures du fuseau de la tâche, changements d’heure compris
+- Fuseau horaire : Heures du fuseau de la tâche, changements d’heure compris
 
-- Rattrapage : Un appareil éteint ou en veille au passage reçoit le script s’il revient dans ce délai
+- Rattrapage : Un appareil éteint ou en veille au passage reçoit le script s’il revient dans ce délai
 
-- Fenêtre de maintenance : Facultative : les passages respectent les plages autorisées
+- Fenêtre de maintenance : Facultative : les passages respectent les plages autorisées
 
-## Que devient chaque passage ?
+## Que devient chaque passage ?
 
-Chaque passage est une exécution ordinaire : sortie, code de retour et durée par appareil, et une trace dans le journal d’audit.
+Chaque passage est une exécution ordinaire : sortie, code de retour et durée par appareil, et une trace dans le journal d’audit.
 
 ---
 
-# Déploiement de logiciels : publier un paquet, suivre chaque appareil.
+# Déploiement de logiciels : publier un paquet, suivre chaque appareil.
 URL: {{SITE_URL}}/fonctionnalites/deploiement-logiciels/
 
 PALMI installe un logiciel sur un ensemble d’appareils Windows ou Linux et suit le résultat appareil par appareil. Les paquets MSI, EXE silencieux, winget, .deb et .rpm sont pris en charge, et un déploiement peut attendre une fenêtre de maintenance.
 
-## Quels types de paquets ?
+## Quels types de paquets ?
 
-- MSI : Windows : Fichier .msi déposé sur le serveur, installé sans interface (msiexec /qn, sans redémarrage)
+- MSI : Windows : Fichier .msi déposé sur le serveur, installé sans interface (msiexec /qn, sans redémarrage)
 
-- EXE silencieux : Windows : Fichier .exe déposé sur le serveur, lancé avec ses arguments silencieux
+- EXE silencieux : Windows : Fichier .exe déposé sur le serveur, lancé avec ses arguments silencieux
 
-- winget : Windows : Téléchargé par l’appareil depuis la source winget, par identifiant exact
+- winget : Windows : Téléchargé par l’appareil depuis la source winget, par identifiant exact
 
-- .deb : Debian, Ubuntu : Fichier déposé sur le serveur, installé par apt-get sans interaction
+- .deb : Debian, Ubuntu : Fichier déposé sur le serveur, installé par apt-get sans interaction
 
-- .rpm : Rocky Linux, AlmaLinux, Fedora : Fichier déposé sur le serveur, installé par dnf sans interaction
+- .rpm : Rocky Linux, AlmaLinux, Fedora : Fichier déposé sur le serveur, installé par dnf sans interaction
 
-Codes de succès par défaut : 0, et 3010 (redémarrage requis). Les paquets macOS ne sont pas proposés par la console.
+Codes de succès par défaut : 0, et 3010 (redémarrage requis). Les paquets macOS ne sont pas proposés par la console.
 
-## Comment suit-on un déploiement ?
+## Comment suit-on un déploiement ?
 
-- Appareil par appareil : Chaque appareil a son état : en attente, en cours, réussi, réussi avec redémarrage requis, échec, hors ligne, annulé ou sans objet.
+- Appareil par appareil : Chaque appareil a son état : en attente, en cours, réussi, réussi avec redémarrage requis, échec, hors ligne, annulé ou sans objet.
 
-- Reprendre les échecs : Les appareils à reprendre se relancent sans refaire les réussites.
+- Reprendre les échecs : Les appareils à reprendre se relancent sans refaire les réussites.
 
-- Dans une fenêtre de maintenance : Un déploiement rattaché à une fenêtre ne démarre que dans ses plages horaires.
+- Dans une fenêtre de maintenance : Un déploiement rattaché à une fenêtre ne démarre que dans ses plages horaires.
 
-- Rôles autorisés : Propriétaire, administrateur et technicien.
+- Rôles autorisés : Propriétaire, administrateur et technicien.
 
 ---
 
-# Correctifs Windows : voir ce qui manque, installer à l’heure choisie.
+# Correctifs Windows : voir ce qui manque, installer à l’heure choisie.
 URL: {{SITE_URL}}/fonctionnalites/correctifs-windows/
 
 PALMI liste les correctifs Windows en attente sur chaque poste, avec leur numéro KB, leur classification et leur taille, puis les installe tout de suite ou à l’heure choisie. L’installation est suivie comme un déploiement, et l’appareil ne redémarre pas de lui-même.
 
-## Comment installer des correctifs ?
+## Comment installer des correctifs ?
 
-- Rafraîchir la liste : L’agent interroge Windows Update sur le poste ; la recherche peut prendre jusqu’à 5 minutes.
+- Rafraîchir la liste : L’agent interroge Windows Update sur le poste ; la recherche peut prendre jusqu’à 5 minutes.
 
-- Choisir les correctifs : Sélection par numéro KB, classification et taille.
+- Choisir les correctifs : Sélection par numéro KB, classification et taille.
 
-- Installer maintenant ou plus tard : Installation immédiate ou programmée, dans une fenêtre de maintenance si besoin.
+- Installer maintenant ou plus tard : Installation immédiate ou programmée, dans une fenêtre de maintenance si besoin.
 
-- Pas de redémarrage imposé : Certains correctifs demandent un redémarrage : la console l’indique, l’appareil ne redémarre pas de lui-même.
+- Pas de redémarrage imposé : Certains correctifs demandent un redémarrage : la console l’indique, l’appareil ne redémarre pas de lui-même.
 
-## Sur quels systèmes ?
+## Sur quels systèmes ?
 
 Windows seulement. Sur Linux, les mises à jour passent par des paquets .deb ou .rpm ou par des scripts.
 
 ---
 
-# Fenêtres de maintenance : agir quand le client l’a prévu.
+# Fenêtres de maintenance : agir quand le client l’a prévu.
 URL: {{SITE_URL}}/fonctionnalites/fenetres-de-maintenance/
 
 Une fenêtre de maintenance PALMI est une plage horaire récurrente dans laquelle les déploiements et les tâches planifiées qui lui sont rattachés ont le droit de démarrer. Elle se définit par jours de la semaine, heure d’ouverture, durée et fuseau horaire.
 
-## Comment une fenêtre est-elle définie ?
+## Comment une fenêtre est-elle définie ?
 
-- Jours : Un ou plusieurs jours de la semaine
+- Jours : Un ou plusieurs jours de la semaine
 
-- Heure d’ouverture : L’heure à laquelle la fenêtre s’ouvre
+- Heure d’ouverture : L’heure à laquelle la fenêtre s’ouvre
 
-- Durée : De 1 à 1 440 minutes
+- Durée : De 1 à 1 440 minutes
 
-- Fuseau horaire : Obligatoire : la fenêtre suit l’heure locale du client
+- Fuseau horaire : Obligatoire : la fenêtre suit l’heure locale du client
 
-## À quoi s’applique-t-elle ?
+## À quoi s’applique-t-elle ?
 
 -
 
-- Déploiements de logiciels : Un déploiement rattaché ne démarre que dans la fenêtre.
+- Déploiements de logiciels : Un déploiement rattaché ne démarre que dans la fenêtre.
 
-- Correctifs Windows : L’installation programmée des correctifs suit le même principe.
+- Correctifs Windows : L’installation programmée des correctifs suit le même principe.
 
-- Tâches planifiées : Les passages d’une tâche respectent la fenêtre choisie.
+- Tâches planifiées : Les passages d’une tâche respectent la fenêtre choisie.
 
 ---
 
-# Journaux Windows : l’Observateur d’événements, sans prise en main.
+# Journaux Windows : l’Observateur d’événements, sans prise en main.
 URL: {{SITE_URL}}/fonctionnalites/journaux-windows/
 
 PALMI lit les journaux d’événements Windows d’un poste depuis la console, sans ouvrir de session interactive. Les journaux Application, System, Security, Setup et les canaux applicatifs sont lus à la demande et s’exportent en CSV ou en JSON.
 
-## Quels journaux peut-on lire ?
+## Quels journaux peut-on lire ?
 
-- Application, System, Setup : Tous les rôles de l’organisation
+- Application, System, Setup : Tous les rôles de l’organisation
 
-- Canaux applicatifs : Tous les rôles de l’organisation
+- Canaux applicatifs : Tous les rôles de l’organisation
 
-- Security : Droit distinct : propriétaire et administrateur seulement
+- Security : Droit distinct : propriétaire et administrateur seulement
 
-## Comment les journaux sont-ils lus ?
+## Comment les journaux sont-ils lus ?
 
-- À la demande : Les événements sont lus sur le poste au moment de la consultation : l’appareil doit être en ligne.
+- À la demande : Les événements sont lus sur le poste au moment de la consultation : l’appareil doit être en ligne.
 
-- Export : Les événements affichés s’exportent en CSV ou en JSON.
+- Export : Les événements affichés s’exportent en CSV ou en JSON.
 
-- Windows seulement : Fonction propre à Windows ; elle n’est pas proposée sur Linux, macOS ni Android.
+- Windows seulement : Fonction propre à Windows ; elle n’est pas proposée sur Linux, macOS ni Android.
 
 ---
 
-# Journal d’audit : qui a fait quoi, sur quel poste, et quand.
+# Journal d’audit : qui a fait quoi, sur quel poste, et quand.
 URL: {{SITE_URL}}/fonctionnalites/journal-d-audit/
 
-PALMI inscrit chaque action dans un journal d’audit propre à l’organisation : son auteur, sa cible, son résultat et sa date, réussites comme échecs. L’entrée est écrite dans la même transaction que l’action, et le journal est en ajout seul.
+PALMI inscrit chaque action dans un journal d’audit propre à l’organisation : son auteur, sa cible, son résultat et sa date, réussites comme échecs. L’entrée est écrite dans la même transaction que l’action, et le journal est en ajout seul.
 
-## Qu’est-ce qui rend ce journal fiable ?
+## Qu’est-ce qui rend ce journal fiable ?
 
-- Même transaction que l’action : Une action sans trace n’est pas validée : l’entrée d’audit s’écrit avec elle.
+- Même transaction que l’action : Une action sans trace n’est pas validée : l’entrée d’audit s’écrit avec elle.
 
-- Ajout seul : Un déclencheur en base refuse toute modification ou suppression ; seule la purge de rétention supprime les entrées anciennes.
+- Ajout seul : Un déclencheur en base refuse toute modification ou suppression ; seule la purge de rétention supprime les entrées anciennes.
 
-- Deux journaux : Un journal par organisation, et un journal de l’instance pour les actions de l’exploitant.
+- Deux journaux : Un journal par organisation, et un journal de l’instance pour les actions de l’exploitant.
 
-- Réussites et échecs : Une connexion refusée ou une action interdite est consignée au même titre qu’une action réussie.
+- Réussites et échecs : Une connexion refusée ou une action interdite est consignée au même titre qu’une action réussie.
 
-## Comment le consulter ?
+## Comment le consulter ?
 
-- Filtres : Famille d’action, acteur, cible, résultat, dates ; filtre dédié aux agents IA
+- Filtres : Famille d’action, acteur, cible, résultat, dates ; filtre dédié aux agents IA
 
-- Qui le lit : Propriétaire et administrateur de l’organisation
+- Qui le lit : Propriétaire et administrateur de l’organisation
 
-- Sessions liées : Les sessions terminal enregistrées se relisent depuis le journal
+- Sessions liées : Les sessions terminal enregistrées se relisent depuis le journal
 
-- Conservation : 365 jours par défaut, réglable par l’exploitant
+- Conservation : 365 jours par défaut, réglable par l’exploitant
 
-- Export : Pas d’export du journal d’audit à ce jour
+- Export : Pas d’export du journal d’audit à ce jour
 
 ---
 
-# Agents IA : l’assistant propose, un humain valide.
+# Agents IA : l’assistant propose, un humain valide.
 URL: {{SITE_URL}}/fonctionnalites/agents-ia/
 
-PALMI expose un serveur MCP qui permet à un assistant IA de lire le parc d’une organisation : appareils, inventaire, journaux, exécutions, déploiements, audit. Un agent IA peut proposer un script, mais rien ne s’exécute sans la validation d’un humain dans la console. La fonction est désactivée par défaut.
+PALMI expose un serveur MCP qui permet à un assistant IA de lire le parc d’une organisation : appareils, inventaire, journaux, exécutions, déploiements, audit. Un agent IA peut proposer un script, mais rien ne s’exécute sans la validation d’un humain dans la console. La fonction est désactivée par défaut.
 
-## Comment l’accès est-il ouvert ?
+## Comment l’accès est-il ouvert ?
 
-- Coupé par défaut, deux fois : Le serveur MCP est coupé par défaut côté exploitant, et l’accès IA est désactivé par défaut dans chaque organisation.
+- Coupé par défaut, deux fois : Le serveur MCP est coupé par défaut côté exploitant, et l’accès IA est désactivé par défaut dans chaque organisation.
 
-- Connexion OAuth avec consentement : Le client MCP (par exemple Claude Code, claude.ai ou ChatGPT) se connecte par OAuth 2.1 après un écran de consentement.
+- Connexion OAuth avec consentement : Le client MCP (par exemple Claude Code, claude.ai ou ChatGPT) se connecte par OAuth 2.1 après un écran de consentement.
 
-- Limité à l’organisation active : Les requêtes de l’agent IA ne portent que sur l’organisation choisie.
+- Limité à l’organisation active : Les requêtes de l’agent IA ne portent que sur l’organisation choisie.
 
-## Que peut faire un agent IA ?
+## Que peut faire un agent IA ?
 
-- Lire le parc : Appareils, inventaire, logiciels, correctifs, journaux, scripts, exécutions, déploiements, fenêtres, paquets, audit
+- Lire le parc : Appareils, inventaire, logiciels, correctifs, journaux, scripts, exécutions, déploiements, fenêtres, paquets, audit
 
-- Proposer un script : Rien ne s’exécute sans validation humaine dans la console ; une proposition expire après 15 minutes ; valider demande une connexion récente ou un code à usage unique
+- Proposer un script : Rien ne s’exécute sans validation humaine dans la console ; une proposition expire après 15 minutes ; valider demande une connexion récente ou un code à usage unique
 
-- Dépannage visuel : Session de 5 à 30 minutes, suivie en direct, arrêt immédiat ; sans Ctrl+Alt+Suppr ni presse-papiers
+- Dépannage visuel : Session de 5 à 30 minutes, suivie en direct, arrêt immédiat ; sans Ctrl+Alt+Suppr ni presse-papiers
 
-- Traçabilité : Les actions des agents IA sont filtrables dans le journal d’audit
+- Traçabilité : Les actions des agents IA sont filtrables dans le journal d’audit
 
-## Est-ce payant ?
+## Est-ce payant ?
 
 Serveur MCP et agents IA inclus, sans supplément par utilisateur ni par connexion d’agent IA. L’abonnement au fournisseur d’IA reste à la charge du client. Voir les tarifs.
 
@@ -478,251 +478,251 @@ Serveur MCP et agents IA inclus, sans supplément par utilisateur ni par connexi
 # Plusieurs clients, une seule console.
 URL: {{SITE_URL}}/msp/
 
-Avec PALMI, un prestataire informatique ou un MSP administre les parcs de tous ses clients depuis une seule console : une organisation par client, cloisonnée, avec ses membres, ses rôles, ses réglages et son journal d’audit. L’étanchéité entre organisations est vérifiée par un test à chaque intégration continue.
+Avec PALMI, un prestataire informatique ou un MSP administre les parcs de tous ses clients depuis une seule console : une organisation par client, cloisonnée, avec ses membres, ses rôles, ses réglages et son journal d’audit. L’étanchéité entre organisations est vérifiée par un test à chaque intégration continue.
 
-## Comment les clients sont-ils séparés ?
+## Comment les clients sont-ils séparés ?
 
-- Une organisation par client : Appareils, groupes, scripts, paquets, journaux et audit appartiennent à une organisation ; une organisation ne voit jamais sa voisine.
+- Une organisation par client : Appareils, groupes, scripts, paquets, journaux et audit appartiennent à une organisation ; une organisation ne voit jamais sa voisine.
 
-- Filtrage dans la couche d’accès aux données : Chaque requête porte une organisation, et le filtre s’applique au plus près de la base, pas seulement dans l’interface.
+- Filtrage dans la couche d’accès aux données : Chaque requête porte une organisation, et le filtre s’applique au plus près de la base, pas seulement dans l’interface.
 
-- Testé à chaque intégration : Un test d’étanchéité crée deux organisations et une ressource de chaque type : toute lecture ou écriture croisée doit échouer. Une table oubliée par le test le fait échouer.
+- Testé à chaque intégration : Un test d’étanchéité crée deux organisations et une ressource de chaque type : toute lecture ou écriture croisée doit échouer. Une table oubliée par le test le fait échouer.
 
-## Qui peut faire quoi dans une organisation ?
+## Qui peut faire quoi dans une organisation ?
 
-- Propriétaire : Tout, facturation comprise
+- Propriétaire : Tout, facturation comprise
 
-- Administrateur : Tout sauf la facturation : membres, audit, liste d’IP, journal Security, réglages
+- Administrateur : Tout sauf la facturation : membres, audit, liste d’IP, journal Security, réglages
 
-- Technicien : Voir le parc, terminal, bureau à distance, fichiers, scripts, paquets, correctifs, journaux (hors Security), jetons d’enrôlement
+- Technicien : Voir le parc, terminal, bureau à distance, fichiers, scripts, paquets, correctifs, journaux (hors Security), jetons d’enrôlement
 
-- Lecture seule : Voir les appareils et lire les journaux (hors Security)
+- Lecture seule : Voir les appareils et lire les journaux (hors Security)
 
-Les membres sont invités par courriel (invitation valable 7 jours) ; il n’y a pas d’inscription libre. Un même compte peut appartenir à plusieurs organisations, avec un rôle dans chacune.
+Les membres sont invités par courriel (invitation valable 7 jours) ; il n’y a pas d’inscription libre. Un même compte peut appartenir à plusieurs organisations, avec un rôle dans chacune.
 
-## Que règle-t-on client par client ?
+## Que règle-t-on client par client ?
 
 -
 
-- Fonctionnalités : Couper la prise en main, le terminal, les scripts, les fichiers, les paquets et correctifs ou les journaux pour toute une organisation.
+- Fonctionnalités : Couper la prise en main, le terminal, les scripts, les fichiers, les paquets et correctifs ou les journaux pour toute une organisation.
 
-- Liste d’IP : La console et son API ne répondent qu’aux adresses listées pour l’organisation.
+- Liste d’IP : La console et son API ne répondent qu’aux adresses listées pour l’organisation.
 
-- Enregistrement du terminal : Activé par défaut, désactivable par organisation.
+- Enregistrement du terminal : Activé par défaut, désactivable par organisation.
 
-- Consentement : Demander, notifier ou rien, par groupe d’appareils.
+- Consentement : Demander, notifier ou rien, par groupe d’appareils.
 
-- Page de téléchargement Android : Un lien permanent par organisation, protégé par mot de passe si besoin.
+- Page de téléchargement Android : Un lien permanent par organisation, protégé par mot de passe si besoin.
 
-- Accès des agents IA : Désactivé par défaut, ouvert organisation par organisation.
+- Accès des agents IA : Désactivé par défaut, ouvert organisation par organisation.
 
-## Comment démarrer un nouveau client ?
+## Comment démarrer un nouveau client ?
 
-L’administrateur de l’instance crée l’organisation et invite ses membres ; un jeton d’enrôlement et une commande d’installation suffisent ensuite pour chaque appareil, sans réglage réseau chez le client. Voir l’agent et l’enrôlement.
+L’administrateur de l’instance crée l’organisation et invite ses membres ; un jeton d’enrôlement et une commande d’installation suffisent ensuite pour chaque appareil, sans réglage réseau chez le client. Voir l’agent et l’enrôlement.
 
 ---
 
 # Un agent qui tourne en SYSTEM doit pouvoir se lire.
 URL: {{SITE_URL}}/securite/
 
-L’agent PALMI ouvre lui-même une connexion chiffrée vers votre serveur : aucun port n’est ouvert chez le client. Il n’accepte que le certificat épinglé à l’installation, chaque action passe par un compte authentifié et laisse une trace dans le journal d’audit, et le code de l’agent est public.
+L’agent PALMI ouvre lui-même une connexion chiffrée vers votre serveur : aucun port n’est ouvert chez le client. Il n’accepte que le certificat épinglé à l’installation, chaque action passe par un compte authentifié et laisse une trace dans le journal d’audit, et le code de l’agent est public.
 
-## Comment l’agent se connecte-t-il au serveur ?
+## Comment l’agent se connecte-t-il au serveur ?
 
-- Sens de la connexion : L’agent ouvre une connexion sortante vers le serveur (en général sur le port 443) ; il n’ouvre aucun port en écoute sur l’appareil
+- Sens de la connexion : L’agent ouvre une connexion sortante vers le serveur (en général sur le port 443) ; il n’ouvre aucun port en écoute sur l’appareil
 
-- Chiffrement : TLS 1.3
+- Chiffrement : TLS 1.3
 
-- Vérification du serveur : L’agent n’accepte que le certificat dont l’empreinte SHA-256 a été épinglée à l’installation, sans consulter d’autorité de certification ; un proxy qui réémet les certificats fait échouer la connexion
+- Vérification du serveur : L’agent n’accepte que le certificat dont l’empreinte SHA-256 a été épinglée à l’installation, sans consulter d’autorité de certification ; un proxy qui réémet les certificats fait échouer la connexion
 
-- Identité de l’agent : Authentification par signature Ed25519 avec protection contre le rejeu ; la clé privée ne quitte jamais l’appareil
+- Identité de l’agent : Authentification par signature Ed25519 avec protection contre le rejeu ; la clé privée ne quitte jamais l’appareil
 
-- Jeton d’enrôlement : Affiché une seule fois, conservé par son empreinte, jamais passé en argument de commande
+- Jeton d’enrôlement : Affiché une seule fois, conservé par son empreinte, jamais passé en argument de commande
 
-Le relais du bureau et du terminal n’ajoute pas de chiffrement de bout en bout entre le navigateur et l’agent : chaque tronçon est chiffré, le serveur relaie.
+Le relais du bureau et du terminal n’ajoute pas de chiffrement de bout en bout entre le navigateur et l’agent : chaque tronçon est chiffré, le serveur relaie.
 
-## Comment l’accès à la console est-il protégé ?
+## Comment l’accès à la console est-il protégé ?
 
-- Double authentification : Application d’authentification (TOTP) et codes de secours.
+- Double authentification : Application d’authentification (TOTP) et codes de secours.
 
-- Comptes sur invitation : Pas d’inscription libre ; mot de passe de 12 caractères au moins, adresse vérifiée, limitation des tentatives.
+- Comptes sur invitation : Pas d’inscription libre ; mot de passe de 12 caractères au moins, adresse vérifiée, limitation des tentatives.
 
-- Liste d’IP par organisation : IPv4 et IPv6, plages CIDR, expiration facultative ; chaque modification est journalisée.
+- Liste d’IP par organisation : IPv4 et IPv6, plages CIDR, expiration facultative ; chaque modification est journalisée.
 
-- Rôles : Quatre rôles par organisation, décidés en un seul point du serveur.
+- Rôles : Quatre rôles par organisation, décidés en un seul point du serveur.
 
-## Comment les actions sont-elles tracées ?
+## Comment les actions sont-elles tracées ?
 
 -
 
-- Journal d’audit : En ajout seul, écrit dans la même transaction que l’action, réussites et échecs.
+- Journal d’audit : En ajout seul, écrit dans la même transaction que l’action, réussites et échecs.
 
-- Sessions terminal enregistrées : Sortie et saisies, relues par les seuls propriétaires et administrateurs.
+- Sessions terminal enregistrées : Sortie et saisies, relues par les seuls propriétaires et administrateurs.
 
-- Consentement à la prise en main : Demander, notifier ou rien, réglé par groupe d’appareils.
+- Consentement à la prise en main : Demander, notifier ou rien, réglé par groupe d’appareils.
 
-## Les binaires de l’agent sont-ils signés ?
+## Les binaires de l’agent sont-ils signés ?
 
-- Windows : Signé en Authenticode par Azure Artifact Signing, éditeur PULSE MyIT, avec horodatage, depuis la version 0.14 ; la réputation SmartScreen s’acquiert avec le temps
+- Windows : Signé en Authenticode par Azure Artifact Signing, éditeur PULSE MyIT, avec horodatage, depuis la version 0.14 ; la réputation SmartScreen s’acquiert avec le temps
 
-- macOS : Signé par un certificat interne stable, sans Developer ID ni notarisation : Gatekeeper avertit à la première ouverture
+- macOS : Signé par un certificat interne stable, sans Developer ID ni notarisation : Gatekeeper avertit à la première ouverture
 
-- Linux : Non signé à ce jour
+- Linux : Non signé à ce jour
 
-- Tous : La console affiche l’empreinte SHA-256 du binaire, à vérifier sur l’appareil
+- Tous : La console affiche l’empreinte SHA-256 du binaire, à vérifier sur l’appareil
 
-## Comment signaler une vulnérabilité ?
+## Comment signaler une vulnérabilité ?
 
-N’ouvrez pas d’issue publique. Utilisez le signalement privé de GitHub ou écrivez à hello@pulsemyit.fr. Accusé de réception sous 5 jours ouvrés ; l’avis de sécurité paraît avec la version corrigée. Seule la dernière version publiée reçoit les correctifs de sécurité. Détails : politique de sécurité.
+N’ouvrez pas d’issue publique. Utilisez le signalement privé de GitHub ou écrivez à hello@pulsemyit.fr. Accusé de réception sous 5 jours ouvrés ; l’avis de sécurité paraît avec la version corrigée. Seule la dernière version publiée reçoit les correctifs de sécurité. Détails : politique de sécurité.
 
 ---
 
 # Le parc se lit. Le code aussi.
 URL: {{SITE_URL}}/open-source/
 
-PALMI est un logiciel libre publié sous licence GNU AGPL-3.0, agent compris. La version libre est la version complète : aucune fonction n’est réservée à une offre payante, et l’auto-hébergement ne demande aucun compte tiers.
+PALMI est un logiciel libre publié sous licence GNU AGPL-3.0, agent compris. La version libre est la version complète : aucune fonction n’est réservée à une offre payante, et l’auto-hébergement ne demande aucun compte tiers.
 
-## Pourquoi un code ouvert ?
+## Pourquoi un code ouvert ?
 
-L’agent tourne avec les droits SYSTEM (ou root) sur chaque appareil : c’est le composant le plus privilégié du parc. Que son code soit lisible est la seule façon de répondre à un client qui demande ce que fait exactement le binaire qu’on lui installe.
+L’agent tourne avec les droits SYSTEM (ou root) sur chaque appareil : c’est le composant le plus privilégié du parc. Que son code soit lisible est la seule façon de répondre à un client qui demande ce que fait exactement le binaire qu’on lui installe.
 
-## Que dit la licence ?
+## Que dit la licence ?
 
-- Licence : GNU Affero General Public License, version 3 seulement (AGPL-3.0-only)
+- Licence : GNU Affero General Public License, version 3 seulement (AGPL-3.0-only)
 
-- Périmètre : Agent, services serveur, console et ce site
+- Périmètre : Agent, services serveur, console et ce site
 
-- Fonctions réservées : Aucune : pas d’open-core, pas d’édition entreprise, pas de fonction payante
+- Fonctions réservées : Aucune : pas d’open-core, pas d’édition entreprise, pas de fonction payante
 
-- Ce qui est vendu : L’offre hébergée par Pulse myIT (pas encore ouverte), le support du libre, et les prestations prévues par la commande (migration, installation des agents, formation…), pour qui le souhaite
+- Ce qui est vendu : L’offre hébergée par Pulse myIT (pas encore ouverte), le support du libre, et les prestations prévues par la commande (migration, installation des agents, formation…), pour qui le souhaite
 
-- Marques : Le nom PALMI et le logo ne sont pas concédés par la licence
+- Marques : Le nom PALMI et le logo ne sont pas concédés par la licence
 
-- Composants tiers : Listés dans le fichier NOTICE
+- Composants tiers : Listés dans le fichier NOTICE
 
-## Qu’est-ce que PALMI ne fait pas ?
+## Qu’est-ce que PALMI ne fait pas ?
 
-- Pas de supervision ni d’alertes : Ni ticketing ni CMDB non plus, ni sauvegarde ou antivirus managés.
+- Pas de supervision ni d’alertes : Ni ticketing ni CMDB non plus, ni sauvegarde ou antivirus managés.
 
-- Ni Intel AMT, ni agent iOS : Pas de gestion hors bande ; iOS et iPadOS ne sont pas pris en charge.
+- Ni Intel AMT, ni agent iOS : Pas de gestion hors bande ; iOS et iPadOS ne sont pas pris en charge.
 
-- Pas d’application de bureau pour le technicien : Tout se fait dans la console web.
+- Pas d’application de bureau pour le technicien : Tout se fait dans la console web.
 
-- Pas de moteur de script dans l’agent : L’agent lance l’interpréteur du système.
+- Pas de moteur de script dans l’agent : L’agent lance l’interpréteur du système.
 
-## Comment contribuer ?
+## Comment contribuer ?
 
-Le guide de contribution décrit la marche : une issue d’abord, des tests dans chaque contribution, des messages de commit au format Conventional Commits. Les contributions sont publiées sous AGPL-3.0. Pour exécuter le code vous-même, suivez la documentation d’auto-hébergement. Les vulnérabilités se signalent en privé : voir la page Sécurité.
+Le guide de contribution décrit la marche : une issue d’abord, des tests dans chaque contribution, des messages de commit au format Conventional Commits. Les contributions sont publiées sous AGPL-3.0. Pour exécuter le code vous-même, suivez la documentation d’auto-hébergement. Les vulnérabilités se signalent en privé : voir la page Sécurité.
 
 ---
 
 # Chez vous, ou hébergé pour vous.
 URL: {{SITE_URL}}/hebergement/
 
-PALMI s’installe dès maintenant sur votre propre serveur Linux avec Docker Compose, sans compte tiers. L’offre hébergée, dont l’hébergement en France par Pulse myIT est prévu, n’est pas encore ouverte : une liste d’attente permet d’être prévenu. C’est le même logiciel libre dans les deux cas, avec les mêmes fonctions.
+PALMI s’installe dès maintenant sur votre propre serveur Linux avec Docker Compose, sans compte tiers. L’offre hébergée, dont l’hébergement en France par Pulse myIT est prévu, n’est pas encore ouverte : une liste d’attente permet d’être prévenu. C’est le même logiciel libre dans les deux cas, avec les mêmes fonctions.
 
-## Que faut-il pour héberger PALMI soi-même ?
+## Que faut-il pour héberger PALMI soi-même ?
 
-- Serveur : Linux, amd64 ou arm64 ; 2 vCPU et 4 Go de mémoire pour une centaine d’agents
+- Serveur : Linux, amd64 ou arm64 ; 2 vCPU et 4 Go de mémoire pour une centaine d’agents
 
-- Logiciels : Docker Engine 27 ou plus récent, Docker Compose v2
+- Logiciels : Docker Engine 27 ou plus récent, Docker Compose v2
 
-- Réseau : Seuls les ports 80 et 443 entrants ; deux noms DNS, pour la console et pour les agents
+- Réseau : Seuls les ports 80 et 443 entrants ; deux noms DNS, pour la console et pour les agents
 
-- Certificats : Obtenus automatiquement (ACME)
+- Certificats : Obtenus automatiquement (ACME)
 
-- Courriel : Serveur SMTP facultatif
+- Courriel : Serveur SMTP facultatif
 
-- Services : PostgreSQL, le serveur PALMI, la console et le proxy Caddy, lancés par Docker Compose
+- Services : PostgreSQL, le serveur PALMI, la console et le proxy Caddy, lancés par Docker Compose
 
-- Images : Publiées pour amd64 sur un registre public, sans compte ; sur un serveur arm64, construites sur place
+- Images : Publiées pour amd64 sur un registre public, sans compte ; sur un serveur arm64, construites sur place
 
-L’installation se fait en ligne de commande, sans secret en argument ; sauvegarde et restauration sont documentées. Voir la documentation d’auto-hébergement pas à pas, et le guide d’installation et d’exploitation du dépôt pour le détail.
+L’installation se fait en ligne de commande, sans secret en argument ; sauvegarde et restauration sont documentées. Voir la documentation d’auto-hébergement pas à pas, et le guide d’installation et d’exploitation du dépôt pour le détail.
 
-## Comment obtenir l’agent ?
+## Comment obtenir l’agent ?
 
-Les appareils reçoivent l’agent depuis la console : à l’enrôlement, elle propose le fichier et la commande d’installation du système choisi, parmi les versions que l’administrateur de l’instance y a publiées. Pour une instance auto-hébergée, les binaires de chaque version (depuis la 0.16.0) sont publiés en accès libre, sans compte, avec leurs empreintes SHA-256, sur la plateforme de livraison de Pulse myIT ; l’administrateur les publie ensuite dans sa console. Leur adresse est dans le guide d’installation, ou sur demande à hello@pulsemyit.fr. Voir l’agent et l’enrôlement.
+Les appareils reçoivent l’agent depuis la console : à l’enrôlement, elle propose le fichier et la commande d’installation du système choisi, parmi les versions que l’administrateur de l’instance y a publiées. Pour une instance auto-hébergée, les binaires de chaque version (depuis la 0.16.0) sont publiés en accès libre, sans compte, avec leurs empreintes SHA-256, sur la plateforme de livraison de Pulse myIT ; l’administrateur les publie ensuite dans sa console. Leur adresse est dans le guide d’installation, ou sur demande à hello@pulsemyit.fr. Voir l’agent et l’enrôlement.
 
-## Que comprendra l’offre hébergée ?
+## Que comprendra l’offre hébergée ?
 
-- Logiciel : Le même logiciel libre, avec les mêmes fonctions
+- Logiciel : Le même logiciel libre, avec les mêmes fonctions
 
-- Service : Hébergement et mises à jour ; migration, installation des agents, formation et assistance particulière seulement si la commande les prévoit
+- Service : Hébergement et mises à jour ; migration, installation des agents, formation et assistance particulière seulement si la commande les prévoit
 
-- Hébergement : Hébergement en France prévu ; le fournisseur et le périmètre des données seront confirmés avant l’ouverture.
+- Hébergement : Hébergement en France prévu ; le fournisseur et le périmètre des données seront confirmés avant l’ouverture.
 
-- Disponibilité : Pas encore ouverte : liste d’attente ; tarifs prévus dès 1,50 € HT par appareil et par mois (Tarifs)
+- Disponibilité : Pas encore ouverte : liste d’attente ; tarifs prévus dès 1,50 € HT par appareil et par mois (Tarifs)
 
-- Commande : Sur devis, pour les clients professionnels ; pas de souscription en ligne
+- Commande : Sur devis, pour les clients professionnels ; pas de souscription en ligne
 
-- Contrat : Conditions contractuelles et modalités de renouvellement communiquées avant l’ouverture
+- Contrat : Conditions contractuelles et modalités de renouvellement communiquées avant l’ouverture
 
-- Assistance : Jours ouvrés, de 9 h à 18 h, sans délai d’intervention garanti
+- Assistance : Jours ouvrés, de 9 h à 18 h, sans délai d’intervention garanti
 
-- Conditions : Voir les conditions générales de vente
+- Conditions : Voir les conditions générales de vente
 
 Rejoignez la liste d’attente pour être prévenu de l’ouverture.
 
 Demander à rejoindre la liste d’attente SaaSNous contacter
 
-## Peut-on passer de l’un à l’autre ?
+## Peut-on passer de l’un à l’autre ?
 
-C’est le même logiciel des deux côtés. En fin de contrat hébergé, les conditions générales de vente prévoient la remise des données exportables aux formats existants : la liste des appareils en CSV, et les journaux d’événements Windows en CSV ou JSON, appareil par appareil. Le journal d’audit, les enregistrements de terminal et l’inventaire détaillé ne s’exportent pas.
+C’est le même logiciel des deux côtés. En fin de contrat hébergé, les conditions générales de vente prévoient la remise des données exportables aux formats existants : la liste des appareils en CSV, et les journaux d’événements Windows en CSV ou JSON, appareil par appareil. Le journal d’audit, les enregistrements de terminal et l’inventaire détaillé ne s’exportent pas.
 
 ---
 
 # Gratuit chez vous dès maintenant, en SaaS bientôt.
 URL: {{SITE_URL}}/tarifs/
 
-PALMI auto-hébergé, sous licence AGPL-3.0, est disponible dès maintenant : gratuit, illimité, toutes les fonctions incluses. Le SaaS, dont l’hébergement en France par Pulse myIT est prévu, n’est pas encore ouvert ; ses tarifs prévus partent de 1,50 € HT par appareil et par mois. Une liste d’attente est ouverte.
+PALMI auto-hébergé, sous licence AGPL-3.0, est disponible dès maintenant : gratuit, illimité, toutes les fonctions incluses. Le SaaS, dont l’hébergement en France par Pulse myIT est prévu, n’est pas encore ouvert ; ses tarifs prévus partent de 1,50 € HT par appareil et par mois. Une liste d’attente est ouverte.
 
-## Qu’est-ce qui est disponible maintenant ?
+## Qu’est-ce qui est disponible maintenant ?
 
-- Libre (auto-hébergé) : Gratuit : Illimité, sur votre serveur, licence AGPL-3.0, toutes les fonctions
+- Libre (auto-hébergé) : Gratuit : Illimité, sur votre serveur, licence AGPL-3.0, toutes les fonctions
 
-- Support du libre : 49 € ou 99 € par mois et par instance : Pour une instance auto-hébergée
+- Support du libre : 49 € ou 99 € par mois et par instance : Pour une instance auto-hébergée
 
-Le libre s’installe sans nous : voir le guide d’installation et la page Hébergement.
+Le libre s’installe sans nous : voir le guide d’installation et la page Hébergement.
 
 ## Tarifs prévus à l’ouverture du SaaS
 
-- SaaS : 1,50 € par appareil et par mois : Dès 1 appareil, sans minimum
+- SaaS : 1,50 € par appareil et par mois : Dès 1 appareil, sans minimum
 
-- SaaS, paiement annuel : 1,25 € par appareil et par mois : 2 mois offerts
+- SaaS, paiement annuel : 1,25 € par appareil et par mois : 2 mois offerts
 
-- SaaS, de 101 à 500 appareils : 1,00 € par appareil et par mois ; 0,85 € en paiement annuel : Pour chaque appareil au-delà du 100e (progressif) ; sur devis au-delà de 500
+- SaaS, de 101 à 500 appareils : 1,00 € par appareil et par mois ; 0,85 € en paiement annuel : Pour chaque appareil au-delà du 100e (progressif) ; sur devis au-delà de 500
 
-- Prix fondateur : 1,00 € par appareil et par mois : Pour les 50 premières organisations, garanti 24 mois
+- Prix fondateur : 1,00 € par appareil et par mois : Pour les 50 premières organisations, garanti 24 mois
 
-Le SaaS n’est pas encore ouvert : ces prix sont ceux prévus à son ouverture, hors taxes. Migration, installation des agents, formation et assistance particulière restent sur devis.
+Le SaaS n’est pas encore ouvert : ces prix sont ceux prévus à son ouverture, hors taxes. Migration, installation des agents, formation et assistance particulière restent sur devis.
 
-## Qu’est-ce qui est inclus ?
+## Qu’est-ce qui est inclus ?
 
-- Utilisateurs illimités : Autant de techniciens que nécessaire, sans coût par utilisateur.
+- Utilisateurs illimités : Autant de techniciens que nécessaire, sans coût par utilisateur.
 
-- Toutes les fonctions : Aucune fonction réservée, en auto-hébergement comme en SaaS.
+- Toutes les fonctions : Aucune fonction réservée, en auto-hébergement comme en SaaS.
 
-- Agents IA illimités, votre IA en MCP : Votre propre IA se branche par MCP, sans surcoût.
+- Agents IA illimités, votre IA en MCP : Votre propre IA se branche par MCP, sans surcoût.
 
-- Hébergement en France prévu : Le fournisseur et le périmètre des données seront confirmés avant l’ouverture.
+- Hébergement en France prévu : Le fournisseur et le périmètre des données seront confirmés avant l’ouverture.
 
-Serveur MCP et agents IA inclus, sans supplément par utilisateur ni par connexion d’agent IA. Valable pour toutes les offres : libre auto-hébergé, SaaS et support. L’abonnement au fournisseur d’IA reste à la charge du client. Voir la page Agents IA.
+Serveur MCP et agents IA inclus, sans supplément par utilisateur ni par connexion d’agent IA. Valable pour toutes les offres : libre auto-hébergé, SaaS et support. L’abonnement au fournisseur d’IA reste à la charge du client. Voir la page Agents IA.
 
-## Combien pour mon parc, en SaaS ?
+## Combien pour mon parc, en SaaS ?
 
-- 5 : 7,50 € : 6,25 €
+- 5 : 7,50 € : 6,25 €
 
-- 25 : 37,50 € : 31,25 €
+- 25 : 37,50 € : 31,25 €
 
-- 100 : 150 € : 125 €
+- 100 : 150 € : 125 €
 
-- 250 : 300 € : 252,50 €
+- 250 : 300 € : 252,50 €
 
-Calcul : les 100 premiers appareils à 1,50 € (1,25 € en annuel), chacun des suivants à 1,00 € (0,85 € en annuel).
+Calcul : les 100 premiers appareils à 1,50 € (1,25 € en annuel), chacun des suivants à 1,00 € (0,85 € en annuel).
 
-## Comment être prévenu de l’ouverture ?
+## Comment être prévenu de l’ouverture ?
 
-Rejoignez la liste d’attente : nous vous écrirons à l’ouverture du SaaS.
+Rejoignez la liste d’attente : nous vous écrirons à l’ouverture du SaaS.
 
 Adresse e-mail
 Société
@@ -732,11 +732,11 @@ Ne pas remplir
 J’accepte que mon adresse e-mail soit utilisée pour me répondre. Politique de confidentialité.
 Demander à rejoindre la liste d’attente SaaS
 
-Le formulaire ne s’envoie pas ? Écrivez-nous à hello@pulsemyit.fr.
+Le formulaire ne s’envoie pas ? Écrivez-nous à hello@pulsemyit.fr.
 
-## Une question, un devis ?
+## Une question, un devis ?
 
-Pour le support du libre ou une prestation, écrivez-nous ; la commande se fait sur devis, sans souscription en ligne, selon les conditions générales de vente.
+Pour le support du libre ou une prestation, écrivez-nous ; la commande se fait sur devis, sans souscription en ligne, selon les conditions générales de vente.
 
 Adresse e-mail
 Prénom
@@ -748,7 +748,7 @@ Ne pas remplir
 J’accepte que mon adresse e-mail soit utilisée pour me répondre. Politique de confidentialité.
 Envoyer le message
 
-Le formulaire ne s’envoie pas ? Écrivez-nous à hello@pulsemyit.fr.
+Le formulaire ne s’envoie pas ? Écrivez-nous à hello@pulsemyit.fr.
 
 ---
 
@@ -759,149 +759,149 @@ PALMI est une console libre (AGPL-3.0) d’administration et de prise en main à
 
 ## Le produit
 
-### Qu’est-ce que PALMI ?
+### Qu’est-ce que PALMI ?
 
-PALMI est une console web libre d’administration et de prise en main à distance du parc : bureau et terminal à distance, scripts, déploiements de logiciels, correctifs et journaux Windows, journal d’audit. Un agent installé sur chaque appareil la relie au serveur.
+PALMI est une console web libre d’administration et de prise en main à distance du parc : bureau et terminal à distance, scripts, déploiements de logiciels, correctifs et journaux Windows, journal d’audit. Un agent installé sur chaque appareil la relie au serveur.
 
-### PALMI est-il un RMM ?
+### PALMI est-il un RMM ?
 
-Oui : PALMI est un RMM open source (AGPL-3.0), une console web d’administration et de prise en main à distance des postes et serveurs, pour les prestataires informatiques (MSP) et les services informatiques. Il ne couvre ni ticketing, ni supervision ou alertes.
+Oui : PALMI est un RMM open source (AGPL-3.0), une console web d’administration et de prise en main à distance des postes et serveurs, pour les prestataires informatiques (MSP) et les services informatiques. Il ne couvre ni ticketing, ni supervision ou alertes.
 
-### Comment installer PALMI ?
+### Comment installer PALMI ?
 
-Sur un serveur Linux avec Docker : le script install.sh tire les images publiques, démarre la pile et crée le premier administrateur. Il faut deux noms DNS et les ports 80 et 443 ouverts. Ensuite, un agent s’installe sur chaque appareil Windows, Linux, macOS ou Android avec un jeton d’enrôlement.
+Sur un serveur Linux avec Docker : le script install.sh tire les images publiques, démarre la pile et crée le premier administrateur. Il faut deux noms DNS et les ports 80 et 443 ouverts. Ensuite, un agent s’installe sur chaque appareil Windows, Linux, macOS ou Android avec un jeton d’enrôlement.
 
-### PALMI est-il gratuit ?
+### PALMI est-il gratuit ?
 
-Le logiciel est libre, sous AGPL-3.0, et s’héberge soi-même gratuitement, sans limite, sans fonction payante ni compte tiers. Le SaaS, dont l’hébergement en France par Pulse myIT est prévu, n’est pas encore ouvert : ses tarifs prévus partent de 1,50 € HT par appareil et par mois, avec une liste d’attente. Le support du libre et les prestations (migration, installation, formation) sont payants.
+Le logiciel est libre, sous AGPL-3.0, et s’héberge soi-même gratuitement, sans limite, sans fonction payante ni compte tiers. Le SaaS, dont l’hébergement en France par Pulse myIT est prévu, n’est pas encore ouvert : ses tarifs prévus partent de 1,50 € HT par appareil et par mois, avec une liste d’attente. Le support du libre et les prestations (migration, installation, formation) sont payants.
 
-### Qu’est-ce que PALMI ne fait pas ?
+### Qu’est-ce que PALMI ne fait pas ?
 
 Ni ticketing, ni CMDB, ni supervision ou alertes, ni sauvegarde ou antivirus managés, ni Intel AMT, ni application de bureau pour le technicien, ni agent iOS.
 
-### Pour combien d’appareils ?
+### Pour combien d’appareils ?
 
 PALMI est conçu pour une centaine d’agents par instance, et doit en tenir un millier sans réécriture. Un serveur de 2 vCPU et 4 Go de mémoire suffit pour une centaine d’agents.
 
 ## Le réseau et les systèmes
 
-### Faut-il ouvrir un port chez le client ?
+### Faut-il ouvrir un port chez le client ?
 
 Non. L’agent ouvre une connexion sortante vers le serveur, en général sur le port 443, et n’ouvre aucun port en écoute sur l’appareil.
 
-### Quels systèmes sont pris en charge ?
+### Quels systèmes sont pris en charge ?
 
-Windows 10 et 11, Windows Server ; Debian, Ubuntu, Rocky Linux, AlmaLinux et Fedora ; les deux dernières versions de macOS ; Android 10 ou plus récent en assistance accompagnée. iOS et iPadOS ne sont pas pris en charge.
+Windows 10 et 11, Windows Server ; Debian, Ubuntu, Rocky Linux, AlmaLinux et Fedora ; les deux dernières versions de macOS ; Android 10 ou plus récent en assistance accompagnée. iOS et iPadOS ne sont pas pris en charge.
 
-### Le bureau à distance fonctionne-t-il sous Linux ?
+### Le bureau à distance fonctionne-t-il sous Linux ?
 
 Oui, en session X11, ou sous Wayland avec GNOME ou KDE Plasma.
 
 ## La sécurité et la traçabilité
 
-### L’utilisateur est-il prévenu d’une prise en main ?
+### L’utilisateur est-il prévenu d’une prise en main ?
 
-Selon le réglage du groupe d’appareils : il doit accepter, il est seulement prévenu, ou rien (réservé aux serveurs et postes sans utilisateur). Sur Android, il accepte toujours.
+Selon le réglage du groupe d’appareils : il doit accepter, il est seulement prévenu, ou rien (réservé aux serveurs et postes sans utilisateur). Sur Android, il accepte toujours.
 
-### Les actions sont-elles tracées ?
+### Les actions sont-elles tracées ?
 
 Oui. Chaque action, réussie ou refusée, est inscrite dans le journal d’audit de l’organisation, en ajout seul, et les sessions terminal sont enregistrées par défaut.
 
-### Le trafic est-il chiffré ?
+### Le trafic est-il chiffré ?
 
-Oui : TLS 1.3 entre l’agent et le serveur, avec un certificat épinglé à l’installation, et une identité de l’agent vérifiée par signature Ed25519. Le relais du bureau et du terminal ne chiffre pas de bout en bout entre le navigateur et l’agent.
+Oui : TLS 1.3 entre l’agent et le serveur, avec un certificat épinglé à l’installation, et une identité de l’agent vérifiée par signature Ed25519. Le relais du bureau et du terminal ne chiffre pas de bout en bout entre le navigateur et l’agent.
 
-### La console a-t-elle une double authentification ?
+### La console a-t-elle une double authentification ?
 
-Oui : application d’authentification (TOTP) et codes de secours. Les clés d’accès (passkeys) ne sont pas encore proposées.
+Oui : application d’authentification (TOTP) et codes de secours. Les clés d’accès (passkeys) ne sont pas encore proposées.
 
-### Peut-on limiter l’accès à la console par adresse IP ?
+### Peut-on limiter l’accès à la console par adresse IP ?
 
 Oui, par une liste d’IP propre à chaque organisation (IPv4, IPv6, plages CIDR).
 
-### Peut-on brancher un assistant IA ?
+### Peut-on brancher un assistant IA ?
 
-Oui, par un serveur MCP désactivé par défaut. L’assistant lit le parc et peut proposer un script ; rien ne s’exécute sans la validation d’un humain dans la console.
+Oui, par un serveur MCP désactivé par défaut. L’assistant lit le parc et peut proposer un script ; rien ne s’exécute sans la validation d’un humain dans la console.
 
 ---
 
 # Installer PALMI sur votre serveur, pas à pas.
 URL: {{SITE_URL}}/documentation/
 
-Cette documentation mène d’un serveur Linux vierge à un parc enrôlé : prérequis, installation avec Docker Compose, premier administrateur, agents, déploiement en masse, mises à jour et sauvegardes. Elle décrit la version 0.17.0, sans compte tiers.
+Cette documentation mène d’un serveur Linux vierge à un parc enrôlé : prérequis, installation avec Docker Compose, premier administrateur, agents, déploiement en masse, mises à jour et sauvegardes. Elle décrit la version 0.17.0, sans compte tiers.
 
-## Quelles sont les étapes pour auto-héberger PALMI ?
+## Quelles sont les étapes pour auto-héberger PALMI ?
 
 -
 
-- 1. Prérequis : Serveur Linux, Docker, deux noms DNS, ports 80 et 443, IPv6.
+- 1. Prérequis : Serveur Linux, Docker, deux noms DNS, ports 80 et 443, IPv6.
 
-- 2. Installation : Une commande avec install.sh, ou à la main avec Docker Compose.
+- 2. Installation : Une commande avec install.sh, ou à la main avec Docker Compose.
 
-- 3. Premier administrateur : Créer l’administrateur, les organisations, les groupes et les jetons d’enrôlement.
+- 3. Premier administrateur : Créer l’administrateur, les organisations, les groupes et les jetons d’enrôlement.
 
-- 4. Ajouter un appareil : Installer l’agent sur Windows, Linux, macOS ou Android.
+- 4. Ajouter un appareil : Installer l’agent sur Windows, Linux, macOS ou Android.
 
-- 5. Déploiement en masse : Pousser l’agent sur un parc : GPO, Intune, Ansible, MDM macOS.
+- 5. Déploiement en masse : Pousser l’agent sur un parc : GPO, Intune, Ansible, MDM macOS.
 
-- 6. Mises à jour : Monter la version de l’instance, puis celle des agents par campagne.
+- 6. Mises à jour : Monter la version de l’instance, puis celle des agents par campagne.
 
-- 7. Sauvegarde et restauration : Sauvegardes chiffrées et signées, restauration sur un serveur vierge.
+- 7. Sauvegarde et restauration : Sauvegardes chiffrées et signées, restauration sur un serveur vierge.
 
-- 8. Dépannage : Les erreurs réelles : certificat, empreinte, liste d’IP, agent hors ligne.
+- 8. Dépannage : Les erreurs réelles : certificat, empreinte, liste d’IP, agent hors ligne.
 
-## Où télécharger la version 0.17.0 ?
+## Où télécharger la version 0.17.0 ?
 
-- Windows x64 : rmm-agent.exe, SHA256SUMS : Release 0.17.0
+- Windows x64 : rmm-agent.exe, SHA256SUMS : Release 0.17.0
 
-- Windows ARM64 : rmm-agent.exe, SHA256SUMS : Release 0.17.0
+- Windows ARM64 : rmm-agent.exe, SHA256SUMS : Release 0.17.0
 
-- Linux (.deb, .rpm) : Paquets .deb et .rpm, x86_64 et aarch64 : Release 0.17.0
+- Linux (.deb, .rpm) : Paquets .deb et .rpm, x86_64 et aarch64 : Release 0.17.0
 
-- Linux x86_64 (binaire) : Binaire rmm-agent nu (mise à jour de l’agent) : Release 0.17.0
+- Linux x86_64 (binaire) : Binaire rmm-agent nu (mise à jour de l’agent) : Release 0.17.0
 
-- Linux aarch64 (binaire) : Binaire rmm-agent nu (mise à jour de l’agent) : Release 0.17.0
+- Linux aarch64 (binaire) : Binaire rmm-agent nu (mise à jour de l’agent) : Release 0.17.0
 
-- macOS : Archive d’installation .tar.gz et binaire universel : Release 0.17.0
+- macOS : Archive d’installation .tar.gz et binaire universel : Release 0.17.0
 
-- Android : APK universel : Release 0.17.0
+- Android : APK universel : Release 0.17.0
 
-Chaque release contient un fichier SHA256SUMS : vérifiez l’empreinte de ce que vous téléchargez. Les images rmm-server, rmm-console et rmm-caddy se tirent du registre public, au tag v0.17.0 (voir Installation).
+Chaque release contient un fichier SHA256SUMS : vérifiez l’empreinte de ce que vous téléchargez. Les images rmm-server, rmm-console et rmm-caddy se tirent du registre public, au tag v0.17.0 (voir Installation).
 
-## Et pour aller plus loin ?
+## Et pour aller plus loin ?
 
-Ces pages guident l’installation. Le dépôt public garde la référence complète : installation et exploitation, sauvegarde et restauration, binaires des agents et toute la documentation. PALMI est un logiciel libre sous AGPL-3.0 : si vous préférez ne pas exploiter de serveur, voir l’offre hébergée. Le libre est gratuit et illimité : les offres sont sur la page Tarifs.
+Ces pages guident l’installation. Le dépôt public garde la référence complète : installation et exploitation, sauvegarde et restauration, binaires des agents et toute la documentation. PALMI est un logiciel libre sous AGPL-3.0 : si vous préférez ne pas exploiter de serveur, voir l’offre hébergée. Le libre est gratuit et illimité : les offres sont sur la page Tarifs.
 
 ## Pour continuer
 
 -
 
-- Prérequis : Serveur Linux, Docker, deux noms DNS, ports 80 et 443, IPv6.
+- Prérequis : Serveur Linux, Docker, deux noms DNS, ports 80 et 443, IPv6.
 
 ---
 
-# Prérequis : ce qu’il faut avant d’installer.
+# Prérequis : ce qu’il faut avant d’installer.
 URL: {{SITE_URL}}/documentation/prerequis/
 
 PALMI s’installe sur un serveur Linux amd64 (2 vCPU et 4 Go de mémoire pour une centaine d’agents) avec Docker Engine 27 ou plus récent et Docker Compose v2. Il faut deux noms DNS, les ports 80 et 443 en entrée et un accès HTTPS sortant.
 
-## De quoi a-t-on besoin sur le serveur ?
+## De quoi a-t-on besoin sur le serveur ?
 
-- Serveur : Linux, amd64 ou arm64 ; 2 vCPU et 4 Go de mémoire pour une centaine d’agents. Les images publiques sont en linux/amd64 seulement : sur arm64, il faut construire les images sur place (docker compose build, de 10 à 30 minutes).
+- Serveur : Linux, amd64 ou arm64 ; 2 vCPU et 4 Go de mémoire pour une centaine d’agents. Les images publiques sont en linux/amd64 seulement : sur arm64, il faut construire les images sur place (docker compose build, de 10 à 30 minutes).
 
-- Logiciels : Docker Engine 27 ou plus récent avec le greffon Compose v2, openssl, git et curl. Sur Debian et Ubuntu, le paquet docker.io de la distribution est trop ancien : installez docker-ce et docker-compose-plugin depuis le dépôt apt de Docker.
+- Logiciels : Docker Engine 27 ou plus récent avec le greffon Compose v2, openssl, git et curl. Sur Debian et Ubuntu, le paquet docker.io de la distribution est trop ancien : installez docker-ce et docker-compose-plugin depuis le dépôt apt de Docker.
 
-- Compte : Un compte d’exploitation non root, membre du groupe docker (sudo usermod -aG docker COMPTE, effet à la session suivante).
+- Compte : Un compte d’exploitation non root, membre du groupe docker (sudo usermod -aG docker COMPTE, effet à la session suivante).
 
-- Ports : TCP 80 et 443 ouverts en entrée (443 : console et agents ; 80 : défi ACME et redirection vers HTTPS). Rien d’autre n’est publié.
+- Ports : TCP 80 et 443 ouverts en entrée (443 : console et agents ; 80 : défi ACME et redirection vers HTTPS). Rien d’autre n’est publié.
 
-- Accès sortant : HTTPS vers Let’s Encrypt ou ZeroSSL pour les certificats de la console, sans compte.
+- Accès sortant : HTTPS vers Let’s Encrypt ou ZeroSSL pour les certificats de la console, sans compte.
 
-- Courriel : Un relais SMTP, facultatif : invitations et réinitialisations de mot de passe.
+- Courriel : Un relais SMTP, facultatif : invitations et réinitialisations de mot de passe.
 
-- Base de données : PostgreSQL 17, fourni par la pile Docker Compose (base dédiée). Ne pointez pas PALMI vers une base déjà utilisée par un autre logiciel.
+- Base de données : PostgreSQL 17, fourni par la pile Docker Compose (base dédiée). Ne pointez pas PALMI vers une base déjà utilisée par un autre logiciel.
 
-## Quels noms DNS créer ?
+## Quels noms DNS créer ?
 
 ```
 console.example.com.   A      203.0.113.10
@@ -910,26 +910,26 @@ agents.example.com.    A      203.0.113.10
 agents.example.com.    AAAA   2001:db8::10
 ```
 
-Dans le fichier .env, RMM_DOMAIN=example.com donne ces deux noms. Le certificat de console.example.com est obtenu automatiquement (ACME). agents.example.com n’a pas de certificat public : c’est le serveur PALMI qui présente le sien, que les agents épinglent par son empreinte. Les enregistrements AAAA ne sont à créer que si le serveur a une adresse IPv6 publique.
+Dans le fichier .env, RMM_DOMAIN=example.com donne ces deux noms. Le certificat de console.example.com est obtenu automatiquement (ACME). agents.example.com n’a pas de certificat public : c’est le serveur PALMI qui présente le sien, que les agents épinglent par son empreinte. Les enregistrements AAAA ne sont à créer que si le serveur a une adresse IPv6 publique.
 
-Noms d’hôte libres, depuis la v0.17.0 : si vos noms ne sont pas console. et agents. suivis du domaine (par exemple rmm.example.com et rmm-agents.example.com), posez-les avec RMM_CONSOLE_HOST et RMM_AGENTS_HOST dans .env, ou avec les options --console-host et --agents-host du script d’installation. Les deux noms doivent différer : Caddy aiguille sur le nom demandé. Toutes les adresses publiques en dérivent (console, émetteur des jetons, adresse des agents, certificat des agents). En v0.16.0, seuls console.DOMAINE et agents.DOMAINE sont possibles, et le script refuse les options au lieu de les ignorer.
+Noms d’hôte libres, depuis la v0.17.0 : si vos noms ne sont pas console. et agents. suivis du domaine (par exemple rmm.example.com et rmm-agents.example.com), posez-les avec RMM_CONSOLE_HOST et RMM_AGENTS_HOST dans .env, ou avec les options --console-host et --agents-host du script d’installation. Les deux noms doivent différer : Caddy aiguille sur le nom demandé. Toutes les adresses publiques en dérivent (console, émetteur des jetons, adresse des agents, certificat des agents). En v0.16.0, seuls console.DOMAINE et agents.DOMAINE sont possibles, et le script refuse les options au lieu de les ignorer.
 
-## Que faut-il savoir sur l’IPv6 ?
+## Que faut-il savoir sur l’IPv6 ?
 
-La pile est en double pile (IPv4 et IPv6). Pour que les clients IPv6 gardent leur adresse réelle (liste d’IP, journaux, audit), Docker doit gérer l’IPv6 par ip6tables, actif par défaut depuis Docker Engine 27. Pour une installation à la main sur Docker Engine 25 ou 26 (le script d’installation exige la version 27), activez "ip6tables": true avec "experimental": true dans /etc/docker/daemon.json, ou publiez en IPv4 seul : ne créez alors pas d’enregistrement AAAA et posez dans .env :
+La pile est en double pile (IPv4 et IPv6). Pour que les clients IPv6 gardent leur adresse réelle (liste d’IP, journaux, audit), Docker doit gérer l’IPv6 par ip6tables, actif par défaut depuis Docker Engine 27. Pour une installation à la main sur Docker Engine 25 ou 26 (le script d’installation exige la version 27), activez "ip6tables": true avec "experimental": true dans /etc/docker/daemon.json, ou publiez en IPv4 seul : ne créez alors pas d’enregistrement AAAA et posez dans .env :
 
 ```
 RMM_HTTP_PORT=0.0.0.0:80
 RMM_HTTPS_PORT=0.0.0.0:443
 ```
 
-Sur un hôte où le réseau en double pile ne se crée pas (IPv6 désactivé dans le noyau), la surcharge docker-compose.ipv4.yml remet tout en IPv4 : COMPOSE_FILE=docker-compose.yml:docker-compose.ipv4.yml dans .env. Détails : guide du dépôt, § 3.1.
+Sur un hôte où le réseau en double pile ne se crée pas (IPv6 désactivé dans le noyau), la surcharge docker-compose.ipv4.yml remet tout en IPv4 : COMPOSE_FILE=docker-compose.yml:docker-compose.ipv4.yml dans .env. Détails : guide du dépôt, § 3.1.
 
 ## Pour continuer
 
 -
 
-- Installation : Télécharger install.sh, le lancer avec votre domaine, noter l’empreinte, vérifier la santé.
+- Installation : Télécharger install.sh, le lancer avec votre domaine, noter l’empreinte, vérifier la santé.
 
 ---
 
@@ -938,7 +938,7 @@ URL: {{SITE_URL}}/documentation/installation/
 
 Le script install.sh tire les images publiques v0.17.0 de PALMI, démarre PostgreSQL, le serveur, la console et le proxy Caddy, puis crée le premier administrateur. Quatre étapes en ligne de commande, sans interface graphique et sans secret en argument.
 
-## Comment installer la pile ?
+## Comment installer la pile ?
 
 Télécharger et lire le script
 Le script install.sh est dans le dépôt public. Lisez-le avant de le lancer avec les droits root.
@@ -953,45 +953,45 @@ Lancer l’installation
 sudo sh install.sh --domain example.com --admin-email alice@example.com
 ```
 
-Le script vérifie les prérequis (version de Docker, architecture, ports 80 et 443 libres, DNS des deux noms en simple avertissement), récupère les fichiers de déploiement au tag de la dernière version dans /opt/rmm, écrit .env en 0600 (secrets générés, jamais affichés, trois images publiques au tag choisi), tire les images et démarre la pile sans rien construire. Il crée ensuite le premier administrateur, l’organisation interne et un jeton d’enrôlement par la CLI d’amorçage. Le mot de passe de l’administrateur est saisi deux fois sans écho au terminal : jamais en argument. Par défaut, le script installe la dernière version publiée (aujourd’hui 0.17.0). D’autres noms d’hôte que console. et agents. suivis du domaine se donnent avec --console-host et --agents-host, depuis la v0.17.0 (voir prérequis).
+Le script vérifie les prérequis (version de Docker, architecture, ports 80 et 443 libres, DNS des deux noms en simple avertissement), récupère les fichiers de déploiement au tag de la dernière version dans /opt/rmm, écrit .env en 0600 (secrets générés, jamais affichés, trois images publiques au tag choisi), tire les images et démarre la pile sans rien construire. Il crée ensuite le premier administrateur, l’organisation interne et un jeton d’enrôlement par la CLI d’amorçage. Le mot de passe de l’administrateur est saisi deux fois sans écho au terminal : jamais en argument. Par défaut, le script installe la dernière version publiée (aujourd’hui 0.17.0). D’autres noms d’hôte que console. et agents. suivis du domaine se donnent avec --console-host et --agents-host, depuis la v0.17.0 (voir prérequis).
 
 Noter l’adresse et l’empreinte
-À la fin, le script affiche l’adresse de la console, l’adresse du plan agent et l’empreinte à épingler (--pin) : notez-la, c’est la valeur --pin de tous les agents. Connectez-vous à la console avec l’adresse et le mot de passe de l’administrateur. Le jeton d’enrôlement de l’organisation interne est dans /opt/rmm/deploy/compose/amorcage/ (fichier jeton-interne-postes, groupe « Postes », valable 7 jours pour 50 postes). Avant d’ajouter un appareil depuis la console, remplissez son catalogue d’agents : une commande importe les releases publiques.
+À la fin, le script affiche l’adresse de la console, l’adresse du plan agent et l’empreinte à épingler (--pin) : notez-la, c’est la valeur --pin de tous les agents. Connectez-vous à la console avec l’adresse et le mot de passe de l’administrateur. Le jeton d’enrôlement de l’organisation interne est dans /opt/rmm/deploy/compose/amorcage/ (fichier jeton-interne-postes, groupe « Postes », valable 7 jours pour 50 postes). Avant d’ajouter un appareil depuis la console, remplissez son catalogue d’agents : une commande importe les releases publiques.
 
 Vérifier la santé de l’installation
 ```
 sudo sh install.sh check
 ```
 
-check contrôle les conteneurs, les images en service, le DNS des deux noms, le HTTPS de la console (200, redirection ou 403 hors liste d’IP), le passage TCP des agents, en local puis par le nom public (l’empreinte vue doit être celle à épingler), et l’échéance du certificat de la console. Il répond avec le code 1 si un point échoue : la page dépannage traite les cas courants. Le script est aussi dans le dépôt de l’instance depuis la v0.17.0 : sudo sh /opt/rmm/deploy/install.sh check marche de n’importe quel dossier. Une instance installée en v0.16.0 n’a que la copie téléchargée : gardez-la, elle sert aussi aux mises à jour.
+check contrôle les conteneurs, les images en service, le DNS des deux noms, le HTTPS de la console (200, redirection ou 403 hors liste d’IP), le passage TCP des agents, en local puis par le nom public (l’empreinte vue doit être celle à épingler), et l’échéance du certificat de la console. Il répond avec le code 1 si un point échoue : la page dépannage traite les cas courants. Le script est aussi dans le dépôt de l’instance depuis la v0.17.0 : sudo sh /opt/rmm/deploy/install.sh check marche de n’importe quel dossier. Une instance installée en v0.16.0 n’a que la copie téléchargée : gardez-la, elle sert aussi aux mises à jour.
 
-## Quelles options accepte le script ?
+## Quelles options accepte le script ?
 
-- --domain DOMAINE : domaine de l’instance : noms console.DOMAINE et agents.DOMAINE
+- --domain DOMAINE : domaine de l’instance : noms console.DOMAINE et agents.DOMAINE
 
-- --console-host NOM --agents-host NOM : autres noms d’hôte (deux noms différents), par exemple rmm.example.com et rmm-agents.example.com ; depuis la v0.17.0 seulement : en v0.16.0, le script refuse ces options
+- --console-host NOM --agents-host NOM : autres noms d’hôte (deux noms différents), par exemple rmm.example.com et rmm-agents.example.com ; depuis la v0.17.0 seulement : en v0.16.0, le script refuse ces options
 
-- --admin-email ADRESSE : adresse du premier administrateur ; --admin-name et --organisation pour son nom et celui de l’organisation interne
+- --admin-email ADRESSE : adresse du premier administrateur ; --admin-name et --organisation pour son nom et celui de l’organisation interne
 
-- --admin-password-file F : mot de passe dans un fichier en 0600 ; sans terminal ou avec --yes, il est généré dans amorcage/mot-de-passe-admin (à mettre en lieu sûr puis supprimer)
+- --admin-password-file F : mot de passe dans un fichier en 0600 ; sans terminal ou avec --yes, il est généré dans amorcage/mot-de-passe-admin (à mettre en lieu sûr puis supprimer)
 
-- --version X.Y.Z : version à installer (par défaut : le dernier tag publié)
+- --version X.Y.Z : version à installer (par défaut : le dernier tag publié)
 
-- --dir DIR : dossier d’installation (défaut /opt/rmm)
+- --dir DIR : dossier d’installation (défaut /opt/rmm)
 
-- --yes : aucune question : pour l’automatisation
+- --yes : aucune question : pour l’automatisation
 
-- --construire : construit les images sur place au lieu de tirer les images publiques, seul moyen sur un serveur arm64 (de 10 à 30 minutes)
+- --construire : construit les images sur place au lieu de tirer les images publiques, seul moyen sur un serveur arm64 (de 10 à 30 minutes)
 
-- check : santé de bout en bout (code 1 si un point échoue)
+- check : santé de bout en bout (code 1 si un point échoue)
 
-- update --version X.Y.Z : mise à jour, voir Mises à jour ; --sans-sauvegarde lève l’exigence d’une sauvegarde récente
+- update --version X.Y.Z : mise à jour, voir Mises à jour ; --sans-sauvegarde lève l’exigence d’une sauvegarde récente
 
-Le script est relançable : il ne refait que ce qui manque, et refuse de changer en silence un domaine ou un nom déjà posé, ainsi qu’un dossier non vide qui n’est pas une installation. Codes de sortie : 0 succès, 1 échec, 2 commande mal formée, 3 prérequis manquant, 5 refus. sh install.sh --help liste tout.
+Le script est relançable : il ne refait que ce qui manque, et refuse de changer en silence un domaine ou un nom déjà posé, ainsi qu’un dossier non vide qui n’est pas une installation. Codes de sortie : 0 succès, 1 échec, 2 commande mal formée, 3 prérequis manquant, 5 refus. sh install.sh --help liste tout.
 
-## Peut-on installer à la main ?
+## Peut-on installer à la main ?
 
-Oui : le script automatise ces commandes, qui restent la référence pour un cas particulier ou un diagnostic. Récupérez le dépôt au tag de la version, créez le fichier .env, désignez les images publiques puis démarrez la pile. Ne lancez pas docker compose build dans cette configuration : il reconstruirait les images sur place sous le nom des images publiques.
+Oui : le script automatise ces commandes, qui restent la référence pour un cas particulier ou un diagnostic. Récupérez le dépôt au tag de la version, créez le fichier .env, désignez les images publiques puis démarrez la pile. Ne lancez pas docker compose build dans cette configuration : il reconstruirait les images sur place sous le nom des images publiques.
 
 ```
 sudo install -d -o "$(id -u)" -g "$(id -g)" /opt/rmm
@@ -1020,7 +1020,7 @@ docker compose up -d --no-build
 docker compose ps
 ```
 
-Laissez RMM_CONSOLE_ALLOWED_CIDRS vide tant que vous n’avez pas vérifié votre adresse publique (liste d’IP, voir dépannage) ; renseignez les variables SMTP_* pour envoyer des courriels ; RMM_CONSOLE_HOST et RMM_AGENTS_HOST pour d’autres noms d’hôte, depuis la v0.17.0. Les secrets ne vont que dans .env. Le premier administrateur se crée alors comme à l’étape suivante. Vérifications :
+Laissez RMM_CONSOLE_ALLOWED_CIDRS vide tant que vous n’avez pas vérifié votre adresse publique (liste d’IP, voir dépannage) ; renseignez les variables SMTP_* pour envoyer des courriels ; RMM_CONSOLE_HOST et RMM_AGENTS_HOST pour d’autres noms d’hôte, depuis la v0.17.0. Les secrets ne vont que dans .env. Le premier administrateur se crée alors comme à l’étape suivante. Vérifications :
 
 ```
 curl -sSI https://console.example.com/ | head -1
@@ -1028,21 +1028,21 @@ docker compose exec caddy wget -qO- http://rmm-server:8080/readyz
 docker compose exec rmm-server /usr/local/bin/rmm-server cert-fingerprint
 ```
 
-La première commande doit répondre 200 (ou 403 hors liste d’IP), la deuxième 200. La troisième affiche l’empreinte du certificat des agents : la valeur --pin.
+La première commande doit répondre 200 (ou 403 hors liste d’IP), la deuxième 200. La troisième affiche l’empreinte du certificat des agents : la valeur --pin.
 
-## Quels services tournent ensuite ?
+## Quels services tournent ensuite ?
 
-- db : PostgreSQL 17, volume de données de la base
+- db : PostgreSQL 17, volume de données de la base
 
-- rmm-server : écouteurs des agents (TLS du serveur, épinglé) et de l’API de la console ; volumes du matériel cryptographique et du dépôt de paquets
+- rmm-server : écouteurs des agents (TLS du serveur, épinglé) et de l’API de la console ; volumes du matériel cryptographique et du dépôt de paquets
 
-- console-migrate : migration des tables de la console, une fois avant la console, puis s’arrête
+- console-migrate : migration des tables de la console, une fois avant la console, puis s’arrête
 
-- console : la console web
+- console : la console web
 
-- caddy : proxy inverse : 80 et 443 seuls publiés, certificat ACME de la console, passage TCP vers les agents
+- caddy : proxy inverse : 80 et 443 seuls publiés, certificat ACME de la console, passage TCP vers les agents
 
-- console-admin : CLI d’amorçage et d’administration, lancée à la demande avec docker compose run
+- console-admin : CLI d’amorçage et d’administration, lancée à la demande avec docker compose run
 
 Cette page suit la procédure de la version 0.17.0. Le détail exhaustif (variables, cas particuliers, reprise après incident) est dans le guide d’installation du dépôt.
 
@@ -1050,7 +1050,7 @@ Cette page suit la procédure de la version 0.17.0. Le détail exhaustif (variab
 
 -
 
-- Premier administrateur : La commande console-admin bootstrap, idempotente, sans mot de passe en argument.
+- Premier administrateur : La commande console-admin bootstrap, idempotente, sans mot de passe en argument.
 
 ---
 
@@ -1059,7 +1059,7 @@ URL: {{SITE_URL}}/documentation/premier-administrateur/
 
 Une instance neuve n’a aucun compte et pas d’inscription libre. Une seule commande, console-admin bootstrap, crée le premier administrateur, l’organisation interne, les organisations clientes, leurs groupes et les jetons d’enrôlement.
 
-## Comment créer le premier administrateur ?
+## Comment créer le premier administrateur ?
 
 Vérifier que le serveur est prêt
 ```
@@ -1067,7 +1067,7 @@ cd /opt/rmm/deploy/compose
 docker compose exec caddy wget -qO- http://rmm-server:8080/readyz
 ```
 
-La commande doit répondre. Sinon l’amorçage s’arrête sans rien écrire (« schéma rmm absent ou incomplet ») : attendez la fin des migrations de rmm-server.
+La commande doit répondre. Sinon l’amorçage s’arrête sans rien écrire (« schéma rmm absent ou incomplet ») : attendez la fin des migrations de rmm-server.
 
 Préparer le dossier et le fichier d’amorçage
 Le dossier amorcage est monté dans le conteneur. Créez-le avant toute commande console-admin, sinon Docker refuse de démarrer le conteneur.
@@ -1080,7 +1080,7 @@ chmod 600 amorcage/amorcage.yml
 $EDITOR amorcage/amorcage.yml
 ```
 
-Exemple minimal, à adapter (le slug : minuscules, chiffres et tirets). Le fichier ne contient aucun mot de passe, seulement sa source :
+Exemple minimal, à adapter (le slug : minuscules, chiffres et tirets). Le fichier ne contient aucun mot de passe, seulement sa source :
 
 ```
 admin:
@@ -1104,7 +1104,7 @@ organizations:
       - name: Postes
 ```
 
-Sources de mot de passe : from: stdin (une seule par exécution), from: file avec path (fichier existant en 0600) ou from: generate avec path (32 caractères écrits dans un nouveau fichier 0600). 12 caractères au moins.
+Sources de mot de passe : from: stdin (une seule par exécution), from: file avec path (fichier existant en 0600) ou from: generate avec path (32 caractères écrits dans un nouveau fichier 0600). 12 caractères au moins.
 
 Lancer l’amorçage
 ```
@@ -1115,13 +1115,13 @@ printf '%s' "$MDP_ADMIN" | docker compose run --rm -T --user "$(id -u):$(id -g)"
 unset MDP_ADMIN
 ```
 
-read -rs lit le mot de passe sans l’afficher, printf le transmet par l’entrée standard (jamais en argument), --user fait tourner la CLI sous votre compte pour qu’elle écrive ses fichiers à votre nom. Premier passage : une ligne créé par élément et « Amorçage terminé : 6 élément(s) créé(s) ». Relancée, elle affiche existait partout. Code de sortie 0 si tout est en place, 1 si une étape a échoué (relancer reprend où elle s’est arrêtée), 2 pour une commande mal formée.
+read -rs lit le mot de passe sans l’afficher, printf le transmet par l’entrée standard (jamais en argument), --user fait tourner la CLI sous votre compte pour qu’elle écrive ses fichiers à votre nom. Premier passage : une ligne créé par élément et « Amorçage terminé : 6 élément(s) créé(s) ». Relancée, elle affiche existait partout. Code de sortie 0 si tout est en place, 1 si une étape a échoué (relancer reprend où elle s’est arrêtée), 2 pour une commande mal formée.
 
 Se connecter et activer la double authentification
-Ouvrez https://console.example.com, connectez-vous avec l’adresse et le mot de passe de l’administrateur, puis activez la double authentification (Paramètres › Sécurité). Ajoutez les membres suivants par invitation depuis la console (SMTP requis) ou avec org add-member. Supprimez les fichiers de mots de passe générés une fois transmis : le dossier amorcage n’est pas sauvegardé.
+Ouvrez https://console.example.com, connectez-vous avec l’adresse et le mot de passe de l’administrateur, puis activez la double authentification (Paramètres › Sécurité). Ajoutez les membres suivants par invitation depuis la console (SMTP requis) ou avec org add-member. Supprimez les fichiers de mots de passe générés une fois transmis : le dossier amorcage n’est pas sauvegardé.
 
 Récupérer ou créer un jeton d’enrôlement
-Les jetons demandés dans le fichier sont écrits dans amorcage/jeton-… (la base n’en garde que l’empreinte : un jeton perdu ne se relit pas). Pour en créer un autre, par exemple pour 50 postes pendant 7 jours :
+Les jetons demandés dans le fichier sont écrits dans amorcage/jeton-… (la base n’en garde que l’empreinte : un jeton perdu ne se relit pas). Pour en créer un autre, par exemple pour 50 postes pendant 7 jours :
 
 ```
 CLI="docker compose run --rm --user $(id -u):$(id -g) console-admin"
@@ -1129,86 +1129,86 @@ $CLI enrollment create --org cabinet-dupont --group "Postes" --label "Déploieme
   --valid-days 7 --max-uses 50 --output /amorcage/jeton-agence-paris
 ```
 
-Sans --output, le jeton est affiché une seule fois sur la sortie standard. Durée de 1 à 30 jours, 1 à 10 000 usages (un usage par poste). Révocation : enrollment revoke --org cabinet-dupont --id IDENTIFIANT.
+Sans --output, le jeton est affiché une seule fois sur la sortie standard. Durée de 1 à 30 jours, 1 à 10 000 usages (un usage par poste). Révocation : enrollment revoke --org cabinet-dupont --id IDENTIFIANT.
 
-## Quelles commandes console-admin sont disponibles ?
+## Quelles commandes console-admin sont disponibles ?
 
-- admin create --email … --name … --generate-password /amorcage/mdp-nom : un autre administrateur de l’instance
+- admin create --email … --name … --generate-password /amorcage/mdp-nom : un autre administrateur de l’instance
 
-- org create --slug … --name … --owner … : une organisation (le propriétaire est un compte existant)
+- org create --slug … --name … --owner … : une organisation (le propriétaire est un compte existant)
 
-- org list : les organisations de l’instance
+- org list : les organisations de l’instance
 
-- org add-member --org … --email … --role technician : ajoute un membre : owner, admin, technician ou viewer
+- org add-member --org … --email … --role technician : ajoute un membre : owner, admin, technician ou viewer
 
-- group create --org … --name … --consent prompt|notify|none : un groupe de machines et son mode de consentement à la prise en main
+- group create --org … --name … --consent prompt|notify|none : un groupe de machines et son mode de consentement à la prise en main
 
-- enrollment create|list|revoke --org … : créer, lister ou révoquer des jetons d’enrôlement
+- enrollment create|list|revoke --org … : créer, lister ou révoquer des jetons d’enrôlement
 
-- ip-allowlist list|add|remove|clear --org … : liste d’IP d’une organisation
+- ip-allowlist list|add|remove|clear --org … : liste d’IP d’une organisation
 
-Préfixe : docker compose run --rm --user "$(id -u):$(id -g)" console-admin. Ajoutez -T quand un secret arrive sur l’entrée standard. console-admin --help liste tout.
+Préfixe : docker compose run --rm --user "$(id -u):$(id -g)" console-admin. Ajoutez -T quand un secret arrive sur l’entrée standard. console-admin --help liste tout.
 
 ## Pour continuer
 
 -
 
-- Ajouter un appareil : Adresse, empreinte et jeton, puis l’agent Windows, Linux, macOS ou Android.
+- Ajouter un appareil : Adresse, empreinte et jeton, puis l’agent Windows, Linux, macOS ou Android.
 
 ---
 
 # Ajouter un appareil à votre parc.
 URL: {{SITE_URL}}/documentation/ajouter-un-appareil/
 
-Installer l’agent PALMI demande trois choses : l’adresse des agents, l’empreinte du certificat du serveur et un jeton d’enrôlement. Une fois enrôlé, l’appareil apparaît dans la console, dans le groupe du jeton. Choisissez le système.
+Installer l’agent PALMI demande trois choses : l’adresse des agents, l’empreinte du certificat du serveur et un jeton d’enrôlement. Une fois enrôlé, l’appareil apparaît dans la console, dans le groupe du jeton. Choisissez le système.
 
-## Quel système installer ?
+## Quel système installer ?
 
 -
 
-- Windows : Windows 10 et 11, Windows Server (x64), Windows 11 ARM64 : service SYSTEM.
+- Windows : Windows 10 et 11, Windows Server (x64), Windows 11 ARM64 : service SYSTEM.
 
-- Linux : Paquets .deb (Debian, Ubuntu) et .rpm (Rocky, AlmaLinux, Fedora), x86_64 et aarch64.
+- Linux : Paquets .deb (Debian, Ubuntu) et .rpm (Rocky, AlmaLinux, Fedora), x86_64 et aarch64.
 
-- macOS : Apple Silicon et Intel : binaire universel, démon launchd, autorisations à accorder.
+- macOS : Apple Silicon et Intel : binaire universel, démon launchd, autorisations à accorder.
 
-- Android : Application myIT Agent en assistance accompagnée, enrôlée par QR code.
+- Android : Application myIT Agent en assistance accompagnée, enrôlée par QR code.
 
-## Que faut-il préparer avant d’installer un agent ?
+## Que faut-il préparer avant d’installer un agent ?
 
-- Adresse des agents : wss://agents.example.com/agent : agents. suivi de votre domaine, ou le nom posé par RMM_AGENTS_HOST (depuis la v0.17.0). Affichée par le script d’installation et par la console (API GET /api/v1/enrollment/install-info).
+- Adresse des agents : wss://agents.example.com/agent : agents. suivi de votre domaine, ou le nom posé par RMM_AGENTS_HOST (depuis la v0.17.0). Affichée par le script d’installation et par la console (API GET /api/v1/enrollment/install-info).
 
-- Empreinte du certificat : Sur le serveur : docker compose exec rmm-server /usr/local/bin/rmm-server cert-fingerprint (hexadécimal, minuscules). C’est la valeur --pin.
+- Empreinte du certificat : Sur le serveur : docker compose exec rmm-server /usr/local/bin/rmm-server cert-fingerprint (hexadécimal, minuscules). C’est la valeur --pin.
 
-- Jeton d’enrôlement : Console : Appareils › Ajouter un appareil (affiché une seule fois) ; ou console-admin enrollment create, voir l’étape 3. Un usage par poste.
+- Jeton d’enrôlement : Console : Appareils › Ajouter un appareil (affiché une seule fois) ; ou console-admin enrollment create, voir l’étape 3. Un usage par poste.
 
-- Réseau du poste : Sortie TCP 443 vers l’adresse des agents. L’agent n’ouvre aucun port en écoute.
+- Réseau du poste : Sortie TCP 443 vers l’adresse des agents. L’agent n’ouvre aucun port en écoute.
 
-- Droits sur le poste : Administrateur (Windows), sudo (Linux et macOS).
+- Droits sur le poste : Administrateur (Windows), sudo (Linux et macOS).
 
-## Où télécharger les agents ?
+## Où télécharger les agents ?
 
-- Windows x64 : rmm-agent.exe, SHA256SUMS : Release 0.17.0
+- Windows x64 : rmm-agent.exe, SHA256SUMS : Release 0.17.0
 
-- Windows ARM64 : rmm-agent.exe, SHA256SUMS : Release 0.17.0
+- Windows ARM64 : rmm-agent.exe, SHA256SUMS : Release 0.17.0
 
-- Linux (.deb, .rpm) : Paquets .deb et .rpm, x86_64 et aarch64 : Release 0.17.0
+- Linux (.deb, .rpm) : Paquets .deb et .rpm, x86_64 et aarch64 : Release 0.17.0
 
-- Linux x86_64 (binaire) : Binaire rmm-agent nu (mise à jour de l’agent) : Release 0.17.0
+- Linux x86_64 (binaire) : Binaire rmm-agent nu (mise à jour de l’agent) : Release 0.17.0
 
-- Linux aarch64 (binaire) : Binaire rmm-agent nu (mise à jour de l’agent) : Release 0.17.0
+- Linux aarch64 (binaire) : Binaire rmm-agent nu (mise à jour de l’agent) : Release 0.17.0
 
-- macOS : Archive d’installation .tar.gz et binaire universel : Release 0.17.0
+- macOS : Archive d’installation .tar.gz et binaire universel : Release 0.17.0
 
-- Android : APK universel : Release 0.17.0
+- Android : APK universel : Release 0.17.0
 
-La fenêtre Ajouter un appareil de la console propose aussi le téléchargement, à une condition : que le catalogue de l’instance contienne l’agent pour ce système. Sur une instance neuve il est vide, et l’administrateur de l’instance l’importe en une commande depuis les releases publiques (voir mises à jour) ; depuis la v0.17.0, la console affiche cette commande tant que le catalogue est vide. Sinon, téléchargez depuis la release et installez avec les commandes des pages ci-dessus. Le jeton ne s’écrit jamais en argument d’une commande : il se lit au clavier ou dans un fichier.
+La fenêtre Ajouter un appareil de la console propose aussi le téléchargement, à une condition : que le catalogue de l’instance contienne l’agent pour ce système. Sur une instance neuve il est vide, et l’administrateur de l’instance l’importe en une commande depuis les releases publiques (voir mises à jour) ; depuis la v0.17.0, la console affiche cette commande tant que le catalogue est vide. Sinon, téléchargez depuis la release et installez avec les commandes des pages ci-dessus. Le jeton ne s’écrit jamais en argument d’une commande : il se lit au clavier ou dans un fichier.
 
 ## Pour continuer
 
 -
 
-- Déploiement en masse : Jeton multi-usages, installation non interactive : GPO, Intune, Ansible ; limites sur macOS.
+- Déploiement en masse : Jeton multi-usages, installation non interactive : GPO, Intune, Ansible ; limites sur macOS.
 
 ---
 
@@ -1217,10 +1217,10 @@ URL: {{SITE_URL}}/documentation/ajouter-un-appareil/windows/
 
 L’agent Windows est un seul fichier, rmm-agent.exe, qui se copie dans C:\Program Files\rmm et s’enregistre comme service Windows à démarrage automatique. L’installation se lance dans PowerShell en administrateur, avec le jeton lu au clavier.
 
-## Comment installer l’agent sur un poste Windows ?
+## Comment installer l’agent sur un poste Windows ?
 
 Préparer l’adresse des agents, l’empreinte et un jeton
-Il faut trois choses pour enrôler un poste Windows : l’adresse des agents (ici wss://agents.example.com/agent), l’empreinte du certificat du serveur et un jeton d’enrôlement. L’empreinte s’obtient sur le serveur :
+Il faut trois choses pour enrôler un poste Windows : l’adresse des agents (ici wss://agents.example.com/agent), l’empreinte du certificat du serveur et un jeton d’enrôlement. L’empreinte s’obtient sur le serveur :
 
 ```
 cd /opt/rmm/deploy/compose
@@ -1230,7 +1230,7 @@ docker compose exec rmm-server /usr/local/bin/rmm-server cert-fingerprint
 Le jeton se crée dans la console (Appareils › Ajouter un appareil, il n’est affiché qu’une fois) ou en ligne de commande, comme à la page précédente.
 
 Télécharger l’agent et vérifier son empreinte
-Téléchargez rmm-agent.exe et SHA256SUMS depuis la release Windows x64 0.17.0 ou Windows ARM64 0.17.0. Dans PowerShell, dans le dossier du fichier, le résultat doit être identique à la ligne rmm-agent.exe de SHA256SUMS :
+Téléchargez rmm-agent.exe et SHA256SUMS depuis la release Windows x64 0.17.0 ou Windows ARM64 0.17.0. Dans PowerShell, dans le dossier du fichier, le résultat doit être identique à la ligne rmm-agent.exe de SHA256SUMS :
 
 ```
 (Get-FileHash .\rmm-agent.exe -Algorithm SHA256).Hash.ToLower()
@@ -1240,7 +1240,7 @@ Select-String rmm-agent.exe .\SHA256SUMS
 S’il diffère, n’installez pas ce fichier.
 
 Installer dans PowerShell en administrateur
-Ouvrez PowerShell en administrateur, placez-vous dans le dossier du fichier, remplacez EMPREINTE et l’adresse par les vôtres, puis collez le jeton quand il est demandé :
+Ouvrez PowerShell en administrateur, placez-vous dans le dossier du fichier, remplacez EMPREINTE et l’adresse par les vôtres, puis collez le jeton quand il est demandé :
 
 ```
 $token = Read-Host -Prompt "Jeton d’enrôlement : "; $token | .\rmm-agent.exe install --server-url 'wss://agents.example.com/agent' --pin 'EMPREINTE' --enrollment-token-file -
@@ -1254,46 +1254,46 @@ Get-Content C:\ProgramData\rmm\logs\agent.log -Tail 50
 
 Le poste apparaît dans Appareils au bout de quelques secondes, dans le groupe du jeton.
 
-## Windows ou l’antivirus signale le fichier : que faire ?
+## Windows ou l’antivirus signale le fichier : que faire ?
 
-Un fichier téléchargé par un navigateur porte la marque d’origine Internet (Mark-of-the-Web) : SmartScreen peut afficher un avertissement. Après avoir vérifié l’empreinte (étape 2), vous pouvez lever la marque avec Unblock-File -Path .\rmm-agent.exe. Un agent de prise en main à distance est signalé par les moteurs heuristiques ; posez les exclusions de votre antivirus avant l’installation. Pour Microsoft Defender, dans PowerShell en administrateur :
+Un fichier téléchargé par un navigateur porte la marque d’origine Internet (Mark-of-the-Web) : SmartScreen peut afficher un avertissement. Après avoir vérifié l’empreinte (étape 2), vous pouvez lever la marque avec Unblock-File -Path .\rmm-agent.exe. Un agent de prise en main à distance est signalé par les moteurs heuristiques ; posez les exclusions de votre antivirus avant l’installation. Pour Microsoft Defender, dans PowerShell en administrateur :
 
 ```
 Add-MpPreference -ExclusionPath 'C:\ProgramData\rmm','C:\Program Files\rmm'
 Add-MpPreference -ExclusionProcess 'C:\Program Files\rmm\*'
 ```
 
-Sur un parc géré, ces exclusions se posent par GPO ou par Intune. Désinstaller : & 'C:\Program Files\rmm\rmm-agent.exe' uninstall (ajoutez --purge pour effacer aussi l’identité du poste).
+Sur un parc géré, ces exclusions se posent par GPO ou par Intune. Désinstaller : & 'C:\Program Files\rmm\rmm-agent.exe' uninstall (ajoutez --purge pour effacer aussi l’identité du poste).
 
 ## Pour continuer
 
 -
 
-- Déploiement en masse : Jeton multi-usages, installation non interactive : GPO, Intune, Ansible ; limites sur macOS.
+- Déploiement en masse : Jeton multi-usages, installation non interactive : GPO, Intune, Ansible ; limites sur macOS.
 
 ---
 
 # Installer l’agent sur Linux.
 URL: {{SITE_URL}}/documentation/ajouter-un-appareil/linux/
 
-L’agent Linux est un paquet .deb (Debian, Ubuntu) ou .rpm (Rocky Linux, AlmaLinux, Fedora), en x86_64 et aarch64, avec systemd. Le paquet pose le binaire et l’unité systemd ; rmm-agent install enregistre le serveur et le jeton, puis démarre le service.
+L’agent Linux est un paquet .deb (Debian, Ubuntu) ou .rpm (Rocky Linux, AlmaLinux, Fedora), en x86_64 et aarch64, avec systemd. Le paquet pose le binaire et l’unité systemd ; rmm-agent install enregistre le serveur et le jeton, puis démarre le service.
 
-## Quelles distributions sont prises en charge ?
+## Quelles distributions sont prises en charge ?
 
-- Debian : 12 et 13 : .deb
+- Debian : 12 et 13 : .deb
 
-- Ubuntu LTS : 24.04 et 26.04 : .deb
+- Ubuntu LTS : 24.04 et 26.04 : .deb
 
-- Rocky Linux, AlmaLinux : 9 : .rpm
+- Rocky Linux, AlmaLinux : 9 : .rpm
 
-- Fedora : 44 et 45 : .rpm
+- Fedora : 44 et 45 : .rpm
 
 En x86_64 (amd64) et aarch64 (arm64), avec systemd. Ailleurs, l’agent peut démarrer mais rien n’est testé ni garanti.
 
-## Comment installer l’agent sur un poste Linux ?
+## Comment installer l’agent sur un poste Linux ?
 
 Préparer l’adresse des agents, l’empreinte et un jeton
-Il faut trois choses pour enrôler un poste Linux : l’adresse des agents (ici wss://agents.example.com/agent), l’empreinte du certificat du serveur et un jeton d’enrôlement. L’empreinte s’obtient sur le serveur :
+Il faut trois choses pour enrôler un poste Linux : l’adresse des agents (ici wss://agents.example.com/agent), l’empreinte du certificat du serveur et un jeton d’enrôlement. L’empreinte s’obtient sur le serveur :
 
 ```
 cd /opt/rmm/deploy/compose
@@ -1303,7 +1303,7 @@ docker compose exec rmm-server /usr/local/bin/rmm-server cert-fingerprint
 Le jeton se crée dans la console (Appareils › Ajouter un appareil, il n’est affiché qu’une fois) ou en ligne de commande, comme à la page précédente.
 
 Télécharger le paquet et vérifier son empreinte
-Depuis la release Linux 0.17.0, ne téléchargez que le paquet de votre architecture, plus SHA256SUMS, puis dans le même dossier :
+Depuis la release Linux 0.17.0, ne téléchargez que le paquet de votre architecture, plus SHA256SUMS, puis dans le même dossier :
 
 ```
 sha256sum --ignore-missing -c SHA256SUMS
@@ -1317,10 +1317,10 @@ sudo apt-get install -y ./rmm-agent_*.deb
 sudo dnf install -y ./rmm-agent-*.rpm
 ```
 
-Le paquet installe /usr/bin/rmm-agent et l’unité rmm-agent.service sans l’activer : il manque encore le serveur, l’empreinte et le jeton.
+Le paquet installe /usr/bin/rmm-agent et l’unité rmm-agent.service sans l’activer : il manque encore le serveur, l’empreinte et le jeton.
 
 Enrôler le poste
-Remplacez EMPREINTE et l’adresse. Le jeton est lu sans écho puis transmis sur l’entrée standard :
+Remplacez EMPREINTE et l’adresse. Le jeton est lu sans écho puis transmis sur l’entrée standard :
 
 ```
 IFS= read -rs -p 'Jeton d’enrôlement : ' RMM_TOKEN && echo
@@ -1336,13 +1336,13 @@ systemctl status rmm-agent
 journalctl -u rmm-agent -f
 ```
 
-Le poste apparaît dans Appareils au bout de quelques secondes. Désinstaller : sudo rmm-agent uninstall (ou sudo apt-get purge rmm-agent, sudo dnf remove rmm-agent).
+Le poste apparaît dans Appareils au bout de quelques secondes. Désinstaller : sudo rmm-agent uninstall (ou sudo apt-get purge rmm-agent, sudo dnf remove rmm-agent).
 
 ## Pour continuer
 
 -
 
-- Déploiement en masse : Jeton multi-usages, installation non interactive : GPO, Intune, Ansible ; limites sur macOS.
+- Déploiement en masse : Jeton multi-usages, installation non interactive : GPO, Intune, Ansible ; limites sur macOS.
 
 ---
 
@@ -1351,10 +1351,10 @@ URL: {{SITE_URL}}/documentation/ajouter-un-appareil/macos/
 
 L’agent macOS est un binaire universel pour Apple Silicon et Intel, livré dans une archive avec son script install.sh. Il se copie dans le système, se charge comme démon launchd, puis demande des autorisations de macOS, accordées à la main sur chaque Mac.
 
-## Comment installer l’agent sur un Mac ?
+## Comment installer l’agent sur un Mac ?
 
 Préparer l’adresse des agents, l’empreinte et un jeton
-Il faut trois choses pour enrôler un poste macOS : l’adresse des agents (ici wss://agents.example.com/agent), l’empreinte du certificat du serveur et un jeton d’enrôlement. L’empreinte s’obtient sur le serveur :
+Il faut trois choses pour enrôler un poste macOS : l’adresse des agents (ici wss://agents.example.com/agent), l’empreinte du certificat du serveur et un jeton d’enrôlement. L’empreinte s’obtient sur le serveur :
 
 ```
 cd /opt/rmm/deploy/compose
@@ -1364,7 +1364,7 @@ docker compose exec rmm-server /usr/local/bin/rmm-server cert-fingerprint
 Le jeton se crée dans la console (Appareils › Ajouter un appareil, il n’est affiché qu’une fois) ou en ligne de commande, comme à la page précédente.
 
 Télécharger l’archive et vérifier son empreinte
-Depuis la release macOS 0.17.0, téléchargez l’archive .tar.gz et SHA256SUMS. Dans le Terminal, le résultat doit être identique à la ligne de l’archive dans SHA256SUMS :
+Depuis la release macOS 0.17.0, téléchargez l’archive .tar.gz et SHA256SUMS. Dans le Terminal, le résultat doit être identique à la ligne de l’archive dans SHA256SUMS :
 
 ```
 shasum -a 256 rmm-agent-macos-*.tar.gz
@@ -1372,7 +1372,7 @@ grep tar.gz SHA256SUMS
 ```
 
 Décompresser et installer
-install.sh retire l’attribut de quarantaine du binaire vérifié (macOS avertit à l’ouverture d’un fichier téléchargé : ne désactivez jamais Gatekeeper), puis lance rmm-agent install. Remplacez EMPREINTE et l’adresse :
+install.sh retire l’attribut de quarantaine du binaire vérifié (macOS avertit à l’ouverture d’un fichier téléchargé : ne désactivez jamais Gatekeeper), puis lance rmm-agent install. Remplacez EMPREINTE et l’adresse :
 
 ```
 tar -xzf rmm-agent-macos-*.tar.gz
@@ -1388,7 +1388,7 @@ unset RMM_TOKEN
 L’agent se copie dans /Library/Application Support/rmm-agent et démarre comme service du système.
 
 Accorder l’accès complet au disque
-Sans cette autorisation, les commandes et le terminal lancés depuis la console reçoivent « Operation not permitted » sur les dossiers protégés. Dans Réglages Système › Confidentialité et sécurité › Accès complet au disque, cliquez sur +, tapez ⇧⌘G, saisissez /Library/Application Support/rmm-agent/bin/rmm-agent, ajoutez le fichier et activez l’interrupteur.
+Sans cette autorisation, les commandes et le terminal lancés depuis la console reçoivent « Operation not permitted » sur les dossiers protégés. Dans Réglages Système › Confidentialité et sécurité › Accès complet au disque, cliquez sur +, tapez ⇧⌘G, saisissez /Library/Application Support/rmm-agent/bin/rmm-agent, ajoutez le fichier et activez l’interrupteur.
 
 Vérifier
 ```
@@ -1398,57 +1398,57 @@ tail -f "/Library/Logs/rmm-agent/agent.log"
 
 Le Mac apparaît dans Appareils au bout de quelques secondes.
 
-## Que faut-il autoriser pour la prise en main de l’écran ?
+## Que faut-il autoriser pour la prise en main de l’écran ?
 
-« Prendre la main » demande une session ouverte sur le Mac et deux autorisations accordées au fichier /Library/Application Support/rmm-agent/bin/rmm-agent : Enregistrement de l’écran et de l’audio du système, puis Accessibilité. Chaque tentative depuis la console signale l’autorisation qui manque : comptez deux tentatives avant la première prise en main réussie. La lecture des journaux d’événements et les correctifs sont propres à Windows.
+« Prendre la main » demande une session ouverte sur le Mac et deux autorisations accordées au fichier /Library/Application Support/rmm-agent/bin/rmm-agent : Enregistrement de l’écran et de l’audio du système, puis Accessibilité. Chaque tentative depuis la console signale l’autorisation qui manque : comptez deux tentatives avant la première prise en main réussie. La lecture des journaux d’événements et les correctifs sont propres à Windows.
 
 ## Pour continuer
 
 -
 
-- Déploiement en masse : Jeton multi-usages, installation non interactive : GPO, Intune, Ansible ; limites sur macOS.
+- Déploiement en masse : Jeton multi-usages, installation non interactive : GPO, Intune, Ansible ; limites sur macOS.
 
 ---
 
 # Installer l’agent sur Android.
 URL: {{SITE_URL}}/documentation/ajouter-un-appareil/android/
 
-L’application myIT Agent s’installe depuis un fichier APK, hors du Play Store, sur Android 10 ou plus récent. Elle s’enrôle en scannant un QR code de la console et sert à l’assistance accompagnée : l’utilisateur accepte chaque prise en main.
+L’application myIT Agent s’installe depuis un fichier APK, hors du Play Store, sur Android 10 ou plus récent. Elle s’enrôle en scannant un QR code de la console et sert à l’assistance accompagnée : l’utilisateur accepte chaque prise en main.
 
-## Comment installer l’agent sur un téléphone ou une tablette ?
+## Comment installer l’agent sur un téléphone ou une tablette ?
 
 Télécharger l’APK
 Téléchargez l’APK universel depuis la release Android 0.17.0 (avec SHA256SUMS pour contrôler le fichier), ou activez la page de téléchargement de l’organisation dans la console (Paramètres › Politiques de sécurité), un lien permanent à envoyer à l’utilisateur.
 
 Installer l’application
-Ouvrez le fichier sur le téléphone. Android demande d’autoriser l’installation depuis cette source (« Applications inconnues »), puis Play Protect peut afficher un avertissement : « Plus de détails » › « Installer quand même ». L’application s’appelle myIT Agent.
+Ouvrez le fichier sur le téléphone. Android demande d’autoriser l’installation depuis cette source (« Applications inconnues »), puis Play Protect peut afficher un avertissement : « Plus de détails » › « Installer quand même ». L’application s’appelle myIT Agent.
 
 Autoriser les paramètres restreints
-Une application installée depuis un fichier ne peut pas activer l’accessibilité tant que l’utilisateur ne l’a pas permis : Paramètres › Applications › myIT Agent › menu ⋮ › « Autoriser les paramètres restreints ». L’application affiche aussi un écran qui mène au bon réglage.
+Une application installée depuis un fichier ne peut pas activer l’accessibilité tant que l’utilisateur ne l’a pas permis : Paramètres › Applications › myIT Agent › menu ⋮ › « Autoriser les paramètres restreints ». L’application affiche aussi un écran qui mène au bon réglage.
 
 Créer le jeton et afficher le QR code
-Dans la console : Appareils › Jetons d’enrôlement › Ajouter un téléphone Android. Choisissez le groupe, la durée et le nombre d’usages. Le QR code d’enrôlement contient le jeton et n’est affiché qu’une fois : ne le diffusez pas.
+Dans la console : Appareils › Jetons d’enrôlement › Ajouter un téléphone Android. Choisissez le groupe, la durée et le nombre d’usages. Le QR code d’enrôlement contient le jeton et n’est affiché qu’une fois : ne le diffusez pas.
 
 Relier le téléphone
-Dans l’application, touchez Scanner le QR code (pas l’appareil photo du téléphone), cadrez le QR code, vérifiez le lien puis touchez Relier. Sans caméra : collez le lien d’enrôlement, ou utilisez la saisie détaillée (adresse du serveur wss://…, empreinte du certificat, jeton).
+Dans l’application, touchez Scanner le QR code (pas l’appareil photo du téléphone), cadrez le QR code, vérifiez le lien puis touchez Relier. Sans caméra : collez le lien d’enrôlement, ou utilisez la saisie détaillée (adresse du serveur wss://…, empreinte du certificat, jeton).
 
 Accorder les autorisations
-L’écran Autorisations liste ce qui reste à activer : notifications, demandes en plein écran et, pour que le technicien puisse toucher l’écran, le service d’accessibilité. Le téléphone apparaît dans Appareils avec son inventaire (modèle, version d’Android, batterie, réseau, stockage).
+L’écran Autorisations liste ce qui reste à activer : notifications, demandes en plein écran et, pour que le technicien puisse toucher l’écran, le service d’accessibilité. Le téléphone apparaît dans Appareils avec son inventaire (modèle, version d’Android, batterie, réseau, stockage).
 
 ## Pour continuer
 
 -
 
-- Déploiement en masse : Jeton multi-usages, installation non interactive : GPO, Intune, Ansible ; limites sur macOS.
+- Déploiement en masse : Jeton multi-usages, installation non interactive : GPO, Intune, Ansible ; limites sur macOS.
 
 ---
 
 # Déployer l’agent sur tout un parc.
 URL: {{SITE_URL}}/documentation/deploiement-en-masse/
 
-Le déploiement en masse repose sur trois briques de l’agent : un jeton d’enrôlement à plusieurs usages, l’option --enrollment-token-file qui lit ce jeton dans un fichier, et une installation lancée en SYSTEM ou en root. Voici ce que cela donne avec une GPO, Intune ou Ansible.
+Le déploiement en masse repose sur trois briques de l’agent : un jeton d’enrôlement à plusieurs usages, l’option --enrollment-token-file qui lit ce jeton dans un fichier, et une installation lancée en SYSTEM ou en root. Voici ce que cela donne avec une GPO, Intune ou Ansible.
 
-## Comment déployer l’agent sur plusieurs postes ?
+## Comment déployer l’agent sur plusieurs postes ?
 
 Créer un jeton pour le lot
 ```
@@ -1457,13 +1457,13 @@ $CLI enrollment create --org cabinet-dupont --group "Postes" --label "Déploieme
   --valid-days 7 --max-uses 50 --output /amorcage/jeton-agence-paris
 ```
 
-Un usage est consommé par poste enrôlé : fixez --max-uses au nombre de postes du lot et une durée courte (--valid-days, 30 jours au plus). Le jeton est un secret : la base n’en garde que l’empreinte.
+Un usage est consommé par poste enrôlé : fixez --max-uses au nombre de postes du lot et une durée courte (--valid-days, 30 jours au plus). Le jeton est un secret : la base n’en garde que l’empreinte.
 
 Héberger l’agent et le jeton
-Téléchargez l’agent depuis les releases publiques et vérifiez son empreinte (SHA256SUMS), ou remplissez d’abord le catalogue de l’instance par l’import des releases publiques : la fenêtre Ajouter un appareil propose alors le téléchargement et, depuis la v0.17.0, une variante « Déploiement scripté (sans saisie) » de la commande, avec l’adresse et l’empreinte de votre instance. Référence détaillée : déploiement en masse. Placez le fichier de l’agent et celui du jeton là où les postes les lisent (partage, paquet Intune, serveur d’automatisation) avec des droits de lecture limités aux postes concernés : le jeton ne doit pas être lisible de tous.
+Téléchargez l’agent depuis les releases publiques et vérifiez son empreinte (SHA256SUMS), ou remplissez d’abord le catalogue de l’instance par l’import des releases publiques : la fenêtre Ajouter un appareil propose alors le téléchargement et, depuis la v0.17.0, une variante « Déploiement scripté (sans saisie) » de la commande, avec l’adresse et l’empreinte de votre instance. Référence détaillée : déploiement en masse. Placez le fichier de l’agent et celui du jeton là où les postes les lisent (partage, paquet Intune, serveur d’automatisation) avec des droits de lecture limités aux postes concernés : le jeton ne doit pas être lisible de tous.
 
 Lancer l’installation sur chaque poste
-La commande est celle des pages par système, avec --enrollment-token-file suivi du chemin du fichier au lieu de -. Elle doit tourner en SYSTEM (Windows) ou en root (Linux, macOS). Un fichier créé dans C:\ProgramData ou /etc n’est pas protégé par défaut : restreignez ses droits avant d’y écrire le jeton, puis supprimez-le après l’installation. Sous Windows, SYSTEM et les administrateurs seuls (SID indépendants de la langue de Windows) :
+La commande est celle des pages par système, avec --enrollment-token-file suivi du chemin du fichier au lieu de -. Elle doit tourner en SYSTEM (Windows) ou en root (Linux, macOS). Un fichier créé dans C:\ProgramData ou /etc n’est pas protégé par défaut : restreignez ses droits avant d’y écrire le jeton, puis supprimez-le après l’installation. Sous Windows, SYSTEM et les administrateurs seuls (SID indépendants de la langue de Windows) :
 
 ```
 $f = 'C:\ProgramData\rmm-enrollment.token'
@@ -1473,7 +1473,7 @@ icacls $f /inheritance:r /grant:r '*S-1-5-18:(R)' '*S-1-5-32-544:(F)'
 Set-Content -Path $f -Value $token -NoNewline
 ```
 
-Sous Linux et macOS, root seul :
+Sous Linux et macOS, root seul :
 
 ```
 IFS= read -rs -p 'Jeton d’enrôlement : ' RMM_TOKEN && echo
@@ -1482,7 +1482,7 @@ printf '%s' "$RMM_TOKEN" | sudo tee /etc/rmm-enrollment.token > /dev/null
 unset RMM_TOKEN
 ```
 
-Les recettes ci-dessous testent d’abord la présence du service ou de sa configuration : elles se rejouent sans effet de bord.
+Les recettes ci-dessous testent d’abord la présence du service ou de sa configuration : elles se rejouent sans effet de bord.
 
 Contrôler puis révoquer le jeton
 ```
@@ -1493,9 +1493,9 @@ $CLI enrollment revoke --org cabinet-dupont --id IDENTIFIANT --reason "déploiem
 
 Une fois le lot enrôlé, révoquez le jeton et supprimez ses copies.
 
-## Comment déployer par GPO sur Windows ?
+## Comment déployer par GPO sur Windows ?
 
-Une stratégie de groupe peut lancer un script PowerShell au démarrage de l’ordinateur, en compte SYSTEM (Configuration ordinateur › Stratégies › Paramètres Windows › Scripts › Démarrage). Le script ci-dessous est sans effet s’il est déjà installé, vérifie l’empreinte du fichier avant de l’exécuter et lit le jeton dans le partage : donnez la lecture du partage au groupe Ordinateurs du domaine seulement.
+Une stratégie de groupe peut lancer un script PowerShell au démarrage de l’ordinateur, en compte SYSTEM (Configuration ordinateur › Stratégies › Paramètres Windows › Scripts › Démarrage). Le script ci-dessous est sans effet s’il est déjà installé, vérifie l’empreinte du fichier avant de l’exécuter et lit le jeton dans le partage : donnez la lecture du partage au groupe Ordinateurs du domaine seulement.
 
 ```
 $serveur = 'wss://agents.example.com/agent'
@@ -1517,17 +1517,17 @@ exit $code
 
 Un agent poussé par script n’est pas concerné par la marque d’origine Internet. Posez les exclusions de l’antivirus par la même GPO (voir la page Windows).
 
-## Comment déployer avec Intune ?
+## Comment déployer avec Intune ?
 
-Le même script se déploie comme script PowerShell de la plateforme (contexte système) ou dans une application Win32, avec comme règle de détection le fichier C:\Program Files\rmm\rmm-agent.exe. Attention : un script Intune est lisible par les administrateurs du locataire, et le jeton ne doit pas y figurer en clair si vous pouvez l’éviter. Préférez un fichier de jeton livré avec l’application, un jeton à durée courte et à usages limités, révoqué dès la fin du lot. Pour une application Win32 : commande powershell.exe -ExecutionPolicy Bypass -File rmm-install.ps1, comportement d’installation Système.
+Le même script se déploie comme script PowerShell de la plateforme (contexte système) ou dans une application Win32, avec comme règle de détection le fichier C:\Program Files\rmm\rmm-agent.exe. Attention : un script Intune est lisible par les administrateurs du locataire, et le jeton ne doit pas y figurer en clair si vous pouvez l’éviter. Préférez un fichier de jeton livré avec l’application, un jeton à durée courte et à usages limités, révoqué dès la fin du lot. Pour une application Win32 : commande powershell.exe -ExecutionPolicy Bypass -File rmm-install.ps1, comportement d’installation Système.
 
-## Et avec PDQ Deploy ou SCCM ?
+## Et avec PDQ Deploy ou SCCM ?
 
-Le même script, exécuté en SYSTEM : rmm-agent.exe install avec --server-url, --pin et --enrollment-token-file, le fichier de jeton créé aux droits restreints juste avant et supprimé juste après, ou lu depuis un partage restreint et passé sur l’entrée standard (--enrollment-token-file -). Règle de détection : le service rmm-agent.
+Le même script, exécuté en SYSTEM : rmm-agent.exe install avec --server-url, --pin et --enrollment-token-file, le fichier de jeton créé aux droits restreints juste avant et supprimé juste après, ou lu depuis un partage restreint et passé sur l’entrée standard (--enrollment-token-file -). Règle de détection : le service rmm-agent.
 
-## Comment déployer avec Ansible sur Linux ?
+## Comment déployer avec Ansible sur Linux ?
 
-Playbook pour des postes Debian ou Ubuntu : il copie le paquet, l’installe, dépose le jeton lisible de root seul (gardé dans un coffre Ansible Vault), enrôle le poste (une seule fois grâce à creates) puis supprime le fichier. Sur Rocky, AlmaLinux ou Fedora, remplacez ansible.builtin.apt par ansible.builtin.dnf avec name: suivi du chemin du paquet et disable_gpg_check: true : le paquet Linux n’est pas signé. Le jeton n’apparaît pas dans la liste des processus : il est dans le fichier, pas dans la ligne de commande.
+Playbook pour des postes Debian ou Ubuntu : il copie le paquet, l’installe, dépose le jeton lisible de root seul (gardé dans un coffre Ansible Vault), enrôle le poste (une seule fois grâce à creates) puis supprime le fichier. Sur Rocky, AlmaLinux ou Fedora, remplacez ansible.builtin.apt par ansible.builtin.dnf avec name: suivi du chemin du paquet et disable_gpg_check: true : le paquet Linux n’est pas signé. Le jeton n’apparaît pas dans la liste des processus : il est dans le fichier, pas dans la ligne de commande.
 
 ```
 - hosts: postes_debian
@@ -1567,9 +1567,9 @@ Playbook pour des postes Debian ou Ubuntu : il copie le paquet, l’installe, d�
         state: absent
 ```
 
-## Peut-on déployer les Mac par MDM ?
+## Peut-on déployer les Mac par MDM ?
 
-Oui, par script, sans paquet .pkg. L’agent macOS est signé par un certificat interne, sans Developer ID ni notarisation Apple, et un MDM n’installe de .pkg que signé Developer ID : PALMI n’en livre pas. Un MDM (Jamf, Mosyle, Kandji…) qui sait déposer un fichier et exécuter un script en root installe en revanche le binaire universel de la release macOS, avec le jeton déposé dans un fichier root en 0600 :
+Oui, par script, sans paquet .pkg. L’agent macOS est signé par un certificat interne, sans Developer ID ni notarisation Apple, et un MDM n’installe de .pkg que signé Developer ID : PALMI n’en livre pas. Un MDM (Jamf, Mosyle, Kandji…) qui sait déposer un fichier et exécuter un script en root installe en revanche le binaire universel de la release macOS, avec le jeton déposé dans un fichier root en 0600 :
 
 ```
 #!/bin/sh
@@ -1583,22 +1583,22 @@ chmod +x "$AGENT"
 rm -f "$TOKEN" "$AGENT"
 ```
 
-Un fichier déposé par le MDM n’est en général pas en quarantaine ; la ligne xattr est sans effet dans le cas contraire. Pour les autorisations de macOS, un profil PPPC peut viser l’identité de signature de l’agent pour l’accès complet au disque et l’accessibilité, mais c’est à qualifier chez chaque client (un MDM peut exiger un Developer ID). L’enregistrement de l’écran, lui, ne s’accorde pas par profil : un clic reste nécessaire sur le Mac pour la prise en main. Sans MDM, la procédure par poste est ici ; le détail est dans le guide de déploiement en masse et la documentation macOS du dépôt.
+Un fichier déposé par le MDM n’est en général pas en quarantaine ; la ligne xattr est sans effet dans le cas contraire. Pour les autorisations de macOS, un profil PPPC peut viser l’identité de signature de l’agent pour l’accès complet au disque et l’accessibilité, mais c’est à qualifier chez chaque client (un MDM peut exiger un Developer ID). L’enregistrement de l’écran, lui, ne s’accorde pas par profil : un clic reste nécessaire sur le Mac pour la prise en main. Sans MDM, la procédure par poste est ici ; le détail est dans le guide de déploiement en masse et la documentation macOS du dépôt.
 
 ## Pour continuer
 
 -
 
-- Mises à jour : Sauvegarde, nouveau tag, docker compose up, puis campagne de mise à jour des agents.
+- Mises à jour : Sauvegarde, nouveau tag, docker compose up, puis campagne de mise à jour des agents.
 
 ---
 
 # Mettre à jour l’instance, puis les agents.
 URL: {{SITE_URL}}/documentation/mises-a-jour/
 
-On met à jour le serveur d’abord, puis les agents : la passerelle refuse un agent plus récent qu’elle. Sauvegardez, changez le tag des images, relancez la pile, puis publiez la nouvelle version des agents et lancez une campagne depuis la console.
+On met à jour le serveur d’abord, puis les agents : la passerelle refuse un agent plus récent qu’elle. Sauvegardez, changez le tag des images, relancez la pile, puis publiez la nouvelle version des agents et lancez une campagne depuis la console.
 
-## Comment mettre à jour l’instance ?
+## Comment mettre à jour l’instance ?
 
 Mettre à jour avec le script
 Faites une sauvegarde complète (page dédiée) avant toute montée. Le script install.sh (voir installation) refuse de mettre à jour sans sauvegarde de moins de 24 heures dans RMM_BACKUP_DIR, refuse une version antérieure, bascule les fichiers de déploiement au nouveau tag, met à jour les trois images, relance la pile, vérifie que l’empreinte du certificat des agents n’a pas changé puis lance check. Remplacez X.Y.Z par la version visée (par exemple 0.17.0).
@@ -1607,7 +1607,7 @@ Faites une sauvegarde complète (page dédiée) avant toute montée. Le script i
 sudo RMM_BACKUP_DIR=/srv/sauvegardes-rmm sh install.sh update --version X.Y.Z
 ```
 
-Pour que le script fasse lui-même la sauvegarde quand il n’en trouve pas de récente, donnez-lui aussi les clés publiques age et la clé de signature (sauvegarde) :
+Pour que le script fasse lui-même la sauvegarde quand il n’en trouve pas de récente, donnez-lui aussi les clés publiques age et la clé de signature (sauvegarde) :
 
 ```
 sudo RMM_BACKUP_DIR=/srv/sauvegardes-rmm \
@@ -1617,15 +1617,15 @@ sudo RMM_BACKUP_DIR=/srv/sauvegardes-rmm \
   sh install.sh update --version X.Y.Z
 ```
 
---sans-sauvegarde lève cette exigence, sans aucun retour arrière possible : à réserver à une instance de test.
+--sans-sauvegarde lève cette exigence, sans aucun retour arrière possible : à réserver à une instance de test.
 
 ```
 sudo sh install.sh update --version X.Y.Z --sans-sauvegarde
 ```
 
-Le script de mise à jour est la copie téléchargée à l’installation (téléchargez à nouveau la dernière, même commande) ; depuis la v0.17.0, il est aussi dans /opt/rmm/deploy/install.sh. Il refuse une instance dont les images ne sont pas les images publiques (construites sur place avec --construire), un dossier qui n’est pas un clone git ou dont des fichiers suivis ont été modifiés : la mise à jour se fait alors à la main.
+Le script de mise à jour est la copie téléchargée à l’installation (téléchargez à nouveau la dernière, même commande) ; depuis la v0.17.0, il est aussi dans /opt/rmm/deploy/install.sh. Il refuse une instance dont les images ne sont pas les images publiques (construites sur place avec --construire), un dossier qui n’est pas un clone git ou dont des fichiers suivis ont été modifiés : la mise à jour se fait alors à la main.
 
-À la main : remplacez NOUVEAU-TAG par le tag visé ; dans .env, les trois variables RMM_SERVER_IMAGE, RMM_CONSOLE_IMAGE et RMM_CADDY_IMAGE doivent porter ce même tag.
+À la main : remplacez NOUVEAU-TAG par le tag visé ; dans .env, les trois variables RMM_SERVER_IMAGE, RMM_CONSOLE_IMAGE et RMM_CADDY_IMAGE doivent porter ce même tag.
 
 ```
 cd /opt/rmm/deploy/backup && sudo ./sauvegarder.sh --destination /srv/sauvegardes-rmm --destinataires /etc/rmm/rmm-sauvegarde.age.pub --destinataires-materiel /etc/rmm/rmm-materiel.age.pub --cle-signature /etc/rmm/rmm-sauvegarde-signature
@@ -1640,12 +1640,12 @@ docker compose logs console-migrate rmm-server
 ```
 
 Contrôler le démarrage
-console-migrate rejoue la migration de la console, rmm-server applique ses migrations au démarrage : les journaux doivent le montrer sans erreur. Aucune migration descendante n’est fournie : le retour arrière se fait en restaurant la sauvegarde prise juste avant. Sur une instance antérieure aux rôles PostgreSQL séparés, lancez ./generate-secrets.sh avant docker compose up -d.
+console-migrate rejoue la migration de la console, rmm-server applique ses migrations au démarrage : les journaux doivent le montrer sans erreur. Aucune migration descendante n’est fournie : le retour arrière se fait en restaurant la sauvegarde prise juste avant. Sur une instance antérieure aux rôles PostgreSQL séparés, lancez ./generate-secrets.sh avant docker compose up -d.
 
-## Comment mettre à jour les agents ?
+## Comment mettre à jour les agents ?
 
 Importer la nouvelle version dans la console
-Depuis la version v0.16.0, les agents sont publics sur le serveur de releases : une commande les importe dans le catalogue de l’instance (Mises à jour de l’agent › Versions publiées). Elle se lance sur le poste de l’administrateur de l’instance, avec Node 20 ou plus : le serveur n’ouvre aucune connexion sortante. Il faut une copie complète du dépôt, sur sa branche par défaut ou au tag de votre version depuis la v0.17.0 (le script d’import n’est pas dans le tag v0.16.0) : /opt/rmm ne contient que le déploiement.
+Depuis la version v0.16.0, les agents sont publics sur le serveur de releases : une commande les importe dans le catalogue de l’instance (Mises à jour de l’agent › Versions publiées). Elle se lance sur le poste de l’administrateur de l’instance, avec Node 20 ou plus : le serveur n’ouvre aucune connexion sortante. Il faut une copie complète du dépôt, sur sa branche par défaut ou au tag de votre version depuis la v0.17.0 (le script d’import n’est pas dans le tag v0.16.0) : /opt/rmm ne contient que le déploiement.
 
 ```
 # Sur le poste de l’administrateur de l’instance, PAS dans /opt/rmm (il n’a pas le dossier tools/)
@@ -1653,7 +1653,7 @@ git clone https://github.com/aidalinfo/PROJET-RMM.git palmi
 cd palmi
 ```
 
-Le jeton d’API est le JWT d’un administrateur de l’instance. Il s’obtient avec tools/recette/api.sh, le mot de passe seul dans un fichier en 0600 (jamais en argument) ; la dernière commande affiche le jeton :
+Le jeton d’API est le JWT d’un administrateur de l’instance. Il s’obtient avec tools/recette/api.sh, le mot de passe seul dans un fichier en 0600 (jamais en argument) ; la dernière commande affiche le jeton :
 
 ```
 # Le mot de passe seul dans un fichier 0600, jamais en argument
@@ -1664,7 +1664,7 @@ tools/recette/api.sh token
 rm -f "$HOME/.palmi-mdp"
 ```
 
-Lancez ensuite l’import et collez le jeton quand il est demandé (lu sans écho, passé par l’environnement, jamais en argument) :
+Lancez ensuite l’import et collez le jeton quand il est demandé (lu sans écho, passé par l’environnement, jamais en argument) :
 
 ```
 # Depuis une copie du dépôt (Node 20 ou plus), sur le poste de l’administrateur de l’instance.
@@ -1673,38 +1673,38 @@ node tools/release/publish-agents.mjs --from-public --api https://console.exampl
 unset RMM_JWT
 ```
 
---version fige la version (par défaut la dernière release publique) et --dry-run télécharge et vérifie sans rien publier. Pour chaque système, le script vérifie le SHA-256 de chaque fichier contre la page publique et le manifeste avant le premier envoi : une empreinte qui ne correspond pas arrête l’import sans rien publier. Il est rejouable : un fichier déjà publié avec la même empreinte est sauté. Pour un miroir des releases, --public-url. Depuis la v0.17.0, la console affiche cette commande avec l’adresse de votre instance quand le catalogue est vide. Relancez l’import à chaque nouvelle version. Ce qu’il publie :
+--version fige la version (par défaut la dernière release publique) et --dry-run télécharge et vérifie sans rien publier. Pour chaque système, le script vérifie le SHA-256 de chaque fichier contre la page publique et le manifeste avant le premier envoi : une empreinte qui ne correspond pas arrête l’import sans rien publier. Il est rejouable : un fichier déjà publié avec la même empreinte est sauté. Pour un miroir des releases, --public-url. Depuis la v0.17.0, la console affiche cette commande avec l’adresse de votre instance quand le catalogue est vide. Relancez l’import à chaque nouvelle version. Ce qu’il publie :
 
-- Windows : rmm-agent.exe, x64 et ARM64 (type Binaire : mise à jour et installeur)
+- Windows : rmm-agent.exe, x64 et ARM64 (type Binaire : mise à jour et installeur)
 
-- Linux : le binaire nu, x86_64 et aarch64 : c’est lui que les campagnes envoient. Les paquets .deb et .rpm (type Paquet) servent seulement à installer depuis « Ajouter un appareil »
+- Linux : le binaire nu, x86_64 et aarch64 : c’est lui que les campagnes envoient. Les paquets .deb et .rpm (type Paquet) servent seulement à installer depuis « Ajouter un appareil »
 
-- macOS : le binaire universel, pour Apple Silicon et Intel (type Binaire)
+- macOS : le binaire universel, pour Apple Silicon et Intel (type Binaire)
 
-- Android : l’APK universel
+- Android : l’APK universel
 
-Le serveur refuse de remplacer une version déjà publiée : une empreinte différente impose de monter la version. Détails : déploiement en masse et binaires des agents.
+Le serveur refuse de remplacer une version déjà publiée : une empreinte différente impose de monter la version. Détails : déploiement en masse et binaires des agents.
 
 Lancer la campagne
-Dans Mises à jour de l’agent, créez une campagne vers la version publiée : elle la propose aux postes par lots. Chaque agent vérifie le fichier reçu, essaie la nouvelle version et revient seul à l’ancienne si elle ne se connecte pas au serveur. Sur Android, l’utilisateur confirme l’installation sur le téléphone ; sur macOS, l’autorisation d’accès complet au disque reste acquise après la mise à jour.
+Dans Mises à jour de l’agent, créez une campagne vers la version publiée : elle la propose aux postes par lots. Chaque agent vérifie le fichier reçu, essaie la nouvelle version et revient seul à l’ancienne si elle ne se connecte pas au serveur. Sur Android, l’utilisateur confirme l’installation sur le téléphone ; sur macOS, l’autorisation d’accès complet au disque reste acquise après la mise à jour.
 
 ## Pour continuer
 
 -
 
-- Sauvegarde et restauration : sauvegarder.sh, verifier.sh et restaurer.sh : chiffrés avec age, manifeste signé.
+- Sauvegarde et restauration : sauvegarder.sh, verifier.sh et restaurer.sh : chiffrés avec age, manifeste signé.
 
 ---
 
 # Sauvegarder, vérifier, restaurer.
 URL: {{SITE_URL}}/documentation/sauvegarde-restauration/
 
-Quatre éléments se sauvegardent séparément : la base PostgreSQL, le matériel cryptographique du serveur, le dépôt de paquets et la configuration. Les scripts du dépôt les chiffrent avec age et signent le manifeste. La perte du matériel cryptographique oblige à réinstaller tout le parc.
+Quatre éléments se sauvegardent séparément : la base PostgreSQL, le matériel cryptographique du serveur, le dépôt de paquets et la configuration. Les scripts du dépôt les chiffrent avec age et signent le manifeste. La perte du matériel cryptographique oblige à réinstaller tout le parc.
 
-## Comment sauvegarder une instance ?
+## Comment sauvegarder une instance ?
 
 Créer les clés de chiffrement et de signature
-Le chiffrement utilise age (sudo apt install age sur Debian et Ubuntu). La clé privée ne va jamais sur le serveur : gardez-la hors ligne, en deux copies en deux lieux ; sa perte rend toutes les sauvegardes inutilisables. La clé de signature, elle, est sur le serveur, et sa clé publique est copiée hors du serveur.
+Le chiffrement utilise age (sudo apt install age sur Debian et Ubuntu). La clé privée ne va jamais sur le serveur : gardez-la hors ligne, en deux copies en deux lieux ; sa perte rend toutes les sauvegardes inutilisables. La clé de signature, elle, est sur le serveur, et sa clé publique est copiée hors du serveur.
 
 ```
 # Sur votre poste, PAS sur le serveur :
@@ -1731,13 +1731,13 @@ sudo /opt/rmm/deploy/backup/sauvegarder.sh \
 Le script vide la base à chaud dans une seule transaction, chiffre au fil de l’eau (aucun vidage en clair sur le disque), archive le matériel cryptographique et le dépôt de paquets, chiffre .env, puis signe le manifeste. --conserver fixe le nombre de sauvegardes gardées (14 par défaut).
 
 Planifier et copier hors du serveur
-Une sauvegarde par jour au moins, par exemple à 2 h 30 dans /etc/cron.d, avec une alerte sur un code de sortie non nul :
+Une sauvegarde par jour au moins, par exemple à 2 h 30 dans /etc/cron.d, avec une alerte sur un code de sortie non nul :
 
 ```
 30 2 * * * root /opt/rmm/deploy/backup/sauvegarder.sh --destination /srv/sauvegardes-rmm --destinataires /etc/rmm/rmm-sauvegarde.age.pub --destinataires-materiel /etc/rmm/rmm-materiel.age.pub --cle-signature /etc/rmm/rmm-sauvegarde-signature >> /var/log/rmm-sauvegarde.log 2>&1
 ```
 
-Copiez chaque sauvegarde hors du serveur (autre machine, stockage objet, support hors ligne) : une sauvegarde restée sur un disque perdu ne sert à rien. Elle est chiffrée, sauf le manifeste signé qui ne contient aucun secret.
+Copiez chaque sauvegarde hors du serveur (autre machine, stockage objet, support hors ligne) : une sauvegarde restée sur un disque perdu ne sert à rien. Elle est chiffrée, sauf le manifeste signé qui ne contient aucun secret.
 
 Vérifier la sauvegarde sans la restaurer
 ```
@@ -1748,13 +1748,13 @@ Vérifier la sauvegarde sans la restaurer
 
 Avec les clés, le script déchiffre chaque fichier, contrôle la signature du manifeste (avec la copie de confiance de la clé publique) et l’empreinte du certificat des agents. Sans clé age, il vérifie le manifeste et l’empreinte SHA-256 de chaque fichier chiffré, ce qui peut se faire tous les jours sur le serveur.
 
-## Comment restaurer sur un serveur vierge ?
+## Comment restaurer sur un serveur vierge ?
 
 Préparer le serveur vierge
-Suivez les prérequis et récupérez le dépôt et les images de la version sauvegardée (le manifeste les liste). Ne démarrez pas la pile : la restauration refuse une pile qui n’est pas vierge. N’ajoutez pas encore les enregistrements DNS.
+Suivez les prérequis et récupérez le dépôt et les images de la version sauvegardée (le manifeste les liste). Ne démarrez pas la pile : la restauration refuse une pile qui n’est pas vierge. N’ajoutez pas encore les enregistrements DNS.
 
 Lancer la restauration
-Sous le compte d’exploitation, avec la clé privée age le temps de la restauration et la copie de confiance de la clé publique de signature :
+Sous le compte d’exploitation, avec la clé privée age le temps de la restauration et la copie de confiance de la clé publique de signature :
 
 ```
 /opt/rmm/deploy/backup/restaurer.sh \
@@ -1767,80 +1767,80 @@ Sous le compte d’exploitation, avec la clé privée age le temps de la restaur
 Le script vérifie la signature, restaure la configuration, écrit le matériel cryptographique avant le premier démarrage du serveur (sinon il en générerait de nouveaux, que tous les agents refuseraient), restaure la base et les paquets, démarre la pile et compare l’empreinte servie à celle du manifeste. Une sauvegarde de plus de 30 jours est refusée sans l’option dédiée.
 
 Rediriger le DNS et reprendre les sauvegardes
-Pointez console.example.com et agents.example.com vers le nouveau serveur : le parc se reconnecte seul. Retirez la clé privée du serveur, générez une nouvelle clé de signature et reprenez les sauvegardes planifiées. Le dossier amorcage n’est pas dans la sauvegarde : au besoin, créez un administrateur avec console-admin admin create.
+Pointez console.example.com et agents.example.com vers le nouveau serveur : le parc se reconnecte seul. Retirez la clé privée du serveur, générez une nouvelle clé de signature et reprenez les sauvegardes planifiées. Le dossier amorcage n’est pas dans la sauvegarde : au besoin, créez un administrateur avec console-admin admin create.
 
-## Combien de temps les données sont-elles gardées ?
+## Combien de temps les données sont-elles gardées ?
 
-Les purges sont faites par l’application elle-même, au démarrage puis toutes les heures, sans opération manuelle. L’historique (journaux d’audit, enregistrements des terminaux, exécutions et déploiements terminés, sessions expirées) est supprimé après RMM_AUDIT_RETENTION_DAYS jours (365 par défaut). Une organisation résiliée par l’opérateur de l’instance (console-admin org end-contract) est fermée tout de suite, puis supprimée avec ses comptes RMM_CONTRACT_PURGE_DAYS jours plus tard (30 par défaut) ; la résiliation s’annule jusque-là. Les données de facturation ne sont jamais supprimées par l’application.
-Une donnée supprimée reste dans les sauvegardes tant qu’elles existent : avec une sauvegarde par jour et les 14 copies gardées par défaut, une organisation supprimée à J+30 disparaît des sauvegardes au plus tard à J+44. RMM_RETENTION_DRY_RUN=true essaie les purges sans rien supprimer : guide de conservation du dépôt.
+Les purges sont faites par l’application elle-même, au démarrage puis toutes les heures, sans opération manuelle. L’historique (journaux d’audit, enregistrements des terminaux, exécutions et déploiements terminés, sessions expirées) est supprimé après RMM_AUDIT_RETENTION_DAYS jours (365 par défaut). Une organisation résiliée par l’opérateur de l’instance (console-admin org end-contract) est fermée tout de suite, puis supprimée avec ses comptes RMM_CONTRACT_PURGE_DAYS jours plus tard (30 par défaut) ; la résiliation s’annule jusque-là. Les données de facturation ne sont jamais supprimées par l’application.
+Une donnée supprimée reste dans les sauvegardes tant qu’elles existent : avec une sauvegarde par jour et les 14 copies gardées par défaut, une organisation supprimée à J+30 disparaît des sauvegardes au plus tard à J+44. RMM_RETENTION_DRY_RUN=true essaie les purges sans rien supprimer : guide de conservation du dépôt.
 
-## Où trouver le détail ?
+## Où trouver le détail ?
 
-Restauration du seul matériel cryptographique, perte du matériel, retour arrière après une montée de version, codes de sortie et répétition sur un poste : guide de sauvegarde du dépôt.
+Restauration du seul matériel cryptographique, perte du matériel, retour arrière après une montée de version, codes de sortie et répétition sur un poste : guide de sauvegarde du dépôt.
 
 ## Pour continuer
 
 -
 
-- Dépannage : Certificat ACME, empreinte, 403, liste d’IP, agent hors ligne, SmartScreen.
+- Dépannage : Certificat ACME, empreinte, 403, liste d’IP, agent hors ligne, SmartScreen.
 
 ---
 
-# Dépannage : les erreurs réelles et leurs solutions.
+# Dépannage : les erreurs réelles et leurs solutions.
 URL: {{SITE_URL}}/documentation/depannage/
 
-Quand quelque chose ne démarre pas, commencez par les journaux : docker compose logs suivi du nom du service. Voici les erreurs rencontrées en pratique : certificat, empreinte de l’agent, console en 403, liste d’IP verrouillée, agent hors ligne, avertissements de Windows.
+Quand quelque chose ne démarre pas, commencez par les journaux : docker compose logs suivi du nom du service. Voici les erreurs rencontrées en pratique : certificat, empreinte de l’agent, console en 403, liste d’IP verrouillée, agent hors ligne, avertissements de Windows.
 
-## Par où commencer ?
+## Par où commencer ?
 
-Les images du serveur et de la console n’ont ni shell ni outil : docker compose exec rmm-server sh échoue. Lancez d’abord sudo sh install.sh check (étape 4 de l’installation) : il contrôle conteneurs, DNS, HTTPS, passage des agents et certificat. On diagnostique ensuite depuis un autre conteneur du réseau, par exemple docker compose exec caddy wget -qO- http://rmm-server:8080/readyz (200 si la base et l’écouteur des agents sont prêts). Tout se fait dans /opt/rmm/deploy/compose.
+Les images du serveur et de la console n’ont ni shell ni outil : docker compose exec rmm-server sh échoue. Lancez d’abord sudo sh install.sh check (étape 4 de l’installation) : il contrôle conteneurs, DNS, HTTPS, passage des agents et certificat. On diagnostique ensuite depuis un autre conteneur du réseau, par exemple docker compose exec caddy wget -qO- http://rmm-server:8080/readyz (200 si la base et l’écouteur des agents sont prêts). Tout se fait dans /opt/rmm/deploy/compose.
 
 ## Installation du serveur
 
-### install.sh refuse --console-host ou --agents-host : pourquoi ?
+### install.sh refuse --console-host ou --agents-host : pourquoi ?
 
-Message « la version 0.16.0 ne lit pas RMM_CONSOLE_HOST / RMM_AGENTS_HOST » : les noms d’hôte libres n’existent que depuis la v0.17.0. Installez avec les noms console.DOMAINE et agents.DOMAINE, ou une version plus récente avec --version. Le script refuse aussi deux noms identiques : la console et les agents partagent le port 443 et Caddy aiguille sur le nom.
+Message « la version 0.16.0 ne lit pas RMM_CONSOLE_HOST / RMM_AGENTS_HOST » : les noms d’hôte libres n’existent que depuis la v0.17.0. Installez avec les noms console.DOMAINE et agents.DOMAINE, ou une version plus récente avec --version. Le script refuse aussi deux noms identiques : la console et les agents partagent le port 443 et Caddy aiguille sur le nom.
 
-### install.sh update répond « aucune sauvegarde » : que faire ?
+### install.sh update répond « aucune sauvegarde » : que faire ?
 
 La mise à jour exige une sauvegarde signée de moins de 24 heures dans RMM_BACKUP_DIR. Faites-la avec sauvegarder.sh (page Sauvegarde), ou donnez au script RMM_BACKUP_RECIPIENTS et RMM_BACKUP_SIGNING_KEY pour qu’il la fasse lui-même. Rien n’a changé sur l’instance.
 
-### Un service redémarre en boucle : que regarder ?
+### Un service redémarre en boucle : que regarder ?
 
-Ses journaux : docker compose logs NOM-DU-SERVICE. Le serveur et la console nomment la variable invalide. Si console-migrate échoue, l’accès à la base ou le mot de passe du rôle rmm est en cause.
+Ses journaux : docker compose logs NOM-DU-SERVICE. Le serveur et la console nomment la variable invalide. Si console-migrate échoue, l’accès à la base ou le mot de passe du rôle rmm est en cause.
 
-### La console n’a pas de certificat (erreur ACME) : que faire ?
+### La console n’a pas de certificat (erreur ACME) : que faire ?
 
 Vérifiez que le nom console.example.com pointe vers le serveur, que le port 80 est ouvert (défi ACME) et lisez docker compose logs caddy. Le certificat est demandé à la première visite.
 
-### console-admin répond « bind source path does not exist » : pourquoi ?
+### console-admin répond « bind source path does not exist » : pourquoi ?
 
-Le dossier deploy/compose/amorcage n’existe pas. Créez-le avant toute commande console-admin : mkdir -m 700 amorcage.
+Le dossier deploy/compose/amorcage n’existe pas. Créez-le avant toute commande console-admin : mkdir -m 700 amorcage.
 
-### console-admin répond « illisible (EACCES) » ou « écriture impossible » ?
+### console-admin répond « illisible (EACCES) » ou « écriture impossible » ?
 
-La commande a été lancée sans --user "$(id -u):$(id -g)", ou le dossier amorcage appartient à un autre compte : sudo chown "$(id -u):$(id -g)" amorcage. Pour « accessible à d’autres comptes », chmod 600 sur le fichier de mot de passe.
+La commande a été lancée sans --user "$(id -u):$(id -g)", ou le dossier amorcage appartient à un autre compte : sudo chown "$(id -u):$(id -g)" amorcage. Pour « accessible à d’autres comptes », chmod 600 sur le fichier de mot de passe.
 
-### console-admin répond « schéma rmm absent ou incomplet » ?
+### console-admin répond « schéma rmm absent ou incomplet » ?
 
 Le serveur n’a pas fini ses migrations. Attendez que readyz réponde, voir docker compose logs rmm-server.
 
-### console-migrate échoue sur des tables Better Auth : que faire ?
+### console-migrate échoue sur des tables Better Auth : que faire ?
 
-Le message nomme le schéma, la table et les colonnes en cause, et rien n’a été modifié. Cela arrive quand la base est partagée avec un autre logiciel : donnez à PALMI une base PostgreSQL dédiée. Procédure détaillée dans le guide du dépôt (section Diagnostic).
+Le message nomme le schéma, la table et les colonnes en cause, et rien n’a été modifié. Cela arrive quand la base est partagée avec un autre logiciel : donnez à PALMI une base PostgreSQL dédiée. Procédure détaillée dans le guide du dépôt (section Diagnostic).
 
 ## Console et accès
 
-### La console répond 403 Forbidden : la liste d’IP est-elle verrouillée ?
+### La console répond 403 Forbidden : la liste d’IP est-elle verrouillée ?
 
-C’est la liste d’IP de l’instance (variable RMM_CONSOLE_ALLOWED_CIDRS, appliquée par Caddy puis par la console) ou celle d’une organisation. Depuis une session SSH sur le serveur, vous reprenez la main sans passer par la console. Pour la liste de l’instance, videz la variable puis relancez Caddy et la console :
+C’est la liste d’IP de l’instance (variable RMM_CONSOLE_ALLOWED_CIDRS, appliquée par Caddy puis par la console) ou celle d’une organisation. Depuis une session SSH sur le serveur, vous reprenez la main sans passer par la console. Pour la liste de l’instance, videz la variable puis relancez Caddy et la console :
 
 ```
 cd /opt/rmm/deploy/compose
 sed -i 's/^RMM_CONSOLE_ALLOWED_CIDRS=.*/RMM_CONSOLE_ALLOWED_CIDRS=/' .env
 docker compose up -d caddy console
 ```
-Pour la liste d’une organisation, ajoutez votre adresse pour une durée limitée avec la CLI :
+Pour la liste d’une organisation, ajoutez votre adresse pour une durée limitée avec la CLI :
 
 ```
 cd /opt/rmm/deploy/compose
@@ -1852,35 +1852,35 @@ $CLI ip-allowlist add --org cabinet-dupont --cidr 203.0.113.7 --label "reprise i
 ```
 La cause (--reason) est obligatoire et inscrite à l’audit. Ensuite, préférez l’adresse de sortie stable d’un VPN à des adresses personnelles.
 
-### Un client IPv6 apparaît avec l’adresse de la passerelle Docker : pourquoi ?
+### Un client IPv6 apparaît avec l’adresse de la passerelle Docker : pourquoi ?
 
 Docker n’utilise pas ip6tables ou le réseau n’a pas été recréé en double pile. Activez ip6tables (Docker 27 ou plus) ou publiez en IPv4 seul, voir la page Prérequis.
 
 ## Agents
 
-### L’agent refuse le serveur avec « certificat différent » : que faire ?
+### L’agent refuse le serveur avec « certificat différent » : que faire ?
 
-L’empreinte épinglée ne correspond plus : le matériel cryptographique du serveur a été perdu ou régénéré, ou l’empreinte donnée à l’installation est fausse. Comparez la valeur de --pin avec docker compose exec rmm-server /usr/local/bin/rmm-server cert-fingerprint. Une identité régénérée oblige à réinstaller les agents : c’est pourquoi le matériel se sauvegarde.
+L’empreinte épinglée ne correspond plus : le matériel cryptographique du serveur a été perdu ou régénéré, ou l’empreinte donnée à l’installation est fausse. Comparez la valeur de --pin avec docker compose exec rmm-server /usr/local/bin/rmm-server cert-fingerprint. Une identité régénérée oblige à réinstaller les agents : c’est pourquoi le matériel se sauvegarde.
 
-### L’agent n’arrive pas à se connecter ou reste hors ligne : que vérifier ?
+### L’agent n’arrive pas à se connecter ou reste hors ligne : que vérifier ?
 
-Depuis le poste, la sortie TCP 443 vers agents.example.com doit être ouverte. Sur le serveur, openssl s_client -connect agents.example.com:443 -servername agents.example.com doit montrer le certificat du serveur PALMI. Côté poste, le service s’appelle rmm-agent (journaux : C:\ProgramData\rmm\logs\agent.log sous Windows, journalctl -u rmm-agent sous Linux). Vérifiez aussi que le jeton n’est ni expiré ni épuisé.
+Depuis le poste, la sortie TCP 443 vers agents.example.com doit être ouverte. Sur le serveur, openssl s_client -connect agents.example.com:443 -servername agents.example.com doit montrer le certificat du serveur PALMI. Côté poste, le service s’appelle rmm-agent (journaux : C:\ProgramData\rmm\logs\agent.log sous Windows, journalctl -u rmm-agent sous Linux). Vérifiez aussi que le jeton n’est ni expiré ni épuisé.
 
-### J’ai perdu un jeton d’enrôlement : comment le retrouver ?
+### J’ai perdu un jeton d’enrôlement : comment le retrouver ?
 
-On ne le retrouve pas : la base n’en garde que l’empreinte. Créez-en un autre avec console-admin enrollment create ou dans la console, et révoquez l’ancien avec enrollment revoke.
+On ne le retrouve pas : la base n’en garde que l’empreinte. Créez-en un autre avec console-admin enrollment create ou dans la console, et révoquez l’ancien avec enrollment revoke.
 
-### Windows affiche SmartScreen ou l’antivirus bloque rmm-agent.exe : que faire ?
+### Windows affiche SmartScreen ou l’antivirus bloque rmm-agent.exe : que faire ?
 
-Un fichier téléchargé par un navigateur porte la marque d’origine Internet : vérifiez son empreinte SHA-256 contre le fichier SHA256SUMS de la release, puis levez la marque avec Unblock-File -Path .\rmm-agent.exe. Un agent de prise en main à distance est signalé par les moteurs heuristiques : posez des exclusions dans l’antivirus (pour Microsoft Defender, Add-MpPreference -ExclusionPath sur C:\ProgramData\rmm et C:\Program Files\rmm), par GPO ou Intune sur un parc.
+Un fichier téléchargé par un navigateur porte la marque d’origine Internet : vérifiez son empreinte SHA-256 contre le fichier SHA256SUMS de la release, puis levez la marque avec Unblock-File -Path .\rmm-agent.exe. Un agent de prise en main à distance est signalé par les moteurs heuristiques : posez des exclusions dans l’antivirus (pour Microsoft Defender, Add-MpPreference -ExclusionPath sur C:\ProgramData\rmm et C:\Program Files\rmm), par GPO ou Intune sur un parc.
 
-### macOS refuse d’ouvrir l’agent ou « Operation not permitted » : que faire ?
+### macOS refuse d’ouvrir l’agent ou « Operation not permitted » : que faire ?
 
-Le script install.sh retire l’attribut de quarantaine du binaire vérifié ; ne désactivez jamais Gatekeeper. « Operation not permitted » dans les commandes de la console signale l’accès complet au disque non accordé à /Library/Application Support/rmm-agent/bin/rmm-agent (Réglages Système › Confidentialité et sécurité).
+Le script install.sh retire l’attribut de quarantaine du binaire vérifié ; ne désactivez jamais Gatekeeper. « Operation not permitted » dans les commandes de la console signale l’accès complet au disque non accordé à /Library/Application Support/rmm-agent/bin/rmm-agent (Réglages Système › Confidentialité et sécurité).
 
-### Android : l’accessibilité est grisée, que faire ?
+### Android : l’accessibilité est grisée, que faire ?
 
-Android bloque les services d’accessibilité des applications installées depuis un fichier : autorisez les paramètres restreints dans la fiche de l’application (menu ⋮), puis réessayez.
+Android bloque les services d’accessibilité des applications installées depuis un fichier : autorisez les paramètres restreints dans la fiche de l’application (menu ⋮), puis réessayez.
 
 ---
 
