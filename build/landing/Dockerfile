@@ -37,7 +37,7 @@ COPY apps/landing/serve.mjs /app/serve.mjs
 COPY apps/landing/package.json /app/package.json
 # palmi.css : jetons de la marque, partagés par la page et les pages juridiques ; palmi-logos.svg (dans *.svg) :
 # logos des pages juridiques (issue #169).
-COPY apps/landing/index.html apps/landing/palmi.css apps/landing/*.svg /app/public/
+COPY apps/landing/index.html apps/landing/palmi.css apps/landing/nav.css apps/landing/*.svg /app/public/
 # Site multi-pages (issue #178) : pages produites par apps/landing/site/generer.mjs et engagées (aucune
 # construction ici), feuille et script des pages intérieures, 404, plan du site, robots.txt, llms.txt.
 COPY apps/landing/site.css apps/landing/site.js apps/landing/404.html apps/landing/sitemap.xml apps/landing/robots.txt apps/landing/llms.txt apps/landing/llms-full.txt /app/public/
