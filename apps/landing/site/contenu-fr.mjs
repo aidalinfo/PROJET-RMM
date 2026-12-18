@@ -556,7 +556,7 @@ export const FR = {
     h1: 'Plusieurs clients, une seule console.',
     lede: 'Avec PALMI, un prestataire informatique ou un MSP administre les parcs de tous ses clients depuis une seule console : une organisation par client, cloisonnée, avec ses membres, ses rôles, ses réglages et son journal d’audit. L’étanchéité entre organisations est vérifiée par un test à chaque intégration continue.',
     resume: 'Une organisation cloisonnée par client, rôles et audit par organisation.',
-    ctas: [{ href: '/hebergement/', text: 'Installer PALMI', primary: true }, { href: '/securite/', text: 'Voir la sécurité' }],
+    ctas: [{ href: LIENS.installation, text: 'Installer PALMI', primary: true }, { href: '/securite/', text: 'Voir la sécurité' }],
     body: [
       {
         title: 'Comment les clients sont-ils séparés ?',

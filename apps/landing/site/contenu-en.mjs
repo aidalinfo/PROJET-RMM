@@ -553,7 +553,7 @@ export const EN = {
     h1: 'Many customers, one console.',
     lede: 'With PALMI, an IT provider or MSP manages all its customers’ fleets from one console: one isolated organization per customer, with its members, roles, settings and audit log. Isolation between organizations is checked by a test on every continuous integration run.',
     resume: 'One isolated organization per customer, roles and audit per organization.',
-    ctas: [{ href: '/en/hosting/', text: 'Install PALMI', primary: true }, { href: '/en/security/', text: 'See security' }],
+    ctas: [{ href: LIENS.installationEn, text: 'Install PALMI', primary: true }, { href: '/en/security/', text: 'See security' }],
     body: [
       {
         title: 'How are customers kept apart?',
