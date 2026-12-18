@@ -50,6 +50,10 @@ Les boutons « Rejoindre la liste d'attente SaaS » et « Nous contacter » (acc
 sections `#liste-attente` et `#nous-contacter` de la page Tarifs, qui portent ces formulaires (`TARIFS.boutons` de
 `site/tarifs.mjs`) ; le courriel de contact reste affiché sous chacun, repli sans script ni console.
 
+## Typographie française (issue #245)
+
+`site/typographie.mjs` est la fonction unique appliquée par le générateur à tout le texte FR (pages, accueil, pages juridiques, données structurées, `<meta>` de description, `llms*.txt`) : espace fine insécable (U+202F) avant `? ! ; »` et après `«`, espace insécable avant `:`. `<code>`, `<pre>`, `<script>`, `<style>`, attributs, adresses et heures restent intacts. `tests/typographie.test.mjs` interdit toute espace sécable avant cette ponctuation hors code.
+
 ## Fichiers
 
 - `index.html` : page, styles et script de page (barre qui se fonce au défilement, menu mobile, onglets,

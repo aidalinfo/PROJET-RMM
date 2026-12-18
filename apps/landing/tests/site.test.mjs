@@ -3,6 +3,7 @@
 // pages, JSON-LD valide, robots.txt et llms.txt, vraie 404, image de production. node:test, sans dépendance.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { ordinaire } from './ordinaire.mjs'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -17,7 +18,8 @@ import { MENTION_MCP, TARIFS, bouton, eur, mensuelCloud, repli } from '../site/t
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const LANGS = ['fr', 'en']
-const read = (file) => readFileSync(join(ROOT, file), 'utf8')
+const lireBrut = (file) => readFileSync(join(ROOT, file), 'utf8')
+const read = (file) => ordinaire(lireBrut(file))
 
 /** Toutes les pages HTML publiques (hors vendor/, site/, tests/). */
 function htmlFiles (dir = ROOT) {
@@ -52,7 +54,7 @@ const internal = (ref) => !/^(?:[a-z][a-z0-9+.-]*:|\/\/|\{\{SITE_URL\}\})/i.test
 test('les fichiers engagés sont à jour : relancer `pnpm --filter @rmm/landing pages` après une retouche de site/', () => {
   for (const [file, content] of generate()) {
     assert.ok(existsSync(join(ROOT, file)), `${file} absent : relancer le générateur`)
-    assert.equal(read(file), content, `${file} diffère de ce que produit site/generer.mjs`)
+    assert.equal(lireBrut(file), content, `${file} diffère de ce que produit site/generer.mjs`)
   }
 })
 

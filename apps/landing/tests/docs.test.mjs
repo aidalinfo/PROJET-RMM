@@ -4,6 +4,7 @@
 // node:test, sans dépendance. Les pages se génèrent avec `pnpm --filter @rmm/landing pages`.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { ordinaire } from './ordinaire.mjs'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -16,7 +17,7 @@ import { LIENS } from '../site/textes.mjs'
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const REPO = join(ROOT, '..', '..')
 const LANGS = ['fr', 'en']
-const read = (file) => readFileSync(join(ROOT, file), 'utf8')
+const read = (file) => ordinaire(readFileSync(join(ROOT, file), 'utf8'))
 const docs = () => pages().filter((p) => p.doc)
 
 /** Nœuds JSON-LD d'une page HTML (erreur si le JSON est invalide). */

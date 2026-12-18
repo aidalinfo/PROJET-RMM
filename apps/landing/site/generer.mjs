@@ -16,6 +16,7 @@ import { fileOf, MAJ_SITE, page, pages } from './pages.mjs'
 import { LIENS, TEXTES } from './textes.mjs'
 import { MENTION_MCP, TARIFS, boutonsAttente, eur } from './tarifs.mjs'
 import { INDEXNOW_KEY } from './indexnow.mjs'
+import { typographieHtml, typographieMarkdown, typographieTexte } from './typographie.mjs'
 
 export const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const LANGS = ['fr', 'en']
@@ -46,7 +47,7 @@ function home (lang, root) {
   html = replaceZone(html, 'pied', footer('accueil', lang, { logos: '' }))
   // boutons de l'offre hébergée : adresses tirées de tarifs.mjs (liste d'attente SaaS, contact)
   html = replaceZone(html, 'attente', `        ${boutonsAttente(lang)}`)
-  return [file, html]
+  return [file, lang === 'fr' ? typographieHtml(html) : html]
 }
 
 /** Sprite des icônes des pages intérieures : symboles `i-…` du sprite en ligne de index.html. */
@@ -114,6 +115,11 @@ export function markdown (html) {
 
 /** llms.txt (format llmstxt.org) : résumé du produit et liens vers les pages clés, dans les deux langues. */
 function llms () {
+  const [fr, ...en] = llmsBrut().split('\n## English\n')
+  return [typographieMarkdown(fr), ...en].join('\n## English\n')
+}
+
+function llmsBrut () {
   const line = (p, l) => `- [${p[l].crumb}](${url(p[l].path)}): ${p[l].resume}`
   const group = (l, filter) => indexables().filter(filter).map((p) => line(p, l)).join('\n')
   const isFeature = (p) => p.parent === 'fonctionnalites'
@@ -176,12 +182,12 @@ function llmsFull () {
       parts.push('', `## ${g.titre}`)
       for (const q of g.questions) parts.push('', `### ${q.q}`, '', markdown(sansLienFinal(q.a)))
     }
-    return parts.join('\n')
+    return l === 'fr' ? typographieMarkdown(parts.join('\n')) : parts.join('\n')
   }
   const docs = LANGS.flatMap((l) => indexables().filter((p) => !p.home && p.key !== 'plan').map((p) => pageText(p, l)))
-  return `# PALMI : texte complet du site
+  return `# PALMI\u00a0: texte complet du site
 
-> ${TEXTES.fr.logiciel.description}
+> ${typographieTexte(TEXTES.fr.logiciel.description)}
 
 ${docs.join('\n\n---\n\n')}
 `
@@ -191,9 +197,13 @@ ${docs.join('\n\n---\n\n')}
 export function generate (root = ROOT) {
   const out = new Map()
   for (const l of LANGS) {
-    for (const p of pages()) if (!p.home) out.set(fileOf(p.key, l), renderPage(p.key, l))
+    for (const p of pages()) if (!p.home) out.set(fileOf(p.key, l), l === 'fr' ? typographieHtml(renderPage(p.key, l)) : renderPage(p.key, l))
     const [file, html] = home(l, root)
     out.set(file, html)
+  }
+  // pages juridiques (écrites à la main, en français) : même typographie que le reste du texte FR (#245)
+  for (const f of readdirSync(join(root, 'juridique')).filter((n) => n.endsWith('.html')).sort()) {
+    out.set(`juridique/${f}`, typographieHtml(readFileSync(join(root, 'juridique', f), 'utf8')))
   }
   out.set('icones.svg', icons(root))
   out.set('sitemap.xml', sitemap(root))
