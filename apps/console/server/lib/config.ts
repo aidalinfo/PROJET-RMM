@@ -1,10 +1,10 @@
 // Configuration du serveur de la console, lue dans l'environnement. Module sans dépendance à Nuxt :
 // il sert aussi aux scripts (migration, amorçage) et aux tests.
 import { PRODUCT_NAME } from '../../shared/brand'
+import { ConfigError } from './config-error'
+import { loadOnboardingConfig, type OnboardingConfig, type OnboardingUnavailable } from './onboarding/config'
 
-export class ConfigError extends Error {
-  override name = 'ConfigError'
-}
+export { ConfigError }
 
 export interface SmtpConfig {
   host: string
@@ -70,6 +70,11 @@ export interface ConsoleConfig {
   mailFrom: string
   smtp: SmtpConfig | null
   billing: BillingConfig | null
+  /**
+   * Onboarding d'une structure (issue #253). `{ unavailable }` quand la signature n'est pas active (drapeau
+   * `RMM_ESIGN_OPENAPI_ENABLED` éteint, par défaut, ou clés absentes) : routes en 404, aucun appel Openapi.
+   */
+  onboarding?: OnboardingConfig | OnboardingUnavailable | null
   production: boolean
 }
 
@@ -134,6 +139,7 @@ export function loadConfig(env: Env = process.env): ConsoleConfig {
     mailFrom: env.SMTP_FROM?.trim() || `${PRODUCT_NAME} <no-reply@${new URL(baseUrl).hostname}>`,
     smtp,
     billing: loadBillingConfig(env),
+    onboarding: loadOnboardingConfig(env, { baseUrl, production: env.NODE_ENV === 'production' }),
     production: env.NODE_ENV === 'production',
   }
 }

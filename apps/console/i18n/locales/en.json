@@ -267,7 +267,8 @@
       "description": "One organisation per customer: its members, devices and log stay isolated.",
       "submit": "Create organisation",
       "done": "Organisation “{name}” created"
-    }
+    },
+    "onboard": "Add an organisation"
   },
   "auth": {
     "hero": {
@@ -3208,5 +3209,98 @@
     "privacy": "Privacy",
     "terms": "Terms of use",
     "sales": "Terms of sale"
+  },
+  "onboarding": {
+    "title": "Add an organisation",
+    "subtitle": "Verify your company, state the intended use and sign the agreement: the organisation is created once signed.",
+    "loadError": "Unable to load the onboarding.",
+    "disabled": "Electronic signature of the agreement is not available yet: adding an organisation will open as soon as it is.",
+    "keysMissing": "Electronic signature of the agreement is unavailable: the service is not configured yet. Contact the instance administrator.",
+    "next": "Continue",
+    "back": "Back",
+    "steps": {
+      "company": "Company",
+      "usage": "Use",
+      "contract": "Agreement",
+      "done": "Activated"
+    },
+    "ended": {
+      "declined": "The agreement signature was declined. You can start again.",
+      "failed": "The signature did not complete at the provider. You can start again."
+    },
+    "company": {
+      "title": "Your company",
+      "description": "Enter the company SIREN (9 digits) or SIRET (14 digits). Its record is read from the public French company directory.",
+      "number": "SIREN or SIRET",
+      "verify": "Verify",
+      "invalid": "Invalid number: check the digits (check key).",
+      "name": "Company name",
+      "siren": "SIREN",
+      "siret": "SIRET",
+      "address": "Address",
+      "partial": "Not disclosed (partial disclosure)",
+      "activity": "NAF code",
+      "confirm": "This is my company",
+      "change": "Change company"
+    },
+    "usage": {
+      "title": "How will {name} use the service?",
+      "internal": {
+        "label": "My own fleet",
+        "description": "The company manages its own computers, servers and phones."
+      },
+      "msp": {
+        "label": "My clients’ fleets",
+        "description": "The company manages the fleet of one or more clients (managed service provider)."
+      }
+    },
+    "contract": {
+      "title": "Subscription agreement",
+      "draftNotice": "Provisional template marked DRAFT: the final text will be provided by the legal review.",
+      "description": "Enter the person signing on behalf of the company. They receive a one-time code by email when signing.",
+      "firstName": "First name",
+      "lastName": "Last name",
+      "email": "Email address",
+      "role": "Position (optional)",
+      "namesHint": "First and last names appear as entered in the agreement.",
+      "send": "Generate and send the agreement",
+      "download": "Download the agreement",
+      "sign": "Sign the agreement",
+      "waiting": "This page updates by itself as soon as the signature is recorded.",
+      "cancel": "Wrong signer? Cancel the request",
+      "cancelConfirm": "Cancel the signature request sent to {email}? You can send it again to the right signer; the provider bills each new request.",
+      "cancelled": "Request cancelled: enter the right signer.",
+      "status": {
+        "sending": "Sending the agreement to the signature provider…",
+        "signing": "Agreement ready to be signed by {email}.",
+        "completing": "Signature received: activating the organisation…"
+      }
+    },
+    "done": {
+      "title": "{name} is activated",
+      "toast": "Agreement signed: {name} is activated",
+      "internal": "The organisation is ready: add your first devices.",
+      "msp": "The organisation is ready: invite your technicians and add the first devices.",
+      "signed": "Signed agreement (PDF)",
+      "audit": "Signature evidence (PDF)",
+      "another": "Add another organisation",
+      "open": "Open the organisation"
+    },
+    "errors": {
+      "COMPANY_INVALID_NUMBER": "Invalid SIREN or SIRET number.",
+      "COMPANY_NOT_FOUND": "No company or establishment matches this number.",
+      "COMPANY_INACTIVE": "This company has ceased trading or this establishment is closed.",
+      "COMPANY_RATE_LIMITED": "Too many searches: try again in a moment.",
+      "COMPANY_UNAVAILABLE": "The company directory is not responding. Try again later.",
+      "ESIGN_UNAVAILABLE": "The signature provider is not responding. Try again later.",
+      "ESIGN_DISABLED": "Electronic signature is not available yet.",
+      "CANCEL_LIMIT": "Too many signature requests cancelled for this onboarding: contact support.",
+      "CANCEL_UNSUPPORTED": "The provider does not allow cancelling this request: contact support.",
+      "IN_PROGRESS": "An agreement is already being signed for your account.",
+      "INVALID_STATE": "This step is no longer possible: reload the page.",
+      "INVALID_INPUT": "Check the information entered.",
+      "EMAIL_NOT_VERIFIED": "Verify your email address first.",
+      "IMPERSONATION_FORBIDDEN": "Not possible during an impersonation session."
+    }
   }
 }

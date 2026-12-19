@@ -91,12 +91,19 @@ beforeAll(async () => {
     [`sub-${RUN}`, orgs.x, `cus_x_${RUN}`, `sub_stripe_${RUN}`],
   )
   await pool.query(`insert into "billingEvent" ("id", "type", "receivedAt") values ($1, 'invoice.paid', now())`, [`evt_${RUN}`])
+  // Contrat signé de l'organisation résiliée (issue #253) : l'archive doit lui SURVIVRE.
+  await pool.query(
+    `insert into "structureContractArchive" ("id", "onboardingId", "organizationId", "siren", "companyName", "signedPdf", "signedSha256", "auditPdf", "auditSha256", "createdAt")
+     values ($1, $2, $3, '552032534', 'Résiliée', 'JVBERi0=', 'aa', 'JVBERi0=', 'bb', now())`,
+    [`arc_${RUN}`, `onb_${RUN}`, orgs.x],
+  )
 })
 
 afterAll(async () => {
   if (pool) {
     const orgIds = Object.values(orgs)
     const userIds = Object.values(users)
+    await pool.query(`delete from "structureContractArchive" where "id" = $1`, [`arc_${RUN}`])
     await pool.query(`delete from "subscription" where "id" = $1`, [`sub-${RUN}`])
     await pool.query(`delete from "billingEvent" where "id" = $1`, [`evt_${RUN}`])
     await pool.query(`delete from "invitation" where "organizationId" = any($1)`, [orgIds])
@@ -226,6 +233,31 @@ describe('suppression à l’échéance', () => {
     expect(JSON.stringify(purged[0])).not.toContain('@conservation.example')
     // L'autre organisation est intacte.
     expect(await count(`"organization" where "id" = $1`, [orgs.y])).toBe(1)
+  })
+
+  it('contrat signé : l’archive survit à l’organisation (J+30), conservée 5 ans après la fin du contrat, puis supprimée', async () => {
+    // Elle a survécu à la suppression de l'organisation et de ses comptes, avec sa fin de conservation posée.
+    expect(await count(`"organization" where "id" = $1`, [orgs.x])).toBe(0)
+    const kept = await pool.query<{ retainUntil: Date }>(`select "retainUntil" from "structureContractArchive" where "id" = $1`, [`arc_${RUN}`])
+    expect(kept.rows).toHaveLength(1)
+    const contract = await findContract(dataPool, orgs.x as string)
+    const expected = new Date(contract?.endedAt as Date)
+    expected.setUTCFullYear(expected.getUTCFullYear() + 5)
+    expect(Math.abs((kept.rows[0]?.retainUntil as Date).getTime() - expected.getTime())).toBeLessThan(2 * 86_400_000)
+    // Aucune route ne la sert : seule la purge de la console la supprime, à l'échéance.
+    expect(AUTH_TABLE_FATES.structureContractArchive).toBe('archive')
+
+    // Conservation non échue : le mode test et la purge la gardent.
+    expect((await runConsoleRetention({ ...deps(), config: { ...CONFIG, dryRun: true } }))?.expiredArchives).toBe(0)
+    expect((await runConsoleRetention({ ...deps(), config: CONFIG }))?.expiredArchives).toBe(0)
+    expect(await count(`"structureContractArchive" where "id" = $1`, [`arc_${RUN}`])).toBe(1)
+
+    // Échue : comptée en mode test (sans rien supprimer), puis supprimée.
+    await pool.query(`update "structureContractArchive" set "retainUntil" = now() - interval '1 day' where "id" = $1`, [`arc_${RUN}`])
+    expect((await runConsoleRetention({ ...deps(), config: { ...CONFIG, dryRun: true } }))?.expiredArchives).toBeGreaterThanOrEqual(1)
+    expect(await count(`"structureContractArchive" where "id" = $1`, [`arc_${RUN}`])).toBe(1)
+    expect((await runConsoleRetention({ ...deps(), config: CONFIG }))?.expiredArchives).toBeGreaterThanOrEqual(1)
+    expect(await count(`"structureContractArchive" where "id" = $1`, [`arc_${RUN}`])).toBe(0)
   })
 
   it('idempotent : relancé, le passage ne trouve plus rien', async () => {

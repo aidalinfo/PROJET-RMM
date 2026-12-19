@@ -296,6 +296,12 @@ services:
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
       RMM_BILLING_PLANS: ${RMM_BILLING_PLANS:-}
       RMM_BILLING_STRIPE_MODE: ${RMM_BILLING_STRIPE_MODE:-}
+      # Onboarding d'une structure (issue #253), facultatif : URL et jeton Openapi eSignature ensemble ou
+      # aucun ; sans eux, aucun onboarding (docs/exploitation/onboarding.md).
+      RMM_ESIGN_OPENAPI_URL: ${RMM_ESIGN_OPENAPI_URL:-}
+      RMM_ESIGN_OPENAPI_TOKEN: ${RMM_ESIGN_OPENAPI_TOKEN:-}
+      RMM_ESIGN_OPENAPI_CALLBACK_SECRET: ${RMM_ESIGN_OPENAPI_CALLBACK_SECRET:-}
+      RMM_COMPANY_REGISTRY_URL: ${RMM_COMPANY_REGISTRY_URL:-}
       # Feedback Hub, facultatif : vide = aucun script chargé, rien ne sort (docs/exploitation/feedback.md).
       NUXT_PUBLIC_FEEDBACK_ENDPOINT: ${RMM_FEEDBACK_ENDPOINT:-}
       NUXT_PUBLIC_FEEDBACK_PROJECT_KEY: ${RMM_FEEDBACK_PROJECT_KEY:-}

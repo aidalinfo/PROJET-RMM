@@ -5,6 +5,15 @@ const { t } = useI18n()
 const toast = useToast()
 const { organizations, activeOrganization, activeOrganizationId, role, isInstanceAdmin, switchOrganization } = useConsole()
 const creating = ref(false)
+// Onboarding d'une structure (issue #253) : proposé à tout compte quand l'instance l'a configuré.
+const onboardingEnabled = useState<boolean>('rmm-onboarding-enabled', () => false)
+onMounted(async () => {
+  try {
+    onboardingEnabled.value = (await $fetch<{ enabled: boolean }>('/api/console/onboarding')).enabled
+  } catch {
+    onboardingEnabled.value = false
+  }
+})
 
 const items = computed(() => {
   const list = (organizations.value.data ?? []).map((o) => ({
@@ -18,9 +27,10 @@ const items = computed(() => {
     },
   }))
   const groups: { label: string; icon?: string; onSelect: () => void | Promise<void> }[][] = [list]
-  if (isInstanceAdmin.value) {
-    groups.push([{ label: t('org.create.action'), icon: 'i-material-symbols-add-rounded', onSelect: () => { creating.value = true } }])
-  }
+  const actions: { label: string; icon?: string; onSelect: () => void | Promise<void> }[] = []
+  if (onboardingEnabled.value) actions.push({ label: t('org.onboard'), icon: 'i-material-symbols-add-rounded', onSelect: () => { void navigateTo('/onboarding') } })
+  if (isInstanceAdmin.value) actions.push({ label: t('org.create.action'), icon: 'i-material-symbols-add-rounded', onSelect: () => { creating.value = true } })
+  if (actions.length) groups.push(actions)
   return groups
 })
 </script>
