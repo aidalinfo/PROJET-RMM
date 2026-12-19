@@ -3248,7 +3248,8 @@
       "partial": "Non diffusée (diffusion partielle)",
       "activity": "Code NAF",
       "confirm": "C’est ma structure",
-      "change": "Changer de structure"
+      "change": "Changer de structure",
+      "country": "Pays de la structure"
     },
     "usage": {
       "title": "Comment {name} utilisera-t-elle le service ?",
@@ -3307,7 +3308,81 @@
       "INVALID_STATE": "Cette étape n’est plus possible : rechargez la page.",
       "INVALID_INPUT": "Vérifiez les informations saisies.",
       "EMAIL_NOT_VERIFIED": "Vérifiez d’abord votre adresse e-mail.",
-      "IMPERSONATION_FORBIDDEN": "Impossible pendant une session d’usurpation."
+      "IMPERSONATION_FORBIDDEN": "Impossible pendant une session d’usurpation.",
+      "COMPANY_COUNTRY_INVALID": "Pays inconnu.",
+      "COMPANY_NEEDS_DECLARATION": "Numéro valide, mais la raison sociale n’est pas publiée : déclarez la structure.",
+      "VERIFICATION_PENDING": "La structure n’a pas encore été vérifiée.",
+      "VERIFICATION_REJECTED": "La structure a été refusée à la vérification.",
+      "FOREIGN_CONTRACT_DISABLED": "Le contrat pour une structure hors de France n’est pas encore disponible."
+    },
+    "foreign": {
+      "description": {
+        "vat": "Saisissez le numéro de TVA intracommunautaire de la structure : il est vérifié dans VIES, le service de la Commission européenne.",
+        "gb_company": "Saisissez le numéro d’immatriculation Companies House (8 caractères) : la fiche est lue au registre britannique.",
+        "registration": "Saisissez le numéro d’immatriculation de la structure dans son pays."
+      },
+      "declareDescription": "Déclarez la structure telle qu’elle figure au registre de son pays. Un administrateur de l’instance la vérifie avant l’envoi du contrat ; il peut vous demander un extrait du registre par e-mail.",
+      "manualOnly": "Pas de vérification automatique pour ce pays : déclarez la structure, un administrateur de l’instance la vérifiera.",
+      "idLabel": {
+        "vat": "Numéro de TVA intracommunautaire",
+        "gb_company": "Numéro Companies House",
+        "registration": "Numéro d’immatriculation"
+      },
+      "invalid": "Numéro invalide pour ce pays : vérifiez la saisie.",
+      "postalCode": "Code postal (facultatif)",
+      "city": "Ville",
+      "declare": "Déclarer la structure",
+      "declareInstead": "Déclarer la structure pour vérification manuelle",
+      "sourceLabel": "Vérifiée par",
+      "source": {
+        "vies": "VIES (Commission européenne)",
+        "companies_house": "Companies House (Royaume-Uni)"
+      },
+      "status": {
+        "auto": "Structure vérifiée automatiquement.",
+        "reviewed": "Structure vérifiée par un administrateur.",
+        "pending": "Structure déclarée, à vérifier par un administrateur de l’instance. Le contrat vous sera proposé après la vérification.",
+        "rejected": "Structure refusée à la vérification"
+      },
+      "contractBlocked": {
+        "pending": "Le contrat sera disponible dès que la structure aura été vérifiée. Revenez sur cette page plus tard.",
+        "rejected": "La structure a été refusée : recommencez avec une autre saisie ou contactez le support.",
+        "foreignClosed": "La structure est vérifiée. Le contrat pour une structure hors de France n’est pas encore disponible : il vous sera proposé dès qu’il le sera."
+      },
+      "declaredIdLabel": {
+        "vat": "Numéro de TVA intracommunautaire ou d’immatriculation",
+        "gb_company": "Numéro Companies House ou d’immatriculation",
+        "registration": "Numéro d’immatriculation"
+      }
+    },
+    "reviews": {
+      "title": "Structures à vérifier",
+      "subtitle": "Structures hors de France déclarées à l’onboarding, en attente de vérification",
+      "link": "Structures à vérifier",
+      "forbidden": "Cet écran est réservé à l’administrateur de l’instance.",
+      "loadError": "Les déclarations n’ont pas pu être lues.",
+      "disabled": "L’onboarding des structures n’est pas actif sur cette instance.",
+      "empty": "Aucune structure à vérifier.",
+      "declaredBy": "Déclarée par {email} le {date}",
+      "autoCheck": {
+        "disabled": "Vérification automatique éteinte pour ce pays",
+        "unavailable": "Fournisseur injoignable au moment de la déclaration",
+        "not_found": "Numéro inconnu du fournisseur",
+        "no_name": "Numéro valide, raison sociale non publiée",
+        "none": "Aucun fournisseur pour ce pays",
+        "other_id": "Numéro d’une autre nature que celle du fournisseur (pas de vérification automatique)"
+      },
+      "hint": "Contrôlez la structure au registre de son pays (demandez un extrait au déclarant si besoin) avant de l’approuver.",
+      "note": "Motif (obligatoire pour un refus, montré à la structure)",
+      "approve": "Approuver",
+      "reject": "Refuser",
+      "approved": "{name} est vérifiée.",
+      "rejected": "{name} est refusée.",
+      "errors": {
+        "SELF_REVIEW": "Vous ne pouvez pas vérifier une structure que vous avez déclarée.",
+        "INVALID_INPUT": "Indiquez le motif du refus.",
+        "NOT_FOUND": "Cette déclaration a déjà été traitée : la liste est rechargée."
+      }
     }
   }
 }

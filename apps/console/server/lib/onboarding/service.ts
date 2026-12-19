@@ -34,13 +34,21 @@
 //
 // Audit (S8) : chaque étape au journal de l'instance (aucune organisation encore), l'activation au journal
 // de l'organisation créée.
+//
+// Hors de France (issue #263, ADR 0037) : la fiche vient d'un fournisseur (VIES, Companies House : `verified`)
+// ou de la déclaration de la structure (`pending_review`), revue par un administrateur de l'instance
+// (`verified` ou `rejected`). La colonne `verification` est orthogonale à `status` : le contrat ne part que
+// d'un brouillon `verified`, et hors de France seulement si `foreignContractEnabled`. Parcours France
+// inchangé : `country` et `verification` restent vides.
 
 import { createHash, randomBytes } from 'node:crypto'
 
 import type { Pool } from 'pg'
 
 import type { AuditEntry, AuditResult, AuditSink } from '../audit'
-import { CompanyLookupError, type CompanyRecord, type CompanyRegistry } from './company-registry'
+import { foreignIdKind, franceOrCountry, isCountryCode, normalizeDeclaredId, type ForeignIdKind } from '../../../shared/foreign-company'
+import { CompanyLookupError, type AutoCheckOutcome, type CompanyRecord, type CompanyRegistry } from './company-registry'
+import type { ForeignRegistry } from './foreign-registry'
 import { CONTRACT_TEMPLATE_VERSION, renderContractPdf, type StructureUsage } from './contract-pdf'
 import { ESignError, type ESignProvider } from './esign'
 import { CONTRACT_ARCHIVE_TABLE, ONBOARDING_TABLE } from './schema'
@@ -48,6 +56,8 @@ import { CONTRACT_ARCHIVE_TABLE, ONBOARDING_TABLE } from './schema'
 export type OnboardingStatus = 'draft' | 'sending' | 'signing' | 'cancelling' | 'completing' | 'completed' | 'declined' | 'failed'
 export type OnboardingLocale = 'fr' | 'en'
 export type OnboardingDocumentKind = 'contract' | 'signed' | 'audit'
+export type VerificationState = 'verified' | 'pending_review' | 'rejected'
+export type ReviewDecision = 'approve' | 'reject'
 
 export const STRUCTURE_USAGES: readonly StructureUsage[] = ['internal', 'msp']
 const OPEN_STATUSES: readonly OnboardingStatus[] = ['sending', 'signing', 'cancelling', 'completing']
@@ -74,6 +84,18 @@ export type OnboardingErrorCode =
   | 'ESIGN_DISABLED'
   | 'CANCEL_LIMIT'
   | 'CANCEL_UNSUPPORTED'
+  /** Hors de France : pays inconnu. */
+  | 'COMPANY_COUNTRY_INVALID'
+  /** Numéro valide chez le fournisseur, sans raison sociale publiée : la structure la déclare. */
+  | 'COMPANY_NEEDS_DECLARATION'
+  /** Déclaration pas encore revue par un administrateur : pas de contrat. */
+  | 'VERIFICATION_PENDING'
+  /** Déclaration refusée par un administrateur. */
+  | 'VERIFICATION_REJECTED'
+  /** Contrat hors de France pas encore ouvert (`RMM_ONBOARDING_FOREIGN_CONTRACT_ENABLED`). */
+  | 'FOREIGN_CONTRACT_DISABLED'
+  /** Un administrateur ne revoit pas sa propre déclaration. */
+  | 'SELF_REVIEW'
 
 export class OnboardingError extends Error {
   override name = 'OnboardingError'
@@ -119,8 +141,32 @@ export interface OnboardingView {
   cancellations: number
   /** Lien de signature, relu chez le prestataire, tant que la demande est en cours. */
   signingUrl: string | null
+  /** Pays de la structure (ISO 3166-1 alpha-2), `FR` pour le parcours de #253. */
+  country: string
+  verification: VerificationState
+  /** Motif d'un refus par l'administrateur. */
+  reviewNote: string | null
+  reviewedAt: string | null
   createdAt: string
   updatedAt: string
+}
+
+/** Déclaration à revoir, vue par l'administrateur de l'instance : la fiche seulement (ni contrat, ni signataire). */
+export interface ReviewView {
+  id: string
+  country: string
+  company: CompanyRecord
+  /** Compte qui a déclaré la structure. */
+  userEmail: string | null
+  createdAt: string
+}
+
+export interface DeclaredCompanyInput {
+  name?: unknown
+  number?: unknown
+  address?: unknown
+  postalCode?: unknown
+  city?: unknown
 }
 
 export interface OnboardingDeps {
@@ -128,6 +174,10 @@ export interface OnboardingDeps {
   pool: Pool
   audit: AuditSink
   registry: CompanyRegistry
+  /** Fournisseurs hors de France (ADR 0037) ; absent : toute structure hors de France se déclare. */
+  foreignRegistry?: ForeignRegistry | null
+  /** Envoi du contrat à une structure hors de France (`RMM_ONBOARDING_FOREIGN_CONTRACT_ENABLED`). Défaut : non. */
+  foreignContractEnabled?: boolean
   /** Prestataire de signature, ou `null` quand la signature n'est pas active : aucun appel n'est fait. */
   esign: ESignProvider | null
   /** Création de l'organisation par l'API serveur de Better Auth (`auth.api.createOrganization`). */
@@ -167,6 +217,14 @@ interface Row {
   organizationId: string | null
   activatedAt: Date | null
   esignCancelCount: number | null
+  country: string | null
+  companyIdKind: string | null
+  companyId: string | null
+  verification: VerificationState | null
+  verificationSource: string | null
+  reviewedBy: string | null
+  reviewedAt: Date | null
+  reviewNote: string | null
   createdAt: Date
   updatedAt: Date
 }
@@ -220,6 +278,49 @@ export function validateSigner(input: unknown): Required<SignerInput> {
   if (title.length > 80 || /[<>]/.test(title)) bad.push('title')
   if (bad.length) throw new OnboardingError('INVALID_INPUT', `signataire invalide : ${bad.join(', ')}`)
   return { firstName, lastName, email, title: title || null }
+}
+
+/** Texte déclaré : non vide, borné, sans balise ni caractère de contrôle. */
+function plainText(value: string, max: number): boolean {
+  return value.length >= 1 && value.length <= max && !/[<>]/.test(value) && ![...value].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)
+}
+
+/** Fiche déclarée hors de France, validée (aucune donnée prise telle quelle du navigateur), ou `INVALID_INPUT`. */
+export function validateDeclared(country: string, input: unknown): { name: string; idKind: ForeignIdKind; companyId: string; address: string | null; postalCode: string | null; city: string | null } {
+  const o = (input && typeof input === 'object' ? input : {}) as DeclaredCompanyInput
+  const s = (v: unknown) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : '')
+  const name = s(o.name)
+  const address = s(o.address)
+  const postalCode = s(o.postalCode)
+  const city = s(o.city)
+  const id = normalizeDeclaredId(country, o.number)
+  const bad: string[] = []
+  if (!plainText(name, 120)) bad.push('name')
+  if (!id) bad.push('number')
+  if (!plainText(address, 200)) bad.push('address')
+  if (postalCode && !plainText(postalCode, 20)) bad.push('postalCode')
+  if (!plainText(city, 100)) bad.push('city')
+  if (bad.length || !id) throw new OnboardingError('INVALID_INPUT', `structure déclarée invalide : ${bad.join(', ')}`)
+  return { name, idKind: id.kind, companyId: id.value, address, postalCode: postalCode || null, city }
+}
+
+/** Pays de la saisie : absent = France (parcours de #253). */
+export function parseCountry(value: unknown): string {
+  if (value === undefined || value === null || value === '') return 'FR'
+  // Un DROM (Guadeloupe, Martinique, Guyane, La Réunion, Mayotte) suit le parcours de la France.
+  const country = typeof value === 'string' ? franceOrCountry(value.trim().toUpperCase()) : ''
+  if (country === 'FR') return 'FR'
+  if (!isCountryCode(country)) throw new OnboardingError('COMPANY_COUNTRY_INVALID', 'pays inconnu')
+  return country
+}
+
+export function parseReviewDecision(decision: unknown, note: unknown): { decision: ReviewDecision; note: string | null } {
+  if (decision !== 'approve' && decision !== 'reject') throw new OnboardingError('INVALID_INPUT', 'décision attendue : approve ou reject')
+  const text = typeof note === 'string' ? note.trim().replace(/\s+/g, ' ') : ''
+  if (text.length > 500 || /[<>]/.test(text)) throw new OnboardingError('INVALID_INPUT', 'motif trop long ou invalide')
+  // Un refus se motive : la structure voit le motif.
+  if (decision === 'reject' && !text) throw new OnboardingError('INVALID_INPUT', 'motif du refus attendu')
+  return { decision, note: text || null }
 }
 
 export function parseLocale(value: unknown): OnboardingLocale {
@@ -296,6 +397,10 @@ export function createOnboardingService(deps: OnboardingDeps) {
       activatedAt: iso(row.activatedAt),
       cancellations: row.esignCancelCount ?? 0,
       signingUrl: link,
+      country: row.country ?? 'FR',
+      verification: row.verification ?? 'verified',
+      reviewNote: row.reviewNote,
+      reviewedAt: iso(row.reviewedAt),
       createdAt: new Date(row.createdAt).toISOString(),
       updatedAt: new Date(row.updatedAt).toISOString(),
     }
@@ -338,15 +443,15 @@ export function createOnboardingService(deps: OnboardingDeps) {
           name: row.companyName.slice(0, 100),
           slug,
           userId: row.userId,
-          metadata: { rmm: { kind: 'client', usage: row.usage, onboarding: row.id, siren: row.siren } },
+          metadata: { rmm: { kind: 'client', usage: row.usage, onboarding: row.id, siren: row.siren, ...(row.country && row.country !== 'FR' ? { country: row.country, companyId: row.companyId } : {}) } },
         })
         if (!created) throw new Error('organisation non créée')
         organizationId = created.id
       }
       // Archive du contrat signé : survit à l'organisation (conservée 5 ans après la fin du contrat).
       await deps.pool.query(
-        `insert into "${CONTRACT_ARCHIVE_TABLE}" ("id", "onboardingId", "organizationId", "siren", "companyName", "templateVersion", "contractSha256", "signedPdf", "signedSha256", "auditPdf", "auditSha256", "signedAt", "createdAt")
-         select 'arc_' || o."id", o."id", $2, o."siren", o."companyName", o."templateVersion", o."contractSha256", o."signedPdf", o."signedSha256", o."auditPdf", o."auditSha256", o."signedAt", $3
+        `insert into "${CONTRACT_ARCHIVE_TABLE}" ("id", "onboardingId", "organizationId", "siren", "companyName", "templateVersion", "contractSha256", "signedPdf", "signedSha256", "auditPdf", "auditSha256", "signedAt", "createdAt", "country", "companyId")
+         select 'arc_' || o."id", o."id", $2, o."siren", o."companyName", o."templateVersion", o."contractSha256", o."signedPdf", o."signedSha256", o."auditPdf", o."auditSha256", o."signedAt", $3, o."country", o."companyId"
            from ${T} o where o."id" = $1 and o."signedPdf" is not null and o."auditPdf" is not null
          on conflict ("onboardingId") do update set "organizationId" = excluded."organizationId"`,
         [row.id, organizationId, now()],
@@ -422,11 +527,64 @@ export function createOnboardingService(deps: OnboardingDeps) {
     return { row: await complete(mine, actor), link: null }
   }
 
+  /**
+   * Fiche d'une entreprise hors de France : relue chez le fournisseur (`verified`), ou déclarée
+   * (`pending_review`) avec la raison du repli. Une entreprise que le fournisseur dit fermée est refusée.
+   */
+  async function foreignCompany(country: string, number: unknown, declaredInput: unknown): Promise<{ company: CompanyRecord; verification: VerificationState }> {
+    const registry = deps.foreignRegistry ?? null
+    const provider = registry?.providerFor(country) ?? null
+    if (declaredInput === undefined || declaredInput === null) {
+      if (!registry || !provider) throw new OnboardingError('COMPANY_UNAVAILABLE', `aucune vérification automatique pour ${country}`)
+      if (typeof number !== 'string' || number.length > 60) throw new OnboardingError('COMPANY_INVALID_NUMBER', 'identifiant invalide')
+      const record = await registry.lookup(country, number).catch(companyError)
+      if (!record.name) throw new OnboardingError('COMPANY_NEEDS_DECLARATION', 'numéro valide, raison sociale non publiée')
+      return { company: record, verification: 'verified' }
+    }
+    const declared = validateDeclared(country, declaredInput)
+    let autoCheck: AutoCheckOutcome = provider ? 'unavailable' : (country === 'GB' || foreignIdKind(country) === 'vat' ? 'disabled' : 'none')
+    // Numéro d'une autre nature que celle du fournisseur (immatriculation sans TVA…) : pas de vérification automatique.
+    if (provider && declared.idKind !== foreignIdKind(country)) autoCheck = 'other_id'
+    else if (registry && provider) {
+      try {
+        const record = await registry.lookup(country, declared.companyId)
+        if (record.name) return { company: record, verification: 'verified' }
+        autoCheck = 'no_name'
+      } catch (error) {
+        if (!(error instanceof CompanyLookupError)) throw error
+        // Seule une entreprise que le fournisseur dit fermée est refusée ; un numéro refusé ou inconnu se déclare.
+        if (error.code === 'INACTIVE') companyError(error)
+        autoCheck = error.code === 'NOT_FOUND' || error.code === 'INVALID_NUMBER' ? 'not_found' : 'unavailable'
+      }
+    }
+    const company: CompanyRecord = {
+      siren: '',
+      siret: null,
+      name: declared.name,
+      legalCategory: null,
+      activityCode: null,
+      address: declared.address,
+      postalCode: declared.postalCode,
+      city: declared.city,
+      partialDiffusion: false,
+      country,
+      idKind: declared.idKind,
+      companyId: declared.companyId,
+      source: 'declared',
+      autoCheck,
+    }
+    return { company, verification: 'pending_review' }
+  }
+
   return {
-    /** Fiche d'une entreprise, sans rien enregistrer (aperçu à la saisie). */
-    async lookup(number: unknown): Promise<CompanyRecord> {
+    /** Fiche d'une entreprise, sans rien enregistrer (aperçu à la saisie). Pays absent = France. */
+    async lookup(number: unknown, countryInput?: unknown): Promise<CompanyRecord> {
+      const country = parseCountry(countryInput)
       if (typeof number !== 'string' || number.length > 40) throw new OnboardingError('COMPANY_INVALID_NUMBER', 'numéro SIREN ou SIRET invalide')
-      return deps.registry.lookup(number).catch(companyError)
+      if (country === 'FR') return deps.registry.lookup(number).catch(companyError)
+      const foreign = deps.foreignRegistry
+      if (!foreign?.providerFor(country)) throw new OnboardingError('COMPANY_UNAVAILABLE', `aucune vérification automatique pour ${country}`)
+      return foreign.lookup(country, number).catch(companyError)
     },
 
     /** Onboardings de l'utilisateur, du plus récent au plus ancien. */
@@ -435,24 +593,73 @@ export function createOnboardingService(deps: OnboardingDeps) {
       return res.rows.map((r) => view(r))
     },
 
-    /** Nouvel onboarding : la fiche est RELUE au registre par le serveur (rien n'est pris du navigateur). */
-    async start(actor: OnboardingActor, number: unknown, locale: unknown): Promise<OnboardingView> {
-      if (typeof number !== 'string' || number.length > 40) throw new OnboardingError('COMPANY_INVALID_NUMBER', 'numéro SIREN ou SIRET invalide')
+    /**
+     * Nouvel onboarding : la fiche est RELUE au registre par le serveur (rien n'est pris du navigateur).
+     * Hors de France (`options.country`) : relue chez le fournisseur du pays, ou DÉCLARÉE (`options.declared`) et
+     * à vérifier par un administrateur ; la raison du repli est établie par le serveur.
+     */
+    async start(actor: OnboardingActor, number: unknown, locale: unknown, options: { country?: unknown; declared?: unknown } = {}): Promise<OnboardingView> {
+      const country = parseCountry(options.country)
+      if (country === 'FR' && (typeof number !== 'string' || number.length > 40)) throw new OnboardingError('COMPANY_INVALID_NUMBER', 'numéro SIREN ou SIRET invalide')
       const open = await deps.pool.query<{ id: string }>(`select "id" from ${T} where "userId" = $1 and "status" = any($2::text[]) limit 1`, [actor.userId, OPEN_STATUSES])
       if (open.rows[0]) throw new OnboardingError('IN_PROGRESS', `un onboarding est déjà en cours (${open.rows[0].id})`)
-      const company = await deps.registry.lookup(number).catch(companyError)
+      const foreign = country === 'FR' ? null : await foreignCompany(country, number, options.declared)
+      const company = foreign ? foreign.company : await deps.registry.lookup(number as string).catch(companyError)
       const id = `onb_${randomBytes(12).toString('hex')}`
       const at = now()
       // Un seul brouillon par utilisateur : le précédent est remplacé.
       await deps.pool.query(`delete from ${T} where "userId" = $1 and "status" = 'draft'`, [actor.userId])
-      const res = await deps.pool.query<Row>(
-        `insert into ${T} ("id", "userId", "status", "locale", "siren", "siret", "companyName", "companyRecord", "companyCheckedAt", "createdAt", "updatedAt")
-         values ($1, $2, 'draft', $3, $4, $5, $6, $7, $8, $8, $8) returning *`,
-        [id, actor.userId, parseLocale(locale), company.siren, company.siret, company.name, JSON.stringify(company), at],
-      )
+      const res = foreign
+        ? await deps.pool.query<Row>(
+            `insert into ${T} ("id", "userId", "status", "locale", "siren", "siret", "companyName", "companyRecord", "companyCheckedAt", "createdAt", "updatedAt",
+                "country", "companyIdKind", "companyId", "verification", "verificationSource")
+             values ($1, $2, 'draft', $3, '', null, $4, $5, $6, $6, $6, $7, $8, $9, $10, $11) returning *`,
+            [id, actor.userId, parseLocale(locale), company.name, JSON.stringify(company), at, country, company.idKind, company.companyId, foreign.verification, company.source],
+          )
+        : await deps.pool.query<Row>(
+            `insert into ${T} ("id", "userId", "status", "locale", "siren", "siret", "companyName", "companyRecord", "companyCheckedAt", "createdAt", "updatedAt")
+             values ($1, $2, 'draft', $3, $4, $5, $6, $7, $8, $8, $8) returning *`,
+            [id, actor.userId, parseLocale(locale), company.siren, company.siret, company.name, JSON.stringify(company), at],
+          )
       const row = res.rows[0] as Row
-      await audit('onboarding.start', 'success', actor, row, { siren: company.siren, siret: company.siret, name: company.name })
+      await audit(
+        'onboarding.start',
+        'success',
+        actor,
+        row,
+        foreign
+          ? { country, companyId: company.companyId ?? null, name: company.name, source: company.source ?? null, verification: foreign.verification, autoCheck: company.autoCheck ?? null }
+          : { siren: company.siren, siret: company.siret, name: company.name },
+      )
       return view(row)
+    },
+
+    /** Déclarations hors de France à revoir (administrateur de l'instance, contrôlé par la route), plus anciennes d'abord. */
+    async listReviews(): Promise<ReviewView[]> {
+      const res = await deps.pool.query<Row & { userEmail: string | null }>(
+        `select o.*, u."email" as "userEmail" from ${T} o left join "user" u on u."id" = o."userId"
+          where o."verification" = 'pending_review' and o."status" = 'draft' order by o."createdAt" asc limit 100`,
+      )
+      return res.rows.map((r) => ({ id: r.id, country: r.country ?? 'FR', company: JSON.parse(r.companyRecord) as CompanyRecord, userEmail: r.userEmail, createdAt: new Date(r.createdAt).toISOString() }))
+    },
+
+    /** Décision de l'administrateur de l'instance sur une déclaration : approuvée (vérifiée) ou refusée (motif). */
+    async review(admin: OnboardingActor, id: string, decisionInput: unknown, noteInput: unknown): Promise<ReviewView> {
+      const { decision, note } = parseReviewDecision(decisionInput, noteInput)
+      if (!isOnboardingId(id)) throw new OnboardingError('NOT_FOUND', 'onboarding introuvable')
+      const row = await rowById(id)
+      if (!row || row.verification !== 'pending_review' || row.status !== 'draft') throw new OnboardingError('NOT_FOUND', 'aucune déclaration à revoir')
+      // Séparation des rôles : un administrateur ne vérifie pas la structure qu'il a lui-même déclarée.
+      if (row.userId === admin.userId) throw new OnboardingError('SELF_REVIEW', 'déclaration de votre propre compte')
+      const res = await deps.pool.query<Row>(
+        `update ${T} set "verification" = $2, "reviewedBy" = $3, "reviewedAt" = $4, "reviewNote" = $5, "updatedAt" = $4
+          where "id" = $1 and "verification" = 'pending_review' and "status" = 'draft' returning *`,
+        [row.id, decision === 'approve' ? 'verified' : 'rejected', admin.userId, now(), note],
+      )
+      const updated = res.rows[0]
+      if (!updated) throw new OnboardingError('NOT_FOUND', 'aucune déclaration à revoir')
+      await audit('onboarding.review', 'success', admin, row, { decision, note, country: row.country, companyId: row.companyId, name: row.companyName, declaredBy: row.userId })
+      return { id: updated.id, country: updated.country ?? 'FR', company: JSON.parse(updated.companyRecord) as CompanyRecord, userEmail: null, createdAt: new Date(updated.createdAt).toISOString() }
     },
 
     async setUsage(actor: OnboardingActor, id: string, usage: unknown): Promise<OnboardingView> {
@@ -472,9 +679,13 @@ export function createOnboardingService(deps: OnboardingDeps) {
       const signer = validateSigner(signerInput)
       const lang = parseLocale(locale)
       const row = await rowOf(actor.userId, id)
+      // Hors de France (ADR 0037) : structure vérifiée, et contrat hors France ouvert par la configuration.
+      if (row.verification === 'pending_review') throw new OnboardingError('VERIFICATION_PENDING', 'structure déclarée, pas encore vérifiée')
+      if (row.verification === 'rejected') throw new OnboardingError('VERIFICATION_REJECTED', 'structure refusée à la vérification')
+      if (row.country && row.country !== 'FR' && !deps.foreignContractEnabled) throw new OnboardingError('FOREIGN_CONTRACT_DISABLED', 'contrat hors de France pas encore disponible')
       const reserved = await deps.pool.query<Row>(
         `update ${T} set "status" = 'sending', "locale" = $3, "signerFirstName" = $4, "signerLastName" = $5, "signerEmail" = $6, "signerTitle" = $7, "updatedAt" = $8
-          where "id" = $1 and "userId" = $2 and "status" = 'draft' and "usage" is not null returning *`,
+          where "id" = $1 and "userId" = $2 and "status" = 'draft' and "usage" is not null and coalesce("verification", 'verified') = 'verified' returning *`,
         [row.id, actor.userId, lang, signer.firstName, signer.lastName, signer.email, signer.title, now()],
       )
       const mine = reserved.rows[0]

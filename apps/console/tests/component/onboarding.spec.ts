@@ -10,6 +10,7 @@ import { mount, resetApp, settle, waitFor } from './helpers'
 
 const COMPANY = { siren: '552032534', siret: null, name: 'DANONE', legalCategory: '5599', activityCode: '70.10Z', address: '17 BOULEVARD HAUSSMANN', postalCode: '75009', city: 'PARIS', partialDiffusion: false }
 const ID = 'onb_0123456789abcdef01234567'
+const DECLARED = { ...COMPANY, siren: '', name: 'Acme Inc', activityCode: null, country: 'US', idKind: 'registration', companyId: 'DE-7654321', source: 'declared', autoCheck: 'none' }
 
 type Status = 'draft' | 'signing' | 'completed' | 'declined'
 function onboarding(status: Status, extra: Record<string, unknown> = {}) {
@@ -23,7 +24,7 @@ const h = await vi.hoisted(async () => {
     switched: [] as string[],
     navigations: [] as unknown[],
     posts: [] as { path: string; body: unknown }[],
-    list: { enabled: true, onboardings: [] as unknown[], reason: undefined as string | undefined },
+    list: { enabled: true, onboardings: [] } as { enabled: boolean; onboardings: unknown[]; reason?: string; foreign?: { vies: boolean; companiesHouse: boolean; contract: boolean } },
     lookupError: null as string | null,
   }
 })
@@ -43,7 +44,9 @@ async function record(event: Parameters<typeof readBody>[0], path: string) {
 
 registerEndpoint('/api/console/onboarding', async (event) => {
   if (getMethod(event) === 'POST') {
-    await record(event, 'start')
+    const body = await record(event, 'start')
+    // Hors de France (issue #263) : déclaration, à vérifier.
+    if (body.country) return onboarding('draft', { country: body.country, verification: 'pending_review', reviewNote: null, company: DECLARED })
     return onboarding('draft')
   }
   return h.list
@@ -71,7 +74,7 @@ beforeEach(async () => {
   h.switched.length = 0
   h.navigations.length = 0
   h.posts.length = 0
-  h.list = { enabled: true, onboardings: [], reason: undefined }
+  h.list = { enabled: true, onboardings: [], reason: undefined, foreign: undefined }
   h.lookupError = null
   await resetApp()
 })
@@ -191,5 +194,61 @@ describe('écran Ajouter une structure', () => {
     await waitFor(() => w.text().includes('Cette entreprise est cessée ou cet établissement est fermé.'))
     await settle()
     expect(w.find('[data-test="company-preview"]').exists()).toBe(false)
+  })
+})
+
+describe('écran Ajouter une structure : hors de France (issue #263)', () => {
+  it('pays sans fournisseur : déclaration envoyée avec le pays, statut « à vérifier » affiché', async () => {
+    const w = await mount(OnboardingPage, { route: '/onboarding' })
+    await waitFor(() => w.find('[data-test="company-country"]').exists())
+    await w.get('[data-test="company-country"]').setValue('US')
+    await waitFor(() => w.find('[data-test="foreign-declare"]').exists())
+    expect(w.find('[data-test="foreign-manual"]').exists()).toBe(true)
+    await w.get('[data-test="company-number"]').setValue('de-7654321')
+    await w.get('[data-test="declared-name"]').setValue('Acme Inc')
+    await w.get('[data-test="declared-address"]').setValue('1 Market St')
+    await w.get('[data-test="declared-city"]').setValue('Wilmington')
+    await settle()
+    expect(w.get('[data-test="declare-submit"]').attributes('disabled')).toBeUndefined()
+    await w.get('[data-test="foreign-declare"]').trigger('submit')
+    await waitFor(() => h.posts.some((p) => p.path === 'start'))
+    expect(h.posts.find((p) => p.path === 'start')?.body).toMatchObject({ country: 'US', declared: { name: 'Acme Inc', number: 'de-7654321', address: '1 Market St', city: 'Wilmington' } })
+    // Aucune vérification automatique demandée pour ce pays.
+    expect(h.posts.some((p) => p.path === 'lookup')).toBe(false)
+    await waitFor(() => w.find('[data-test="verification-status"]').exists())
+    expect(w.get('[data-test="verification-status"]').text()).toContain('à vérifier par un administrateur')
+  })
+
+  it('UE avec VIES actif : vérification automatique avec le pays ; France inchangée sans pays', async () => {
+    h.list = { enabled: true, onboardings: [], reason: undefined, foreign: { vies: true, companiesHouse: false, contract: false } }
+    const w = await mount(OnboardingPage, { route: '/onboarding' })
+    await waitFor(() => w.find('[data-test="company-number"]').exists())
+    await w.get('[data-test="company-number"]').setValue('552 032 534')
+    await w.get('form').trigger('submit')
+    await waitFor(() => h.posts.some((p) => p.path === 'lookup'))
+    expect(h.posts.find((p) => p.path === 'lookup')?.body).toEqual({ number: '552 032 534' })
+    await w.get('[data-test="company-country"]').setValue('DE')
+    await settle()
+    expect(w.find('[data-test="foreign-declare"]').exists()).toBe(false)
+    await w.get('[data-test="company-number"]').setValue('DE123456789')
+    await w.get('form').trigger('submit')
+    await waitFor(() => h.posts.filter((p) => p.path === 'lookup').length === 2)
+    expect(h.posts.filter((p) => p.path === 'lookup')[1]?.body).toEqual({ country: 'DE', number: 'DE123456789' })
+  })
+
+  it('structure déclarée en attente : le contrat est bloqué, avec un message', async () => {
+    h.list = { enabled: true, onboardings: [onboarding('draft', { usage: 'internal', country: 'US', verification: 'pending_review', reviewNote: null, company: DECLARED })] }
+    const w = await mount(OnboardingPage, { route: '/onboarding' })
+    await waitFor(() => w.find('[data-test="contract-blocked"]').exists())
+    expect(w.find('[data-test="contract-send"]').exists()).toBe(false)
+    expect(w.text()).toContain('Le contrat sera disponible dès que la structure aura été vérifiée')
+  })
+
+  it('structure refusée : motif affiché', async () => {
+    h.list = { enabled: true, onboardings: [onboarding('draft', { usage: 'internal', country: 'US', verification: 'rejected', reviewNote: 'Extrait illisible', company: DECLARED })] }
+    const w = await mount(OnboardingPage, { route: '/onboarding' })
+    await waitFor(() => w.find('[data-test="verification-status"]').exists())
+    expect(w.get('[data-test="verification-status"]').text()).toContain('Extrait illisible')
+    expect(w.find('[data-test="contract-send"]').exists()).toBe(false)
   })
 })

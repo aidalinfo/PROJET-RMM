@@ -16,6 +16,7 @@
 // court en mémoire (réponses positives et « introuvable ») pour ne pas solliciter l'API à chaque frappe.
 
 import { parseCompanyNumber, type CompanyNumberKind } from '../../../shared/company-number'
+import type { ForeignIdKind } from '../../../shared/foreign-company'
 
 export const COMPANY_REGISTRY_DEFAULT_URL = 'https://recherche-entreprises.api.gouv.fr'
 
@@ -33,7 +34,26 @@ export interface CompanyRecord {
   city: string | null
   /** Diffusion partielle (personne physique ayant demandé l'anonymisation) : adresse absente. */
   partialDiffusion: boolean
+  // Entreprise hors de France (issue #263, ADR 0037). Champs absents pour une entreprise française, dont la
+  // fiche reste celle de #253 ; `siren` vaut alors la chaîne vide et `siret` `null`.
+  /** Pays (ISO 3166-1 alpha-2). */
+  country?: string
+  idKind?: ForeignIdKind
+  /** Identifiant normalisé (TVA sans préfixe pays, numéro Companies House, numéro d'immatriculation). */
+  companyId?: string
+  /** D'où vient la fiche : un fournisseur, ou la déclaration de la structure. */
+  source?: ForeignRecordSource
+  /** Déclaration : pourquoi la vérification automatique n'a pas abouti. */
+  autoCheck?: AutoCheckOutcome
 }
+
+export type ForeignRecordSource = 'vies' | 'companies_house' | 'declared'
+/**
+ * Repli sur la déclaration : fournisseur éteint (`disabled`), injoignable (`unavailable`), numéro inconnu
+ * (`not_found`), numéro valide sans raison sociale publiée (`no_name`), aucun fournisseur pour ce pays (`none`),
+ * numéro d'une autre nature que celle du fournisseur, par ex. immatriculation sans TVA (`other_id`).
+ */
+export type AutoCheckOutcome = 'disabled' | 'unavailable' | 'not_found' | 'no_name' | 'none' | 'other_id'
 
 export type CompanyLookupErrorCode =
   /** Ni SIREN ni SIRET valides (longueur ou clé de Luhn). */

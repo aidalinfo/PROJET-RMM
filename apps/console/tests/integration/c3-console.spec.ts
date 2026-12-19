@@ -36,6 +36,8 @@ import {
   createOnboardingGetHandler,
   createOnboardingListHandler,
   createOnboardingLookupHandler,
+  createOnboardingReviewHandler,
+  createOnboardingReviewListHandler,
   createOnboardingStartHandler,
   createOnboardingUsageHandler,
   createOnboardingCancelHandler,
@@ -187,6 +189,8 @@ beforeAll(async () => {
   router.post('/api/console/onboarding/:id/contract', createOnboardingContractHandler(onb))
   router.post('/api/console/onboarding/:id/cancel', createOnboardingCancelHandler(onb))
   router.get('/api/console/onboarding/:id/documents/:kind', createOnboardingDocumentHandler(onb))
+  router.get('/api/console/onboarding-reviews', createOnboardingReviewListHandler(onb))
+  router.post('/api/console/onboarding-reviews/:id', createOnboardingReviewHandler(onb))
   router.post('/api/public/esign/openapi', createOpenapiCallbackHandler({ service: () => onboarding, callbackSecret: () => CALLBACK_SECRET }))
   const app = createApp()
   app.use(router)
@@ -377,6 +381,27 @@ describe("C3 console : l'organisation A n'atteint aucune ressource de B", () => 
       esign.settle(b.esignRequestId, 'pending')
     }
     await pool.query(`delete from "structureOnboarding" where "id" = $1`, [own.json.id])
+  })
+
+  it("déclaration hors de France d'un compte de B : ni listée, ni approuvée, ni refusée par A (issue #263)", async () => {
+    const techB = await signedIn('tech-b')
+    const declared = await techB.send(nitro, 'POST', '/api/console/onboarding', { country: 'US', declared: { name: b.name, number: 'DE-7654321', address: '1 Market St', city: 'Wilmington, DE' }, locale: 'en' })
+    expect(declared.status, JSON.stringify(declared.json)).toBe(201)
+    expect(declared.json.verification).toBe('pending_review')
+    const before = await pool.query(`select "verification", "reviewedBy", "updatedAt" from "structureOnboarding" where "id" = $1`, [declared.json.id])
+    try {
+      const base = '/api/console/onboarding-reviews'
+      expectRefused('revue (liste)', await probeRoute(alice, 'console/onboarding-reviews/index.get.ts', base))
+      for (const decision of ['approve', 'reject']) {
+        expectRefused(`revue (${decision})`, await probeRoute(alice, 'console/onboarding-reviews/[id].post.ts', `${base}/${declared.json.id}`, 'POST', { decision, note: 'essai' }))
+      }
+      // Sans session : 401.
+      expect((await new Client(auth).send(nitro, 'GET', base)).status).toBe(401)
+      const after = await pool.query(`select "verification", "reviewedBy", "updatedAt" from "structureOnboarding" where "id" = $1`, [declared.json.id])
+      expect(after.rows).toEqual(before.rows)
+    } finally {
+      await pool.query(`delete from "structureOnboarding" where "id" = $1`, [declared.json.id])
+    }
   })
 
   it('abonnement de B : ni lu, ni modifié, ni ouvert dans le portail', async () => {
@@ -595,6 +620,9 @@ const ROUTES: Record<string, { probed: true } | { withoutOrgResource: string }> 
   'console/onboarding/[id]/contract.post.ts': { probed: true },
   'console/onboarding/[id]/cancel.post.ts': { probed: true },
   'console/onboarding/[id]/documents/[kind].get.ts': { probed: true },
+  // Revue des déclarations hors de France (issue #263) : administrateur de l'instance seulement.
+  'console/onboarding-reviews/index.get.ts': { probed: true },
+  'console/onboarding-reviews/[id].post.ts': { probed: true },
   'public/esign/openapi.post.ts': { probed: true },
   // Formulaires du site public (#205) : écrit un contact Brevo, ne lit ni n'écrit aucune donnée d'organisation.
   'public/lead.ts': { withoutOrgResource: 'point public sans session : relaie un contact à Brevo, aucune ressource d’organisation (apps/console/server/lib/lead.ts)' },

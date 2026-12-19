@@ -3248,7 +3248,8 @@
       "partial": "Not disclosed (partial disclosure)",
       "activity": "NAF code",
       "confirm": "This is my company",
-      "change": "Change company"
+      "change": "Change company",
+      "country": "Country of the organisation"
     },
     "usage": {
       "title": "How will {name} use the service?",
@@ -3307,7 +3308,81 @@
       "INVALID_STATE": "This step is no longer possible: reload the page.",
       "INVALID_INPUT": "Check the information entered.",
       "EMAIL_NOT_VERIFIED": "Verify your email address first.",
-      "IMPERSONATION_FORBIDDEN": "Not possible during an impersonation session."
+      "IMPERSONATION_FORBIDDEN": "Not possible during an impersonation session.",
+      "COMPANY_COUNTRY_INVALID": "Unknown country.",
+      "COMPANY_NEEDS_DECLARATION": "Valid number, but the company name is not published: declare the organisation.",
+      "VERIFICATION_PENDING": "The organisation has not been checked yet.",
+      "VERIFICATION_REJECTED": "The organisation was rejected at the check.",
+      "FOREIGN_CONTRACT_DISABLED": "The agreement for an organisation outside France is not available yet."
+    },
+    "foreign": {
+      "description": {
+        "vat": "Enter the organisation’s EU VAT number: it is checked in VIES, the European Commission’s service.",
+        "gb_company": "Enter the Companies House registration number (8 characters): the record is read from the UK register.",
+        "registration": "Enter the organisation’s registration number in its country."
+      },
+      "declareDescription": "Declare the organisation as it appears in its country’s register. An instance administrator checks it before the agreement is sent, and may ask you for a register extract by email.",
+      "manualOnly": "No automatic check for this country: declare the organisation and an instance administrator will check it.",
+      "idLabel": {
+        "vat": "EU VAT number",
+        "gb_company": "Companies House number",
+        "registration": "Registration number"
+      },
+      "invalid": "Invalid number for this country: check your entry.",
+      "postalCode": "Postal code (optional)",
+      "city": "City",
+      "declare": "Declare the organisation",
+      "declareInstead": "Declare the organisation for a manual check",
+      "sourceLabel": "Checked by",
+      "source": {
+        "vies": "VIES (European Commission)",
+        "companies_house": "Companies House (United Kingdom)"
+      },
+      "status": {
+        "auto": "Organisation checked automatically.",
+        "reviewed": "Organisation checked by an administrator.",
+        "pending": "Organisation declared, awaiting a check by an instance administrator. The agreement will be offered once it is checked.",
+        "rejected": "Organisation rejected at the check"
+      },
+      "contractBlocked": {
+        "pending": "The agreement will be available once the organisation has been checked. Come back to this page later.",
+        "rejected": "The organisation was rejected: start again with another entry or contact support.",
+        "foreignClosed": "The organisation is checked. The agreement for an organisation outside France is not available yet: it will be offered as soon as it is."
+      },
+      "declaredIdLabel": {
+        "vat": "EU VAT or registration number",
+        "gb_company": "Companies House or registration number",
+        "registration": "Registration number"
+      }
+    },
+    "reviews": {
+      "title": "Organisations to check",
+      "subtitle": "Organisations outside France declared at onboarding, awaiting a check",
+      "link": "Organisations to check",
+      "forbidden": "This screen is reserved for the instance administrator.",
+      "loadError": "The declarations could not be read.",
+      "disabled": "Organisation onboarding is not active on this instance.",
+      "empty": "No organisation to check.",
+      "declaredBy": "Declared by {email} on {date}",
+      "autoCheck": {
+        "disabled": "Automatic check turned off for this country",
+        "unavailable": "Provider unreachable at the time of the declaration",
+        "not_found": "Number unknown to the provider",
+        "no_name": "Valid number, company name not published",
+        "none": "No provider for this country",
+        "other_id": "Number of another kind than the provider’s (no automatic check)"
+      },
+      "hint": "Check the organisation in its country’s register (ask the declarant for an extract if needed) before approving it.",
+      "note": "Reason (required to reject, shown to the organisation)",
+      "approve": "Approve",
+      "reject": "Reject",
+      "approved": "{name} is checked.",
+      "rejected": "{name} is rejected.",
+      "errors": {
+        "SELF_REVIEW": "You cannot check an organisation you declared yourself.",
+        "INVALID_INPUT": "Enter the reason for the rejection.",
+        "NOT_FOUND": "This declaration has already been handled: the list is reloaded."
+      }
     }
   }
 }

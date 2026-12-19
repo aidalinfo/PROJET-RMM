@@ -18,18 +18,35 @@
 // - `RMM_ESIGN_FAKE=true` : signature factice (développement, aperçu). Refusée en production et avec Openapi.
 // - `RMM_COMPANY_REGISTRY_URL` (facultatif) : API Recherche d'entreprises, par défaut l'API publique.
 //
+// Entreprises hors de France (issue #263, ADR 0037), chaque fournisseur ÉTEINT par défaut :
+// - `RMM_COMPANY_VIES_ENABLED=true` : VIES (TVA intracommunautaire, sans clé, donc drapeau explicite) ;
+//   `RMM_COMPANY_VIES_URL` facultatif (https).
+// - `RMM_COMPANY_UK_API_KEY` : Companies House, allumé seulement avec sa clé ; `RMM_COMPANY_UK_URL` facultatif.
+// - `RMM_ONBOARDING_FOREIGN_CONTRACT_ENABLED=true` : envoi du contrat à une structure hors de France
+//   (contrat hors France non tranché : éteint tant que Killian et la relecture juridique ne l'ont pas décidé).
+// Sans fournisseur, une structure hors de France se DÉCLARE et un administrateur de l'instance la vérifie.
+//
 // Sans prestataire de signature, l'onboarding est désactivé (`null`) : les routes répondent 404.
 // Les adresses envoyées au prestataire (callback, retour du signataire) sont dérivées de `BETTER_AUTH_URL`.
 
 import { ConfigError } from '../config-error'
 import { CidrError, parseCidrList, type Cidr } from '../ip-filter'
 import { COMPANY_REGISTRY_DEFAULT_URL } from './company-registry'
+import { COMPANIES_HOUSE_DEFAULT_URL, VIES_DEFAULT_URL } from './foreign-registry'
 
 export type ESignConfig = { provider: 'openapi'; baseUrl: string; token: string; callbackSecret: string | null; callbackCidrs: Cidr[] } | { provider: 'fake' }
+
+/** Fournisseurs hors de France et contrat hors France (ADR 0037). */
+export interface ForeignOnboardingConfig {
+  vies: { baseUrl: string } | null
+  companiesHouse: { baseUrl: string; apiKey: string } | null
+  contractEnabled: boolean
+}
 
 export interface OnboardingConfig {
   esign: ESignConfig
   companyRegistryUrl: string
+  foreign: ForeignOnboardingConfig
   /** URL publique du callback Openapi, ou `null` (interrogation seule). */
   callbackUrl: string | null
   /** Page de la console où revient le signataire. */
@@ -62,6 +79,25 @@ function httpsUrl(name: string, value: string): string {
   }
   if (url.protocol !== 'https:') throw new ConfigError(`${name} doit être en https://`)
   return value.replace(/\/+$/, '')
+}
+
+function flag(env: Env, name: string): boolean {
+  const value = env[name]?.trim().toLowerCase() ?? ''
+  if (!['', 'true', 'false'].includes(value)) throw new ConfigError(`${name} : true ou false attendu`)
+  return value === 'true'
+}
+
+/** Fournisseurs hors de France : éteints sans drapeau (VIES) ou sans clé (Companies House). */
+export function loadForeignOnboardingConfig(env: Env): ForeignOnboardingConfig {
+  const viesUrl = env.RMM_COMPANY_VIES_URL?.trim()
+  const ukKey = env.RMM_COMPANY_UK_API_KEY?.trim() ?? ''
+  const ukUrl = env.RMM_COMPANY_UK_URL?.trim()
+  if (ukKey && !/^[\x21-\x7e]{8,200}$/.test(ukKey)) throw new ConfigError('RMM_COMPANY_UK_API_KEY : clé illisible')
+  return {
+    vies: flag(env, 'RMM_COMPANY_VIES_ENABLED') ? { baseUrl: viesUrl ? httpsUrl('RMM_COMPANY_VIES_URL', viesUrl) : VIES_DEFAULT_URL } : null,
+    companiesHouse: ukKey ? { baseUrl: ukUrl ? httpsUrl('RMM_COMPANY_UK_URL', ukUrl) : COMPANIES_HOUSE_DEFAULT_URL, apiKey: ukKey } : null,
+    contractEnabled: flag(env, 'RMM_ONBOARDING_FOREIGN_CONTRACT_ENABLED'),
+  }
 }
 
 export function loadOnboardingConfig(env: Env, context: { baseUrl: string; production: boolean }): OnboardingConfig | OnboardingUnavailable {
@@ -104,6 +140,7 @@ export function loadOnboardingConfig(env: Env, context: { baseUrl: string; produ
   return {
     esign,
     companyRegistryUrl: registry ? httpsUrl('RMM_COMPANY_REGISTRY_URL', registry) : COMPANY_REGISTRY_DEFAULT_URL,
+    foreign: loadForeignOnboardingConfig(env),
     callbackUrl: callbackPossible ? `${baseUrl}${OPENAPI_CALLBACK_PATH}` : null,
     completeUrl: `${baseUrl}${ONBOARDING_PAGE_PATH}`,
   }

@@ -298,6 +298,8 @@ const subtitle = computed(() => {
         <p class="m-0 text-(--text-2)" data-test="server-subtitle">{{ subtitle || $t('server.subtitle') }}</p>
       </div>
       <div v-if="isInstanceAdmin" class="flex items-center gap-3">
+        <!-- Déclarations de structures hors de France (issue #263) : revue par l'administrateur de l'instance. -->
+        <NuxtLink to="/server/onboarding-reviews" class="rmm-btn" data-test="onboarding-reviews-link"><RmmIcon name="fact-check" :size="18" />{{ $t('onboarding.reviews.link') }}</NuxtLink>
         <span v-if="status" class="text-ui text-(--text-3)">{{ $t('server.generatedAt', { date: formatDateTime(status.generated_at, locale) }) }}</span>
         <button type="button" class="rmm-btn" :disabled="state === 'pending'" data-test="refresh" @click="load">
           <RmmIcon name="refresh" :size="18" />{{ $t('server.refresh') }}

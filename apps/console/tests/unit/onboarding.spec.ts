@@ -332,6 +332,7 @@ describe('configuration', () => {
     expect(c).toEqual({
       esign: { provider: 'openapi', baseUrl: 'https://test.esignature.openapi.com', token: 't', callbackSecret: 'c'.repeat(32), callbackCidrs: [] },
       companyRegistryUrl: 'https://recherche-entreprises.api.gouv.fr',
+      foreign: { vies: null, companiesHouse: null, contractEnabled: false },
       callbackUrl: 'https://console.example.test/api/public/esign/openapi',
       completeUrl: 'https://console.example.test/onboarding',
     })
