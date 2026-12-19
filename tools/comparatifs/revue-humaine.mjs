@@ -17,6 +17,9 @@ const LANDING = join(RACINE, 'apps/landing')
 const { page, fileOf } = await import(join(LANDING, 'site/pages.mjs'))
 
 const NOMS = { 'Tactical RMM': 'palmi-vs-tactical-rmm', TeamViewer: 'palmi-vs-teamviewer', MeshCentral: 'palmi-vs-meshcentral', RustDesk: 'palmi-vs-rustdesk', NinjaOne: 'palmi-vs-ninjaone' }
+// Grille de fonctionnalités (#267) : sections « ### <Nom> — grille, version … ». La colonne PALMI figure sur les
+// cinq pages : ses lignes sont cherchées dans chacune.
+const PALMI = 'PALMI'
 const LANGUES = { française: 'fr', anglaise: 'en' }
 
 /** Chemin public de la page (relatif, sans domaine), tel que le site le sert. */
@@ -49,7 +52,8 @@ let concurrent = null
 let lang = null
 for (const l of brut) {
   let m
-  if ((m = /^## (.+)$/.exec(l)) && NOMS[m[1]]) { concurrent = m[1]; continue }
+  if ((m = /^## (.+)$/.exec(l))) { concurrent = NOMS[m[1]] ? m[1] : null; continue }
+  if ((m = /^### (.+) — grille, version (française|anglaise)$/.exec(l))) { concurrent = m[1]; lang = LANGUES[m[2]]; continue }
   if ((m = /^### .+ — version (française|anglaise)$/.exec(l))) { lang = LANGUES[m[1]]; continue }
   m = /^\| (\d+) \| (\w+) \| (.*?) \| (exact|traduction|partiel|absent) \| (.*) \| (.*) \|$/.exec(l)
   if (!m || !concurrent || !lang) continue
@@ -65,14 +69,26 @@ for (const l of brut) {
 // Contrôle : la phrase est dans la page générée (sinon le texte a bougé depuis la relecture).
 const hors = []
 for (const r of lignes) {
-  const cle = NOMS[r.concurrent]
-  r.page = chemin(cle, r.lang)
-  const html = readFileSync(join(LANDING, fileOf(cle, r.lang)), 'utf8')
-  r.presente = contenue(norm(html), r.phrase)
+  const cles = r.concurrent === PALMI ? Object.values(NOMS) : [NOMS[r.concurrent]]
+  r.page = r.concurrent === PALMI ? `${chemin(cles[0], r.lang).replace(/[^/]+\/$/, '')}*/` : chemin(cles[0], r.lang)
+  // une case de la grille est cherchée par son libellé (après « : ») : la phrase porte aussi la fonction et la colonne
+  const phrase = r.zone === 'grille' ? r.phrase.slice(r.phrase.indexOf(' : ') + 3) : r.phrase
+  r.presente = cles.every((cle) => contenue(norm(readFileSync(join(LANDING, fileOf(cle, r.lang)), 'utf8')), phrase))
   if (!r.presente) hors.push(r)
 }
 
 const esc = (s) => s.replace(/\|/g, '\\|').replace(/\n/g, ' ')
+
+// Relecture par des agents d'IA le 19/12/2026 (#267) : une entrée par affirmation relue, numéro et langue de
+// PREUVES-LIGNE-A-LIGNE.md, dans ../2026-12-19/revue/resultat-<page>.json. Seule une ligne qui y a son entrée est
+// marquée relue.
+const REVUE_AGENTS = { 'Tactical RMM': 'tactical-rmm', TeamViewer: 'teamviewer', MeshCentral: 'meshcentral', RustDesk: 'rustdesk', NinjaOne: 'ninjaone' }
+const RELUES = new Set(Object.entries(REVUE_AGENTS).flatMap(([nom, f]) => JSON.parse(readFileSync(join(DOSSIER, `../2026-12-19/revue/resultat-${f}.json`), 'utf8'))
+  .map((x) => `${nom}|${/\(EN\)\s*$/.test(x.p) ? 'en' : 'fr'}|${Number(x.n)}`)))
+const estRelue = (r) => RELUES.has(`${r.concurrent}|${r.lang}|${r.n}`)
+const relue = (r) => (estRelue(r)
+  ? `relue par agent le 19/12/2026 ([n° ${r.n}](../2026-12-19/revue/resultat-${REVUE_AGENTS[r.concurrent]}.json))`
+  : (r.zone === 'grille' || r.zone === 'geo' ? 'relevée par agent le 19/12/2026 (grille ou ouverture), non relue' : 'non relue par la revue du 19/12/2026'))
 const ordre = [...lignes].sort((a, b) => classe(a) - classe(b) || a.concurrent.localeCompare(b.concurrent) || a.lang.localeCompare(b.lang) || a.n - b.n)
 
 const compte = (f) => ordre.filter(f).length
@@ -84,6 +100,8 @@ sortie.push('')
 sortie.push('**Comment relire.** Pour chaque ligne : lire la phrase telle qu\'elle est publiée, lire l\'extrait de la source, ouvrir l\'adresse et vérifier que l\'extrait **établit à lui seul** la phrase (et pas seulement un mot commun). Cocher `[x]` si c\'est le cas ; sinon laisser `[ ]` et noter le problème dans la colonne « Remarque ». Une traduction se juge sur le sens (aucun ajout, aucune promesse nouvelle), pas mot à mot.')
 sortie.push('')
 sortie.push('Colonnes : **Page** = chemin public (le domaine est celui du site servi : `{{SITE_URL}}` à la réponse) ; **Date** = date de capture de la source (création du PDF) ; **Offre** = offre ou version visée par la source. Les adresses des sources sont celles consultées le 18/12/2026.')
+sortie.push('')
+sortie.push(`**Relecture par agents (19/12/2026, #267).** Les ${compte(estRelue)} affirmations des pages ont été relues par des agents d'IA le 19/12/2026 contre les sources en ligne ce jour-là ; leurs verdicts sont dans \`../2026-12-19/revue/resultat-*.json\` (même numéro) et les corrections demandées sont reportées dans \`PREUVES-LIGNE-A-LIGNE.md\` (« corrigée le 19/12/2026 »). Les cases de la grille et les réponses d'ouverture, ajoutées ensuite, ne sont pas passées par cette relecture, ni les lignes marquées « non relue par la revue du 19/12/2026 ». **Cette relecture ne remplace pas la vôtre.**`)
 sortie.push('')
 sortie.push('Ordre : prix, périmètres, traductions, puis le reste. Dans un groupe : concurrent, langue, numéro de ligne de `PREUVES-LIGNE-A-LIGNE.md` (colonne **N°**).')
 sortie.push('')
@@ -112,7 +130,7 @@ for (const r of ordre) {
   const urls = [...new Set(r.extraits.map((e) => e.url))].join('<br>')
   const dates = [...new Set(r.extraits.map((e) => e.date))].join('<br>')
   const offres = [...new Set(r.extraits.map((e) => e.offre))].join('<br>')
-  sortie.push(`| [ ] | ${r.n} | \`${r.page}\` (${r.lang.toUpperCase()}) | ${r.zone} | ${phrase}${r.verdict === 'traduction' ? ' *(traduction)*' : ''} | ${ext} | ${urls} | ${dates} | ${esc(offres)} |  |`)
+  sortie.push(`| [ ] | ${r.n} | \`${r.page}\` (${r.lang.toUpperCase()}) | ${r.zone} | ${phrase}${r.verdict === 'traduction' ? ' *(traduction)*' : ''} | ${ext} | ${urls} | ${dates} | ${esc(offres)} | ${relue(r)} |`)
 }
 sortie.push('')
 sortie.push(`Total : ${i} lignes à relire.`)

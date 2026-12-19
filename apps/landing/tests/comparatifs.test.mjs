@@ -15,7 +15,11 @@ import { typographieTexte } from '../site/typographie.mjs'
 import { VS_EN, VS_EN_REPORTES } from '../site/vs-en.mjs'
 import { VS_FR, VS_FR_REPORTES } from '../site/vs-fr.mjs'
 import { TARIFS, mensuelCloud } from '../site/tarifs.mjs'
-import { cibles } from '../site/vs.mjs'
+import { cibles, MAJ_VS } from '../site/vs.mjs'
+import { esc } from '../site/composants.mjs'
+import { GRILLE, GROUPES, LIGNES, CONDITIONS, ETATS, VERIFIE_LE, caseDe, nomLigne, notes } from '../site/vs-grille.mjs'
+import { BESOINS, GEO } from '../site/vs-geo.mjs'
+import { DEBUT, PRODUITS, extraitMd, preuvesDe, sectionPreuves } from '../site/vs-grille-preuves.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const read = (file) => readFileSync(join(ROOT, file), 'utf8')
@@ -64,8 +68,11 @@ test('hreflang croisés, canonique absolue et JSON-LD WebPage + FAQPage aux rép
       const block = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]
       const web = JSON.parse(block)['@graph'].find((n) => [].concat(n['@type']).includes('WebPage'))
       assert.deepEqual([].concat(web['@type']).sort(), ['FAQPage', 'WebPage'])
-      assert.equal(web.dateModified, '2026-12-17')
-      const visible = [...html.matchAll(/<details><summary><h3>([\s\S]*?)<\/h3><\/summary><div>([\s\S]*?)<\/div><\/details>/g)].map((m) => [texte(m[1]), texte(m[2])])
+      assert.equal(web.dateModified, MAJ_VS)
+      // la question d'ouverture (GEO, #267) ouvre la FAQPage : visible en tête de page, réponse identique
+      const geo = html.match(/<h2 class="bref-q">([\s\S]*?)<\/h2><p class="lede">([\s\S]*?)<\/p>/)
+      assert.ok(geo, `${p.key}/${l} : question d'ouverture`)
+      const visible = [[texte(geo[1]), texte(geo[2])], ...[...html.matchAll(/<details><summary><h3>([\s\S]*?)<\/h3><\/summary><div>([\s\S]*?)<\/div><\/details>/g)].map((m) => [texte(m[1]), texte(m[2])])]
       assert.equal(visible.length, web.mainEntity.length)
       visible.forEach(([q, a], i) => {
         assert.equal(sansInsecable(web.mainEntity[i].name), sansInsecable(q))
@@ -81,7 +88,7 @@ test('sitemap.xml (avec lastmod), llms.txt et llms-full.txt listent les dix page
   const full = read('llms-full.txt')
   for (const p of [page('comparatifs'), ...vsPages()]) {
     for (const l of ['fr', 'en']) {
-      const loc = `<loc>{{SITE_URL}}${p[l].path}</loc>\n    <lastmod>2026-12-17</lastmod>`
+      const loc = `<loc>{{SITE_URL}}${p[l].path}</loc>\n    <lastmod>${MAJ_VS}</lastmod>`
       assert.ok(sitemap.includes(loc), `${p.key}/${l} : sitemap`)
       assert.ok(llms.includes(`]({{SITE_URL}}${p[l].path})`), `${p.key}/${l} : llms.txt`)
       assert.ok(full.includes(`URL: {{SITE_URL}}${p[l].path}\n`), `${p.key}/${l} : llms-full.txt`)
@@ -182,31 +189,36 @@ test('liens internes : accueil, MSP, fonctionnalités concernées et pied mènen
   }
 })
 
-test('relecture juridique du 17/12 soir : licence Tactical RMM, carte et meta Atera, sources datées', () => {
+test('licence Tactical RMM (revue du 19/12, #267), carte et meta Atera, sources datées', () => {
   const files = ['llms.txt', 'llms-full.txt', 'sitemap.xml']
   const all = []
   for (const l of ['fr', 'en']) for (const k of ['comparatifs', ...SLUGS.map((x) => `palmi-vs-${x}`)]) all.push(read(fileOf(k, l)))
   const text = [...all, ...files.map(read), read('site/vs-fr.mjs'), read('site/vs-en.mjs')].join('\n')
   assert.ok(!/>(?:Join the SaaS waiting list|Rejoindre la liste d'attente SaaS)</.test(all.join('\n')), 'ancien libellé du bouton')
-  for (const bad of ['prior written approval', 'accord écrit préalable', 'AmidaWare', 'PALMI par appareil', 'PALMI per device', 'Rejoindre la liste d\'attente SaaS']) {
+  // La revue du 19/12 (#267) rétablit l'accord écrit préalable de la licence Tactical RMM, que la relecture du
+  // 17/12 soir avait retiré : décision à confirmer par la relecture juridique avant l'intégration.
+  for (const bad of ['PALMI par appareil', 'PALMI per device', 'Rejoindre la liste d\'attente SaaS']) {
     assert.ok(!text.includes(bad), `« ${bad} » ne doit plus figurer`)
   }
-  const fr = { faq: 'Pour Tactical RMM (https://docs.tacticalrmm.com/license/, vérifié le 18/12/2026) : la licence autorise la gestion de réseaux internes ou clients et prévoit des restrictions pour certains services commerciaux, notamment SaaS ou hébergement géré ; vérifiez ses conditions directement auprès du concédant.' }
-  const en = { faq: 'For Tactical RMM (https://docs.tacticalrmm.com/license/, checked 18/12/2026): the license permits management of internal or customer networks and restricts certain commercial services, including SaaS or managed hosting; check its terms directly with the licensor.' }
+  const fr = { faq: `Pour Tactical RMM (https://docs.tacticalrmm.com/license/, vérifié le 19/12/2026) : la licence autorise l'hébergement et l'usage pour gérer des réseaux internes ou clients, mais exige l'accord écrit préalable d'AmidaWare pour tout usage commercial ou à but lucratif (« all commercial use and/or for-profit service use ») et n'autorise pas son usage dans un autre service commercial ou à but lucratif, notamment le SaaS, l'hébergement géré, les services d'installation ou de configuration et la vente de services ou de produits ; vérifiez ses conditions directement auprès du concédant.` }
+  const en = { faq: `For Tactical RMM (https://docs.tacticalrmm.com/license/, checked 19/12/2026): the license permits hosting and use to manage in-house or customer networks, but requires AmidaWare's prior written approval for "all commercial use and/or for-profit service use" and does not allow its use as part of any other commercial or for-profit service, including SaaS, managed hosting, installation or configuration services and the sale of services or products; check its terms directly with the licensor.` }
   const frT = VS_FR.find((d) => d.key === 'palmi-vs-tactical-rmm')
   const enT = VS_EN.find((d) => d.key === 'palmi-vs-tactical-rmm')
   assert.ok(frT.faq.some((q) => q.a.join(' ').includes(fr.faq)))
   assert.ok(enT.faq.some((q) => q.a.join(' ').includes(en.faq)))
   const licence = (d) => d.sections.flatMap((x) => x.blocks).filter((b) => b.t === 'table').flatMap((b) => b.rows).find((r) => /^(Licence|License)$/.test(r[0]))[2]
-  assert.equal(licence(frT), 'Tactical RMM License Version 1.0 : « not an open-source software license » ; la licence autorise la gestion de réseaux internes ou clients et prévoit des restrictions pour certains services commerciaux, notamment SaaS ou hébergement géré ; vérifiez ses conditions directement auprès du concédant')
-  assert.equal(licence(enT), 'Tactical RMM License Version 1.0: "not an open-source software license"; the license permits management of internal or customer networks and restricts certain commercial services, including SaaS or managed hosting; check its terms directly with the licensor')
+  assert.equal(licence(frT), `Tactical RMM License Version 1.0 : « not an open-source software license » ; la licence autorise l'hébergement et l'usage pour gérer des réseaux internes ou clients, mais exige l'accord écrit préalable d'AmidaWare pour tout usage commercial ou à but lucratif (« all commercial use and/or for-profit service use ») et n'autorise pas son usage dans un autre service commercial ou à but lucratif, notamment le SaaS, l'hébergement géré, les services d'installation ou de configuration et la vente de services ou de produits ; vérifiez ses conditions directement auprès du concédant`)
+  assert.equal(licence(enT), `Tactical RMM License Version 1.0: "not an open-source software license"; the license permits hosting and use to manage in-house or customer networks, but requires AmidaWare's prior written approval for "all commercial use and/or for-profit service use" and does not allow its use as part of any other commercial or for-profit service, including SaaS, managed hosting, installation or configuration services and the sale of services or products; check its terms directly with the licensor`)
   assert.ok(VS_FR_REPORTES.find((d) => d.key === 'palmi-vs-atera').description.startsWith('Atera facture par technicien ; une tarification PALMI Cloud par appareil est prévue à l\'ouverture. '))
   assert.ok(VS_EN_REPORTES.find((d) => d.key === 'palmi-vs-atera').description.startsWith('Atera charges per technician; per-device pricing is planned when PALMI Cloud opens. '))
   // « sources datées » : chaque page affiche une colonne de sources portant la date de vérification
   for (const l of ['fr', 'en']) for (const d of DATA[l]) {
     const table = d.sections.flatMap((x) => x.blocks).find((b) => b.t === 'table')
-    assert.match(table.head.at(-1), /18\/12\/2026/, `${d.key}/${l} : sources non datées`)
-    assert.match(d.note, /18\/12\/2026|18 December 2026/)
+    assert.match(table.head.at(-1), /19\/12\/2026/, `${d.key}/${l} : sources non datées`)
+    assert.match(d.note, /19\/12\/2026|19 December 2026/)
+    // version de PALMI : jamais figée dans le texte, le statut porte le jeton remplacé à chaque réponse
+    assert.ok(d.statut.includes('{{VERSION}}'), `${d.key}/${l} : statut`)
+    assert.ok(!JSON.stringify(d).includes('0.17.0'), `${d.key}/${l} : version figée`)
   }
 })
 
@@ -237,4 +249,182 @@ test('en-tête, menu mobile et pied de page de toutes les pages : lien « Compar
     }
   }
   assert.ok(n >= tous.length, `${n} pages contrôlées sur ${tous.length}`)
+})
+
+// ---------- Grille de fonctionnalités (#267) ----------
+
+const PREUVES = join(ROOT, '../../docs/preuves/comparatifs/2026-12-18')
+const espaces = (s) => s.replace(/\s+/g, ' ').trim()
+// ordre de la grille : quatre groupes (parc, prise en main, automatisation, sécurité et audit)
+const FONCTIONS = ['inventaire', 'agent', 'bureau-a-distance', 'terminal-a-distance', 'transfert-de-fichiers', 'scripts', 'taches-planifiees', 'deploiement-logiciels', 'correctifs-windows', 'fenetres-de-maintenance', 'agents-ia', 'journaux-windows', 'journal-d-audit']
+
+test('grille : les 13 fonctions du menu, la supervision et les 5 conditions, une case par produit', () => {
+  assert.deepEqual(LIGNES.filter((l) => l.page).map((l) => l.page), FONCTIONS)
+  for (const k of ['supervision', 'licence', 'autoheb', 'france', 'prix', 'plateformes']) assert.ok(LIGNES.some((l) => l.key === k), k)
+  assert.deepEqual(Object.keys(GRILLE).sort(), PRODUITS.map((p) => p.cle).sort())
+  for (const p of PRODUITS) {
+    assert.deepEqual(Object.keys(GRILLE[p.cle]).sort(), LIGNES.map((l) => l.key).sort(), p.nom)
+    for (const l of LIGNES) assert.ok(ETATS.includes(GRILLE[p.cle][l.key].e), `${p.nom}/${l.key}`)
+  }
+})
+
+test('grille : chaque case autre que « non vérifié » a un libellé FR et EN et des extraits retrouvés mot pour mot dans leur capture', () => {
+  let n = 0
+  for (const p of PRODUITS) {
+    for (const l of LIGNES) {
+      const c = GRILLE[p.cle][l.key]
+      const lieu = `${p.nom}/${l.key}`
+      if (c.e === 'nv') { assert.equal(c.fr + c.en, '', `${lieu} : une case non vérifiée n'a pas de libellé`); continue }
+      const max = CONDITIONS.includes(l) ? 240 : 90 // conditions : texte sous la grille
+      assert.ok(c.fr && c.en && c.fr.length <= max && c.en.length <= max, `${lieu} : libellé`)
+      assert.ok(!/[\u2013\u2014]/.test(c.fr + c.en), `${lieu} : tiret long`)
+      if (['licence', 'prix', 'plateformes'].includes(l.key)) assert.ok(['info', 'nv'].includes(c.e), `${lieu} : case de texte`)
+      else if (!CONDITIONS.includes(l)) assert.notEqual(c.e, 'info', `${lieu} : picto attendu`)
+      for (const lang of ['fr', 'en']) {
+        const ps = preuvesDe(p.cle, c, lang)
+        assert.ok(ps.length >= 1, `${lieu}/${lang} : aucune preuve`)
+        for (const x of ps) {
+          assert.ok(p.cle === 'palmi' ? (lang === 'fr' ? /^palmi\// : /^palmi-en\//).test(x.f) : /^(\.\.\/2026-12-19\/)?concurrents\//.test(x.f), `${lieu} : ${x.f}`) // captures du 18/12, ou du 19/12 (revue, #267)
+          assert.ok(espaces(readFileSync(join(PREUVES, x.f), 'utf8')).includes(espaces(x.x)), `${lieu} : extrait absent de ${x.f} : « ${x.x.slice(0, 60)} »`)
+          n++
+        }
+      }
+    }
+  }
+  assert.ok(n > 100, `${n} extraits`)
+})
+
+test('grille : PREUVES-LIGNE-A-LIGNE.md porte une ligne par case, à jour (tools/comparatifs/grille-preuves.mjs)', () => {
+  const md = readFileSync(join(PREUVES, 'PREUVES-LIGNE-A-LIGNE.md'), 'utf8')
+  assert.ok(md.includes(DEBUT), 'section de la grille absente')
+  assert.equal(sectionPreuves(md), md, 'section de la grille périmée : relancer tools/comparatifs/grille-preuves.mjs puis revue-humaine.mjs')
+  for (const p of PRODUITS) for (const l of LIGNES) {
+    const c = GRILLE[p.cle][l.key]
+    if (c.e !== 'nv') for (const x of c.preuves) assert.ok(md.includes(`« ${extraitMd(x.x)} »`), `${p.nom}/${l.key}`)
+  }
+  const revue = readFileSync(join(PREUVES, 'REVUE-HUMAINE.md'), 'utf8')
+  assert.ok(revue.startsWith('# Revue humaine'), 'REVUE-HUMAINE.md commence par son titre')
+  assert.ok(revue.includes('| grille |'), 'REVUE-HUMAINE.md à régénérer (lignes de la grille absentes)')
+})
+
+test('page comparative : ouverture, grille, conditions, verdict, détails, dans cet ordre', () => {
+  const choisir = /^(Quand choisir|When to choose)/
+  for (const l of ['fr', 'en']) {
+    for (const d of DATA[l]) {
+      const html = sansInsecable(read(fileOf(d.key, l)))
+      const iQ = html.indexOf('<h2 class="bref-q">')
+      const iG = html.indexOf('id="grille"')
+      const iC = html.indexOf('<table class="tbl vs cond">')
+      const iV = html.indexOf('id="verdict"')
+      const iD = html.indexOf('id="details"')
+      const iT = html.indexOf('<table class="tbl vs">')
+      assert.ok(iQ > 0 && iQ < iG && iG < iC && iC < iV && iV < iD && iD < iT, `${d.key}/${l} : ordre ouverture, grille, conditions, verdict, détails, tableau`)
+      // ouverture : la question et la réponse de vs-geo.mjs, liens vers fonctionnalités, MSP, open source, installation
+      const g = GEO[d.key][l]
+      assert.equal(d.title, g.title)
+      assert.ok(html.includes(sansInsecable(ty(l, esc(g.q)))), `${d.key}/${l} : question`)
+      const bref = html.slice(iQ, iG)
+      for (const k of ['fonctionnalites', 'msp', 'open-source', 'doc-installation']) assert.ok(bref.includes(`href="${page(k)[l].path}"`), `${d.key}/${l} : lien ${k}`)
+      // verdict : deux cartes, PALMI d'abord ; chaque point des listes « Quand choisir » une seule fois ; non-affiliation dessous
+      const verdict = html.slice(iV, iD)
+      assert.equal((verdict.match(/<div class="choix/g) ?? []).length, 2)
+      assert.ok(verdict.indexOf('class="choix palmi"') < verdict.indexOf('class="choix"'))
+      assert.ok(verdict.includes(l === 'fr' ? `Choisir ${d.nom} si…` : `Choose ${d.nom} if…`))
+      assert.ok(verdict.includes(l === 'fr' ? 'Pulse myIT n\'est affilié à aucun des éditeurs cités.' : 'Pulse myIT is not affiliated with any of the vendors mentioned.'))
+      for (const s of d.sections.filter((x) => choisir.test(x.title))) {
+        for (const i of s.blocks.flatMap((b) => b.items ?? [b.text])) assert.equal(texte(verdict).split(sansInsecable(texte(i.replace(/\*\*/g, ''))).slice(0, 50)).length - 1, 1, `${d.key}/${l} : ${i.slice(0, 40)}`)
+      }
+    }
+  }
+})
+
+test('grille : légende datée au-dessus, en-tête PALMI | concurrent, quatre groupes, toutes les lignes', () => {
+  for (const l of ['fr', 'en']) {
+    for (const d of DATA[l]) {
+      const html = sansInsecable(read(fileOf(d.key, l)))
+      const iG = html.indexOf('id="grille"')
+      const sec = html.slice(iG, html.indexOf('id="verdict"'))
+      const iL = sec.indexOf('<div class="legende">')
+      assert.ok(iL > 0 && iL < sec.indexOf('<table class="grille">'), `${d.key}/${l} : légende au-dessus`)
+      assert.ok(sec.includes(l === 'fr' ? `Sources vérifiées le ${VERIFIE_LE}` : `Sources checked on ${VERIFIE_LE}`))
+      for (const e of ['oui', 'partiel', 'non', 'nv']) assert.ok(sec.includes(`<span class="etat ${e}"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-etat-${e}"/></svg>`), `${d.key}/${l} : légende ${e}`)
+      const grid = sec.slice(sec.indexOf('<table class="grille">'), sec.indexOf('</table>'))
+      assert.match(grid, /<thead><tr><th scope="col">[^<]+<\/th><th scope="col" class="palmi"><img src="\/palmi-tuile.svg" alt="" width="20" height="20">PALMI<\/th>/)
+      assert.ok(grid.includes(`>${d.nom}</th></tr></thead>`), `${d.key}/${l} : colonne ${d.nom}`)
+      assert.equal((grid.match(/<tbody>/g) ?? []).length, GROUPES.length)
+      for (const g of GROUPES) assert.ok(grid.includes(`<tr class="groupe"><th colspan="3" scope="colgroup">${g[l]}</th></tr>`))
+      const tds = [...grid.matchAll(/<td class="g-(\w+)">/g)].map((m) => m[1])
+      assert.deepEqual(tds, GROUPES.flatMap((g) => g.lignes).flatMap((x) => [caseDe('palmi', x.key).e, caseDe(d.key, x.key).e]), `${d.key}/${l} : états`)
+      for (const ligne of GROUPES.flatMap((g) => g.lignes)) {
+        assert.ok(grid.includes(sansInsecable(esc(nomLigne(ligne, l)))), `${d.key}/${l} : ligne ${ligne.key}`)
+        // « Partiel » porte sa précision dans la case ; les autres libellés sont dans les détails
+        for (const cle of ['palmi', d.key]) {
+          const c = caseDe(cle, ligne.key)
+          if (c.e === 'partiel') assert.ok(grid.includes(`<span class="sr"> : </span><span class="prec">${sansInsecable(esc(c[l]))}</span>`), `${d.key}/${l} : ${cle}/${ligne.key}`)
+          if (c[l]) assert.ok(html.slice(html.indexOf('id="details"')).includes(sansInsecable(esc(c[l]))), `${d.key}/${l} : détail ${cle}/${ligne.key}`)
+        }
+      }
+      // conditions : en texte, mêmes lignes et même ordre sur toutes les pages
+      const cond = sec.slice(sec.indexOf('<table class="tbl vs cond">'))
+      assert.deepEqual([...cond.matchAll(/<tr><th scope="row">([^<]+)<\/th>/g)].map((m) => m[1]), CONDITIONS.map((c) => esc(c[l])))
+    }
+  }
+})
+
+test('grille : chaque Oui ou Partiel du concurrent renvoie par une note numérotée à sa source dans les détails', () => {
+  for (const l of ['fr', 'en']) for (const d of DATA[l]) {
+    const html = read(fileOf(d.key, l))
+    const n = notes(d.key)
+    assert.ok(n.size > 0, d.key)
+    for (const [, num] of n) {
+      assert.ok(html.includes(`<a class="ref" href="#src-${d.key}-${num}"`), `${d.key}/${l} : note ${num}`)
+      const cible = html.indexOf(`<div class="det-case" id="src-${d.key}-${num}">`)
+      assert.ok(cible > html.indexOf('id="details"'), `${d.key}/${l} : cible ${num}`)
+      assert.ok(html.slice(cible, html.indexOf('</div>', cible)).includes('<ul class="sources"><li><a href="http'), `${d.key}/${l} : source ${num}`)
+    }
+    // détails lisibles sans clic : groupes ouverts
+    assert.equal((html.match(/<details open><summary><h3>/g) ?? []).length, GROUPES.length)
+  }
+})
+
+test('grille : « Non » gris sans fond ni rouge, aucun défilement horizontal, en-tête collant sous la barre', () => {
+  const css = read('site.css')
+  const regle = (sel) => (css.match(new RegExp(`${sel.replace(/[.]/g, '\\.')}\\{([^}]*)\\}`)) ?? [])[1] ?? ''
+  assert.match(regle('.etat.non'), /color:var\(--t3\)/)
+  assert.doesNotMatch(regle('.etat.non'), /--err|background/)
+  assert.doesNotMatch(css, /\.etat[^{]*\{[^}]*--err/)
+  assert.match(regle('.etat.nv'), /dashed var\(--bord\)/)
+  assert.match(css, /\.grille thead th\{position:sticky;top:72px/)
+  assert.match(css, /\.grille col\.c-nom\{width:44%\}/)
+  assert.doesNotMatch(css, /matrice/)
+  const icones = read('icones.svg')
+  for (const e of ['oui', 'partiel', 'non', 'nv']) assert.ok(icones.includes(`<symbol id="i-etat-${e}"`), e)
+})
+
+test('index des comparatifs : une entrée par besoin (question d\'ouverture), puis les cinq cartes, sans tableau', () => {
+  assert.deepEqual([...BESOINS].sort(), DATA.fr.map((d) => d.key).sort())
+  for (const l of ['fr', 'en']) {
+    const html = sansInsecable(read(fileOf('comparatifs', l)))
+    assert.ok(!html.includes('<table'), `${l} : tableau dans l'index`)
+    const liste = html.slice(html.indexOf('<ul class="besoins">'))
+    let prec = -1
+    for (const k of BESOINS) {
+      const d = DATA[l].find((x) => x.key === k)
+      const i = liste.indexOf(`<li><a href="${BASE[l]}${d.slug}/">${sansInsecable(ty(l, esc(GEO[k][l].q)))}</a>`)
+      assert.ok(i > prec, `${k}/${l}`)
+      prec = i
+    }
+  }
+  const llms = read('llms.txt')
+  for (const k of BESOINS) for (const l of ['fr', 'en']) assert.ok(llms.includes(`](${'{{SITE_URL}}'}${page(k)[l].path}): `), `${k}/${l} : llms.txt`)
+})
+
+test('ouverture (GEO) : chaque réponse est prouvée par des extraits retrouvés dans les captures, et figure dans les preuves', () => {
+  const md = readFileSync(join(PREUVES, 'PREUVES-LIGNE-A-LIGNE.md'), 'utf8')
+  for (const k of BESOINS) for (const l of ['fr', 'en']) {
+    const g = GEO[k][l]
+    assert.ok(g.preuves.length >= 2, `${k}/${l}`)
+    for (const x of g.preuves) assert.ok(espaces(readFileSync(join(PREUVES, x.f), 'utf8')).includes(espaces(x.x)), `${k}/${l} : extrait absent de ${x.f} : « ${x.x.slice(0, 60)} »`)
+    assert.ok(md.includes(`| geo | ${extraitMd(g.a)} |`), `${k}/${l} : ligne de preuve`)
+  }
 })

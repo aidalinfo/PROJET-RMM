@@ -10,9 +10,19 @@ import { DOCS_EN } from './docs-en.mjs'
 import { DOCS_FR } from './docs-fr.mjs'
 import { VS_EN } from './vs-en.mjs'
 import { VS_FR } from './vs-fr.mjs'
+import { readFileSync } from 'node:fs'
+import { BESOINS, LIENS_GEO } from './vs-geo.mjs'
+import { details, sectionGrille, TEXTES_GRILLE } from './vs-grille.mjs'
+import { metaFichiers } from './vs-grille-preuves.mjs'
 
 /** Date de la dernière modification du contenu (`<lastmod>` du sitemap) : écrite ici, jamais l'horloge. */
-export const MAJ_VS = '2026-12-17'
+export const MAJ_VS = '2026-12-19'
+
+/**
+ * Adresse, date et offre de chaque fichier capturé, reprises des preuves relues (PREUVES-LIGNE-A-LIGNE.md) : les
+ * détails de la grille citent l'adresse de chaque source sans l'écrire dans le code.
+ */
+const META = metaFichiers(readFileSync(new URL('../../../docs/preuves/comparatifs/2026-12-18/PREUVES-LIGNE-A-LIGNE.md', import.meta.url), 'utf8'))
 
 /** Clés des pages comparatives, dans l'ordre de l'index. */
 export const VS_KEYS = VS_FR.map((p) => p.key)
@@ -35,7 +45,8 @@ const TEXTES_VS = {
       description: 'Cinq comparatifs de PALMI (AGPL-3.0) avec d\'autres outils de gestion de parc et de prise en main à distance, sources et date de vérification à l\'appui.',
       h1: 'PALMI face aux autres outils.',
       lede: 'Cinq comparatifs entre PALMI et Tactical RMM, TeamViewer, MeshCentral, RustDesk, et NinjaOne. Chaque page cite ses sources et la date de leur vérification.',
-      sectionTitre: 'Quel comparatif lire ?'
+      sectionTitre: 'Quel comparatif lire ?',
+      besoinsTitre: 'Quel est votre besoin ?'
     }
   },
   en: {
@@ -50,7 +61,8 @@ const TEXTES_VS = {
       description: 'Five comparisons of PALMI (AGPL-3.0) with other fleet management and remote control tools, with sources and verification dates.',
       h1: 'PALMI next to other tools.',
       lede: 'Five comparisons between PALMI and Tactical RMM, TeamViewer, MeshCentral, RustDesk, and NinjaOne. Each page cites its sources and the date they were checked.',
-      sectionTitre: 'Which comparison to read?'
+      sectionTitre: 'Which comparison to read?',
+      besoinsTitre: 'What do you need?'
     }
   }
 }
@@ -116,6 +128,35 @@ function agents (lang) {
   return { title: t.titre, id: 'telecharger-agents', body: `<div class="prose">\n<p>${t.texte}</p>\n<ul>${li}</ul>\n</div>` }
 }
 
+/** Sections « Quand choisir… » du texte validé : reprises dans le verdict, texte inchangé. */
+const CHOISIR = /^(Quand choisir|When to choose)/
+const POUR_PALMI = /^(Quand choisir|When to choose) PALMI/
+
+/**
+ * Verdict sous la grille (#267) : deux cartes de même taille, « Choisir PALMI si… » puis « Choisir X si… ». Les
+ * points sont ceux des listes « Quand choisir » du texte validé (au moins une vraie force du concurrent), sans
+ * mot ajouté ; la mention de non-affiliation suit.
+ */
+function verdict (p, lang) {
+  const t = TEXTES_GRILLE[lang]
+  const choix = p.sections.filter((s) => CHOISIR.test(s.title))
+  const palmi = choix.find((s) => POUR_PALMI.test(s.title))
+  const autre = choix.find((s) => !POUR_PALMI.test(s.title))
+  const carte = (s, titre, cls) => `<div class="choix${cls}"><h3>${titre}</h3>\n${blocks(s)}</div>`
+  return {
+    title: t.verdict,
+    id: 'verdict',
+    body: `<div class="verdict">\n${carte(palmi, t.choisirPalmi, ' palmi')}\n${carte(autre, t.choisirX(esc(p.nom)), '')}\n</div>\n<p class="affil">${t.affiliation}</p>`
+  }
+}
+
+/** Liens « preuves » sous la réponse d'ouverture : fonctionnalités, MSP, licence, installation. */
+function liensGeo (lang) {
+  const l = LIENS_GEO[lang]
+  const all = { ...SOURCES[lang], ...DOCS[lang] }
+  return `${l.titre} ${l.pages.map(([k, txt]) => `<a href="${all[k].path}">${txt}</a>`).join(', ')}.`
+}
+
 /** Contenu d'une page comparative pour le manifeste (même forme que les autres pages du site). */
 function contenu (p, lang) {
   return {
@@ -125,21 +166,34 @@ function contenu (p, lang) {
     description: p.description,
     kick: TEXTES_VS[lang].kick,
     h1: p.h1,
+    // ouverture (GEO) : la question d'un lecteur, la réponse courte avec ses limites, les pages qui la prouvent
+    geo: { q: esc(p.geo.q), a: inline(p.geo.a), liens: liensGeo(lang) },
     lede: inline(p.enBref),
     ledeNote: inline(`*${p.statut}*`),
     resume: p.description,
     sansSous: true,
     ctas: ctas(lang),
-    body: [...p.sections.map((s) => ({ title: s.title, palmi: /^(Quand choisir PALMI|When to choose PALMI)/.test(s.title), body: blocks(s) })), agents(lang)],
+    body: [
+      sectionGrille(p.key, p.nom, lang),
+      verdict(p, lang),
+      details(p.key, p.nom, lang, META),
+      ...p.sections.filter((s) => !CHOISIR.test(s.title)).map((s) => ({ title: s.title, body: blocks(s) })),
+      agents(lang)
+    ],
     faq: [{ titre: p.faqTitle, questions: p.faq.map((q) => ({ q: q.q, a: q.a.map((l) => `<p>${inline(l)}</p>`).join('') })) }],
     note: inline(`*${p.note}*`)
   }
 }
 
-/** Index : une carte par comparatif (titre « PALMI vs X », texte = meta description validée). */
+/**
+ * Index : une entrée par besoin (la question d'ouverture de la page qui y répond), puis une carte par comparatif
+ * (titre « PALMI vs X », texte = meta description validée). Pas de page quasi identique par besoin.
+ */
 function index (lang) {
   const t = TEXTES_VS[lang].index
   const items = DATA[lang].map((p) => ({ title: `PALMI vs ${esc(p.nom)}`, text: esc(p.description), href: `${BASE[lang]}${p.slug}/` }))
+  const besoins = BESOINS.map((k) => DATA[lang].find((p) => p.key === k))
+  const liste = `<ul class="besoins">${besoins.map((p) => `<li><a href="${BASE[lang]}${p.slug}/">${esc(p.geo.q)}</a><span>PALMI vs ${esc(p.nom)}</span></li>`).join('')}</ul>`
   return {
     path: BASE[lang],
     crumb: t.crumb,
@@ -151,7 +205,10 @@ function index (lang) {
     h1: t.h1,
     lede: t.lede,
     resume: t.description,
-    body: [{ title: t.sectionTitre, body: cards(items, lang) }]
+    body: [
+      { title: t.besoinsTitre, id: 'besoins', body: liste },
+      { title: t.sectionTitre, body: cards(items, lang) }
+    ]
   }
 }
 

@@ -11,12 +11,14 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { footer, header, jsonLd, renderPage, sansLienFinal, TOKEN, url } from './gabarit.mjs'
+import { footer, header, jsonLd, renderPage, sansLienFinal, texte, TOKEN, url } from './gabarit.mjs'
 import { fileOf, MAJ_SITE, page, pages } from './pages.mjs'
 import { LIENS, TEXTES } from './textes.mjs'
 import { MENTION_MCP, TARIFS, boutonsAttente, eur } from './tarifs.mjs'
 import { INDEXNOW_KEY } from './indexnow.mjs'
 import { typographieHtml, typographieMarkdown, typographieTexte } from './typographie.mjs'
+import { BESOINS } from './vs-geo.mjs'
+import { SYMBOLES_ETATS } from './vs-grille.mjs'
 
 export const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const LANGS = ['fr', 'en']
@@ -55,7 +57,7 @@ function icons (root) {
   const html = readFileSync(join(root, 'index.html'), 'utf8')
   const symbols = [...html.matchAll(/<symbol id="i-[^"]+"[\s\S]*?<\/symbol>/g)].map((m) => m[0])
   if (symbols.length === 0) throw new Error('aucun symbole i-… dans index.html')
-  return `<svg xmlns="http://www.w3.org/2000/svg"><!-- Généré par site/generer.mjs depuis index.html (issue #178). Icônes Material Symbols, Apache-2.0 (NOTICE). -->\n${symbols.join('\n')}\n</svg>\n`
+  return `<svg xmlns="http://www.w3.org/2000/svg"><!-- Généré par site/generer.mjs depuis index.html (issue #178). Icônes Material Symbols, Apache-2.0 (NOTICE) ; i-etat-… : pictos de la grille des comparatifs (site/vs-grille.mjs). -->\n${[...symbols, ...SYMBOLES_ETATS].join('\n')}\n</svg>\n`
 }
 
 /** Plan du site XML : chaque page dans ses deux langues, sa date de modification (`maj`) et ses alternatives hreflang. */
@@ -125,6 +127,8 @@ function llmsBrut () {
   const isFeature = (p) => p.parent === 'fonctionnalites'
   const isDoc = (p) => Boolean(p.doc)
   const isVs = (p) => p.parent === 'comparatifs'
+  // comparatifs par besoin (GEO, #267) : la question d'ouverture de chaque page et sa réponse courte
+  const besoins = (l) => BESOINS.map((k) => page(k)[l]).map((c) => `- [${texte(c.geo.q)}](${url(c.path)}): ${texte(c.geo.a)}`).join('\n')
   return `# PALMI
 
 > ${TEXTES.fr.logiciel.description} ${TEXTES.en.logiciel.description}
@@ -157,6 +161,10 @@ ${group('fr', isDoc)}
 
 ${group('fr', isVs)}
 
+### Comparatifs par besoin
+
+${besoins('fr')}
+
 ## English
 
 ${group('en', (p) => !isFeature(p) && !isDoc(p) && !isVs(p))}
@@ -166,6 +174,10 @@ ${group('en', isDoc)}
 ## Comparisons
 
 ${group('en', isVs)}
+
+### Comparisons by need
+
+${besoins('en')}
 
 ## Code et documentation
 
@@ -185,7 +197,8 @@ ${group('en', isVs)}
 function llmsFull () {
   const pageText = (p, l) => {
     const c = p[l]
-    const parts = [`# ${markdown(c.h1 ?? c.title)}`, `URL: ${url(c.path)}`, '', markdown(c.lede ?? c.description), ...(c.ledeNote ? ['', markdown(c.ledeNote)] : [])]
+    const geo = c.geo ? [`## ${markdown(c.geo.q)}`, '', markdown(c.geo.a), '', markdown(c.geo.liens), ''] : []
+    const parts = [`# ${markdown(c.h1 ?? c.title)}`, `URL: ${url(c.path)}`, '', ...geo, markdown(c.lede ?? c.description), ...(c.ledeNote ? ['', markdown(c.ledeNote)] : [])]
     for (const s of c.body ?? []) parts.push('', ...(s.title ? [`## ${markdown(s.title)}`, ''] : []), markdown(s.body))
     for (const g of c.faq ?? []) {
       parts.push('', `## ${g.titre}`)

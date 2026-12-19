@@ -202,6 +202,90 @@ code{font-family:var(--mono);font-size:.9em}
 .bref+.vsnote{margin-top:12px}
 @media (min-width:641px){.tbl.vs{min-width:46rem}.tbl.vs tbody th{width:16%}}
 
+/* Comparatifs (#267) : question d'ouverture, grille de fonctionnalités (en-tête collant sous la barre de 72 px,
+   quatre groupes, colonne PALMI sur lavande), conditions en texte, verdict en deux cartes, détails des sources.
+   Pictos de 20 px toujours suivis d'un mot ; « Non » en gris, sans fond. Couleurs : jetons de palmi.css. */
+.bref.geo .bref-q{max-width:none;margin:10px 0 0;font-size:22px;line-height:1.3;letter-spacing:-.015em;color:var(--t1)}
+.bref.geo .lede{margin-top:10px}
+.bref-liens{margin:12px 0 0;font-size:15px;color:var(--t2)}
+.bref-liens a{color:var(--vis);text-underline-offset:2px}
+.bref-suite{margin:16px 0 0;padding-top:16px;border-top:1px solid var(--bord);font-size:16px;line-height:1.6;color:var(--t2)}
+.legende{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 24px;max-width:58rem;margin:0 0 16px}
+.legende ul{display:flex;flex-wrap:wrap;gap:8px 16px;list-style:none;margin:0;padding:0}
+.legende p{margin:0;font-size:14px;color:var(--t2)}
+.etat{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:2px 10px 2px 6px;border-radius:999px;border:1px solid transparent;font-size:14px;font-weight:600;line-height:1.2;white-space:nowrap}
+.etat .ic{width:20px;height:20px}
+.etat.oui{background:var(--ok-s);color:var(--ok)}
+.etat.partiel{background:var(--warn-s);color:var(--warn)}
+.etat.non{color:var(--t3);padding-left:0;font-weight:500}
+.etat.nv{color:var(--t3);border:1px dashed var(--bord);font-weight:500}
+.grille{width:100%;max-width:58rem;border-collapse:separate;border-spacing:0;background:var(--surface);border:1px solid var(--bord);border-radius:14px;font-size:15px}
+.grille col.c-nom{width:44%}
+.grille col.c-palmi,.grille col.c-x{width:28%}
+.grille th,.grille td{text-align:left;vertical-align:top;padding:12px 18px;border-top:1px solid var(--bord)}
+.grille thead th{position:sticky;top:72px;z-index:2;border-top:0;background:var(--surface);box-shadow:0 1px 0 var(--bord);font-size:16px;font-weight:600;color:var(--t1)}
+.grille thead th:first-child{border-top-left-radius:14px;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--t3)}
+.grille thead th:last-child{border-top-right-radius:14px}
+.grille thead th.palmi{color:var(--vis);background:color-mix(in srgb,var(--lav) 60%,var(--surface))}
+.grille thead th.palmi img{display:inline-block;width:20px;height:20px;vertical-align:-4px;margin-right:8px;border-radius:5px}
+.grille tr.groupe th{padding:10px 18px;background:var(--fond);font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--t3)}
+.grille tbody th{font-weight:600;color:var(--t1)}
+.grille tbody th a{color:inherit;text-decoration:none;border-bottom:1px solid var(--brume)}
+.grille tbody th a:hover{color:var(--vis);border-color:currentColor}
+.grille td:nth-child(2){background:color-mix(in srgb,var(--lav) 45%,var(--surface))}
+.grille .prec{display:block;margin-top:4px;font-size:13px;line-height:1.4;color:var(--t2)}
+.grille .ref{display:inline-block;margin-left:6px;font-size:12px;font-weight:600;color:var(--vis);vertical-align:super;line-height:1;text-underline-offset:2px}
+.cond-titre{margin:32px 0 12px;font-size:19px;letter-spacing:-.01em}
+.tbl.vs.cond{max-width:58rem}
+.tbl.cond tbody th{width:22%}
+.tbl.cond+.vsnote{margin-top:12px}
+.verdict{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;max-width:58rem}
+.choix{background:var(--surface);border:1px solid var(--bord);border-left:4px solid var(--bord);border-radius:14px;padding:22px 26px}
+.choix.palmi{border-left-color:var(--vis)}
+.choix h3{margin:0 0 12px;font-size:19px;line-height:1.3;letter-spacing:-.01em}
+.choix ul{margin:0;padding-left:20px;color:var(--t2)}
+.choix li{margin:0 0 8px}
+.choix strong{color:var(--t1);font-weight:600}
+.choix .prose{max-width:none}
+.affil{margin:16px 0 0;font-size:14px;color:var(--t2)}
+.qa.det{max-width:58rem}
+.det-ligne{padding:14px 0;border-top:1px solid var(--bord)}
+.det-ligne:first-child{border-top:0;padding-top:0}
+.det-ligne h4{margin:0 0 8px;font-size:16px;color:var(--t1)}
+.det-ligne .num{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;margin-right:6px;border-radius:999px;background:var(--lav);color:var(--vis);font-size:12px}
+.det-case p{margin:6px 0}
+.det-case .etat{margin:0 4px;min-height:24px;font-size:13px}
+.det-case .etat .ic{width:16px;height:16px}
+.sources{margin:4px 0 8px;padding-left:20px;font-size:14px;color:var(--t2)}
+.sources li{margin:0 0 4px;overflow-wrap:anywhere}
+.sources a{color:var(--vis);text-underline-offset:2px}
+.det-case:target{outline:2px solid var(--vis);outline-offset:4px;border-radius:6px}
+.besoins{list-style:none;margin:0;padding:0;display:grid;gap:12px;max-width:58rem}
+.besoins li{background:var(--surface);border:1px solid var(--bord);border-radius:14px;padding:16px 20px}
+.besoins a{display:block;font-weight:600;font-size:17px;color:var(--t1);text-decoration:none}
+.besoins a:hover{color:var(--vis)}
+.besoins span{display:block;margin-top:4px;font-size:14px;color:var(--t2)}
+@media (max-width:900px){.verdict{grid-template-columns:minmax(0,1fr)}}
+/* Téléphone : la grille reste une grille. Nom de la fonction sur toute la ligne, dessous PALMI et le concurrent
+   côte à côte ; noms des produits collés en haut ; aucun défilement horizontal. */
+@media (max-width:639px){
+  .grille,.grille thead,.grille tbody{display:block}
+  .grille colgroup{display:none}
+  .grille tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .grille thead{position:sticky;top:72px;z-index:2}
+  .grille thead th{position:static;box-shadow:none;padding:10px 14px;font-size:15px}
+  .grille thead tr{border-bottom:1px solid var(--bord);background:var(--surface);border-radius:14px 14px 0 0}
+  .grille thead th:first-child{display:none}
+  .grille thead th:nth-child(2){border-top-left-radius:14px}
+  .grille tbody th{grid-column:1/-1;border-top:1px solid var(--bord);padding:12px 14px 4px;font-size:15px;font-weight:700}
+  .grille tr.groupe th{padding:8px 14px}
+  .grille td{border-top:0;padding:6px 14px 12px;min-width:0}
+  .grille td+td{border-left:1px solid var(--bord)}
+  .grille .etat{white-space:normal}
+  .choix{padding:20px}
+  .tbl.cond tbody th{width:auto}
+}
+
 /* Boutons dans un texte (page Tarifs, #201). */
 .prose .ctas{display:flex;gap:12px;flex-wrap:wrap;margin-top:20px}
 /* Questions : titre en question, réponse courte. */

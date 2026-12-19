@@ -1,0 +1,860 @@
+[
+ {
+  "n": "26",
+  "p": "/en/compare/palmi-vs-tactical-rmm/ (EN)",
+  "verdict": "ok",
+  "motif": "Présente ; docs EN (0.17.0, images et releases publiques, Windows/Linux/macOS/Android), /en/security (macOS sans notarisation) et dépôt AGPL-3.0 l'établissent ; 0.17.0 reste téléchargeable (la dernière publiée est 0.17.9 du 19/12/2026).",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/en/docs/",
+   "https://palmi-project.org/en/features/agent/",
+   "https://palmi-project.org/en/security/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "70",
+  "p": "/en/compare/palmi-vs-tactical-rmm/ (EN)",
+  "verdict": "ok",
+  "motif": "Présente ; /en/features/ai-agents reprend mot pour mot l'inclusion sans supplément et l'abonnement IA à la charge du client.",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/en/features/ai-agents/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "72",
+  "p": "/en/compare/palmi-vs-tactical-rmm/ (EN)",
+  "verdict": "ok",
+  "motif": "Présente ; /en/hosting et /en/docs établissent Docker Compose disponible maintenant, AGPL-3.0, et offre hébergée en France prévue non ouverte avec liste d'attente.",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/en/hosting/",
+   "https://palmi-project.org/en/docs/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "84",
+  "p": "/en/compare/palmi-vs-tactical-rmm/ (EN)",
+  "verdict": "ok",
+  "motif": "Présente ; /en/faq et /en/docs : AGPL-3.0, auto-hébergement gratuit et disponible ; licence AGPL-3.0 confirmée sur GitHub.",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/en/docs/",
+   "https://palmi-project.org/en/open-source/",
+   "https://palmi-project.org/en/hosting/",
+   "https://github.com/aidalinfo/PROJET-RMM"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "25",
+  "p": "/comparatifs/palmi-vs-tactical-rmm/ (FR)",
+  "verdict": "ok",
+  "motif": "Présente ; /documentation (0.17.0, releases publiques), /securite (macOS sans notarisation), release Sève 0.17.0 et dépôt AGPL-3.0 l'établissent ; la dernière version publiée est 0.17.9 (19/12/2026).",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/faq/",
+   "https://palmi-project.org/documentation/",
+   "https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.0",
+   "https://palmi-project.org/securite/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "69",
+  "p": "/comparatifs/palmi-vs-tactical-rmm/ (FR)",
+  "verdict": "ok",
+  "motif": "Présente ; /fonctionnalites/agents-ia reprend mot pour mot l'inclusion sans supplément et l'abonnement IA à la charge du client.",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/fonctionnalites/agents-ia/",
+   "https://palmi-project.org/faq/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "71",
+  "p": "/comparatifs/palmi-vs-tactical-rmm/ (FR)",
+  "verdict": "ok",
+  "motif": "Présente ; /hebergement et /faq établissent Docker Compose disponible maintenant, gratuit, et offre hébergée en France prévue non ouverte avec liste d'attente.",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/hebergement/",
+   "https://palmi-project.org/faq/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "83",
+  "p": "/comparatifs/palmi-vs-tactical-rmm/ (FR)",
+  "verdict": "ok",
+  "motif": "Présente ; /faq et /hebergement : AGPL-3.0, auto-hébergement gratuit et disponible ; licence AGPL-3.0 confirmée sur GitHub.",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/faq/",
+   "https://palmi-project.org/hebergement/",
+   "https://github.com/aidalinfo/PROJET-RMM"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "4",
+  "p": "/en/compare/palmi-vs-tactical-rmm/ (EN)",
+  "verdict": "ok",
+  "motif": "Présente ; /en/open-source (AGPL-3.0-only) et licence du dépôt GitHub (AGPL-3.0).",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/en/open-source/",
+   "https://github.com/aidalinfo/PROJET-RMM"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "6",
+  "p": "/en/compare/palmi-vs-tactical-rmm/ (EN)",
+  "verdict": "ok",
+  "motif": "Présente ; /en/hosting : hébergement en France prévu, non ouvert, liste d'attente.",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/en/hosting/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "8",
+  "p": "/en/compare/palmi-vs-tactical-rmm/ (EN)",
+  "verdict": "ok",
+  "motif": "Présente ; citation exacte du préambule de la Tactical RMM License (doc et LICENSE.md du dépôt).",
+  "correction": "",
+  "sources": [
+   "https://docs.tacticalrmm.com/license/",
+   "https://github.com/amidaware/tacticalrmm/blob/develop/LICENSE.md"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "22",
+  "p": "/en/compare/palmi-vs-tactical-rmm/ (EN)",
+  "verdict": "ok",
+  "motif": "Présente ; /en/open-source et dépôt GitHub : AGPL-3.0.",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/en/open-source/",
+   "https://github.com/aidalinfo/PROJET-RMM"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "24",
+  "p": "/en/compare/palmi-vs-tactical-rmm/ (EN)",
+  "verdict": "corriger",
+  "motif": "La licence ne « restreint » pas seulement « certains » services commerciaux : elle exige l'accord écrit préalable d'AmidaWare pour tout usage commercial/à but lucratif et exclut explicitement SaaS, hébergement géré, installation/configuration et revente ; la formulation publiée minimise la contrainte.",
+  "correction": "Tactical RMM License Version 1.0: \"not an open-source software license\"; the license permits hosting and use to manage in-house or customer networks, but requires AmidaWare's prior written approval for \"all commercial use and/or for-profit service use\" and excludes, among others, SaaS, managed hosting, installation or configuration services and resale; check its terms directly with the licensor",
+  "sources": [
+   "https://docs.tacticalrmm.com/license/",
+   "https://github.com/amidaware/tacticalrmm/blob/develop/LICENSE.md"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "28",
+  "p": "/en/compare/palmi-vs-tactical-rmm/ (EN)",
+  "verdict": "ok",
+  "motif": "Présente ; citation exacte de l'article 2 de la licence (« The hosting and use … is permitted »).",
+  "correction": "",
+  "sources": [
+   "https://docs.tacticalrmm.com/license/",
+   "https://github.com/amidaware/tacticalrmm/blob/develop/LICENSE.md"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "30",
+  "p": "/en/compare/palmi-vs-tactical-rmm/ (EN)",
+  "verdict": "ok",
+  "motif": "Présente ; /en/hosting : auto-hébergement disponible, offre Pulse myIT en France prévue, non ouverte, liste d'attente.",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/en/hosting/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "34",
+  "p": "/en/compare/palmi-vs-tactical-rmm/ (EN)",
+  "verdict": "ok",
+  "motif": "Présente ; /en/msp (une organisation isolée par client) et /en/security (quatre rôles par organisation).",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/en/msp/",
+   "https://palmi-project.org/en/security/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "36",
+  "p": "/en/compare/palmi-vs-tactical-rmm/ (EN)",
+  "verdict": "ok",
+  "motif": "Présente ; la page Permissions documente « Allowed Clients » et « Allowed Sites ».",
+  "correction": "",
+  "sources": [
+   "https://docs.tacticalrmm.com/functions/permissions/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "50",
+  "p": "/en/compare/palmi-vs-tactical-rmm/ (EN)",
+  "verdict": "ok",
+  "motif": "Présente ; /en/features/windows-updates (installation programmée dans une fenêtre de maintenance) et /en/features/maintenance-windows.",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/en/features/windows-updates/",
+   "https://palmi-project.org/en/features/maintenance-windows/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "52",
+  "p": "/en/compare/palmi-vs-tactical-rmm/ (EN)",
+  "verdict": "ok",
+  "motif": "Présente ; « Windows patch management » figure dans la liste des fonctions de docs.tacticalrmm.com.",
+  "correction": "",
+  "sources": [
+   "https://docs.tacticalrmm.com/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "58",
+  "p": "/en/compare/palmi-vs-tactical-rmm/ (EN)",
+  "verdict": "ok",
+  "motif": "Présente ; /en/features/agent liste Windows, Linux, macOS, Android.",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/en/features/agent/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "60",
+  "p": "/en/compare/palmi-vs-tactical-rmm/ (EN)",
+  "verdict": "corriger",
+  "motif": "La doc liste Windows 7, 8.1, 10, 11 et Server 2008 R2, 2012 R2, 2016, 2019, 2022, 2025 : les plages « 7 to 11 » et « 2008 R2 to 2025 » laissent entendre Windows 8 et Server 2012 (non R2), non listés ; le reste est prouvé.",
+  "correction": "Windows 7, 8.1, 10 and 11, Server 2008 R2, 2012 R2, 2016, 2019, 2022 and 2025; Linux with systemd; macOS Intel and Apple Silicon (Linux and macOS agents: first sponsorship tier required)",
+  "sources": [
+   "https://docs.tacticalrmm.com/",
+   "https://docs.tacticalrmm.com/sponsor/",
+   "https://docs.tacticalrmm.com/code_signing/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "76",
+  "p": "/en/compare/palmi-vs-tactical-rmm/ (EN)",
+  "verdict": "ok",
+  "motif": "Présente ; scripts PowerShell/Bash en bibliothèque, tâches planifiées et fenêtres de maintenance documentées sur les pages fonctionnalités.",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/en/features/scripts/",
+   "https://palmi-project.org/en/features/scheduled-tasks/",
+   "https://palmi-project.org/en/features/maintenance-windows/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "80",
+  "p": "/en/compare/palmi-vs-tactical-rmm/ (EN)",
+  "verdict": "ok",
+  "motif": "Présente ; /en/docs : agents 0.17.0 publics pour Windows, Linux, macOS, Android (0.17.9 est la dernière publiée ; conseil de migration prudent, non factuel).",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/en/docs/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "82",
+  "p": "/en/compare/palmi-vs-tactical-rmm/ (EN)",
+  "verdict": "ok",
+  "motif": "Présente ; /en/open-source et /en/faq : pas de supervision ni d'alertes ; périmètre fonctionnel confirmé par les pages fonctionnalités.",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/en/open-source/",
+   "https://palmi-project.org/en/features/inventory/",
+   "https://palmi-project.org/en/features/remote-desktop/",
+   "https://palmi-project.org/en/features/",
+   "https://palmi-project.org/en/features/scripts/",
+   "https://palmi-project.org/en/features/software-deployment/",
+   "https://palmi-project.org/en/features/windows-updates/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "88",
+  "p": "/en/compare/palmi-vs-tactical-rmm/ (EN)",
+  "verdict": "corriger",
+  "motif": "La licence ne « restreint » pas seulement « certains » services commerciaux : elle exige l'accord écrit préalable d'AmidaWare pour tout usage commercial/à but lucratif et exclut explicitement SaaS, hébergement géré, installation/configuration et revente ; la formulation publiée minimise la contrainte.",
+  "correction": "For Tactical RMM (https://docs.tacticalrmm.com/license/, checked 19/12/2026): the license permits hosting and use to manage in-house or customer networks, but requires AmidaWare's prior written approval for all commercial or for-profit service use and excludes, among others, SaaS, managed hosting, installation or configuration services and resale; check its terms directly with the licensor.",
+  "sources": [
+   "https://docs.tacticalrmm.com/license/",
+   "https://github.com/amidaware/tacticalrmm/blob/develop/LICENSE.md"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "3",
+  "p": "/comparatifs/palmi-vs-tactical-rmm/ (FR)",
+  "verdict": "ok",
+  "motif": "Présente ; /open-source (AGPL-3.0-only) et /faq (RMM open source AGPL-3.0).",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/open-source/",
+   "https://palmi-project.org/faq/",
+   "https://github.com/aidalinfo/PROJET-RMM"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "5",
+  "p": "/comparatifs/palmi-vs-tactical-rmm/ (FR)",
+  "verdict": "ok",
+  "motif": "Présente ; /hebergement : hébergement en France prévu, non ouvert, liste d'attente.",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/hebergement/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "21",
+  "p": "/comparatifs/palmi-vs-tactical-rmm/ (FR)",
+  "verdict": "ok",
+  "motif": "Présente ; /open-source et /faq : AGPL-3.0.",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/open-source/",
+   "https://palmi-project.org/faq/",
+   "https://github.com/aidalinfo/PROJET-RMM"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "23",
+  "p": "/comparatifs/palmi-vs-tactical-rmm/ (FR)",
+  "verdict": "corriger",
+  "motif": "La licence ne « restreint » pas seulement « certains » services commerciaux : elle exige l'accord écrit préalable d'AmidaWare pour tout usage commercial/à but lucratif et exclut explicitement SaaS, hébergement géré, installation/configuration et revente ; la formulation publiée minimise la contrainte.",
+  "correction": "Tactical RMM License Version 1.0 : « not an open-source software license » ; la licence autorise l'hébergement et l'usage pour gérer des réseaux internes ou clients, mais exige l'accord écrit préalable d'AmidaWare pour tout usage commercial ou à but lucratif (« all commercial use and/or for-profit service use ») et exclut notamment le SaaS, l'hébergement géré, les services d'installation ou de configuration et la revente ; vérifiez ses conditions directement auprès du concédant",
+  "sources": [
+   "https://docs.tacticalrmm.com/license/",
+   "https://github.com/amidaware/tacticalrmm/blob/develop/LICENSE.md"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "27",
+  "p": "/comparatifs/palmi-vs-tactical-rmm/ (FR)",
+  "verdict": "ok",
+  "motif": "Présente ; citation exacte de l'article 2 de la licence.",
+  "correction": "",
+  "sources": [
+   "https://docs.tacticalrmm.com/license/",
+   "https://github.com/amidaware/tacticalrmm/blob/develop/LICENSE.md"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "29",
+  "p": "/comparatifs/palmi-vs-tactical-rmm/ (FR)",
+  "verdict": "ok",
+  "motif": "Présente ; /hebergement : auto-hébergement disponible, offre en France prévue, non ouverte, liste d'attente.",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/hebergement/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "33",
+  "p": "/comparatifs/palmi-vs-tactical-rmm/ (FR)",
+  "verdict": "ok",
+  "motif": "Présente ; /msp (organisation cloisonnée par client) et /securite (quatre rôles par organisation).",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/msp/",
+   "https://palmi-project.org/securite/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "35",
+  "p": "/comparatifs/palmi-vs-tactical-rmm/ (FR)",
+  "verdict": "ok",
+  "motif": "Présente ; la page Permissions documente « Allowed Clients » et « Allowed Sites ».",
+  "correction": "",
+  "sources": [
+   "https://docs.tacticalrmm.com/functions/permissions/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "51",
+  "p": "/comparatifs/palmi-vs-tactical-rmm/ (FR)",
+  "verdict": "ok",
+  "motif": "Présente ; « Windows patch management » figure dans la liste des fonctions de docs.tacticalrmm.com.",
+  "correction": "",
+  "sources": [
+   "https://docs.tacticalrmm.com/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "57",
+  "p": "/comparatifs/palmi-vs-tactical-rmm/ (FR)",
+  "verdict": "ok",
+  "motif": "Présente ; /faq liste Windows, Linux (Debian, Ubuntu, Rocky, Alma, Fedora), macOS, Android.",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/faq/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "59",
+  "p": "/comparatifs/palmi-vs-tactical-rmm/ (FR)",
+  "verdict": "corriger",
+  "motif": "La doc liste Windows 7, 8.1, 10, 11 et Server 2008 R2, 2012 R2, 2016, 2019, 2022, 2025 : les plages « 7 à 11 » et « 2008 R2 à 2025 » laissent entendre Windows 8 et Server 2012 (non R2), non listés ; le reste (systemd, macOS Intel/Apple Silicon, palier 1 requis pour Linux/macOS) est prouvé.",
+  "correction": "Windows 7, 8.1, 10 et 11, Server 2008 R2, 2012 R2, 2016, 2019, 2022 et 2025 ; Linux avec systemd ; macOS Intel et Apple Silicon (agents Linux et macOS : premier palier de parrainage requis)",
+  "sources": [
+   "https://docs.tacticalrmm.com/",
+   "https://docs.tacticalrmm.com/sponsor/",
+   "https://docs.tacticalrmm.com/code_signing/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "79",
+  "p": "/comparatifs/palmi-vs-tactical-rmm/ (FR)",
+  "verdict": "ok",
+  "motif": "Présente ; /documentation : agents 0.17.0 publics pour Windows, Linux, macOS, Android (0.17.9 est la dernière publiée).",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/documentation/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "81",
+  "p": "/comparatifs/palmi-vs-tactical-rmm/ (FR)",
+  "verdict": "ok",
+  "motif": "Présente ; /open-source et /faq : ni supervision ni alertes ; périmètre confirmé par les pages fonctionnalités.",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/open-source/",
+   "https://palmi-project.org/faq/",
+   "https://palmi-project.org/fonctionnalites/inventaire/",
+   "https://palmi-project.org/fonctionnalites/deploiement-logiciels/",
+   "https://palmi-project.org/fonctionnalites/correctifs-windows/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "87",
+  "p": "/comparatifs/palmi-vs-tactical-rmm/ (FR)",
+  "verdict": "corriger",
+  "motif": "La licence ne « restreint » pas seulement « certains » services commerciaux : elle exige l'accord écrit préalable d'AmidaWare pour tout usage commercial/à but lucratif et exclut explicitement SaaS, hébergement géré, installation/configuration et revente ; la formulation publiée minimise la contrainte.",
+  "correction": "Pour Tactical RMM (https://docs.tacticalrmm.com/license/, vérifié le 19/12/2026) : la licence autorise l'hébergement et l'usage pour gérer des réseaux internes ou clients, mais exige l'accord écrit préalable d'AmidaWare pour tout usage commercial ou à but lucratif et exclut notamment le SaaS, l'hébergement géré, les services d'installation ou de configuration et la revente ; vérifiez ses conditions directement auprès du concédant.",
+  "sources": [
+   "https://docs.tacticalrmm.com/license/",
+   "https://github.com/amidaware/tacticalrmm/blob/develop/LICENSE.md"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "7",
+  "p": "/comparatifs/palmi-vs-tactical-rmm/ (FR)",
+  "verdict": "ok",
+  "motif": "Présente ; traduction fidèle de « is not an open-source software license », marquée comme traduction.",
+  "correction": "",
+  "sources": [
+   "https://docs.tacticalrmm.com/license/",
+   "https://github.com/amidaware/tacticalrmm/blob/develop/LICENSE.md"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "2",
+  "p": "/en/compare/palmi-vs-tactical-rmm/ (EN)",
+  "verdict": "corriger",
+  "motif": "Tactical RMM s'auto-héberge, mais Amidaware vend aussi des instances hébergées (plans « Hosted » sur tacticalrmm.com/pricing) : la phrase est incomplète pour Tactical RMM.",
+  "correction": "PALMI and Tactical RMM are both RMM tools whose server you can install on your own infrastructure; Amidaware also sells hosted Tactical RMM instances (\"Hosted\" plans).",
+  "sources": [
+   "https://tacticalrmm.com/pricing/",
+   "https://tacticalrmm.com/",
+   "https://docs.tacticalrmm.com/install_server/",
+   "https://palmi-project.org/en/hosting/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "12",
+  "p": "/en/compare/palmi-vs-tactical-rmm/ (EN)",
+  "verdict": "ok",
+  "motif": "Présente ; docs.tacticalrmm.com : « Automated checks with email/SMS/Webhooks alerting ».",
+  "correction": "",
+  "sources": [
+   "https://docs.tacticalrmm.com/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "14",
+  "p": "/en/compare/palmi-vs-tactical-rmm/ (EN)",
+  "verdict": "ok",
+  "motif": "Présente ; /en/open-source : « No monitoring or alerting ».",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/en/open-source/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "38",
+  "p": "/en/compare/palmi-vs-tactical-rmm/ (EN)",
+  "verdict": "ok",
+  "motif": "Présente ; /en/features/remote-desktop : contrôle depuis le navigateur, consentement par groupe d'appareils.",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/en/features/remote-desktop/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "40",
+  "p": "/en/compare/palmi-vs-tactical-rmm/ (EN)",
+  "verdict": "ok",
+  "motif": "Présente ; docs.tacticalrmm.com : « TeamViewer-like remote desktop control » et « integrates with MeshCentral ».",
+  "correction": "",
+  "sources": [
+   "https://docs.tacticalrmm.com/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "42",
+  "p": "/en/compare/palmi-vs-tactical-rmm/ (EN)",
+  "verdict": "ok",
+  "motif": "Présente ; bibliothèque par organisation (/en/features/scripts) et rattrapage (/en/features/scheduled-tasks).",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/en/features/scripts/",
+   "https://palmi-project.org/en/features/scheduled-tasks/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "44",
+  "p": "/en/compare/palmi-vs-tactical-rmm/ (EN)",
+  "verdict": "ok",
+  "motif": "Présente ; docs.tacticalrmm.com : bash, batch, powershell, python, nushell, deno ; « Automated task runner ».",
+  "correction": "",
+  "sources": [
+   "https://docs.tacticalrmm.com/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "46",
+  "p": "/en/compare/palmi-vs-tactical-rmm/ (EN)",
+  "verdict": "ok",
+  "motif": "Présente ; /en/features/software-deployment : MSI, EXE silencieux, winget, .deb, .rpm.",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/en/features/software-deployment/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "48",
+  "p": "/en/compare/palmi-vs-tactical-rmm/ (EN)",
+  "verdict": "ok",
+  "motif": "Présente ; docs.tacticalrmm.com : « Remote software installation via chocolatey ».",
+  "correction": "",
+  "sources": [
+   "https://docs.tacticalrmm.com/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "54",
+  "p": "/en/compare/palmi-vs-tactical-rmm/ (EN)",
+  "verdict": "ok",
+  "motif": "Présente (tiret) ; /en/open-source confirme l'absence de supervision et d'alertes.",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/en/open-source/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "56",
+  "p": "/en/compare/palmi-vs-tactical-rmm/ (EN)",
+  "verdict": "ok",
+  "motif": "Présente ; docs.tacticalrmm.com : checks cpu, disk, memory, services, scripts, event logs ; alertes email/SMS/Webhooks.",
+  "correction": "",
+  "sources": [
+   "https://docs.tacticalrmm.com/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "62",
+  "p": "/en/compare/palmi-vs-tactical-rmm/ (EN)",
+  "verdict": "ok",
+  "motif": "Présente ; checks et alertes e-mail/SMS documentés côté Tactical RMM ; absence de supervision côté PALMI (/en/open-source).",
+  "correction": "",
+  "sources": [
+   "https://docs.tacticalrmm.com/",
+   "https://palmi-project.org/en/open-source/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "64",
+  "p": "/en/compare/palmi-vs-tactical-rmm/ (EN)",
+  "verdict": "ok",
+  "motif": "Présente ; Python/Nushell/Deno et Chocolatey documentés côté Tactical RMM ; PALMI limité à PowerShell, cmd, sh, Bash (/en/features/scripts).",
+  "correction": "",
+  "sources": [
+   "https://docs.tacticalrmm.com/",
+   "https://palmi-project.org/en/features/scripts/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "74",
+  "p": "/en/compare/palmi-vs-tactical-rmm/ (EN)",
+  "verdict": "ok",
+  "motif": "Présente ; /en/msp : une organisation par client, membres invités avec un rôle.",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/en/msp/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "78",
+  "p": "/en/compare/palmi-vs-tactical-rmm/ (EN)",
+  "verdict": "ok",
+  "motif": "Présente ; absence de supervision PALMI (/en/open-source) et checks/alertes Tactical RMM (docs).",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/en/open-source/",
+   "https://docs.tacticalrmm.com/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "1",
+  "p": "/comparatifs/palmi-vs-tactical-rmm/ (FR)",
+  "verdict": "corriger",
+  "motif": "Tactical RMM s'auto-héberge, mais Amidaware vend aussi des instances hébergées (plans « Hosted » sur tacticalrmm.com/pricing) : « dont le serveur s'installe sur votre propre infrastructure » est incomplet pour Tactical RMM.",
+  "correction": "PALMI et Tactical RMM sont deux RMM dont le serveur peut s'installer sur votre propre infrastructure ; Amidaware propose aussi des instances Tactical RMM hébergées payantes (offre « Hosted »).",
+  "sources": [
+   "https://tacticalrmm.com/pricing/",
+   "https://tacticalrmm.com/",
+   "https://docs.tacticalrmm.com/install_server/",
+   "https://palmi-project.org/hebergement/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "11",
+  "p": "/comparatifs/palmi-vs-tactical-rmm/ (FR)",
+  "verdict": "ok",
+  "motif": "Présente ; docs.tacticalrmm.com : checks automatisés avec alertes e-mail/SMS/webhooks.",
+  "correction": "",
+  "sources": [
+   "https://docs.tacticalrmm.com/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "13",
+  "p": "/comparatifs/palmi-vs-tactical-rmm/ (FR)",
+  "verdict": "ok",
+  "motif": "Présente ; /open-source et /faq : ni supervision ni alertes.",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/open-source/",
+   "https://palmi-project.org/faq/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "37",
+  "p": "/comparatifs/palmi-vs-tactical-rmm/ (FR)",
+  "verdict": "ok",
+  "motif": "Présente ; /fonctionnalites/bureau-a-distance : navigateur, consentement réglé par groupe d'appareils.",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/fonctionnalites/bureau-a-distance/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "39",
+  "p": "/comparatifs/palmi-vs-tactical-rmm/ (FR)",
+  "verdict": "ok",
+  "motif": "Présente ; docs.tacticalrmm.com : « TeamViewer-like remote desktop control », intégration MeshCentral.",
+  "correction": "",
+  "sources": [
+   "https://docs.tacticalrmm.com/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "41",
+  "p": "/comparatifs/palmi-vs-tactical-rmm/ (FR)",
+  "verdict": "ok",
+  "motif": "Présente ; /fonctionnalites/scripts (bibliothèque par organisation) et /fonctionnalites/taches-planifiees (rattrapage).",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/fonctionnalites/scripts/",
+   "https://palmi-project.org/fonctionnalites/taches-planifiees/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "43",
+  "p": "/comparatifs/palmi-vs-tactical-rmm/ (FR)",
+  "verdict": "ok",
+  "motif": "Présente ; docs.tacticalrmm.com : bash, batch, powershell, python, nushell, deno ; exécuteur de tâches.",
+  "correction": "",
+  "sources": [
+   "https://docs.tacticalrmm.com/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "45",
+  "p": "/comparatifs/palmi-vs-tactical-rmm/ (FR)",
+  "verdict": "ok",
+  "motif": "Présente ; /fonctionnalites/deploiement-logiciels : MSI, EXE, winget, .deb, .rpm.",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/fonctionnalites/deploiement-logiciels/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "47",
+  "p": "/comparatifs/palmi-vs-tactical-rmm/ (FR)",
+  "verdict": "ok",
+  "motif": "Présente ; docs.tacticalrmm.com : « Remote software installation via chocolatey ».",
+  "correction": "",
+  "sources": [
+   "https://docs.tacticalrmm.com/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "49",
+  "p": "/comparatifs/palmi-vs-tactical-rmm/ (FR)",
+  "verdict": "ok",
+  "motif": "Présente ; /fonctionnalites/correctifs-windows : installation programmée dans une fenêtre de maintenance.",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/fonctionnalites/correctifs-windows/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "53",
+  "p": "/comparatifs/palmi-vs-tactical-rmm/ (FR)",
+  "verdict": "ok",
+  "motif": "Présente (tiret) ; /open-source et /faq confirment l'absence de supervision et d'alertes.",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/open-source/",
+   "https://palmi-project.org/faq/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "55",
+  "p": "/comparatifs/palmi-vs-tactical-rmm/ (FR)",
+  "verdict": "ok",
+  "motif": "Présente ; docs.tacticalrmm.com : vérifications CPU, disque, mémoire, services, scripts, journaux ; alertes e-mail/SMS/webhooks.",
+  "correction": "",
+  "sources": [
+   "https://docs.tacticalrmm.com/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "61",
+  "p": "/comparatifs/palmi-vs-tactical-rmm/ (FR)",
+  "verdict": "ok",
+  "motif": "Présente ; checks et alertes e-mail/SMS côté Tactical RMM ; absence de supervision côté PALMI (/open-source, /faq).",
+  "correction": "",
+  "sources": [
+   "https://docs.tacticalrmm.com/",
+   "https://palmi-project.org/open-source/",
+   "https://palmi-project.org/faq/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "63",
+  "p": "/comparatifs/palmi-vs-tactical-rmm/ (FR)",
+  "verdict": "ok",
+  "motif": "Présente ; Python/Nushell/Deno et Chocolatey côté Tactical RMM ; PALMI limité à PowerShell, cmd, sh, Bash (/fonctionnalites/scripts).",
+  "correction": "",
+  "sources": [
+   "https://docs.tacticalrmm.com/",
+   "https://palmi-project.org/fonctionnalites/scripts/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "73",
+  "p": "/comparatifs/palmi-vs-tactical-rmm/ (FR)",
+  "verdict": "ok",
+  "motif": "Présente ; /msp : une organisation par client, membres invités avec un rôle.",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/msp/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "75",
+  "p": "/comparatifs/palmi-vs-tactical-rmm/ (FR)",
+  "verdict": "ok",
+  "motif": "Présente ; scripts PowerShell/Bash en bibliothèque, tâches planifiées et fenêtres de maintenance documentées.",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/fonctionnalites/scripts/",
+   "https://palmi-project.org/fonctionnalites/taches-planifiees/",
+   "https://palmi-project.org/fonctionnalites/fenetres-de-maintenance/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "77",
+  "p": "/comparatifs/palmi-vs-tactical-rmm/ (FR)",
+  "verdict": "ok",
+  "motif": "Présente ; absence de supervision PALMI (/open-source, /faq) et checks/alertes Tactical RMM (docs).",
+  "correction": "",
+  "sources": [
+   "https://palmi-project.org/open-source/",
+   "https://palmi-project.org/faq/",
+   "https://docs.tacticalrmm.com/"
+  ],
+  "verifie_le": "2026-12-19"
+ }
+]
