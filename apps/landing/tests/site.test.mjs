@@ -23,6 +23,7 @@ function htmlFiles (dir = ROOT) {
   const out = []
   for (const name of readdirSync(dir)) {
     if (dir === ROOT && ['vendor', 'site', 'tests', 'node_modules'].includes(name)) continue
+    if (dir === join(ROOT, 'juridique') && name === 'projet') continue // aperçu isolé du projet juridique (#221) : tests/juridique.test.mjs
     const p = join(dir, name)
     if (statSync(p).isDirectory()) out.push(...htmlFiles(p))
     else if (p.endsWith('.html')) out.push(relative(ROOT, p).split('\\').join('/'))
@@ -358,8 +359,8 @@ test('tarifs : une seule source, exemples justes, boutons configurables (#201)',
   assert.equal(mensuelCloud(101), 100 * 150 + 100)
   assert.throws(() => mensuelCloud(501), /devis/)
   assert.equal(eur(TARIFS.cloud.mensuel, 'en'), '€1.50')
-  // aucun montant écrit ailleurs que dans tarifs.mjs, sauf le texte validé des comparatifs (prix des concurrents ; ceux de PALMI sont comparés à tarifs.mjs par comparatifs.test.mjs)
-  for (const f of readdirSync(join(ROOT, 'site')).filter((x) => x.endsWith('.mjs') && x !== 'tarifs.mjs' && !['vs-fr.mjs', 'vs-en.mjs'].includes(x))) {
+  // aucun montant écrit ailleurs que dans tarifs.mjs, sauf le texte validé des comparatifs (prix des concurrents ; ceux de PALMI sont comparés à tarifs.mjs par comparatifs.test.mjs) et juridique.mjs (capital social des mentions légales, pas un prix)
+  for (const f of readdirSync(join(ROOT, 'site')).filter((x) => x.endsWith('.mjs') && x !== 'tarifs.mjs' && !['vs-fr.mjs', 'vs-en.mjs', 'juridique.mjs'].includes(x))) {
     assert.ok(!/\d\s*€|€\s*\d|\bEUR\b/.test(read(`site/${f}`)), `site/${f} écrit un prix`)
   }
   for (const l of LANGS) {

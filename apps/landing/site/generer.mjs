@@ -13,6 +13,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { footer, header, jsonLd, renderPage, sansLienFinal, texte, TOKEN, url } from './gabarit.mjs'
 import { fileOf, MAJ_SITE, page, pages } from './pages.mjs'
+import { pagesJuridiques } from './juridique.mjs'
 import { LIENS, TEXTES } from './textes.mjs'
 import { MENTION_MCP, TARIFS, boutonsAttente, eur } from './tarifs.mjs'
 import { INDEXNOW_KEY } from './indexnow.mjs'
@@ -228,6 +229,8 @@ export function generate (root = ROOT) {
   for (const f of readdirSync(join(root, 'juridique')).filter((n) => n.endsWith('.html')).sort()) {
     out.set(`juridique/${f}`, typographieHtml(readFileSync(join(root, 'juridique', f), 'utf8')))
   }
+  // projet des mentions légales et de la confidentialité (issue #221) : aperçu isolé, jamais au sitemap (site/juridique.mjs)
+  for (const [file, html] of pagesJuridiques()) out.set(file, file.endsWith('.en.html') ? html : typographieHtml(html))
   out.set('icones.svg', icons(root))
   out.set('sitemap.xml', sitemap(root))
   out.set('robots.txt', robots())

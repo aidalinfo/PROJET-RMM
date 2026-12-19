@@ -13,6 +13,7 @@ function htmlFr (dir = ROOT) {
   return readdirSync(dir).flatMap((n) => {
     const p = join(dir, n)
     if (n === 'en' || n === 'vendor' || n === 'node_modules' || n === 'tests') return []
+    if (n.endsWith('.en.html')) return [] // aperçu anglais du projet juridique (#221)
     return statSync(p).isDirectory() ? htmlFr(p) : n.endsWith('.html') ? [p] : []
   })
 }
