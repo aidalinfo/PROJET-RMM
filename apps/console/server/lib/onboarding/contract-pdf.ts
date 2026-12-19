@@ -15,6 +15,7 @@
 import { degrees, PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from 'pdf-lib'
 
 import { PRODUCT_NAME } from '../../../shared/brand'
+import { displayForeignId, type ForeignIdKind } from '../../../shared/foreign-company'
 import type { SignaturePlacement } from './esign'
 
 export const CONTRACT_TEMPLATE_VERSION = '2026-12-18-brouillon-1'
@@ -25,7 +26,19 @@ export interface ContractData {
   locale: 'fr' | 'en'
   /** URL publique de la console (`BETTER_AUTH_URL`) : le service souscrit. */
   serviceUrl: string
-  company: { name: string; siren: string; siret: string | null; address: string | null; postalCode: string | null; city: string | null; activityCode: string | null }
+  company: {
+    name: string
+    siren: string
+    siret: string | null
+    address: string | null
+    postalCode: string | null
+    city: string | null
+    activityCode: string | null
+    /** Hors de France (ADR 0037) : pays et identifiant à la place du SIREN. */
+    country?: string
+    idKind?: ForeignIdKind
+    companyId?: string
+  }
   usage: StructureUsage
   signer: { firstName: string; lastName: string; email: string; title: string | null }
   onboardingId: string
@@ -55,6 +68,8 @@ interface Texts {
   customer: string
   siren: string
   siret: string
+  foreignId: Record<ForeignIdKind, string>
+  country: string
   address: string
   naf: string
   representative: string
@@ -76,6 +91,8 @@ const FR: Texts = {
   customer: 'et la structure suivante, ci-après « le Client » :',
   siren: 'SIREN',
   siret: 'SIRET',
+  foreignId: { vat: 'Numéro de TVA intracommunautaire', gb_company: 'Numéro Companies House', registration: "Numéro d'immatriculation" },
+  country: 'Pays',
   address: 'Adresse',
   naf: 'Code NAF',
   representative: 'Représentée par',
@@ -106,6 +123,8 @@ const EN: Texts = {
   customer: 'and the following organisation, hereinafter "the Customer":',
   siren: 'SIREN',
   siret: 'SIRET',
+  foreignId: { vat: 'VAT number', gb_company: 'Companies House number', registration: 'Registration number' },
+  country: 'Country',
   address: 'Address',
   naf: 'NAF code',
   representative: 'Represented by',
@@ -199,9 +218,15 @@ export async function renderContractPdf(data: ContractData): Promise<ContractPdf
   const c = data.company
   const place = [c.address, [c.postalCode, c.city].filter(Boolean).join(' ')].filter(Boolean).join(', ')
   paragraph(c.name, { font: bold, gap: 2 })
-  paragraph(`${t.siren} : ${c.siren}${c.siret ? ` — ${t.siret} : ${c.siret}` : ''}`, { gap: 2 })
+  if (c.country && c.country !== 'FR' && c.idKind && c.companyId) {
+    const countryName = new Intl.DisplayNames([data.locale], { type: 'region', fallback: 'code' }).of(c.country) ?? c.country
+    paragraph(`${t.country} : ${countryName} — ${t.foreignId[c.idKind]} : ${displayForeignId(c.country, c.idKind, c.companyId)}`, { gap: 2 })
+  } else {
+    paragraph(`${t.siren} : ${c.siren}${c.siret ? ` — ${t.siret} : ${c.siret}` : ''}`, { gap: 2 })
+  }
   if (place) paragraph(`${t.address} : ${place}`, { gap: 2 })
-  if (c.activityCode) paragraph(`${t.naf} : ${c.activityCode}`, { gap: 2 })
+  // Code NAF : France seulement (hors de France, `activityCode` est un code d'une autre nomenclature).
+  if (c.activityCode && (!c.country || c.country === 'FR')) paragraph(`${t.naf} : ${c.activityCode}`, { gap: 2 })
   const signerName = `${data.signer.firstName} ${data.signer.lastName}`
   paragraph(`${t.representative} : ${signerName}${data.signer.title ? `, ${data.signer.title}` : ''}`, { gap: 12 })
   paragraph(t.usageTitle, { font: bold })

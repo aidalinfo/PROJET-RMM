@@ -5,6 +5,8 @@
 import type { Cidr } from '../lib/ip-filter'
 import { createCompanyRegistry } from '../lib/onboarding/company-registry'
 import { isUnavailable, type OnboardingUnavailableReason } from '../lib/onboarding/config'
+import { createForeignRegistry } from '../lib/onboarding/foreign-registry'
+import type { ForeignAvailability } from '../lib/onboarding/handlers'
 import { createOnboardingService, type OnboardingService } from '../lib/onboarding/service'
 import { createESignProviderFor } from '../lib/onboarding/wiring'
 import { serverAudit, serverAuth, serverConfig, serverPool } from './auth'
@@ -25,6 +27,9 @@ export function serverOnboarding(): OnboardingService | null {
     pool: serverPool(),
     audit: serverAudit(),
     registry: createCompanyRegistry({ baseUrl: onboarding.companyRegistryUrl }),
+    // Hors de France (issue #263) : fournisseurs éteints sauf drapeau (VIES) ou clé (Companies House).
+    foreignRegistry: createForeignRegistry({ vies: onboarding.foreign.vies, companiesHouse: onboarding.foreign.companiesHouse }),
+    foreignContractEnabled: onboarding.foreign.contractEnabled,
     esign,
     createOrganization: (body) => serverAuth().api.createOrganization({ body }),
     serviceUrl: config.baseUrl,
@@ -48,4 +53,11 @@ export function serverOpenapiCallbackSecret(): string | null {
 export function serverOpenapiCallbackCidrs(): readonly Cidr[] {
   const onboarding = serverConfig().onboarding
   return onboarding && !isUnavailable(onboarding) && onboarding.esign.provider === 'openapi' ? onboarding.esign.callbackCidrs : []
+}
+
+/** Fournisseurs hors de France actifs et contrat hors France ouvert (dits à l'écran, jamais la clé). */
+export function serverOnboardingForeign(): ForeignAvailability {
+  const onboarding = serverConfig().onboarding
+  if (!onboarding || isUnavailable(onboarding)) return { vies: false, companiesHouse: false, contract: false }
+  return { vies: onboarding.foreign.vies !== null, companiesHouse: onboarding.foreign.companiesHouse !== null, contract: onboarding.foreign.contractEnabled }
 }

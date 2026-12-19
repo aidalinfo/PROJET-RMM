@@ -14,6 +14,12 @@
 // de la console la supprime. Aucune route n'y donne accès : lecture par l'opérateur de l'instance seulement.
 // Une colonne ajoutée à `structureOnboarding` : `esignCancelCount` (annulations de demande de signature).
 //
+// Entreprises hors de France (issue #263, ADR 0037), colonnes facultatives ajoutées (migration additive) :
+// `country`, `companyIdKind`, `companyId`, `verification`, `verificationSource`, `reviewedBy`, `reviewedAt`,
+// `reviewNote` ; à l'archive : `country`, `companyId`. Lignes de #253 : `country` vide = France,
+// `verification` vide = vérifiée. Hors de France, `siren` (obligatoire, la migration n'enlève pas un NOT NULL)
+// vaut la chaîne vide.
+//
 // Les PDF (contrat envoyé, contrat signé, piste d'audit du prestataire) sont gardés en base64 avec leur
 // empreinte SHA-256 : Openapi supprime le document signé trois mois après la signature.
 import type { BetterAuthPlugin } from 'better-auth'
@@ -61,6 +67,20 @@ export function onboardingSchemaPlugin(): BetterAuthPlugin {
           activatedAt: optional('date'),
           /** Demandes de signature annulées (mauvais signataire) : bornées, chaque renvoi est facturé. */
           esignCancelCount: optional('number'),
+          /** Pays (ISO 3166-1 alpha-2) ; vide = France. */
+          country: optional('string'),
+          /** `vat`, `gb_company` ou `registration` (hors de France). */
+          companyIdKind: optional('string'),
+          companyId: optional('string'),
+          /** `verified`, `pending_review` ou `rejected` ; vide = vérifiée (registre français). */
+          verification: optional('string'),
+          /** `vies`, `companies_house` ou `declared`. */
+          verificationSource: optional('string'),
+          /** Administrateur de l'instance qui a revu la déclaration (identifiant du compte). */
+          reviewedBy: optional('string'),
+          reviewedAt: optional('date'),
+          /** Motif d'un refus, montré à la structure. */
+          reviewNote: optional('string'),
           createdAt: { type: 'date', required: true },
           updatedAt: { type: 'date', required: true },
         },
@@ -80,6 +100,9 @@ export function onboardingSchemaPlugin(): BetterAuthPlugin {
           auditPdf: { type: 'string', required: true },
           auditSha256: { type: 'string', required: true },
           signedAt: optional('date'),
+          /** Pays et identifiant hors de France (ADR 0037) ; vides pour une structure française. */
+          country: optional('string'),
+          companyId: optional('string'),
           /** Fin de conservation = fin du contrat + 5 ans ; vide tant que le contrat court. */
           retainUntil: optional('date'),
           createdAt: { type: 'date', required: true },

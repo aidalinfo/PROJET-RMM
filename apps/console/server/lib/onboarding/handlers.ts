@@ -7,11 +7,14 @@
 //   existe). Aucune organisation n'est lue dans la requête.
 // - Sans prestataire de signature configuré, chaque route répond 404 (`ONBOARDING_DISABLED`), sauf l'état
 //   (`GET /api/console/onboarding`), qui dit `enabled: false` à l'écran.
+// - Revue des déclarations hors de France (issue #263, ADR 0037) : `console/onboarding-reviews/**`, réservées
+//   à l'administrateur de l'instance (rôle global `admin`), hors usurpation : 401 sans session, 403 sinon.
 // - Le callback Openapi est public (le prestataire n'a pas de session) : secret d'en-tête vérifié en temps
 //   constant, corps utilisé seulement pour désigner la demande, état relu chez le prestataire.
 
 import { createError, defineEventHandler, getRequestHeaders, getRouterParam, readBody, setResponseHeader, setResponseStatus, type H3Event } from 'h3'
 
+import { isInstanceAdmin } from '../../../shared/access'
 import type { Auth } from '../auth'
 import { inCidrs, parseIp, type Cidr } from '../ip-filter'
 import { CLIENT_IP_HEADER } from '../ip-filter-handler'
@@ -24,7 +27,17 @@ export interface OnboardingHandlerDeps {
   service: () => OnboardingService | null
   /** Pourquoi la signature est indisponible (`disabled` : drapeau éteint ; `keys_missing`), ou `null`. */
   unavailableReason?: () => string | null
+  /** Fournisseurs hors de France actifs et contrat hors France ouvert (ADR 0037), dits à l'écran. */
+  foreign?: () => ForeignAvailability
 }
+
+export interface ForeignAvailability {
+  vies: boolean
+  companiesHouse: boolean
+  contract: boolean
+}
+
+const NO_FOREIGN: ForeignAvailability = { vies: false, companiesHouse: false, contract: false }
 
 const STATUS: Record<OnboardingError['code'], number> = {
   NOT_FOUND: 404,
@@ -40,6 +53,12 @@ const STATUS: Record<OnboardingError['code'], number> = {
   ESIGN_DISABLED: 503,
   CANCEL_LIMIT: 409,
   CANCEL_UNSUPPORTED: 501,
+  COMPANY_COUNTRY_INVALID: 400,
+  COMPANY_NEEDS_DECLARATION: 422,
+  VERIFICATION_PENDING: 409,
+  VERIFICATION_REJECTED: 409,
+  FOREIGN_CONTRACT_DISABLED: 409,
+  SELF_REVIEW: 403,
 }
 
 /** Aperçus du registre par utilisateur : au plus `LOOKUP_LIMIT` par fenêtre de `LOOKUP_WINDOW_MS`. */
@@ -97,7 +116,7 @@ export function createOnboardingListHandler(deps: OnboardingHandlerDeps) {
       const reason = deps.unavailableReason?.() ?? null
       return { enabled: false, onboardings: [], ...(reason ? { reason } : {}) }
     }
-    return { enabled: true, onboardings: await service.list(actor) }
+    return { enabled: true, onboardings: await service.list(actor), foreign: deps.foreign?.() ?? NO_FOREIGN }
   })
 }
 
@@ -113,7 +132,8 @@ export function createOnboardingLookupHandler(deps: OnboardingHandlerDeps, optio
       else if (w.count >= LOOKUP_LIMIT) throw new OnboardingError('COMPANY_RATE_LIMITED', 'trop de recherches', Math.ceil((w.start + LOOKUP_WINDOW_MS - t) / 1000))
       else w.count += 1
       if (windows.size > 10_000) windows.clear()
-      return service.lookup((await bodyOf(event)).number)
+      const body = await bodyOf(event)
+      return service.lookup(body.number, body.country)
     }),
   )
 }
@@ -123,7 +143,7 @@ export function createOnboardingStartHandler(deps: OnboardingHandlerDeps) {
   return defineEventHandler((event) =>
     withService(deps, event, async (service, actor) => {
       const body = await bodyOf(event)
-      const view = await service.start(actor, body.number, body.locale)
+      const view = await service.start(actor, body.number, body.locale, { country: body.country, declared: body.declared })
       setResponseStatus(event, 201)
       return view
     }),
@@ -153,6 +173,41 @@ export function createOnboardingContractHandler(deps: OnboardingHandlerDeps) {
 /** POST /api/console/onboarding/:id/cancel : annule la demande de signature en cours (signataire mal saisi). */
 export function createOnboardingCancelHandler(deps: OnboardingHandlerDeps) {
   return defineEventHandler((event) => withService(deps, event, (service, actor) => service.cancelContract(actor, getRouterParam(event, 'id') ?? '')))
+}
+
+/** Administrateur de l'instance, hors usurpation : la revue engage l'instance, pas une organisation. */
+async function adminOf(deps: OnboardingHandlerDeps, event: H3Event): Promise<OnboardingActor> {
+  const session = await deps.auth().api.getSession({ headers: headersOf(event) })
+  if (!session) throw createError({ statusCode: 401, statusMessage: 'Unauthorized' })
+  const impersonated = (session.session as { impersonatedBy?: unknown }).impersonatedBy
+  if (typeof impersonated === 'string' && impersonated) throw createError({ statusCode: 403, statusMessage: 'Forbidden', data: { code: 'IMPERSONATION_FORBIDDEN' } })
+  if (!isInstanceAdmin(session.user as { role?: string | null })) throw createError({ statusCode: 403, statusMessage: 'Forbidden' })
+  return { userId: session.user.id, email: session.user.email, ip: getRequestHeaders(event)[CLIENT_IP_HEADER] || null }
+}
+
+/** GET /api/console/onboarding-reviews : déclarations hors de France à revoir (administrateur de l'instance). */
+export function createOnboardingReviewListHandler(deps: OnboardingHandlerDeps) {
+  return defineEventHandler(async (event) => {
+    await adminOf(deps, event)
+    const service = deps.service()
+    if (!service) return { enabled: false, reviews: [] }
+    return { enabled: true, reviews: await service.listReviews() }
+  })
+}
+
+/** POST /api/console/onboarding-reviews/:id `{ decision: 'approve' | 'reject', note }` (administrateur de l'instance). */
+export function createOnboardingReviewHandler(deps: OnboardingHandlerDeps) {
+  return defineEventHandler(async (event) => {
+    const admin = await adminOf(deps, event)
+    const service = deps.service()
+    if (!service) throw disabled()
+    try {
+      const body = await bodyOf(event)
+      return await service.review(admin, getRouterParam(event, 'id') ?? '', body.decision, body.note)
+    } catch (error) {
+      return toHttp(event, error)
+    }
+  })
 }
 
 const DOCUMENT_KINDS: readonly OnboardingDocumentKind[] = ['contract', 'signed', 'audit']
