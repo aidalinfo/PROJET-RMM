@@ -1,0 +1,237 @@
+                                                                          FR
+
+
+
+
+Home › Documentation
+
+
+   DOCUMENTATION
+
+
+
+Install PALMI on your server,
+step by step.
+From a blank server to an enrolled fleet: requirements, installation, agents,
+updates, backups.
+
+
+ Start with the requirements   Repository documentation (French)
+
+
+
+
+       IN BRIEF
+
+
+    This documentation goes from a blank Linux server to an enrolled fleet:
+    requirements, Docker Compose installation, first administrator, agents, bulk
+    deployment, updates and backups. It describes version 0.17.0, with no
+    third-party account.
+
+
+
+
+   THE PATH
+
+
+What are the steps to self-host
+PALMI?
+  1. Requirements                            2. Installation
+                                                                                 FR
+  Linux server, Docker, two DNS names,       One command with install.sh, or by hand
+  ports 80 and 443, IPv6.                    with Docker Compose.
+
+  Discover                                   Discover
+
+
+
+
+  3. First administrator                     4. Add a device
+  Create the administrator, organizations,   Install the agent on Windows, Linux,
+  groups and enrollment tokens.              macOS or Android.
+
+  Discover                                   Discover
+
+
+
+
+  5. Bulk deployment                         6. Updates
+  Push the agent to a fleet: GPO, Intune,    Upgrade the instance, then the agents
+  Ansible, macOS MDM.                        by campaign.
+
+  Discover                                   Discover
+
+
+
+
+  7. Backup and restore                      8. Troubleshooting
+  Encrypted, signed backups and restore      Real errors: certificate, fingerprint, IP list,
+  on a blank server.                         offline agent.
+
+  Discover                                   Discover
+
+
+
+
+Where do I download version 0.17.0?
+The server images are public; the agents are published as public releases,
+                                                                        FR
+
+readable without an account.
+
+
+  SYSTEM                          WHAT THE RELEASE CONTAINS              DOWNLOAD
+                                                                         PAGE
+
+
+
+  Windows x64                     rmm-agent.exe , SHA256SUMS             Release 0.17.0
+
+
+  Windows ARM64                   rmm-agent.exe , SHA256SUMS             Release 0.17.0
+
+
+  Linux (.deb, .rpm)              .deb and .rpm packages, x86_64         Release 0.17.0
+                                  and aarch64
+
+
+  Linux x86_64 (binary)           Bare rmm-agent binary (agent update)   Release 0.17.0
+
+
+  Linux aarch64 (binary)          Bare rmm-agent binary (agent update)   Release 0.17.0
+
+
+  macOS                           Installation archive .tar.gz and       Release 0.17.0
+                                  universal binary
+
+
+  Android                         Universal APK                          Release 0.17.0
+
+
+
+Every release contains a SHA256SUMS file: check the fingerprint of what you download. The
+rmm-server , rmm-console and rmm-caddy images are pulled from the public registry at
+tag v0.17.0 (see Installation).
+
+
+
+
+Where to go from here?
+These pages guide the installation. The public repository keeps the full reference: installation
+and operations (in French), backup and restore (in French), agent binaries (in French)
+                                                                                   FR and all
+
+the documentation. PALMI is open-source software under AGPL-3.0: if you would rather not
+run a server, see the hosted offer. The open-source edition is free and unlimited; see the
+Pricing page.
+
+
+
+
+   NEXT STEP
+
+
+Keep going
+
+
+
+   Requirements
+   Linux server, Docker, two DNS names,
+   ports 80 and 443, IPv6.
+
+   Discover
+
+
+
+
+                             Read the code before
+                                you install it.
+
+         Documentation, contribution guide and code of conduct are public.
+                             Vulnerabilities are reported privately.
+                              View the source code         Install PALMI
+                                                                             FR
+
+
+
+
+                                                     Product
+
+                                                     Features
+
+                                                     IT providers and MSPs
+Open-source console to manage and
+remotely control your fleet, under the               Security
+AGPL-3.0 license.
+                                                     Hosting
+
+                                                     Pricing
+
+                                                     FAQ
+
+
+
+Features                                             Community
+
+Fleet inventory                                      Open source
+
+Agent and enrollment                                 Source code
+
+Remote desktop                                       Documentation
+
+Remote terminal                                      Contribute
+
+File transfer
+
+Scripts
+
+Scheduled tasks
+
+Software deployment
+
+Windows updates
+
+Maintenance windows
+
+Windows event logs
+
+Audit log
+
+AI agents
+
+
+
+Legal (in French)
+
+Legal notice
+
+Privacy
+Terms of use
+
+Terms of sale                                                                                   FR
+
+GDPR appendix
+
+Site terms
+
+
+
+
+Get PALMI news
+
+Email address
+
+
+
+
+    I agree that my email address may be used to reply to me. Privacy policy (in French).
+
+
+   Subscribe
+
+
+
+
+A project backed by Pulse myIT             Site map              Français             Source code · AGPL-3.0
+

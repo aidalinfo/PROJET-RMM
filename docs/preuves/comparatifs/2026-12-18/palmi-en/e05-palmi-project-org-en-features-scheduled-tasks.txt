@@ -1,0 +1,186 @@
+                                                                                      FR
+
+
+
+
+Home › Features › Scheduled tasks
+
+
+   AUTOMATE
+
+
+
+Scheduled tasks: the same
+script, at regular intervals.
+Scripts run on a cron schedule, catch-up for offline devices.
+
+
+
+
+        IN BRIEF
+
+
+    A PALMI scheduled task runs a library script again on a cron schedule, in
+    the chosen time zone, on a selection of devices or a group. A device that is
+    offline at run time gets the script when it comes back, within the chosen
+    catch-up delay.
+
+
+
+
+How is a scheduled task defined?
+
+  SETTING                       DETAIL
+
+
+
+  Script                        A script from the organization’s library
+
+
+  Target devices                A selection of devices, or a group evaluated at each run: a
+                                device added to the group is served at the next run
+  SETTING                          DETAIL
+                                                                                           FR
+
+
+  Schedule                         Cron expression (minute, hour, day, month, day of week), at
+                                   most one run every 5 minutes
+
+
+  Time zone                        Hours of the task’s time zone, daylight saving changes
+                                   included
+
+
+  Catch-up                         A device that is off or asleep at run time gets the script if it
+                                   comes back within this delay
+
+
+  Maintenance window               Optional: runs respect the allowed time slots
+
+
+
+
+What becomes of each run?
+
+Each run is an ordinary execution: output, exit code and duration per device, and a trace in
+the audit log.
+
+
+
+
+    GO FURTHER
+
+
+Other features
+
+
+
+   Scripts                                               Maintenance windows
+   Script library, output and exit code per              Time slots in which deployments and
+   device.                                               tasks start.
+   Discover                                        Discover
+                                                                       FR
+
+
+
+
+   Software deployment
+   MSI, EXE, winget, .deb and .rpm, tracked
+   device by device.
+
+   Discover
+
+
+
+
+See also: IT providers and MSPs
+
+
+
+
+                          Read the code before
+                             you install it.
+
+         Documentation, contribution guide and code of conduct are public.
+                           Vulnerabilities are reported privately.
+
+
+                           View the source code       Install PALMI
+                                                                 FR
+
+                                         Product
+
+                                         Features
+
+                                         IT providers and MSPs
+Open-source console to manage and
+remotely control your fleet, under the   Security
+AGPL-3.0 license.
+                                         Hosting
+
+                                         Pricing
+
+                                         FAQ
+
+
+
+Features                                 Community
+
+Fleet inventory                          Open source
+
+Agent and enrollment                     Source code
+
+Remote desktop                           Documentation
+
+Remote terminal                          Contribute
+
+File transfer
+
+Scripts
+
+Scheduled tasks
+
+Software deployment
+
+Windows updates
+
+Maintenance windows
+
+Windows event logs
+
+Audit log
+
+AI agents
+
+
+
+Legal (in French)
+
+Legal notice
+
+Privacy
+
+Terms of use
+
+Terms of sale
+
+GDPR appendix
+
+Site terms
+Get PALMI news                                                                                  FR
+
+Email address
+
+
+
+
+    I agree that my email address may be used to reply to me. Privacy policy (in French).
+
+
+   Subscribe
+
+
+
+
+A project backed by Pulse myIT             Site map              Français             Source code · AGPL-3.0
+

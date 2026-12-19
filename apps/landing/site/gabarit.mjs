@@ -101,7 +101,7 @@ ${items}
 /** Pied : logo et phrase, Produit, Fonctions, Communauté, Informations légales ; plan du site en bas. */
 export function footer (key, lang, { logos = '/palmi-logos.svg' } = {}) {
   const t = TEXTES[lang]
-  const li = (k) => `<li><a href="${page(k)[lang].path}">${label(k, lang)}</a></li>`
+  const li = (k) => `<li><a href="${page(k)[lang].path}">${page(k)[lang].pied ?? label(k, lang)}</a></li>`
   const legal = t.juridique.map(([slug, text]) => `<li><a href="/juridique/${slug}.html"${lang === 'fr' ? '' : ' hreflang="fr"'}>${text}</a></li>`).join('')
   const other = lang === 'fr' ? 'en' : 'fr'
   return `<footer id="contact">
@@ -216,6 +216,7 @@ export function jsonLd (key, lang) {
     isPartOf: { '@id': `${TOKEN}/#site` },
     about: { '@id': `${TOKEN}/#palmi` }
   }
+  if (p.vs) node.dateModified = p.maj
   if (p.parent) {
     node.breadcrumb = {
       '@type': 'BreadcrumbList',
@@ -335,8 +336,8 @@ ${head}${s.body}
 /** « Autres fonctions » d'une page fonction : trois cartes, puis les pages liées (MSP, Sécurité). */
 function related (key, lang) {
   const p = page(key)
-  if (!p.voisines) return null
   const t = TEXTES[lang]
+  if (!p.voisines) return p.voir ? { body: `<p class="voir">${t.voirAussi} ${p.voir.map((k) => `<a href="${page(k)[lang].path}">${label(k, lang)}</a>`).join(', ')}</p>` } : null
   const items = p.voisines.map((k) => {
     const q = page(k)
     return { icon: q.icon, title: q[lang].crumb, text: q[lang].resume, href: q[lang].path }
@@ -346,13 +347,16 @@ function related (key, lang) {
 }
 
 /** Appel final : lire le code, installer. */
-function final (lang) {
+function final (lang, c = {}) {
   const t = TEXTES[lang]
+  const buttons = c.finalCtas
+    ? c.finalCtas.map((a) => `<a class="btn ${a.primary ? 'btn-p' : 'btn-s'}" href="${esc(a.href)}">${a.text}</a>`).join('')
+    : `${ext(LIENS.code, t.final.code, 'btn btn-p')}<a class="btn btn-s" href="${page('doc-installation')[lang].path}">${t.installer}</a>`
   return `<section class="final">
   <div class="wrap">
     <div class="cadre bleu"><h2>${t.final.titre}</h2></div>
     <p class="sub">${t.final.texte}</p>
-    <div class="ctas">${ext(LIENS.code, t.final.code, 'btn btn-p')}<a class="btn btn-s" href="${page('doc-installation')[lang].path}">${t.installer}</a></div>
+    <div class="ctas">${buttons}</div>
   </div>
 </section>`
 }
@@ -371,6 +375,7 @@ function planSections (lang) {
   const t = TEXTES[lang]
   const li = (q) => `<li><a href="${q[lang].path}">${q[lang].crumb}</a></li>`
   const top = pages().filter((q) => q.home || (q.parent === 'accueil'))
+  const vs = pages().filter((q) => q.parent === 'comparatifs')
   const feats = pages().filter((q) => q.parent === 'fonctionnalites')
   const docs = pages().filter((q) => q.doc)
   const legal = t.juridique.map(([slug, text]) => `<li><a href="/juridique/${slug}.html"${lang === 'fr' ? '' : ' hreflang="fr"'}>${text}</a></li>`).join('')
@@ -379,6 +384,7 @@ function planSections (lang) {
 <nav aria-label="${t.pied.produit}"><h2>${t.pied.produit}</h2><ul>${top.map(li).join('')}</ul></nav>
 <nav aria-label="${t.pied.fonctions}"><h2>${t.pied.fonctions}</h2><ul>${feats.map(li).join('')}</ul></nav>
 <nav aria-label="${page('doc')[lang].crumb}"><h2>${page('doc')[lang].crumb}</h2><ul>${docs.map(li).join('')}</ul></nav>
+<nav aria-label="${page('comparatifs')[lang].crumb}"><h2>${page('comparatifs')[lang].crumb}</h2><ul>${vs.map(li).join('')}</ul></nav>
 <nav aria-label="${t.pied.legal}"><h2>${t.pied.legal}</h2><ul>${legal}</ul></nav>
 </div>`
   }]
@@ -416,8 +422,8 @@ export function renderPage (key, lang) {
     return section({ ...s, alt })
   })
   // réponse directe : bloc « En bref » sous l'en-tête, texte en clair (la 404 garde un simple sous-titre)
-  const sub = p.noindex ? c.lede : c.resume
-  const bref = p.noindex ? '' : `<div class="wrap"><div class="bref"><span class="kick">${t.enBref}</span><p class="lede">${c.lede}</p></div></div>\n`
+  const sub = p.noindex ? c.lede : c.sansSous ? '' : c.resume
+  const bref = p.noindex ? '' : `<div class="wrap"><div class="bref"><span class="kick">${t.enBref}</span><p class="lede">${c.lede}</p></div>${c.ledeNote ? `<p class="vsnote">${c.ledeNote}</p>` : ''}</div>\n`
   return `<!doctype html>
 <html lang="${lang}">
 <head>
@@ -449,7 +455,7 @@ ${sub ? `    <p class="sub">${sub}</p>\n` : ''}${ctas ? `    <div class="ctas">$
 </section>
 ${bref}
 ${sections.join('\n\n')}
-${p.final === false || c.final === false ? '' : final(lang)}
+${c.note ? `<section class="s"><div class="wrap"><p class="vsnote">${c.note}</p></div></section>\n` : ''}${p.final === false || c.final === false ? '' : final(lang, { finalCtas: c.ctas })}
 </main>
 
 ${footer(key, lang)}

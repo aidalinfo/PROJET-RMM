@@ -1,0 +1,290 @@
+                                                                            EN
+
+
+
+
+Accueil › Tarifs
+
+
+    TARIFS
+
+
+
+Gratuit chez vous dès
+maintenant, en SaaS bientôt.
+Libre auto-hébergé gratuit dès maintenant ; SaaS prévu dès 1,50 € HT par appareil
+et par mois.
+
+
+  Installer PALMI chez soi   Demander à rejoindre la liste d’attente SaaS
+
+
+
+
+         EN BREF
+
+
+    PALMI auto-hébergé, sous licence AGPL-3.0, est disponible dès
+    maintenant : gratuit, illimité, toutes les fonctions incluses. Le SaaS, dont
+    l’hébergement en France par Pulse myIT est prévu, n’est pas encore ouvert
+    ; ses tarifs prévus partent de 1,50 € HT par appareil et par mois. Une liste
+    d’attente est ouverte.
+
+
+
+
+Qu’est-ce qui est disponible
+maintenant ?
+  OFFRE                          PRIX HT                    CONDITIONS
+                                                                                       EN
+
+
+  Libre (auto-hébergé)           Gratuit                    Illimité, sur votre serveur, licence
+                                                            AGPL-3.0, toutes les fonctions
+
+
+  Support du libre               49 € ou 99 € par           Pour une instance auto-hébergée
+                                 mois et par instance
+
+
+
+Le libre s’installe sans nous : voir le guide d’installation et la page Hébergement.
+
+
+
+
+Tarifs prévus à l’ouverture du SaaS
+
+  OFFRE                          PRIX HT PRÉVU                 CONDITIONS PRÉVUES
+
+
+
+  SaaS                           1,50 € par appareil et        Dès 1 appareil, sans minimum
+                                 par mois
+
+
+  SaaS, paiement annuel          1,25 € par appareil et        2 mois offerts
+                                 par mois
+
+
+  SaaS, de 101 à 500             1,00 € par appareil et        Pour chaque appareil au-delà
+  appareils                      par mois ; 0,85 € en          du 100e (progressif) ; sur devis
+                                 paiement annuel               au-delà de 500
+
+
+  Prix fondateur                 1,00 € par appareil et        Pour les 50 premières
+                                 par mois                      organisations, garanti 24 mois
+Le SaaS n’est pas encore ouvert : ces prix sont ceux prévus à son ouverture, hors taxes.
+Migration, installation des agents, formation et assistance particulière restent sur EN
+                                                                                     devis.
+
+
+
+
+Qu’est-ce qui est inclus ?
+
+       Utilisateurs illimités                            Toutes les fonctions
+       Autant de techniciens que nécessaire,             Aucune fonction réservée, en auto-
+       sans coût par utilisateur.                        hébergement comme en SaaS.
+
+
+       Agents IA illimités, votre IA en MCP              Hébergement en France prévu
+       Votre propre IA se branche par MCP,               Le fournisseur et le périmètre des
+       sans surcoût.                                     données seront confirmés avant
+                                                         l’ouverture.
+Serveur MCP et agents IA inclus, sans supplément par utilisateur ni par connexion
+d’agent IA. Valable pour toutes les offres : libre auto-hébergé, SaaS et support.
+L’abonnement au fournisseur d’IA reste à la charge du client. Voir la page Agents IA.
+
+
+
+
+Combien pour mon parc, en SaaS ?
+
+  APPAREILS                         PAIEMENT MENSUEL, HT PAR       PAIEMENT ANNUEL, HT PAR
+                                    MOIS                           MOIS
+
+
+
+  5                                 7,50 €                         6,25 €
+
+
+  25                                37,50 €                        31,25 €
+  APPAREILS                      PAIEMENT MENSUEL, HT PAR          PAIEMENT ANNUEL, HT PAR
+                                                                                 EN
+                                 MOIS                              MOIS
+
+
+
+  100                            150 €                             125 €
+
+
+  250                            300 €                             252,50 €
+
+
+Calcul : les 100 premiers appareils à 1,50 € (1,25 € en annuel), chacun des suivants à 1,00 €
+(0,85 € en annuel).
+
+
+
+
+Comment être prévenu de l’ouverture
+?
+
+Rejoignez la liste d’attente : nous vous écrirons à l’ouverture du SaaS.
+Adresse e-mail
+
+                                                                                    EN
+
+
+
+Société
+
+
+
+
+Nombre d’appareils à gérer
+
+
+
+
+    J’accepte que mon adresse e-mail soit utilisée pour me répondre. Politique de
+    confidentialité.
+
+
+   Demander à rejoindre la liste d’attente SaaS
+
+
+
+
+Une question, un devis ?
+
+Pour le support du libre ou une prestation, écrivez-nous ; la commande se fait sur devis, sans
+souscription en ligne, selon les conditions générales de vente.
+
+Adresse e-mail
+
+
+
+
+Prénom
+
+
+
+
+Nom
+                                                                                    EN
+
+Société
+
+
+
+
+Votre message
+
+
+
+
+    J’accepte que mon adresse e-mail soit utilisée pour me répondre. Politique de
+    confidentialité.
+
+
+   Envoyer le message
+
+
+
+
+                              Lisez le code avant de
+                                     l’installer.
+
+          Documentation, guide de contribution et code de conduite sont publics.
+                             Les vulnérabilités se signalent en privé.
+
+
+
+                               Voir le code source             Installer PALMI
+                                                                    EN
+
+
+
+
+                                             Produit
+
+                                             Fonctionnalités
+
+                                             Prestataires et MSP
+Console libre d’administration et de prise
+                                             Sécurité
+en main à distance du parc, sous licence
+AGPL-3.0.                                    Hébergement
+
+                                             Tarifs
+
+                                             Questions fréquentes
+
+
+
+Fonctions                                    Communauté
+
+Inventaire du parc                           Code ouvert
+
+Agent et enrôlement                          Code source
+
+Bureau à distance                            Documentation
+
+Terminal à distance                          Contribuer
+
+Transfert de fichiers
+
+Scripts
+
+Tâches planifiées
+
+Déploiement de logiciels
+
+Correctifs Windows
+
+Fenêtres de maintenance
+
+Journaux Windows
+
+Journal d’audit
+
+Agents IA
+
+
+
+Informations légales
+
+Mentions légales
+
+Confidentialité
+CGU
+
+CGV                                                                                           EN
+
+Annexe RGPD
+
+Conditions du site
+
+
+
+
+Recevoir les nouvelles de PALMI
+
+Adresse e-mail
+
+
+
+
+    J’accepte que mon adresse e-mail soit utilisée pour me répondre. Politique de
+    confidentialité.
+
+
+   S’inscrire
+
+
+
+
+Un projet porté par Pulse myIT           Plan du site           English             Code source · AGPL-3.0
+

@@ -1,0 +1,194 @@
+                                                                         FR
+
+
+
+
+Home › Features › Maintenance windows
+
+
+   PLAN
+
+
+
+Maintenance windows: act
+when the customer planned
+for it.
+Time slots in which deployments and tasks start.
+
+
+
+
+         IN BRIEF
+
+
+    A PALMI maintenance window is a recurring time slot in which the
+    deployments and scheduled tasks attached to it are allowed to start. It is
+    set by days of the week, opening time, duration and time zone.
+
+
+
+
+How is a window defined?
+
+  SETTING                      DETAIL
+
+
+
+  Days                         One or more days of the week
+
+
+  Opening time                 The time at which the window opens
+ SETTING                        DETAIL
+                                                                                  FR
+
+
+ Duration                       From 1 to 1,440 minutes
+
+
+ Time zone                      Required: the window follows the customer’s local time
+
+
+
+
+What does it apply to?
+
+
+
+  Software deployments                             Windows updates
+  An attached deployment starts only               Scheduled update installation follows
+  within the window.                               the same rule.
+
+  Discover                                         Discover
+
+
+
+
+  Scheduled tasks
+  The runs of a task respect the chosen
+  window.
+
+  Discover
+
+
+
+
+  GO FURTHER
+
+
+Other features
+                                                                                 FR
+
+
+   Windows updates                                Software deployment
+   Pending updates per computer, installed        MSI, EXE, winget, .deb and .rpm, tracked
+   now or scheduled.                              device by device.
+
+   Discover                                       Discover
+
+
+
+
+   Scheduled tasks
+   Scripts run on a cron schedule, catch-up
+   for offline devices.
+
+   Discover
+
+
+
+
+See also: IT providers and MSPs
+
+
+
+
+                          Read the code before
+                             you install it.
+
+         Documentation, contribution guide and code of conduct are public.
+                          Vulnerabilities are reported privately.
+                              View the source code         Install PALMI
+                                                                             FR
+
+
+
+
+                                                     Product
+
+                                                     Features
+
+                                                     IT providers and MSPs
+Open-source console to manage and
+remotely control your fleet, under the               Security
+AGPL-3.0 license.
+                                                     Hosting
+
+                                                     Pricing
+
+                                                     FAQ
+
+
+
+Features                                             Community
+
+Fleet inventory                                      Open source
+
+Agent and enrollment                                 Source code
+
+Remote desktop                                       Documentation
+
+Remote terminal                                      Contribute
+
+File transfer
+
+Scripts
+
+Scheduled tasks
+
+Software deployment
+
+Windows updates
+
+Maintenance windows
+
+Windows event logs
+
+Audit log
+
+AI agents
+
+
+
+Legal (in French)
+
+Legal notice
+Privacy
+
+Terms of use                                                                                    FR
+
+Terms of sale
+
+GDPR appendix
+
+Site terms
+
+
+
+
+Get PALMI news
+
+Email address
+
+
+
+
+    I agree that my email address may be used to reply to me. Privacy policy (in French).
+
+
+   Subscribe
+
+
+
+
+A project backed by Pulse myIT             Site map              Français             Source code · AGPL-3.0
+

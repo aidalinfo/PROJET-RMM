@@ -539,7 +539,7 @@ export const FR = {
         body: table(['Action', 'Contrôle'], [
           ['Lire le parc', 'Appareils, inventaire, logiciels, correctifs, journaux, scripts, exécutions, déploiements, fenêtres, paquets, audit'],
           ['Proposer un script', 'Rien ne s’exécute sans validation humaine dans la console ; une proposition expire après 15 minutes ; valider demande une connexion récente ou un code à usage unique'],
-          ['Dépannage visuel', 'Session de 5 à 30 minutes, suivie en direct, arrêt immédiat ; sans Ctrl+Alt+Suppr ni presse-papiers'],
+          ['Dépannage visuel', 'Session de 5 à 30 minutes, suivie en direct, arrêt immédiat ; une personne doit l’accepter dans la console avant qu’elle démarre ; sans Ctrl+Alt+Suppr ni presse-papiers'],
           ['Traçabilité', 'Les actions des agents IA sont filtrables dans le journal d’audit']
         ], 'Actions possibles d’un agent IA')
       },

@@ -1,0 +1,182 @@
+                                                                        FR
+
+
+
+
+Home › Features › Windows event logs
+
+
+   KEEP A TRAIL
+
+
+
+Windows event logs: the Event
+Viewer, without taking control.
+The Event Viewer of your computers, read from the console.
+
+
+
+
+        IN BRIEF
+
+
+    PALMI reads a computer’s Windows event logs from the console, without
+    opening an interactive session. The Application, System, Security and
+    Setup logs and application channels are read on demand and export to
+    CSV or JSON.
+
+
+
+
+Which logs can you read?
+
+  LOG                           ACCESS
+
+
+
+  Application, System,          Every role in the organization
+  Setup
+
+
+  Application channels          Every role in the organization
+ LOG                             ACCESS
+                                                                                   FR
+
+
+ Security                        Separate right: owner and administrator only
+
+
+
+
+How are the logs read?
+
+    On demand                                            Export
+    Events are read on the computer when                 Displayed events export to CSV or
+    you look at them: the device must be                 JSON.
+    online.
+
+
+    Windows only
+    A Windows-specific feature; it is not
+    offered on Linux, macOS or Android.
+
+
+
+
+  GO FURTHER
+
+
+Other features
+
+
+
+  Windows updates                                   Remote terminal
+  Pending updates per computer, installed           PowerShell, cmd, sh or Bash in the
+  now or scheduled.                                 console, session recorded.
+
+  Discover                                          Discover
+                                                                             FR
+   Audit log
+   Each action, success or failure, with
+   author, target and date.
+
+   Discover
+
+
+
+
+See also: Security
+
+
+
+
+                              Read the code before
+                                 you install it.
+
+          Documentation, contribution guide and code of conduct are public.
+                              Vulnerabilities are reported privately.
+
+
+                              View the source code        Install PALMI
+
+
+
+
+                                                     Product
+
+                                                     Features
+
+Open-source console to manage and                    IT providers and MSPs
+
+remotely control your fleet, under the               Security
+AGPL-3.0 license.      Hosting
+
+                       Pricing         FR
+
+                       FAQ
+
+
+
+Features               Community
+
+Fleet inventory        Open source
+
+Agent and enrollment   Source code
+
+Remote desktop         Documentation
+
+Remote terminal        Contribute
+
+File transfer
+
+Scripts
+
+Scheduled tasks
+
+Software deployment
+
+Windows updates
+
+Maintenance windows
+
+Windows event logs
+
+Audit log
+
+AI agents
+
+
+
+Legal (in French)
+
+Legal notice
+
+Privacy
+
+Terms of use
+
+Terms of sale
+
+GDPR appendix
+
+Site terms
+
+
+
+
+Get PALMI news
+
+Email address
+                                                                                                FR
+
+
+    I agree that my email address may be used to reply to me. Privacy policy (in French).
+
+
+   Subscribe
+
+
+
+
+A project backed by Pulse myIT             Site map              Français             Source code · AGPL-3.0
+

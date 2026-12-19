@@ -1,0 +1,188 @@
+                                                                            FR
+
+
+
+
+Home › Features › Audit log
+
+
+   KEEP A TRAIL
+
+
+
+Audit log: who did what, on
+which device, and when.
+Each action, success or failure, with author, target and date.
+
+
+
+
+        IN BRIEF
+
+
+    PALMI writes each action to an audit log that belongs to the organization:
+    its author, target, result and date, failures as well as successes. The entry is
+    written in the same transaction as the action, and the log is append-only.
+
+
+
+
+What makes this log reliable?
+    Same transaction as the action                         Append-only
+    An action without a trace is not                                                  FR change
+                                                           A database trigger refuses any
+    committed: the audit entry is written                  or deletion; only retention purging
+    with it.                                               removes old entries.
+
+
+    Two logs                                               Successes and failures
+    One log per organization, and an                       A refused sign-in or a forbidden action
+    instance log for the operator’s actions.               is recorded just like a successful one.
+
+
+
+
+How do you read it?
+
+ ITEM                            DETAIL
+
+
+
+ Filters                         Action family, actor, target, result, dates; a dedicated filter for
+                                 AI agents
+
+
+ Who reads it                    Owner and administrator of the organization
+
+
+ Linked sessions                 Recorded terminal sessions can be replayed from the log
+
+
+ Retention                       365 days by default, set by the operator
+
+
+ Export                          No audit log export at this time
+
+
+
+
+  GO FURTHER
+
+
+Other features
+                                                                                   FR
+
+
+   Remote terminal                                  Remote desktop
+   PowerShell, cmd, sh or Bash in the               Take control of the screen from the
+   console, session recorded.                       browser, consent per group.
+
+   Discover                                         Discover
+
+
+
+
+   Scripts
+   Script library, output and exit code per
+   device.
+
+   Discover
+
+
+
+
+See also: Security, IT providers and MSPs
+
+
+
+
+                           Read the code before
+                              you install it.
+
+         Documentation, contribution guide and code of conduct are public.
+                            Vulnerabilities are reported privately.
+                              View the source code         Install PALMI
+                                                                             FR
+
+
+
+
+                                                     Product
+
+                                                     Features
+
+                                                     IT providers and MSPs
+Open-source console to manage and
+remotely control your fleet, under the               Security
+AGPL-3.0 license.
+                                                     Hosting
+
+                                                     Pricing
+
+                                                     FAQ
+
+
+
+Features                                             Community
+
+Fleet inventory                                      Open source
+
+Agent and enrollment                                 Source code
+
+Remote desktop                                       Documentation
+
+Remote terminal                                      Contribute
+
+File transfer
+
+Scripts
+
+Scheduled tasks
+
+Software deployment
+
+Windows updates
+
+Maintenance windows
+
+Windows event logs
+
+Audit log
+
+AI agents
+
+
+
+Legal (in French)
+
+Legal notice
+Privacy
+
+Terms of use                                                                                    FR
+
+Terms of sale
+
+GDPR appendix
+
+Site terms
+
+
+
+
+Get PALMI news
+
+Email address
+
+
+
+
+    I agree that my email address may be used to reply to me. Privacy policy (in French).
+
+
+   Subscribe
+
+
+
+
+A project backed by Pulse myIT             Site map              Français             Source code · AGPL-3.0
+

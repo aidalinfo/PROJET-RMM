@@ -1,0 +1,184 @@
+                                                                          FR
+
+
+
+
+Home › Open source
+
+
+   OPEN SOURCE
+
+
+
+You can read the fleet. And the
+code.
+AGPL-3.0, agent included, no feature held back.
+
+
+ View the source code   Install step by step
+
+
+
+
+       IN BRIEF
+
+
+    PALMI is open-source software published under the GNU AGPL-3.0
+    license, agent included. The open-source version is the complete version:
+    no feature is held back for a paid offer, and self-hosting needs no third-
+    party account.
+
+
+
+
+Why open code?
+The agent runs with SYSTEM (or root) rights on each device: it is the most privileged
+component of the fleet. Readable code is the only way to answer a customer whoFRasks
+exactly what the binary installed on their computers does.
+
+
+
+
+What does the license say?
+
+  POINT                          ANSWER
+
+
+
+  License                        GNU Affero General Public License, version 3 only (AGPL-3.0-
+                                 only)
+
+
+  Scope                          Agent, server services, console and this site
+
+
+  Reserved features              None: no open core, no enterprise edition, no paid feature
+
+
+  What is sold                   The hosted offer by Pulse myIT, and services set out in the
+                                 order (migration, agent installation, training…), for those who
+                                 want them
+
+
+  Trademarks                     The PALMI name and logo are not granted by the license
+
+
+  Third-party components         Listed in the NOTICE file
+
+
+
+
+What does PALMI not do?
+
+     No monitoring or alerting                               No Intel AMT, no iOS agent
+     No ticketing or CMDB either, and no                 No out-of-band management; iOS and
+     managed backup or antivirus.                        iPadOS are not supported. FR
+
+
+     No desktop app for technicians                      No script engine in the agent
+     Everything happens in the web console.              The agent starts the system’s own
+                                                         interpreter.
+
+
+
+
+How do you contribute?
+
+The contribution guide (in French) explains the process: an issue first, tests in every
+contribution, Conventional Commits messages. Contributions are published under AGPL-3.0.
+To run the code yourself, follow the self-hosting documentation. Vulnerabilities are reported
+privately: see the Security page.
+
+
+
+
+                          Read the code before
+                             you install it.
+
+         Documentation, contribution guide and code of conduct are public.
+                           Vulnerabilities are reported privately.
+                              View the source code         Install PALMI
+                                                                             FR
+
+
+
+
+                                                     Product
+
+                                                     Features
+
+                                                     IT providers and MSPs
+Open-source console to manage and
+remotely control your fleet, under the               Security
+AGPL-3.0 license.
+                                                     Hosting
+
+                                                     Pricing
+
+                                                     FAQ
+
+
+
+Features                                             Community
+
+Fleet inventory                                      Open source
+
+Agent and enrollment                                 Source code
+
+Remote desktop                                       Documentation
+
+Remote terminal                                      Contribute
+
+File transfer
+
+Scripts
+
+Scheduled tasks
+
+Software deployment
+
+Windows updates
+
+Maintenance windows
+
+Windows event logs
+
+Audit log
+
+AI agents
+
+
+
+Legal (in French)
+
+Legal notice
+Privacy
+
+Terms of use                                                                                    FR
+
+Terms of sale
+
+GDPR appendix
+
+Site terms
+
+
+
+
+Get PALMI news
+
+Email address
+
+
+
+
+    I agree that my email address may be used to reply to me. Privacy policy (in French).
+
+
+   Subscribe
+
+
+
+
+A project backed by Pulse myIT             Site map              Français             Source code · AGPL-3.0
+
