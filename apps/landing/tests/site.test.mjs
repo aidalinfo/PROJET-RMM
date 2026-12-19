@@ -496,6 +496,16 @@ test('site.css : jetons de palmi.css seulement, et partie « Commun » identique
   for (const [, url] of css.matchAll(/url\("(vendor\/[^"]+)"\)/g)) assert.ok(home.includes(`url("${url}")`), url)
 })
 
+test("menu de l'accueil : les liens ne passent jamais à la ligne, burger avant que la barre ne déborde", () => {
+  // « Open source » se coupait en deux lignes : nowrap sur les liens de la barre, dans site.css et dans les styles en ligne de l'accueil (FR, EN)
+  for (const file of ['site.css', 'index.html', 'en/index.html']) {
+    const css = read(file)
+    assert.match(css, /\.nav ul a\{[^}]*white-space:nowrap[^}]*\}/, `${file} : .nav ul a sans white-space:nowrap`)
+    // sans retour à la ligne, huit liens + langue + boutons ne tiennent pas sous 1240px (mesuré : 1231px en FR) : burger de l'accueil jusque-là
+    assert.match(css, /@media \(min-width:1001px\) and \(max-width:1240px\)\{[^@]*body:not\(\.inner\) \.nav ul,body:not\(\.inner\) \.nav \.act\{display:none\}/, `${file} : burger de l'accueil absent entre 1001 et 1240px`)
+  }
+})
+
 test('icones.svg reprend les symboles de index.html ; site.js est le seul script des pages intérieures', () => {
   const home = read('index.html')
   const sprite = read('icones.svg')
