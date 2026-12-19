@@ -28,6 +28,20 @@ import type { BillingPlan } from '../../server/lib/config'
 import { createInvitationHandler, createMembersHandler } from '../../server/lib/console-handlers'
 import { createInstanceInfoHandler } from '../../server/lib/instance-info'
 import { createMcpClientRevokeHandler, createMcpClientsListHandler, createMcpConsentHandler } from '../../server/lib/mcp-handlers'
+import type { CompanyRecord } from '../../server/lib/onboarding/company-registry'
+import { createFakeESignProvider, OPENAPI_CALLBACK_SECRET_HEADER } from '../../server/lib/onboarding/esign'
+import {
+  createOnboardingContractHandler,
+  createOnboardingDocumentHandler,
+  createOnboardingGetHandler,
+  createOnboardingListHandler,
+  createOnboardingLookupHandler,
+  createOnboardingStartHandler,
+  createOnboardingUsageHandler,
+  createOnboardingCancelHandler,
+  createOpenapiCallbackHandler,
+} from '../../server/lib/onboarding/handlers'
+import { createOnboardingService, type OnboardingService } from '../../server/lib/onboarding/service'
 import { isOpenOAuthPath } from '../../server/lib/mcp-oauth'
 import { invitationKey } from '../../server/lib/invitation-key'
 import { createAiAccessReader, createOrgRemnantsReader, createRmmOrgIpAllowlist } from '../../server/lib/rmm-schema'
@@ -52,7 +66,13 @@ let savedJwks: unknown[] = []
 const fake = createFakeStripe()
 const users: Record<string, string> = {}
 const orgs: Record<string, string> = {}
-const b = { slug: `c3-b-${RUN}`, name: `Organisation B ${RUN}`, memberId: '', invitationId: '', canceledInvitationId: '', subscriptionId: `sub-c3-${RUN}`, mcpClientId: '' }
+const b = { slug: `c3-b-${RUN}`, name: `Organisation B ${RUN}`, memberId: '', invitationId: '', canceledInvitationId: '', subscriptionId: `sub-c3-${RUN}`, mcpClientId: '', onboardingId: '', esignRequestId: '' }
+/** Onboarding d'une structure (issue #253) : registre et signature factices ; la structure de B porte le nom de B. */
+const esign = createFakeESignProvider()
+const CALLBACK_SECRET = randomBytes(24).toString('hex')
+const SIREN_A = '552100554'
+const SIREN_B = '732829320'
+let onboarding: OnboardingService
 const email = (key: string) => `${key}-${RUN}@c3.example`
 
 /** Endpoints Better Auth éprouvés (chemin) et fichiers de route `server/api/**` éprouvés. */
@@ -83,10 +103,10 @@ async function probe(client: Client, method: 'GET' | 'POST', path: string, body?
 }
 
 /** Appel à une route Nitro de la console, retenu pour le méta-test. */
-async function probeRoute(client: Client, routeFile: string, url: string, method: 'GET' | 'DELETE' = 'GET'): Promise<Resp> {
+async function probeRoute(client: Client, routeFile: string, url: string, method: 'GET' | 'DELETE' | 'POST' = 'GET', body?: unknown): Promise<Resp> {
   probedRoutes.add(routeFile)
-  const res = await client.send(nitro, method, url)
-  assertNoDataOfB(`GET ${url}`, res)
+  const res = await client.send(nitro, method, url, body)
+  assertNoDataOfB(`${method} ${url}`, res)
   return res
 }
 
@@ -115,9 +135,10 @@ async function stateOfB() {
   const members = await pool.query(`select "id", "role" from "member" where "organizationId" = $1 order by "id"`, [orgs.b])
   const invitations = await pool.query(`select "id", "status", "role" from "invitation" where "organizationId" = $1 order by "id"`, [orgs.b])
   const subscriptions = await pool.query(`select "id", "plan", "status", "cancelAtPeriodEnd" from "subscription" where "referenceId" = $1`, [orgs.b])
+  const onboardings = await pool.query(`select "id", "status", "usage", "signerEmail", "esignRequestId", "updatedAt" from "structureOnboarding" where "userId" = $1 order by "id"`, [users['owner-b']])
   const mcpConsents = await pool.query(`select "id", "clientId" from "oauthConsent" where "userId" = $1 order by "id"`, [users['owner-b']])
   const mcpClients = await pool.query(`select "clientId", "name", "redirectUris" from "oauthClient" where "clientId" = $1`, [b.mcpClientId])
-  return { org: org.rows, members: members.rows, invitations: invitations.rows, subscriptions: subscriptions.rows, mcpConsents: mcpConsents.rows, mcpClients: mcpClients.rows }
+  return { org: org.rows, members: members.rows, invitations: invitations.rows, subscriptions: subscriptions.rows, mcpConsents: mcpConsents.rows, mcpClients: mcpClients.rows, onboardings: onboardings.rows }
 }
 
 beforeAll(async () => {
@@ -147,6 +168,26 @@ beforeAll(async () => {
       tls: async () => ({ host: 'localhost', validTo: null, validFrom: null, issuer: null, trusted: null, error: 'not_https' as const }),
     }),
   )
+  // Onboarding d'une structure (issue #253) : mêmes fabriques que server/api/console/onboarding/**.
+  const company = (siren: string, name: string): CompanyRecord => ({ siren, siret: null, name, legalCategory: '5710', activityCode: '62.02A', address: '1 rue de B', postalCode: '75001', city: 'Paris', partialDiffusion: false })
+  onboarding = createOnboardingService({
+    pool,
+    audit: createMemoryAuditSink(),
+    registry: { lookup: async (n) => (n.replace(/\s/g, '') === SIREN_B ? company(SIREN_B, b.name) : company(SIREN_A, `Structure A ${RUN}`)) },
+    esign,
+    createOrganization: (body) => auth.api.createOrganization({ body }),
+    serviceUrl: BASE_URL,
+  })
+  const onb = { auth: () => auth, service: () => onboarding }
+  router.get('/api/console/onboarding', createOnboardingListHandler(onb))
+  router.post('/api/console/onboarding', createOnboardingStartHandler(onb))
+  router.post('/api/console/onboarding/lookup', createOnboardingLookupHandler(onb))
+  router.get('/api/console/onboarding/:id', createOnboardingGetHandler(onb))
+  router.post('/api/console/onboarding/:id/usage', createOnboardingUsageHandler(onb))
+  router.post('/api/console/onboarding/:id/contract', createOnboardingContractHandler(onb))
+  router.post('/api/console/onboarding/:id/cancel', createOnboardingCancelHandler(onb))
+  router.get('/api/console/onboarding/:id/documents/:kind', createOnboardingDocumentHandler(onb))
+  router.post('/api/public/esign/openapi', createOpenapiCallbackHandler({ service: () => onboarding, callbackSecret: () => CALLBACK_SECRET }))
   const app = createApp()
   app.use(router)
   const web = toWebHandler(app)
@@ -186,6 +227,15 @@ beforeAll(async () => {
   b.mcpClientId = ((await registered.json()) as { client_id: string }).client_id
   const now = new Date()
   await (await auth.$context).adapter.create({ model: 'oauthConsent', data: { clientId: b.mcpClientId, userId: users['owner-b'], scopes: ['openid', 'offline_access'], createdAt: now, updatedAt: now } })
+
+  // Onboarding de B en cours de signature (contrat généré, demande factice créée).
+  const startedB = await ownerB.send(nitro, 'POST', '/api/console/onboarding', { number: SIREN_B, locale: 'fr' })
+  if (startedB.status !== 201) throw new Error(`onboarding de B : ${startedB.status} ${JSON.stringify(startedB.json)}`)
+  b.onboardingId = startedB.json.id
+  expect((await ownerB.send(nitro, 'POST', `/api/console/onboarding/${b.onboardingId}/usage`, { usage: 'msp' })).status).toBe(200)
+  const sentB = await ownerB.send(nitro, 'POST', `/api/console/onboarding/${b.onboardingId}/contract`, { signer: { firstName: 'Bea', lastName: 'Bé', email: email('owner-b') }, locale: 'fr' })
+  if (sentB.status !== 200 || sentB.json.status !== 'signing') throw new Error(`contrat de B : ${sentB.status} ${JSON.stringify(sentB.json)}`)
+  b.esignRequestId = [...esign.requests.keys()].at(-1) as string
 
   // Abonnement actif de B, posé en base (le parcours Stripe complet est couvert par billing.spec.ts).
   await pool.query(
@@ -289,6 +339,44 @@ describe("C3 console : l'organisation A n'atteint aucune ressource de B", () => 
     expect(mine.json).toEqual([])
     const own = await probe(alice, 'GET', '/organization/list-invitations')
     expect([own.status, own.json]).toEqual([200, []])
+  })
+
+  it("onboarding de la structure de B : ni lu, ni modifié, ni envoyé, ni téléchargé, ni activé par callback", async () => {
+    const id = b.onboardingId
+    const base = '/api/console/onboarding'
+    expectRefused('onboarding (lecture)', await probeRoute(alice, 'console/onboarding/[id].get.ts', `${base}/${id}`))
+    expectRefused('onboarding (usage)', await probeRoute(alice, 'console/onboarding/[id]/usage.post.ts', `${base}/${id}/usage`, 'POST', { usage: 'internal' }))
+    expectRefused('onboarding (contrat)', await probeRoute(alice, 'console/onboarding/[id]/contract.post.ts', `${base}/${id}/contract`, 'POST', { signer: { firstName: 'Ali', lastName: 'Ce', email: email('owner-a') } }))
+    // Annulation de la demande de signature de B par A : refusée, la demande de B reste en cours.
+    const requestsBefore = esign.requests.get(b.esignRequestId)?.state
+    expectRefused('onboarding (annulation)', await probeRoute(alice, 'console/onboarding/[id]/cancel.post.ts', `${base}/${id}/cancel`, 'POST', {}))
+    expect(esign.requests.get(b.esignRequestId)?.state).toBe(requestsBefore)
+    for (const kind of ['contract', 'signed', 'audit']) {
+      expectRefused(`onboarding (document ${kind})`, await probeRoute(alice, 'console/onboarding/[id]/documents/[kind].get.ts', `${base}/${id}/documents/${kind}`))
+    }
+    // Liste : seulement les onboardings de A (aucun encore), puis le sien après ouverture.
+    const list = await probeRoute(alice, 'console/onboarding/index.get.ts', base)
+    expect([list.status, list.json.enabled, list.json.onboardings]).toEqual([200, true, []])
+    const own = await probeRoute(alice, 'console/onboarding/index.post.ts', base, 'POST', { number: SIREN_A, locale: 'fr' })
+    expect(own.status).toBe(201)
+    const lookup = await probeRoute(alice, 'console/onboarding/lookup.post.ts', `${base}/lookup`, 'POST', { number: SIREN_A })
+    expect([lookup.status, lookup.json.siren]).toEqual([200, SIREN_A])
+    const after = await probeRoute(alice, 'console/onboarding/index.get.ts', base)
+    expect((after.json.onboardings as { id: string }[]).map((o) => o.id)).toEqual([own.json.id])
+    // Callback public : sans le secret, la demande de B n'est ni lue ni avancée.
+    esign.settle(b.esignRequestId, 'signed')
+    try {
+      probedRoutes.add('public/esign/openapi.post.ts')
+      const anonymous = new Client(auth)
+      for (const headers of [{}, { [OPENAPI_CALLBACK_SECRET_HEADER]: 'faux-secret' }]) {
+        const res = await nitro(new Request(`${BASE_URL}/api/public/esign/openapi`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify({ data: { id: b.esignRequestId, state: 'DONE' } }) }))
+        expect(res.status, JSON.stringify(headers)).toBe(401)
+      }
+      expectRefused('onboarding (lecture après callback refusé)', await anonymous.send(nitro, 'GET', `${base}/${id}`))
+    } finally {
+      esign.settle(b.esignRequestId, 'pending')
+    }
+    await pool.query(`delete from "structureOnboarding" where "id" = $1`, [own.json.id])
   })
 
   it('abonnement de B : ni lu, ni modifié, ni ouvert dans le portail', async () => {
@@ -497,6 +585,17 @@ const ROUTES: Record<string, { probed: true } | { withoutOrgResource: string }> 
   'console/mcp-consent.get.ts': { probed: true },
   // État de l'instance (écran « Serveur ») : administrateur de l'instance seulement, agrégats sans nom.
   'console/instance.get.ts': { probed: true },
+  // Onboarding d'une structure (issue #253) : onboardings de la PERSONNE de la session ; callback public
+  // authentifié par secret d'en-tête (refus éprouvés ci-dessus).
+  'console/onboarding/index.get.ts': { probed: true },
+  'console/onboarding/index.post.ts': { probed: true },
+  'console/onboarding/lookup.post.ts': { probed: true },
+  'console/onboarding/[id].get.ts': { probed: true },
+  'console/onboarding/[id]/usage.post.ts': { probed: true },
+  'console/onboarding/[id]/contract.post.ts': { probed: true },
+  'console/onboarding/[id]/cancel.post.ts': { probed: true },
+  'console/onboarding/[id]/documents/[kind].get.ts': { probed: true },
+  'public/esign/openapi.post.ts': { probed: true },
   // Formulaires du site public (#205) : écrit un contact Brevo, ne lit ni n'écrit aucune donnée d'organisation.
   'public/lead.ts': { withoutOrgResource: 'point public sans session : relaie un contact à Brevo, aucune ressource d’organisation (apps/console/server/lib/lead.ts)' },
   'public/altcha-challenge.ts': { withoutOrgResource: 'point public sans session : émet un défi de preuve de travail signé, ne lit aucune donnée (apps/console/server/lib/altcha.ts)' },

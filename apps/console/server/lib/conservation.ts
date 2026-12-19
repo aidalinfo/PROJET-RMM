@@ -83,6 +83,8 @@ export type AuthTableFate =
   | 'expired'
   /** Facturation : jamais supprimée par l'application. */
   | 'billing'
+  /** Archive contractuelle : survit à l'organisation, supprimée à `retainUntil` (fin de contrat + 5 ans). */
+  | 'archive'
   /** Instance : clés de signature, ressources du fournisseur OAuth ; ne porte aucune donnée personnelle. */
   | 'instance'
 
@@ -105,7 +107,22 @@ export const AUTH_TABLE_FATES: Readonly<Record<string, AuthTableFate>> = {
   oauthResource: 'instance',
   oauthClientResource: 'instance',
   oauthClientAssertion: 'instance',
+  // Onboarding d'une structure (issue #253) : supprimé avec l'organisation activée, avec le compte, ou après
+  // ONBOARDING_ABANDONED_DAYS jours sans activité s'il n'a jamais abouti.
+  structureOnboarding: 'organization',
+  // Contrat signé et preuve de signature (décision du 19/12/2026) : gardés 5 ans après la fin du contrat,
+  // JAMAIS supprimés avec l'organisation à J+30 (exclus de `purgeOrganizationAccounts`).
+  structureContractArchive: 'archive',
 }
+
+/** Conservation du contrat signé et de sa preuve, après la fin du contrat (décision du 19/12/2026). */
+export const CONTRACT_ARCHIVE_YEARS = 5
+
+/** Tables d'archive : aucune requête de purge d'organisation ne les touche, quelles que soient leurs colonnes. */
+export const ARCHIVE_TABLES: ReadonlySet<string> = new Set(Object.entries(AUTH_TABLE_FATES).filter(([, fate]) => fate === 'archive').map(([t]) => t))
+
+/** Onboarding jamais abouti (brouillon, refus, échec) : supprimé après ce nombre de jours sans activité. */
+export const ONBOARDING_ABANDONED_DAYS = 90
 
 /** Tables de facturation : aucune requête de purge ne les nomme, quelles que soient leurs colonnes. */
 export const BILLING_TABLES: ReadonlySet<string> = new Set(Object.entries(AUTH_TABLE_FATES).filter(([, fate]) => fate === 'billing').map(([t]) => t))
@@ -259,7 +276,7 @@ async function tablesWithColumn(db: Pool | PoolClient, column: string): Promise<
       where c.table_schema = current_schema() and c.column_name = $1 order by 1`,
     [column],
   )
-  return res.rows.map((r) => r.table).filter((t) => !BILLING_TABLES.has(t))
+  return res.rows.map((r) => r.table).filter((t) => !BILLING_TABLES.has(t) && !ARCHIVE_TABLES.has(t))
 }
 
 function quoted(identifier: string): string {
@@ -373,6 +390,10 @@ export interface ConsoleRetentionReport {
   dryRun: boolean
   expiredSessions: number
   expiredVerifications: number
+  /** Onboardings de structure jamais aboutis supprimés (issue #253). */
+  abandonedOnboardings: number
+  /** Archives de contrat signé dont la conservation (5 ans après la fin du contrat) est échue. */
+  expiredArchives: number
   organizations: OrganizationAccountsPurge[]
   errors: number
 }
@@ -398,7 +419,7 @@ export async function runConsoleRetention(deps: RetentionDeps): Promise<ConsoleR
     const got = await lock.query<{ ok: boolean }>('select pg_try_advisory_lock($1) as ok', [RETENTION_LOCK_KEY])
     if (!got.rows[0]?.ok) return null
     try {
-      const report: ConsoleRetentionReport = { dryRun, expiredSessions: 0, expiredVerifications: 0, organizations: [], errors: 0 }
+      const report: ConsoleRetentionReport = { dryRun, expiredSessions: 0, expiredVerifications: 0, abandonedOnboardings: 0, expiredArchives: 0, organizations: [], errors: 0 }
 
       const sessions = `from "session" where "expiresAt" < now() - make_interval(days => $1)`
       const verifications = `from "verification" where "expiresAt" < now()`
@@ -408,6 +429,24 @@ export async function runConsoleRetention(deps: RetentionDeps): Promise<ConsoleR
       } else {
         report.expiredSessions = (await deps.authPool.query(`delete ${sessions}`, [historyDays])).rowCount ?? 0
         report.expiredVerifications = (await deps.authPool.query(`delete ${verifications}`)).rowCount ?? 0
+      }
+      // Onboardings jamais aboutis (issue #253) : un onboarding en cours de signature ou d'activation est
+      // gardé ; la table n'existe pas avant la migration qui la crée.
+      const onboardings = `from "structureOnboarding" where "status" in ('draft', 'declined', 'failed') and "updatedAt" < now() - make_interval(days => $1)`
+      const hasOnboardings = (await deps.authPool.query<{ ok: boolean }>(`select to_regclass('"structureOnboarding"') is not null as ok`)).rows[0]?.ok
+      if (hasOnboardings) {
+        report.abandonedOnboardings = dryRun
+          ? Number((await deps.authPool.query<{ n: string }>(`select count(*) as n ${onboardings}`, [ONBOARDING_ABANDONED_DAYS])).rows[0]?.n ?? 0)
+          : ((await deps.authPool.query(`delete ${onboardings}`, [ONBOARDING_ABANDONED_DAYS])).rowCount ?? 0)
+      }
+
+      // Archives de contrat signé : supprimées une fois échue la conservation de 5 ans après la fin du contrat.
+      const archives = `from "structureContractArchive" where "retainUntil" is not null and "retainUntil" < now()`
+      const hasArchives = (await deps.authPool.query<{ ok: boolean }>(`select to_regclass('"structureContractArchive"') is not null as ok`)).rows[0]?.ok
+      if (hasArchives) {
+        report.expiredArchives = dryRun
+          ? Number((await deps.authPool.query<{ n: string }>(`select count(*) as n ${archives}`)).rows[0]?.n ?? 0)
+          : ((await deps.authPool.query(`delete ${archives}`)).rowCount ?? 0)
       }
 
       const present = await deps.dataPool.query<{ ok: boolean }>(`select to_regclass($1) is not null as ok`, [`${schema}.organization_contracts`])
@@ -423,7 +462,7 @@ export async function runConsoleRetention(deps: RetentionDeps): Promise<ConsoleR
         }
       }
 
-      if (report.expiredSessions > 0 || report.expiredVerifications > 0 || report.organizations.length > 0 || report.errors > 0) {
+      if (report.expiredSessions > 0 || report.expiredVerifications > 0 || report.abandonedOnboardings > 0 || report.expiredArchives > 0 || report.organizations.length > 0 || report.errors > 0) {
         await deps.audit.record({
           occurredAt: new Date().toISOString(),
           action: 'instance.retention.purge',
@@ -437,6 +476,8 @@ export async function runConsoleRetention(deps: RetentionDeps): Promise<ConsoleR
             dryRun: String(dryRun),
             expiredSessions: String(report.expiredSessions),
             expiredVerifications: String(report.expiredVerifications),
+            abandonedOnboardings: String(report.abandonedOnboardings),
+            expiredArchives: String(report.expiredArchives),
             organizations: report.organizations.map((o) => o.organizationId).join(',') || null,
             // Ce qui est supprimé (ou le serait, en mode test) côté comptes : identifiants et compteurs seulement.
             usersDeleted: String(report.organizations.reduce((n, o) => n + o.usersDeleted, 0)),
@@ -464,6 +505,21 @@ async function purgeEndedOrganization(deps: RetentionDeps, organizationId: strin
     const org = await organizationRow(deps.authPool, organizationId)
     if (org?.stripeCustomerId) {
       await deps.dataPool.query(`update ${schema}.organization_contracts set stripe_customer_id = coalesce(stripe_customer_id, $2) where organization_id = $1`, [organizationId, org.stripeCustomerId])
+    }
+  }
+  if (!dryRun) {
+    // Fin de conservation de l'archive du contrat signé : fin du contrat + 5 ans, posée AVANT la suppression
+    // de l'organisation (l'archive lui survit). Table absente avant sa migration : rien à faire.
+    const hasArchives = (await deps.authPool.query<{ ok: boolean }>(`select to_regclass('"structureContractArchive"') is not null as ok`)).rows[0]?.ok
+    if (hasArchives) {
+      const ended = await deps.dataPool.query<{ endedAt: Date }>(`select ended_at as "endedAt" from ${schema}.organization_contracts where organization_id = $1`, [organizationId])
+      const endedAt = ended.rows[0]?.endedAt
+      if (endedAt) {
+        await deps.authPool.query(
+          `update "structureContractArchive" set "retainUntil" = $2::timestamptz + make_interval(years => ${CONTRACT_ARCHIVE_YEARS}) where "organizationId" = $1 and "retainUntil" is null`,
+          [organizationId, endedAt],
+        )
+      }
     }
   }
   const purge = await purgeOrganizationAccounts(deps.authPool, organizationId, dryRun)

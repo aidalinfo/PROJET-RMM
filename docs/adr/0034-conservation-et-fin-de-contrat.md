@@ -55,6 +55,12 @@ Option 3. Les rôles de l'ADR 0031 restent inchangés.
   tables à `organization_id`) et méta-test console (`AUTH_TABLE_FATES` = toutes les tables de `auth`).
   Une table ajoutée sans règle fait échouer la CI.
 
+## Exception : contrat signé d'une structure (issue #253, 19/12/2026)
+
+Le contrat signé et sa preuve de signature (table `structureContractArchive`, sort `archive`) ne sont **pas**
+supprimés à J+30 : ils sont conservés 5 ans après la fin du contrat (ADR 0036, décision 10), puis supprimés par la
+purge de la console.
+
 ## Écart à trancher
 
 L'issue demande un seul planificateur. Cette décision en fait deux (rmm-server et la console), pour ne pas
