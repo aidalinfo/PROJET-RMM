@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
 import { SITE_URL } from '../serve.mjs'
 import { APRES_VERSION, STRUCTURE_DOCS } from '../site/docs-commun.mjs'
 import { fileOf, page, pages } from '../site/pages.mjs'
-import { adresseRelease, IMAGES, RELEASES, VERSION_NOUVEAUTES, VERSION_SANS_NOUVEAUTES } from '../site/telechargements.mjs'
+import { adresseArchive, adresseConstruction, adresseRelease, adresseSource, DEPOT, IMAGES, RELEASES, VERSION_NOUVEAUTES, VERSION_SANS_NOUVEAUTES } from '../site/telechargements.mjs'
 import { LIENS } from '../site/textes.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
@@ -318,4 +318,25 @@ test('l’import des agents documenté existe (publish-agents --from-public) et 
   assert.equal(`${RELEASES.base}/public/r`, config.baseUrl, 'serveur de releases : même adresse que public-releases.json')
   const du_depot = Object.values(config.channels).map((canal) => canal.id).sort()
   assert.deepEqual(Object.values(RELEASES.canaux).sort(), du_depot, 'mêmes identifiants de canaux que tools/release/public-releases.json')
+})
+
+test('code source correspondant (AGPL-3.0, issue #257) : lien vers le tag, archive et construction à côté de chaque téléchargement', () => {
+  const tag = `v${RELEASES.version}`
+  assert.equal(adresseSource(), `${DEPOT}/tree/${tag}`)
+  assert.equal(adresseArchive(), `${DEPOT}/archive/refs/tags/${tag}.tar.gz`)
+  assert.ok(adresseConstruction('windows').doc.endsWith(`/blob/${tag}/docs/exploitation/binaires-agent.md`))
+  // une seule écriture de l'adresse du dépôt de téléchargement : hors textes.mjs et telechargements.mjs, aucune source ne l'écrit
+  for (const f of readdirSync(join(ROOT, 'site')).filter((n) => n.endsWith('.mjs') && !['telechargements.mjs', 'textes.mjs'].includes(n))) {
+    assert.ok(!read(`site/${f}`).includes('github.com/aidalinfo/PROJET-RMM'), `site/${f} : adresse du dépôt écrite en dur`)
+  }
+  const pagesTelechargement = ['doc', 'doc-installation', 'doc-appareil', 'doc-windows', 'doc-linux', 'doc-macos', 'doc-android', 'doc-maj']
+  for (const key of pagesTelechargement) {
+    for (const l of LANGS) {
+      const html = read(fileOf(key, l))
+      assert.ok(html.includes('AGPL-3.0'), `${key}/${l} : bloc de code source`)
+      assert.ok(html.includes(`href="${adresseSource()}"`), `${key}/${l} : lien vers le tag ${tag}`)
+      assert.ok(html.includes(`href="${adresseArchive()}"`), `${key}/${l} : lien vers l'archive du tag`)
+      assert.ok(html.includes('/Dockerfile'), `${key}/${l} : instructions de construction (Dockerfile)`)
+    }
+  }
 })

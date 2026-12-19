@@ -49,6 +49,14 @@ jobs:
     runs-on: [linux, docker, amd64]
     timeout-minutes: 60
     steps:
+      - name: Le tag pointe sur le commit construit (issue #257)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        run: sh build/licences/verifier-tag.sh "${{ seve.ref_name }}" "${{ seve.sha }}"
+      - name: Le source annoncé existe en ligne (issue #257)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        run: |
+          repository=$(sed -n 's/^repository = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+          sh build/licences/verifier-source-distant.sh "$repository" "${{ seve.ref_name }}" "${{ seve.sha }}"
       # Secrets de signature remis à ce run ? Aucune valeur n'est affichée. `seve/docker-build` refuse un
       # secret vide : deux constructions exclusives.
       - id: signing
@@ -77,6 +85,7 @@ jobs:
           dockerfile: build/agent-windows/Dockerfile
           build-args: |
             GIT_COMMIT=${{ seve.sha }}
+            SOURCE_REF=${{ seve.ref }}
             SIGNING_ID=${{ steps.signing.outputs.signing_id }}
           # Montages BuildKit : absents de l'image et de son historique.
           secrets: |
@@ -91,6 +100,7 @@ jobs:
           dockerfile: build/agent-windows/Dockerfile
           build-args: |
             GIT_COMMIT=${{ seve.sha }}
+            SOURCE_REF=${{ seve.ref }}
       - name: Extraction des binaires de l'image
         run: node build/agent-windows/extract-oci.mjs "${{ steps.signed.outputs.image }}${{ steps.unsigned.outputs.image }}" dist
       # Garde : la construction livrée n'a ni la feature `recette` ni une autre version que celle du
@@ -139,6 +149,8 @@ jobs:
           notes: |
             Agent RMM pour Windows x86_64, signé (Authenticode, Azure Artifact Signing). Ce qui change et comment mettre à jour :
             docs/exploitation/notes-de-version.md du dépôt. Vérifier les fichiers reçus : sha256sum -c SHA256SUMS.
+            Code source correspondant (AGPL-3.0) : tag ${{ seve.ref_name }} du dépôt PALMI, avec les instructions de construction (docs/exploitation/binaires-agent.md) ;
+            licence et notices : SOURCE.txt, LICENSE et THIRD-PARTY-NOTICES.txt de l'artefact, ou « rmm-agent licences » pour un binaire seul.
           files: |
             dist/x86_64-pc-windows-msvc/rmm-agent.exe
             dist/manifest.json
@@ -154,6 +166,8 @@ jobs:
           notes: |
             Agent RMM pour Windows aarch64, signé (Authenticode, Azure Artifact Signing). Ce qui change et comment mettre à jour :
             docs/exploitation/notes-de-version.md du dépôt. Vérifier les fichiers reçus : sha256sum -c SHA256SUMS.
+            Code source correspondant (AGPL-3.0) : tag ${{ seve.ref_name }} du dépôt PALMI, avec les instructions de construction (docs/exploitation/binaires-agent.md) ;
+            licence et notices : SOURCE.txt, LICENSE et THIRD-PARTY-NOTICES.txt de l'artefact, ou « rmm-agent licences » pour un binaire seul.
           files: |
             dist/aarch64-pc-windows-msvc/rmm-agent.exe
             dist/manifest.json
@@ -180,6 +194,14 @@ jobs:
     runs-on: [linux, docker, amd64]
     timeout-minutes: 60
     steps:
+      - name: Le tag pointe sur le commit construit (issue #257)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        run: sh build/licences/verifier-tag.sh "${{ seve.ref_name }}" "${{ seve.sha }}"
+      - name: Le source annoncé existe en ligne (issue #257)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        run: |
+          repository=$(sed -n 's/^repository = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+          sh build/licences/verifier-source-distant.sh "$repository" "${{ seve.ref_name }}" "${{ seve.sha }}"
       - id: unsigned
         name: Construction (cargo-xwin, x86_64 et aarch64 ; non signée)
         uses: seve/docker-build@v1
@@ -187,6 +209,7 @@ jobs:
           dockerfile: build/agent-windows/Dockerfile
           build-args: |
             GIT_COMMIT=${{ seve.sha }}
+            SOURCE_REF=${{ seve.ref }}
       - name: Extraction des binaires de l'image
         run: node build/agent-windows/extract-oci.mjs "${{ steps.unsigned.outputs.image }}" dist
       - name: Garde (version du dépôt, aucun code de recette)

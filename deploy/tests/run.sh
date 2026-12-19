@@ -416,6 +416,8 @@ expect_code 0 "langue : installation en anglais (mêmes effets, mêmes codes)" s
 expect_output "Instance ready (v0.17.0)."
 expect_output "Fingerprint (--pin)  : $fp"
 expect_output "Admin password       : file"
+# Code source correspondant (AGPL-3.0, #257) : lien vers le tag installé, dérivé du dépôt (RMM_REPO_URL)
+expect_output "Source code (AGPL-3.0): ${RMM_REPO_URL%.git}/tree/v0.17.0"
 expect_no_output "Instance prête"
 expect_code 0 "langue : santé en anglais" sh "$install_sh" check --lang en --dir "$work/inst7"
 expect_output "health: OK"

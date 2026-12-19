@@ -17,6 +17,32 @@
 # serve.mjs (https://palmi-project.org), surchargeable par LANDING_SITE_URL.
 # tests/landing.test.mjs vérifie que la page ne référence rien d'autre.
 
+# Dossier de licences de l'image (issue #257, AGPL-3.0) : LICENSE, NOTICE, COPYRIGHT.txt, SOURCE.txt (code
+# source correspondant) et notices des ressources tierces servies (ALTCHA, Geist, Material Symbols) ; la landing
+# n'a aucune dépendance npm. Même image Node que la console (build/console/Dockerfile).
+FROM --platform=$BUILDPLATFORM node:24.22.3-trixie-slim@sha256:4d00acb4bcc42c454c4eb801526f7ad7f772ea3bd4fd168c5cc2e384abcbb9d4 AS licences
+WORKDIR /src
+COPY Cargo.toml LICENSE NOTICE ./
+COPY build/licences ./build/licences
+COPY apps/landing/vendor/altcha/LICENSE.txt ./notices/ALTCHA-MIT.txt
+COPY apps/landing/vendor/fonts/geist/LICENSE.txt ./notices/Geist-OFL-1.1.txt
+ARG GIT_COMMIT=unknown
+ARG SOURCE_REF=
+ARG SOURCE_REPOSITORY=
+RUN set -eu; \
+    GIT_COMMIT="${GIT_COMMIT}" SOURCE_REF="${SOURCE_REF}" SOURCE_REPOSITORY="${SOURCE_REPOSITORY}" sh build/licences/assembler.sh /licenses landing build/landing/Dockerfile \
+      notices/ALTCHA-MIT.txt notices/Geist-OFL-1.1.txt build/licences/texts/Apache-2.0.txt
+
+# Page « Code ouvert » (FR et EN) : liens figés sur le commit déployé, repli explicite si inconnu (figer-source.mjs).
+COPY apps/landing/open-source/index.html ./pages/open-source/index.html
+COPY apps/landing/en/open-source/index.html ./pages/en/open-source/index.html
+RUN set -eu; \
+    . build/licences/source-lib.sh; \
+    cargo_repository=$(sed -n '/^\[workspace.package\]/,/^\[/s/^repository = "\(.*\)"/\1/p' Cargo.toml | head -n 1); \
+    version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1); \
+    GIT_COMMIT="${GIT_COMMIT}" SOURCE_REF="${SOURCE_REF}" SOURCE_REPOSITORY="${SOURCE_REPOSITORY}" compute_source "${version}" "${cargo_repository%/}" 2>/dev/null; \
+    node build/licences/figer-source.mjs "${cargo_repository%/}" "${repository}" "${commit}" pages/open-source/index.html pages/en/open-source/index.html
+
 FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:675c532423b908f9e56f9d60a4e62309b63cd2a3175acb90a46b96f7ee68e121 AS runtime
 
 ARG GIT_COMMIT=unknown
@@ -31,6 +57,7 @@ ENV NODE_ENV=production \
     LANDING_ROOT=/app/public \
     LANDING_CACHE_CONTROL="public, max-age=300"
 WORKDIR /app
+COPY --from=licences /licenses/ /usr/share/licenses/palmi/
 # Fichiers à root, en lecture seule pour le compte du service.
 COPY apps/landing/serve.mjs /app/serve.mjs
 # package.json : version du produit, lue par serve.mjs (`softwareVersion` des données structurées, #201).
@@ -62,6 +89,8 @@ COPY apps/landing/juridique /app/public/juridique
 # Signe des courriels de la console (#138), cité par https://rmm.pulsemyit.fr/email/rmm-hub.png dans les
 # courriels déjà envoyés ; la console le sert désormais elle-même, à son URL de base.
 COPY apps/landing/email /app/public/email
+# Pages « Code ouvert » figées sur le commit déployé (étape licences), par-dessus les copies engagées.
+COPY --from=licences /src/pages/ /app/public/
 USER 65532:65532
 EXPOSE 8080
 ENTRYPOINT ["/nodejs/bin/node", "/app/serve.mjs"]

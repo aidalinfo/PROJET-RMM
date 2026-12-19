@@ -6,6 +6,7 @@
 //! rmm-agent uninstall [--purge]
 //! rmm-agent run [--config <chemin>]
 //! rmm-agent inventory
+//! rmm-agent licences
 //! rmm-agent install-package --file <paquet> --sha256 <empreinte>
 //! ```
 //!
@@ -18,6 +19,18 @@
 // Les tests peuvent `expect` (lint `expect_used` du workspace). Dispense portée par chaque crate
 // (et non par un `clippy.toml`, que les chaînes de construction des binaires ne copient pas).
 #![cfg_attr(test, allow(clippy::expect_used))]
+
+/// Affiche la licence, les notices et le code source correspondant embarqués (issue #257) : sans
+/// droits, sans connexion, sans journal ; la sortie standard rompue (`| head`) n'est pas une panique.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+fn print_licences() -> Result<(), String> {
+    use std::io::Write;
+    let mut stdout = std::io::stdout().lock();
+    stdout
+        .write_all(rmm_agent::licences::full_text().as_bytes())
+        .and_then(|()| stdout.flush())
+        .map_err(|error| format!("écriture sur la sortie standard impossible : {error}"))
+}
 
 #[cfg(target_os = "linux")]
 fn main() -> std::process::ExitCode {
@@ -85,6 +98,7 @@ mod linux_cli {
             Command::Install(options) => install_agent(&options),
             Command::Uninstall { purge } => uninstall_agent(purge),
             Command::Inventory => inventory(),
+            Command::Licences => crate::print_licences(),
             Command::InstallPackage { file, sha256 } => install_package(&file, &sha256),
             // Assistant de bureau X11 : sortie standard réservée aux trames pour le service.
             Command::DesktopHelper => {
@@ -107,8 +121,9 @@ mod linux_cli {
     }
 
     fn install_agent(options: &install::InstallOptions) -> Result<(), String> {
+        let licences = rmm_agent::licences::files_with_marker();
         let state = install::require_root("install")
-            .and_then(|()| install::install(options, &Layout::system(), &Systemd))
+            .and_then(|()| install::install(options, &Layout::system(), &Systemd, &licences))
             .map_err(|error| format!("installation impossible : {error}"))?;
         match state {
             ServiceState::Started => {
@@ -141,6 +156,9 @@ mod linux_cli {
     /// Fait tourner l'agent, puis redémarre sur le binaire de démarrage si une mise à jour l'a
     /// demandé (bascule faite, ou retour arrière).
     fn run(config_path: PathBuf) -> Result<(), String> {
+        // Après une mise à jour du binaire, les licences installées par `install` sont rafraîchies ;
+        // jamais fatal (le service démarre quoi qu'il arrive).
+        rmm_agent::licences::refresh_and_log(Path::new(rmm_agent_linux::LICENCES_DIR));
         let boot = std::env::current_exe()
             .map_err(|error| format!("chemin du binaire en cours illisible : {error}"))?;
         if run_agent(config_path, &boot)? {
@@ -314,6 +332,7 @@ mod macos_cli {
             Command::Install(options) => install_agent(&options),
             Command::Uninstall { purge } => uninstall_agent(purge),
             Command::Inventory => inventory(),
+            Command::Licences => crate::print_licences(),
             Command::InstallPackage { file, sha256 } => install_package(&file, &sha256),
             // Assistant de bureau distant, dans la session de l'utilisateur : sortie standard
             // réservée aux trames pour le démon, journal sur la sortie d'erreur.
@@ -369,8 +388,9 @@ mod macos_cli {
     fn install_agent(options: &install::InstallOptions) -> Result<(), String> {
         let exe = std::env::current_exe()
             .map_err(|error| format!("chemin du binaire en cours illisible : {error}"))?;
+        let licences = rmm_agent::licences::files_with_marker();
         let state = install::require_root("install")
-            .and_then(|()| install::install(options, &Layout::system(), &exe, &Launchd))
+            .and_then(|()| install::install(options, &Layout::system(), &exe, &Launchd, &licences))
             .map_err(|error| format!("installation impossible : {error}"))?;
         match state {
             ServiceState::Started => {
@@ -405,6 +425,9 @@ mod macos_cli {
     /// Fait tourner l'agent, puis redémarre sur le binaire de démarrage si une mise à jour l'a
     /// demandé (bascule faite, ou retour arrière).
     fn run(config_path: PathBuf) -> Result<(), String> {
+        // Après une mise à jour du binaire, les licences installées par `install` sont rafraîchies ;
+        // jamais fatal (le service démarre quoi qu'il arrive).
+        rmm_agent::licences::refresh_and_log(Path::new(rmm_agent_macos::LICENCES_DIR));
         let boot = std::env::current_exe()
             .map_err(|error| format!("chemin du binaire en cours illisible : {error}"))?;
         if run_agent(config_path, &boot)? {

@@ -1,0 +1,6 @@
+Avis de Maître Moussa (relayé par l'agent local, 2026-12-19), solution (a) : bloc d'attribution exact (composant, attribution
+« Ralf Biedert (as identified in the upstream README) », licence, source amont) suivi du texte SPDX BSD-2-Clause tel que
+publié par https://spdx.org/licenses/BSD-2-Clause.html, sans année ni avis de copyright ajouté ; la ligne modèle de copyright du texte SPDX
+est retirée (second avis du 2026-12-19) : le texte commence à « Redistribution and use… », conditions et exclusion de garantie comprises. Le crate publié et le dépôt ne contiennent aucun fichier de licence du wrapper.
+La licence et les mentions Cisco sont conservées séparément, sans modification : composants/rust/openh264-sys2-0.9.10/LICENSE.
+Autres notices du crate compilé (paquet openh264-0.9.10.crate, vérifié) : aucune hors README (section License) et Cargo.toml.

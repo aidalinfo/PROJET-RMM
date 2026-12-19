@@ -31,8 +31,30 @@ RUN GOOS=${TARGETOS} GOARCH=${TARGETARCH} CGO_ENABLED=0 GOTOOLCHAIN=auto GOFLAGS
     go build -trimpath -ldflags '-s -w' -o /out/caddy . \
  && ls -l /out/caddy
 
+# Dossier de licences de l'image (/usr/share/licenses/palmi/, issue #257, AGPL-3.0) : LICENSE et NOTICE du
+# dépôt (copies octet pour octet, vérifiées par tools/licences/licences.test.mjs : le contexte de cette image est
+# deploy/compose, LICENSE est hors contexte), avertissement, SOURCE.txt (avec le commit construit) et notices des
+# modules Go du binaire. SOURCE.txt est calculé d'après le commit et la référence construits (composer-source.sh,
+# même calcul que build/licences/assembler.sh) : jamais de `v<version>` littéral. GIT_COMMIT : après la compilation,
+# pour ne pas en invalider le cache.
+ARG GIT_COMMIT=
+ARG SOURCE_REF=
+ARG SOURCE_REPOSITORY=
+COPY caddy/licences/ /licences/
+RUN set -eu; \
+    mkdir -p /licenses; \
+    cp /licences/LICENSE /licences/NOTICE /licences/COPYRIGHT.txt /licenses/; \
+    GIT_COMMIT="${GIT_COMMIT}" SOURCE_REF="${SOURCE_REF}" SOURCE_REPOSITORY="${SOURCE_REPOSITORY}" \
+      sh /licences/composer-source.sh /licenses /licenses/SOURCE.txt; \
+    GOOS=${TARGETOS} GOARCH=${TARGETARCH} CGO_ENABLED=0 GOTOOLCHAIN=auto GOFLAGS=-mod=readonly \
+      sh /licences/inventaire-go.sh /src /tmp/go-notices.txt; \
+    { printf 'NOTICES DES COMPOSANTS TIERS / THIRD-PARTY NOTICES — rmm-caddy\n\n'; cat /tmp/go-notices.txt; } \
+      > /licenses/THIRD-PARTY-NOTICES.txt; \
+    grep -q 'caddy-l4' /licenses/THIRD-PARTY-NOTICES.txt
+
 FROM caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b AS runtime
 COPY --from=builder /out/caddy /usr/bin/caddy
+COPY --from=builder /licenses/ /usr/share/licenses/palmi/
 COPY caddy/Caddyfile /etc/caddy/Caddyfile
 
 # --- Vérifications (cible `check`, construite par .seve/workflows/images.yml) -----------------------
@@ -42,6 +64,16 @@ COPY caddy/Caddyfile /etc/caddy/Caddyfile
 # l'hôte (linux/amd64 sur les runners), sans quoi ce RUN demanderait une émulation.
 FROM runtime AS check-caddy
 RUN caddy version && caddy list-modules | grep -E '^layer4\.handlers\.proxy$'
+# Licences de l'image (issue #257) : cinq fichiers non vides, texte de l'AGPL, lien vers le source.
+RUN set -eu; \
+    for file in LICENSE NOTICE COPYRIGHT.txt SOURCE.txt THIRD-PARTY-NOTICES.txt; do \
+      [ -s "/usr/share/licenses/palmi/$file" ] || { echo "image : /usr/share/licenses/palmi/$file absent ou vide" >&2; exit 1; }; \
+    done; \
+    grep -q 'GNU AFFERO GENERAL PUBLIC LICENSE' /usr/share/licenses/palmi/LICENSE; \
+    grep -q 'SANS AUCUNE GARANTIE' /usr/share/licenses/palmi/COPYRIGHT.txt; \
+    ! grep -qF '<version>' /usr/share/licenses/palmi/SOURCE.txt; \
+    grep -q 'Commit construit' /usr/share/licenses/palmi/SOURCE.txt; \
+    grep -q 'Built commit' /usr/share/licenses/palmi/SOURCE.txt
 # Chaque reverse_proxy (/mcp et /api/v1 vers rmm-server:8080, le reste vers console:3000) a un keepalive
 # amont explicite (trois `idle_timeout` dans la configuration adaptée), sous le délai d'inactivité de l'amont : valeurs
 # vérifiées par apps/console/tests/unit/caddyfile-keepalive.spec.ts, à chaque `seve test`.

@@ -642,13 +642,21 @@ public class MainActivity extends Activity {
         return note;
     }
 
-    private TextView footer() {
+    private View footer() {
         String flavor = getString(R.string.build_flavor);
         String label = getString(R.string.footer_version, Native.version())
                 + ("release".equals(flavor) ? "" : " · " + getString(R.string.footer_debug));
         TextView foot = Ui.mono(this, label, 11, "release".equals(flavor) ? Ui.FAINT : Ui.RED);
         foot.setGravity(Gravity.CENTER);
-        return foot;
+        // Licence AGPL, notices et code source (issue #257) : accessibles depuis chaque écran principal.
+        TextView licence = Ui.text(this, getString(R.string.licence_link), 12, Ui.PRIMARY_TEXT, true);
+        licence.setGravity(Gravity.CENTER);
+        licence.setPadding(0, dp(8), 0, dp(8));
+        licence.setOnClickListener(v -> startActivity(new Intent(this, LicenceActivity.class)));
+        LinearLayout box = Ui.column(this, 0);
+        box.addView(foot, Ui.fill(this, 0));
+        box.addView(licence, Ui.fill(this, 0));
+        return box;
     }
 
     private View scroll(View content) {

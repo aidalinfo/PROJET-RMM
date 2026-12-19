@@ -1,0 +1,3 @@
+Fichier relevé : https://raw.githubusercontent.com/blakeembrey/change-case/change-case%405.4.4/LICENSE
+Référence : tag change-case@5.4.4 (blakeembrey/change-case)
+Date du relevé : 2026-12-18

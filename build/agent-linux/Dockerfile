@@ -61,6 +61,20 @@ RUN set -eu; \
 COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
 RUN cargo fetch --locked
+# Licence et notices (issue #257, AGPL-3.0) : le binaire EMBARQUE LICENSE, NOTICE, la déclaration du code source
+# et les notices des crates qu'il contient (crates/agent/src/licences.rs ; `rmm-agent licences`, écrites par
+# `rmm-agent install`), car il se distribue nu. Les notices sont générées d'après Cargo.lock AVANT la
+# compilation et passées à crates/agent/build.rs par RMM_THIRD_PARTY_NOTICES.
+COPY LICENSE NOTICE ./
+COPY build/licences ./build/licences
+RUN sh build/licences/inventaire-rust.sh rmm-agent /work-notices.txt x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu
+ENV RMM_THIRD_PARTY_NOTICES=/work-notices.txt
+# Source exact embarqué dans le binaire (crates/agent/build.rs, AGPL §6 : `rmm-agent licences`) : commit, référence
+# construite et dépôt effectif. Avant la compilation (le binaire en dépend) ; vides = « non configuré ».
+ARG GIT_COMMIT=
+ARG SOURCE_REF=
+ARG SOURCE_REPOSITORY=
+ENV GIT_COMMIT=${GIT_COMMIT} SOURCE_REF=${SOURCE_REF} SOURCE_REPOSITORY=${SOURCE_REPOSITORY}
 
 # glibc visée : celle de Rocky/AlmaLinux 9.
 ARG GLIBC_MAX=2.34
@@ -73,6 +87,10 @@ RUN set -eu; \
       mkdir -p "/out/bin/${target}"; \
       cp "target/${target}/release/rmm-agent" "/out/bin/${target}/rmm-agent"; \
     done
+
+# Dossier de licences posé par les paquets (/usr/share/doc/rmm-agent/) et livré à côté des binaires (/out/licences/).
+ARG GIT_COMMIT=unknown
+RUN GIT_COMMIT="${GIT_COMMIT}" sh build/licences/assembler.sh /out/licences rmm-agent-linux build/agent-linux/Dockerfile /work-notices.txt
 
 COPY build/agent-linux ./build/agent-linux
 RUN sh build/agent-linux/package.sh Cargo.toml

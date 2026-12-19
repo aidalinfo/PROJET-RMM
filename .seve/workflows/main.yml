@@ -44,6 +44,14 @@ jobs:
     environment: prod
     timeout-minutes: 60
     steps:
+      - name: Le tag pointe sur le commit construit (issue #257)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        run: sh build/licences/verifier-tag.sh "${{ seve.ref_name }}" "${{ seve.sha }}"
+      - name: Le source annoncé existe en ligne (issue #257)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        run: |
+          repository=$(sed -n 's/^repository = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+          sh build/licences/verifier-source-distant.sh "$repository" "${{ seve.ref_name }}" "${{ seve.sha }}"
       # Garde-fou de version (même contrôle que la gate), puis le tag.
       - id: version
         name: Version
@@ -59,6 +67,7 @@ jobs:
           platforms: linux/amd64
           build-args: |
             GIT_COMMIT=${{ seve.sha }}
+            SOURCE_REF=${{ seve.ref }}
 
       # Essai de fumée DANS l'image finale (cible `smoke` du Dockerfile).
       - name: Essai de fumée
@@ -113,6 +122,14 @@ jobs:
     environment: prod
     timeout-minutes: 60
     steps:
+      - name: Le tag pointe sur le commit construit (issue #257)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        run: sh build/licences/verifier-tag.sh "${{ seve.ref_name }}" "${{ seve.sha }}"
+      - name: Le source annoncé existe en ligne (issue #257)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        run: |
+          repository=$(sed -n 's/^repository = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+          sh build/licences/verifier-source-distant.sh "$repository" "${{ seve.ref_name }}" "${{ seve.sha }}"
       - id: version
         name: Version
         run: |
@@ -127,6 +144,7 @@ jobs:
           platforms: linux/amd64
           build-args: |
             GIT_COMMIT=${{ seve.sha }}
+            SOURCE_REF=${{ seve.ref }}
 
       - name: Essai de fumée
         uses: seve/docker-build@v1
@@ -181,6 +199,14 @@ jobs:
     environment: prod
     timeout-minutes: 45
     steps:
+      - name: Le tag pointe sur le commit construit (issue #257)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        run: sh build/licences/verifier-tag.sh "${{ seve.ref_name }}" "${{ seve.sha }}"
+      - name: Le source annoncé existe en ligne (issue #257)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        run: |
+          repository=$(sed -n 's/^repository = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+          sh build/licences/verifier-source-distant.sh "$repository" "${{ seve.ref_name }}" "${{ seve.sha }}"
       - id: version
         name: Version
         run: |
@@ -194,6 +220,9 @@ jobs:
           dockerfile: deploy/compose/caddy/Dockerfile
           context: deploy/compose
           platforms: linux/amd64
+          build-args: |
+            GIT_COMMIT=${{ seve.sha }}
+            SOURCE_REF=${{ seve.ref }}
 
       - name: Trivy (rapport)
         uses: seve/trivy@v1
@@ -226,6 +255,14 @@ jobs:
     environment: prod
     timeout-minutes: 30
     steps:
+      - name: Le tag pointe sur le commit construit (issue #257)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        run: sh build/licences/verifier-tag.sh "${{ seve.ref_name }}" "${{ seve.sha }}"
+      - name: Le source annoncé existe en ligne (issue #257)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        run: |
+          repository=$(sed -n 's/^repository = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+          sh build/licences/verifier-source-distant.sh "$repository" "${{ seve.ref_name }}" "${{ seve.sha }}"
       - id: version
         name: Version
         run: |
@@ -240,6 +277,7 @@ jobs:
           platforms: linux/amd64
           build-args: |
             GIT_COMMIT=${{ seve.sha }}
+            SOURCE_REF=${{ seve.ref }}
 
       - name: Essai de fumée
         uses: seve/docker-build@v1

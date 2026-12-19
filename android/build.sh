@@ -20,15 +20,26 @@
 #   OUTPUT              chemin de l'APK (server) ou de l'AAB (play) signé produit
 #   KEY_ALIAS           alias de la clé dans le magasin (play : jarsigner l'exige)
 #   BUNDLETOOL          bundletool.jar (play)
+#   LICENSES_DIR        répertoire des textes de licence (issue #257), produit par la chaîne de
+#                       construction : exactement LICENSE, NOTICE, COPYRIGHT.txt, SOURCE.txt et
+#                       THIRD-PARTY-NOTICES.txt. Copiés tels quels dans assets/licences/ de l'APK ET de
+#                       l'AAB (base/assets/licences/) ; l'écran LicenceActivity les affiche.
 #   OUT                 répertoire de travail (défaut : android/build)
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
 : "${ANDROID_JAR:?}" "${BUILD_TOOLS:?}" "${JNI_LIBS:?}" "${VERSION_NAME:?}" "${VERSION_CODE:?}"
 : "${FLAVOR:?}" "${DISTRIBUTION:?}" "${KEYSTORE:?}" "${KEYSTORE_PASS_FILE:?}" "${OUTPUT:?}"
+: "${LICENSES_DIR:?}"
 out=${OUT:-$here/build}
 min_sdk=29
 target_sdk=36
+
+# Licence AGPL-3.0 et notices : sans les cinq fichiers, pas d'artefact (l'application contient du code AGPL).
+licence_files="LICENSE NOTICE COPYRIGHT.txt SOURCE.txt THIRD-PARTY-NOTICES.txt"
+for f in $licence_files; do
+  [ -s "$LICENSES_DIR/$f" ] || { echo "LICENSES_DIR : $f absent ou vide ($LICENSES_DIR)" >&2; exit 1; }
+done
 
 case "$FLAVOR" in
   release|debug) ;;
@@ -41,7 +52,10 @@ case "$DISTRIBUTION" in
 esac
 
 rm -rf "$out"
-mkdir -p "$out/res" "$out/gen" "$out/classes" "$out/dex" "$out/stage/lib"
+mkdir -p "$out/res" "$out/gen" "$out/classes" "$out/dex" "$out/stage/lib" "$out/stage/assets/licences"
+for f in $licence_files; do
+  cp "$LICENSES_DIR/$f" "$out/stage/assets/licences/$f"
+done
 
 # Manifeste : la voie Google Play perd ce qui ne sert qu'à l'auto-mise à jour (permission
 # REQUEST_INSTALL_PACKAGES, InstallReceiver), entre les marqueurs « distribution-serveur ».
@@ -94,7 +108,7 @@ done
 if [ "$DISTRIBUTION" = server ]; then
   cp "$out/linked.zip" "$out/app.apk"
   (cd "$out/dex" && zip -q -X "$out/app.apk" classes.dex)
-  (cd "$out/stage" && zip -q -r -X "$out/app.apk" lib)
+  (cd "$out/stage" && zip -q -r -X "$out/app.apk" lib assets)
   "$BUILD_TOOLS/zipalign" -f -p 4 "$out/app.apk" "$out/aligned.apk"
   "$BUILD_TOOLS/apksigner" sign --ks "$KEYSTORE" --ks-type PKCS12 --ks-pass "file:$KEYSTORE_PASS_FILE" \
     --out "$OUTPUT" "$out/aligned.apk"
@@ -106,6 +120,8 @@ else
   mv "$out/base/AndroidManifest.xml" "$out/base/manifest/AndroidManifest.xml"
   cp "$out/dex/classes.dex" "$out/base/dex/classes.dex"
   cp -R "$out/stage/lib" "$out/base/lib"
+  # Licence et notices : base/assets/licences/ (relus par AssetManager comme dans l'APK).
+  cp -R "$out/stage/assets" "$out/base/assets"
   (cd "$out/base" && zip -q -r -X "$out/base.zip" .)
   # Bibliothèques compressées et extraites à l'installation, comme dans l'APK (extractNativeLibs).
   printf '%s\n' '{"optimizations": {"uncompressNativeLibraries": {"enabled": false}}}' > "$out/BundleConfig.json"

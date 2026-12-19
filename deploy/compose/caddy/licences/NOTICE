@@ -1,0 +1,67 @@
+PALMI
+Copyright (C) 2026 Aidalinfo / Pulse myIT
+
+Ce programme est un logiciel libre, distribué sous la licence GNU Affero General Public License
+version 3 (voir LICENSE).
+
+Implémentations de référence étudiées (CDC §3.3 et §4.2)
+--------------------------------------------------------
+
+Ce produit s'inspire des mécanismes de deux projets, étudiés comme implémentations de référence.
+Il n'en dérive pas : aucun fichier source de ce dépôt ne contient de code transposé depuis eux.
+Aucune note d'étude n'est encore rédigée : docs/reference/ ne contient que son README.md, qui fixe la
+règle (une note par mécanisme étudié, sources citées sous la forme fichier:ligne avec le commit lu).
+
+- MeshCentral — https://github.com/Ylianst/MeshCentral — Apache License 2.0
+  Administration de parc : poignée de main d'agent, relais, modèle d'autorisation, mise à jour d'agent.
+- RustDesk — https://github.com/rustdesk/rustdesk — GNU AGPL-3.0
+  Bureau distant : capture, encodage, injection d'entrées, traversée de NAT, relais.
+
+Emprunts de code
+----------------
+
+Aucun à ce jour. Tout emprunt direct fait l'objet d'une décision tracée (docs/adr/), d'une attribution
+dans le fichier concerné et d'une entrée dans cette section.
+
+Ressources tierces distribuées
+------------------------------
+
+- ALTCHA — https://altcha.org — MIT
+  Widget de preuve de travail des formulaires du site, fichiers non modifiés du paquet npm `altcha` 2.3.0 :
+  apps/landing/vendor/altcha/ (texte de la licence : LICENSE.txt ; empreintes : integrity.json).
+- Geist et Geist Mono — https://github.com/vercel/geist-font — SIL Open Font License 1.1
+  Copyright (c) 2023 Vercel, in collaboration with basement.studio.
+  Polices de la console, fichiers woff2 non modifiés tirés du paquet npm `geist` 1.9.2 et renommés
+  `<Famille>-<graisse>.woff2` : apps/console/public/fonts/ (texte de la licence : OFL-Geist.txt).
+  Polices de la landing, mêmes fichiers aux chemins du paquet (Geist 400, 500, 600, Geist Mono 400, 500) :
+  apps/landing/vendor/fonts/geist/ (texte de la licence : LICENSE.txt ; empreintes : integrity.json).
+
+- Material Symbols — https://github.com/google/material-design-icons — Apache License 2.0
+  Copyright 2022 Google LLC.
+  Icône « hub » (tracé `hub-outline` du paquet npm `@iconify-json/material-symbols`) rendue en PNG
+  blanc 60×60 pour le signe des courriels de la console, servi par la console : apps/console/public/email/rmm-hub.png
+  (cité par apps/console/server/lib/email/brand-mark.ts). Copie identique publiée par la landing
+  (apps/landing/email/rmm-hub.png), citée par les courriels envoyés avant le service par la console.
+  Icônes de la landing (menu, flèche, coche, clé, historique, serveur, poste, inventaire, partage d'écran,
+  fusée, règle, terminal, mise à jour, journal, dossier, immeuble, synchronisation, téléchargement), tracés
+  Material Symbols arrondis incorporés en symboles SVG dans apps/landing/index.html.
+
+- OpenH264 — https://github.com/cisco/openh264 — licence BSD à 2 clauses (BSD-2-Clause)
+  Copyright (c) 2013, Cisco Systems. All rights reserved.
+  Décodeur H.264 compilé depuis ses sources et lié au binaire rmm-server (crates `openh264` et
+  `openh264-sys2` 0.9, de Ralf Biedert, BSD-2-Clause) : décodage côté serveur du flux de bureau pour
+  le dépannage visuel des agents IA (docs/adr/0022-actions-des-agents-ia.md). Compilé depuis la
+  source, il ne bénéficie pas de la licence de brevets H.264 que Cisco accorde à ses binaires
+  pré-compilés : point consigné dans l'ADR 0022, à examiner avant une distribution commerciale.
+  Redistribution permise sous réserve de conserver cet avis, la liste des conditions et l'avertissement
+  suivants :
+  Redistribution and use in source and binary forms, with or without modification, are permitted
+  provided that the following conditions are met: 1. Redistributions of source code must retain the
+  above copyright notice, this list of conditions and the following disclaimer. 2. Redistributions in
+  binary form must reproduce the above copyright notice, this list of conditions and the following
+  disclaimer in the documentation and/or other materials provided with the distribution. THIS
+  SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED
+  WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+  A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
+  LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES ARISING IN
+  ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

@@ -127,6 +127,7 @@ async function copyLink() {
         <span v-if="state === 'revoked'" role="status" class="text-(--text-3)" data-test="android-link-revoked">{{ $t('enrollment.android.download.revoked') }}</span>
         <span>{{ $t('enrollment.android.download.createHelp') }}</span>
         <span class="text-small text-(--text-3)" data-test="android-apk">{{ $t('enrollment.android.download.meta', { file: release.file_name, version: release.version, size: formatBytes(release.size_bytes, locale) }) }}</span>
+        <SourceCodeLink target="android" />
         <div>
           <button type="button" class="rmm-btn" :disabled="state === 'creating'" data-test="android-create-link" @click="createLink">{{ $t('enrollment.android.download.create') }}</button>
         </div>
@@ -137,6 +138,7 @@ async function copyLink() {
         <div class="flex-1 min-w-[200px] flex flex-col gap-1.5 text-ui">
           <span>{{ $t('enrollment.android.download.help') }}</span>
           <span class="text-small text-(--text-3)" data-test="android-apk">{{ $t('enrollment.android.download.meta', { file: release.file_name, version: release.version, size: formatBytes(release.size_bytes, locale) }) }}</span>
+          <SourceCodeLink target="android" />
           <div class="flex gap-2">
             <code class="flex-1 min-w-0 px-2.5 py-1.5 rounded-(--radius-sm) bg-(--surface-2) font-mono text-small break-all select-all" data-test="android-download-url">{{ link.url }}</code>
             <button type="button" class="rmm-btn" :title="$t('parc.copy')" data-test="android-copy-link" @click="copyLink"><RmmIcon :name="copied ? 'check' : 'content-copy'" :size="18" /></button>

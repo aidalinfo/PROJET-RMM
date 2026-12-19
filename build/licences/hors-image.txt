@@ -1,0 +1,5 @@
+# Paquets npm de production qui ne sont PAS dans l'image (dépendances de build seulement), donc exclus de l'inventaire.
+# Format : <nom>|<motif>. Chaque ligne est CONTRÔLÉE à la construction de l'image (verifier-hors-image.sh) : la
+# construction échoue si le paquet apparaît dans .output (dossier node_modules du serveur ou référence dans un
+# fichier). Rien ne s'ajoute ici sans cette preuve.
+@iconify/collections|Dépendance de build de @nuxt/icon (liste des jeux d'icônes) ; la console n'embarque que material-symbols (icon.serverBundle.collections dans nuxt.config.ts, paquet @iconify-json/material-symbols qui porte sa licence et son auteur dans info.json)

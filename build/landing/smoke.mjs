@@ -2,6 +2,7 @@
 // le point d'entrée démarre et sert la page, le favicon, une image et chaque police déclarée par la page
 // avec leur type ; les fichiers du paquet qui ne sont pas publics (serveur, README, tests) ne sont pas servis.
 import { spawn } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { SITE_URL } from '/app/serve.mjs'
 
 const server = spawn(process.execPath, ['/app/serve.mjs'], {
@@ -13,6 +14,37 @@ const fail = (message) => {
   server.kill('SIGTERM')
   process.exit(1)
 }
+// Licences de l'image (issue #257, AGPL-3.0) : dossier documenté, cinq fichiers non vides, texte de la licence
+// complet, mention d'absence de garantie, lien vers le source de la version et notices propres à l'image.
+{
+  const dir = '/usr/share/licenses/palmi'
+  const read = (name) => {
+    try {
+      return readFileSync(`${dir}/${name}`, 'utf8')
+    } catch {
+      return ''
+    }
+  }
+  for (const name of ['LICENSE', 'NOTICE', 'COPYRIGHT.txt', 'SOURCE.txt', 'THIRD-PARTY-NOTICES.txt']) {
+    if (read(name).trim() === '') fail(`${dir}/${name} absent ou vide`)
+  }
+  if (!read('LICENSE').includes('GNU AFFERO GENERAL PUBLIC LICENSE')) fail('LICENSE : texte de l\'AGPL absent')
+  if (!read('COPYRIGHT.txt').includes('SANS AUCUNE GARANTIE')) fail('COPYRIGHT.txt : absence de garantie non mentionnée')
+  // Source exact (issue #257) : archive du tag (release), archive du commit (dépôt configuré) ou mention explicite
+  // « non configuré » ; jamais de version littérale ni de repli vers un dépôt qu'on n'a pas construit.
+  const source = read('SOURCE.txt')
+  if (source.includes('<version>')) fail('SOURCE.txt : version littérale')
+  if (!/\/archive\/(refs\/tags\/v\d+\.\d+\.\d+|[0-9a-f]{40})\.tar\.gz/.test(source) && !/NON CONFIGUR/.test(source)) {
+    fail('SOURCE.txt : ni lien vers le source exact ni mention « non configuré »')
+  }
+  for (const page of ['/app/public/open-source/index.html', '/app/public/en/open-source/index.html']) {
+    let html = ''
+    try { html = readFileSync(page, 'utf8') } catch { fail(`${page} absente`) }
+    if (!html.includes('class="source-deploye"')) fail(`${page} : mention de la version déployée absente (figer-source.mjs)`)
+  }
+  if (!read('THIRD-PARTY-NOTICES.txt').includes('ALTCHA')) fail('THIRD-PARTY-NOTICES.txt : notices de l\'image absentes')
+}
+
 const base = 'http://127.0.0.1:3999'
 let page = null
 for (let attempt = 0; attempt < 40 && !page; attempt += 1) {

@@ -5,6 +5,7 @@
 //!                       --enrollment-token-file <fichier | ->
 //! rmm-agent.exe uninstall [--purge]
 //! rmm-agent.exe run [--config <chemin>]
+//! rmm-agent.exe licences           (licence, notices et code source correspondant, sans droits)
 //! rmm-agent.exe service            (lancé par le gestionnaire de services, jamais à la main)
 //! rmm-agent.exe recover            (gardien du retour arrière, lancé par le gestionnaire de
 //!                                   services après une mise à jour, jamais à la main)
@@ -17,6 +18,11 @@
 //! L'installeur écrit `C:\ProgramData\rmm\agent.toml` (répertoire réservé à `SYSTEM` et aux
 //! administrateurs), copie le binaire dans `C:\Program Files\rmm\`, enregistre le service et le
 //! démarre. Ce module décrit tout ce qui se calcule sans le système ; `native` exécute.
+//!
+//! `install` écrit aussi la licence, les notices et la déclaration du code source correspondant
+//! dans `<dossier d'installation>\licences\` ([`licences_dir`], [`write_licences`], issue #257) ;
+//! une écriture impossible fait ÉCHOUER l'installation (une licence absente est un défaut de
+//! conformité). `uninstall` supprime ce dossier avec les binaires.
 //!
 //! `uninstall` supprime le service, la configuration (`agent.toml`) et les binaires de
 //! `C:\Program Files\rmm` (mises à jour comprises), puis le répertoire. Un binaire en cours
@@ -65,6 +71,8 @@ pub enum Command {
     /// Icône des sessions de techniciens, lancée par le service dans la session de l'utilisateur
     /// et sous son compte (jamais à la main) : états sur l'entrée standard, demandes sur la sortie.
     TrayHelper,
+    /// Affiche la licence, les notices et le code source correspondant embarqués (issue #257).
+    Licences,
     Help,
 }
 
@@ -89,6 +97,7 @@ pub const USAGE: &str = "usage :
   rmm-agent install --server-url <wss://…> --pin <empreinte SHA-256> [--enrollment-token-file <fichier|->]
   rmm-agent uninstall [--purge]
   rmm-agent run [--config <chemin>]
+  rmm-agent licences       (licence AGPL-3.0-only, notices et code source correspondant ; sans droits)
   rmm-agent service        (réservé au gestionnaire de services)
   rmm-agent recover        (réservé au gestionnaire de services : retour arrière après une mise à jour)
   rmm-agent desktop-helper --pipe <tube>   (réservé au service : bureau distant)
@@ -183,6 +192,17 @@ impl Options {
                 }
             }
             _ if self.pipe.is_some() => Err(unexpected("--pipe")),
+            "licences" => {
+                if self.server_url.is_some()
+                    || self.pin.is_some()
+                    || self.token_file.is_some()
+                    || self.config.is_some()
+                    || self.purge
+                {
+                    return Err(unexpected("option"));
+                }
+                Ok(Command::Licences)
+            }
             "tray-helper" => {
                 if self.server_url.is_some()
                     || self.pin.is_some()
@@ -378,6 +398,39 @@ pub fn install_dir_in(program_files: &str) -> Option<PathBuf> {
     })
 }
 
+/// Nom du sous-dossier de la licence et des notices, dans le répertoire d'installation.
+pub const LICENCES_DIR_NAME: &str = "licences";
+
+/// Fichier de licence ou de notices à poser sur le poste : `(nom, contenu)`.
+pub type LicenceFile = (&'static str, String);
+
+/// Dossier de la licence et des notices : `<install_dir>\licences`, à côté du binaire copié.
+pub fn licences_dir(install_dir: &std::path::Path) -> PathBuf {
+    install_dir.join(LICENCES_DIR_NAME)
+}
+
+/// Écrit (ou réécrit) les fichiers de `files` dans `dir`, créé au besoin ; chaque fichier passe par
+/// un voisin temporaire puis un renommage (jamais de fichier à moitié écrit). Les droits viennent de
+/// la liste de contrôle d'accès du répertoire d'installation (lecture pour les utilisateurs).
+pub fn write_licences(dir: &std::path::Path, files: &[LicenceFile]) -> std::io::Result<()> {
+    std::fs::create_dir_all(dir)?;
+    for (name, content) in files {
+        let path = dir.join(name);
+        let temporary = dir.join(format!(".{name}.{}.tmp", std::process::id()));
+        let written = std::fs::write(&temporary, content.as_bytes())
+            .and_then(|()| std::fs::rename(&temporary, &path));
+        if let Err(error) = written {
+            if let Err(cleanup) = std::fs::remove_file(&temporary)
+                && cleanup.kind() != std::io::ErrorKind::NotFound
+            {
+                tracing::warn!(path = %temporary.display(), error = %cleanup, "fichier temporaire non supprimé");
+            }
+            return Err(error);
+        }
+    }
+    Ok(())
+}
+
 /// Bilan d'une désinstallation.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Uninstalled {
@@ -536,6 +589,55 @@ mod tests {
     }
 
     const PIN: &str = "AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01";
+
+    fn sample_licences() -> Vec<LicenceFile> {
+        [
+            "LICENSE",
+            "NOTICE",
+            "COPYRIGHT",
+            "SOURCE.txt",
+            "THIRD-PARTY-NOTICES.txt",
+        ]
+        .into_iter()
+        .map(|name| (name, format!("contenu de {name}\n")))
+        .collect()
+    }
+
+    #[test]
+    fn la_sous_commande_licences_se_lance_sans_option_et_figure_dans_l_aide() {
+        assert_eq!(
+            parse_args(args(&["licences"])).expect("commande"),
+            Command::Licences
+        );
+        assert!(parse_args(args(&["licences", "--purge"])).is_err());
+        assert!(parse_args(args(&["licences", "--pin", "x"])).is_err());
+        assert!(USAGE.contains("rmm-agent licences"));
+    }
+
+    #[test]
+    fn la_licence_s_ecrit_a_cote_du_binaire_et_la_reecriture_est_idempotente() {
+        let root = tempfile::tempdir().expect("répertoire");
+        let install_dir = root.path().join("Program Files").join("rmm");
+        let dir = licences_dir(&install_dir);
+        assert_eq!(dir, install_dir.join("licences"));
+        write_licences(&dir, &sample_licences()).expect("écriture");
+        write_licences(&dir, &sample_licences()).expect("réécriture");
+        for (name, content) in sample_licences() {
+            assert_eq!(
+                std::fs::read_to_string(dir.join(name)).expect("lecture"),
+                content
+            );
+        }
+        assert_eq!(std::fs::read_dir(&dir).expect("liste").count(), 5);
+    }
+
+    #[test]
+    fn une_ecriture_de_licence_impossible_est_une_erreur() {
+        let root = tempfile::tempdir().expect("répertoire");
+        let blocker = root.path().join("licences");
+        std::fs::write(&blocker, "x").expect("obstacle");
+        assert!(write_licences(&blocker, &sample_licences()).is_err());
+    }
 
     fn args(list: &[&str]) -> Vec<String> {
         list.iter().map(|s| (*s).to_owned()).collect()

@@ -13,9 +13,14 @@
 #      alignés sur 16 Ko (téléphones à pages de 16 Ko, Android 15+) ; pour l'AAB, `bundletool
 #      validate`, manifeste sans auto-mise à jour, et APK universel généré par bundletool vérifié
 #      comme l'APK ;
+#      licence AGPL (issue #257) : l'APK, l'AAB et l'APK universel contiennent les cinq fichiers
+#      assets/licences/ (base/assets/licences/ pour l'AAB), et LICENSE y est identique à celui du dépôt ;
 #   5. manifeste manifest.json (version, versionCode, commit, signature, publiable ou non, taille et
 #      SHA-256 de l'APK et de l'AAB ; seul l'APK se publie sur le serveur).
 # Aucun secret en argument de commande (S11) : mots de passe lus dans des fichiers.
+#
+# Entrée : LICENSES_DIR (LICENSE, NOTICE, COPYRIGHT.txt, SOURCE.txt, THIRD-PARTY-NOTICES.txt), produit par
+# l'image de construction ; LICENSE_REPO (défaut : LICENSE à la racine du dépôt) sert de référence.
 #
 # Usage : GIT_COMMIT=… SIGNING_CERT_SHA256=… ANDROID_JAR=… BUILD_TOOLS=… READELF=… BUNDLETOOL=… \
 #         package.sh <sortie> <Cargo.toml du workspace> <jniLibs>
@@ -30,7 +35,9 @@ expected=$(printf '%s' "${SIGNING_CERT_SHA256:-}" | tr -d ': \n' | tr 'A-F' 'a-f
 package_name=fr.pulsemyit.rmm
 abis="arm64-v8a x86_64"
 target_sdk=36
-: "${ANDROID_JAR:?}" "${BUILD_TOOLS:?}" "${READELF:?}" "${BUNDLETOOL:?}"
+licence_files="LICENSE NOTICE COPYRIGHT.txt SOURCE.txt THIRD-PARTY-NOTICES.txt"
+repo_license=${LICENSE_REPO:-LICENSE}
+: "${LICENSES_DIR:?}" "${ANDROID_JAR:?}" "${BUILD_TOOLS:?}" "${READELF:?}" "${BUNDLETOOL:?}"
 
 fail() { echo "$*" >&2; exit 1; }
 
@@ -86,10 +93,10 @@ alias=$(sed -n '/PrivateKeyEntry/s/, .*//p' "$work/keys.txt")
 mkdir -p "$out/apk" "$out/aab"
 apk="$out/apk/$name.apk"
 aab="$out/aab/$name.aab"
-JNI_LIBS="$jni" VERSION_NAME="$version" VERSION_CODE="$version_code" FLAVOR="$flavor" \
+LICENSES_DIR="$LICENSES_DIR" JNI_LIBS="$jni" VERSION_NAME="$version" VERSION_CODE="$version_code" FLAVOR="$flavor" \
   DISTRIBUTION=server KEYSTORE="$keystore" KEYSTORE_PASS_FILE="$pass_file" OUTPUT="$apk" \
   OUT="$work/build-server" sh android/build.sh
-JNI_LIBS="$jni" VERSION_NAME="$version" VERSION_CODE="$version_code" FLAVOR="$flavor" \
+LICENSES_DIR="$LICENSES_DIR" JNI_LIBS="$jni" VERSION_NAME="$version" VERSION_CODE="$version_code" FLAVOR="$flavor" \
   DISTRIBUTION=play KEYSTORE="$keystore" KEYSTORE_PASS_FILE="$pass_file" OUTPUT="$aab" \
   KEY_ALIAS="$alias" OUT="$work/build-play" sh android/build.sh
 
@@ -129,10 +136,26 @@ check_apk() {
   grep -q " classes.dex$" "$work/listing.txt" || fail "$1 : classes.dex absent"
 }
 
+# Licence AGPL-3.0 et notices (issue #257) : $1 libellé, $2 archive, $3 préfixe des assets dans l'archive
+# (« assets » pour un APK, « base/assets » pour un AAB). Les cinq fichiers doivent y être, et LICENSE
+# identique, octet pour octet, à celui du dépôt.
+check_licences() {
+  unzip -l "$2" > "$work/licences-listing.txt"
+  for f in $licence_files; do
+    grep -q " $3/licences/$f$" "$work/licences-listing.txt" || fail "$1 : $3/licences/$f absent"
+    [ -n "$(unzip -p "$2" "$3/licences/$f")" ] || fail "$1 : $3/licences/$f vide"
+  done
+  unzip -p "$2" "$3/licences/LICENSE" > "$work/licence-extraite"
+  cmp -s "$work/licence-extraite" "$repo_license" || fail "$1 : $3/licences/LICENSE différent de $repo_license"
+  grep -c 'GNU AFFERO GENERAL PUBLIC LICENSE' "$work/licence-extraite" > /dev/null \
+    || fail "$1 : $3/licences/LICENSE n'est pas l'AGPL"
+}
+
 # APK de la voie serveur.
 signer=$(apk_signer "$apk")
 check_signer APK "$signer"
 check_apk APK "$apk" server
+check_licences APK "$apk" assets
 
 # AAB de la voie Google Play : signature JAR, manifeste, puis l'APK universel que bundletool en tire
 # (ce que Google Play installerait, à la signature près si Play App Signing re-signe).
@@ -141,6 +164,7 @@ aab_signer=$(keytool -printcert -jarfile "$aab" | sed -n 's/^[[:space:]]*SHA256:
 check_signer AAB "$aab_signer"
 [ "$aab_signer" = "$signer" ] || fail "AAB et APK signés par deux clés différentes"
 java -jar "$BUNDLETOOL" validate --bundle="$aab" > /dev/null
+check_licences AAB "$aab" base/assets
 java -jar "$BUNDLETOOL" dump manifest --bundle="$aab" > "$work/aab-manifest.xml"
 grep -q "package=\"$package_name\"" "$work/aab-manifest.xml" || fail "AAB : nom de paquet inattendu"
 java -jar "$BUNDLETOOL" build-apks --bundle="$aab" --output="$work/universal.apks" --mode=universal \
@@ -149,6 +173,7 @@ mkdir -p "$work/universal"
 unzip -q "$work/universal.apks" universal.apk -d "$work/universal"
 [ "$(apk_signer "$work/universal/universal.apk")" = "$signer" ] || fail "APK universel de l'AAB : signataire inattendu"
 check_apk "APK universel de l'AAB" "$work/universal/universal.apk" play
+check_licences "APK universel de l'AAB" "$work/universal/universal.apk" assets
 
 # Alignement des bibliothèques (communes aux deux voies).
 for abi in $abis; do

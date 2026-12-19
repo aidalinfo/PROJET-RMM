@@ -64,6 +64,9 @@ pub const PACKAGE_CACHE_DIR: &str = "/Library/Application Support/rmm-agent/pack
 /// alors remplacer un binaire exécuté en root. Les autorisations TCC (Enregistrement de l'écran,
 /// Accessibilité) sont attachées à ce chemin : il ne change pas d'une version à l'autre.
 pub const BINARY_PATH: &str = "/Library/Application Support/rmm-agent/bin/rmm-agent";
+/// Dossier de la licence, des notices et du code source correspondant (issue #257), écrit par
+/// `install` (0755, fichiers 0644) et supprimé par `uninstall`.
+pub const LICENCES_DIR: &str = "/Library/Application Support/rmm-agent/licences";
 /// Étiquette du démon launchd.
 pub const LAUNCHD_LABEL: &str = "fr.aidalinfo.rmm-agent";
 /// Définition du démon launchd (0644, root:wheel).

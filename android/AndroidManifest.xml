@@ -74,6 +74,11 @@
             android:taskAffinity=".request"
             android:theme="@android:style/Theme.Material.NoActionBar" />
 
+        <!-- Licence AGPL, notices et accès au code source (issue #257), voies serveur et Google Play. -->
+        <activity
+            android:name=".LicenceActivity"
+            android:exported="false" />
+
         <!-- 3f fin de session. -->
         <activity
             android:name=".EndActivity"

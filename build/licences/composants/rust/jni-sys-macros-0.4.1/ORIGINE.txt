@@ -1,0 +1,5 @@
+Crate jni-sys-macros 0.4.1 (MIT OR Apache-2.0), dépôt https://github.com/jni-rs/jni-sys (sous-dossier jni-sys-macros).
+Le paquet publié ne contient aucun fichier de licence ; textes relevés au commit 64d77b7a5f119d7b55b4e2c169a4668067ff59e6 (.cargo_vcs_info.json du .crate) :
+https://raw.githubusercontent.com/jni-rs/jni-sys/64d77b7a5f119d7b55b4e2c169a4668067ff59e6/LICENSE-MIT
+https://raw.githubusercontent.com/jni-rs/jni-sys/64d77b7a5f119d7b55b4e2c169a4668067ff59e6/LICENSE-APACHE
+Relevé le 2026-12-18.

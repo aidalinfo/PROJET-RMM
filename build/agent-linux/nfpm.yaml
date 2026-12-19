@@ -1,5 +1,5 @@
 # Paquets .deb et .rpm de l'agent (nfpm). Modèle : package.sh remplace @ARCH@ (amd64, arm64),
-# @VERSION@ (version du workspace) et @BINARY@ (binaire compilé) avant d'appeler nfpm.
+# @VERSION@ (version du workspace) et @BINARY@ (binaire compilé) et @LICENSES@ (dossier de licences) avant d'appeler nfpm.
 name: rmm-agent
 arch: "@ARCH@"
 platform: linux
@@ -44,6 +44,23 @@ contents:
       mode: 0644
       owner: root
       group: root
+  # Licence AGPL-3.0, notices, mention d'absence de garantie, code source correspondant (issue #257) :
+  # dossier de licences produit par build/licences/assembler.sh (package.sh remplace @LICENSES@).
+  - src: "@LICENSES@/LICENSE"
+    dst: /usr/share/doc/rmm-agent/LICENSE
+    file_info: {mode: 0644, owner: root, group: root}
+  - src: "@LICENSES@/NOTICE"
+    dst: /usr/share/doc/rmm-agent/NOTICE
+    file_info: {mode: 0644, owner: root, group: root}
+  - src: "@LICENSES@/COPYRIGHT.txt"
+    dst: /usr/share/doc/rmm-agent/COPYRIGHT.txt
+    file_info: {mode: 0644, owner: root, group: root}
+  - src: "@LICENSES@/SOURCE.txt"
+    dst: /usr/share/doc/rmm-agent/SOURCE.txt
+    file_info: {mode: 0644, owner: root, group: root}
+  - src: "@LICENSES@/THIRD-PARTY-NOTICES.txt"
+    dst: /usr/share/doc/rmm-agent/THIRD-PARTY-NOTICES.txt
+    file_info: {mode: 0644, owner: root, group: root}
 scripts:
   postinstall: build/agent-linux/scripts/postinstall.sh
   preremove: build/agent-linux/scripts/preremove.sh

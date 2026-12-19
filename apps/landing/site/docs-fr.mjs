@@ -11,7 +11,7 @@ import {
   CMD_EMPREINTE, CMD_ENV, CMD_FICHIER_JETON_UNIX, CMD_FICHIER_JETON_WINDOWS, CMD_IMPORT_AGENTS, CMD_INSTALL, CMD_INSTALL_TELECHARGER, CMD_JETON, CMD_JETON_API, CMD_LINUX_INSTALL, CMD_LISTE_IP, CMD_LISTE_IP_INSTANCE, CMD_MACOS_INSTALL, CMD_MAJ,
   CMD_MAJ_AVEC_SAUVEGARDE, CMD_MAJ_SANS_SAUVEGARDE, CMD_MAJ_SCRIPT,
   CMD_RESTAURER, CMD_SAUVEGARDE_CLES, CMD_SAUVEGARDER, CMD_VERIFIER, CMD_VERIFIER_SAUVEGARDE, CMD_WINDOWS, construire,
-  CRON_SAUVEGARDE, ENV_IMAGES, pre, releaseLien, SCRIPT_MDM_MACOS, SCRIPT_WINDOWS, STRUCTURE_DOCS, tableauTelechargements
+  blocSource, CRON_SAUVEGARDE, ENV_IMAGES, pre, releaseLien, SCRIPT_MDM_MACOS, SCRIPT_WINDOWS, STRUCTURE_DOCS, tableauTelechargements
 } from './docs-commun.mjs'
 import { TAG, V, VERSION_SANS_NOUVEAUTES } from './telechargements.mjs'
 import { LIENS } from './textes.mjs'
@@ -20,7 +20,7 @@ const a = (href, text) => `<a href="${href}">${text}</a>`
 const ext = (href, text) => `<a href="${href}" rel="noopener">${text}</a>`
 const depot = (chemin, texte) => ext(`${LIENS.code}/blob/main/${chemin}`, texte)
 const tel = tableauTelechargements('fr', V)
-const TABLE_TELECHARGEMENTS = table(tel.tete, tel.lignes, tel.legende)
+const TABLE_TELECHARGEMENTS = table(tel.tete, tel.lignes, tel.legende) + blocSource('fr', 'serveur')
 const jeton = 'Jeton d’enrôlement : '
 const APRES = APRES_VERSION.fr
 const VA = `v${VERSION_SANS_NOUVEAUTES}`
@@ -148,7 +148,7 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>Dans le fichier ${c('.e
         steps: [
           {
             t: 'Télécharger et lire le script',
-            h: prose(`<p>Le script ${c('install.sh')} est dans le dépôt public. Lisez-le avant de le lancer avec les droits root.</p>`) + pre(CMD_INSTALL_TELECHARGER('fr'))
+            h: prose(`<p>Le script ${c('install.sh')} est dans le dépôt public. Lisez-le avant de le lancer avec les droits root.</p>`) + pre(CMD_INSTALL_TELECHARGER('fr')) + blocSource('fr', 'serveur')
           },
           {
             t: 'Lancer l’installation',
@@ -319,7 +319,7 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>Dans le fichier ${c('.e
             t: 'Télécharger l’agent et vérifier son empreinte',
             h: prose(`<p>Téléchargez ${c('rmm-agent.exe')} et ${c('SHA256SUMS')} depuis la release ${releaseLien('windows-x64', `Windows x64 ${V}`)} ou ${releaseLien('windows-arm64', `Windows ARM64 ${V}`)}. Dans PowerShell, dans le dossier du fichier, le résultat doit être identique à la ligne ${c('rmm-agent.exe')} de ${c('SHA256SUMS')} :</p>`) +
               pre('(Get-FileHash .\\rmm-agent.exe -Algorithm SHA256).Hash.ToLower()\nSelect-String rmm-agent.exe .\\SHA256SUMS') +
-              prose('<p>S’il diffère, n’installez pas ce fichier.</p>')
+              prose('<p>S’il diffère, n’installez pas ce fichier.</p>') + blocSource('fr', 'windows')
           },
           {
             t: 'Installer dans PowerShell en administrateur',
@@ -365,7 +365,7 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>Dans le fichier ${c('.e
           OBTENIR_JETON_EMPREINTE('Linux'),
           {
             t: 'Télécharger le paquet et vérifier son empreinte',
-            h: prose(`<p>Depuis la release ${releaseLien('linux-paquets', `Linux ${V}`)}, ne téléchargez que le paquet de votre architecture, plus ${c('SHA256SUMS')}, puis dans le même dossier :</p>`) + pre('sha256sum --ignore-missing -c SHA256SUMS')
+            h: prose(`<p>Depuis la release ${releaseLien('linux-paquets', `Linux ${V}`)}, ne téléchargez que le paquet de votre architecture, plus ${c('SHA256SUMS')}, puis dans le même dossier :</p>`) + pre('sha256sum --ignore-missing -c SHA256SUMS') + blocSource('fr', 'linux')
           },
           {
             t: 'Installer le paquet',
@@ -404,7 +404,7 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>Dans le fichier ${c('.e
           OBTENIR_JETON_EMPREINTE('macOS'),
           {
             t: 'Télécharger l’archive et vérifier son empreinte',
-            h: prose(`<p>Depuis la release ${releaseLien('macos', `macOS ${V}`)}, téléchargez l’archive ${c('.tar.gz')} et ${c('SHA256SUMS')}. Dans le Terminal, le résultat doit être identique à la ligne de l’archive dans ${c('SHA256SUMS')} :</p>`) + pre('shasum -a 256 rmm-agent-macos-*.tar.gz\ngrep tar.gz SHA256SUMS')
+            h: prose(`<p>Depuis la release ${releaseLien('macos', `macOS ${V}`)}, téléchargez l’archive ${c('.tar.gz')} et ${c('SHA256SUMS')}. Dans le Terminal, le résultat doit être identique à la ligne de l’archive dans ${c('SHA256SUMS')} :</p>`) + pre('shasum -a 256 rmm-agent-macos-*.tar.gz\ngrep tar.gz SHA256SUMS') + blocSource('fr', 'macos')
           },
           {
             t: 'Décompresser et installer',
@@ -445,7 +445,7 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>Dans le fichier ${c('.e
         steps: [
           {
             t: 'Télécharger l’APK',
-            h: prose(`<p>Téléchargez l’APK universel depuis la release ${releaseLien('android', `Android ${V}`)} (avec ${c('SHA256SUMS')} pour contrôler le fichier), ou activez la page de téléchargement de l’organisation dans la console (Paramètres › Politiques de sécurité), un lien permanent à envoyer à l’utilisateur.</p>`)
+            h: prose(`<p>Téléchargez l’APK universel depuis la release ${releaseLien('android', `Android ${V}`)} (avec ${c('SHA256SUMS')} pour contrôler le fichier), ou activez la page de téléchargement de l’organisation dans la console (Paramètres › Politiques de sécurité), un lien permanent à envoyer à l’utilisateur.</p>`) + blocSource('fr', 'android')
           },
           {
             t: 'Installer l’application',
@@ -575,7 +575,7 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>Dans le fichier ${c('.e
             t: 'Importer la nouvelle version dans la console',
             h: prose(`<p>Depuis la version ${VA}, les agents sont publics sur le serveur de releases : une commande les importe dans le catalogue de l’instance (${c('Mises à jour de l’agent')} › ${c('Versions publiées')}). Elle se lance sur le poste de l’administrateur de l’instance, avec Node 20 ou plus : le serveur n’ouvre aucune connexion sortante. Il faut une copie complète du dépôt, sur sa branche par défaut ou au tag de votre version ${APRES} (le script d’import n’est pas dans le tag ${VA}) : ${c('/opt/rmm')} ne contient que le déploiement.</p>`) + pre(CMD_CLONE_OUTILS(LIENS.code, 'fr')) +
               prose(`<p>Le jeton d’API est le JWT d’un administrateur de l’instance. Il s’obtient avec ${c('tools/recette/api.sh')}, le mot de passe seul dans un fichier en 0600 (jamais en argument) ; la dernière commande affiche le jeton :</p>`) + pre(CMD_JETON_API('fr')) +
-              prose('<p>Lancez ensuite l’import et collez le jeton quand il est demandé (lu sans écho, passé par l’environnement, jamais en argument) :</p>') + pre(CMD_IMPORT_AGENTS('fr')) +
+              prose('<p>Lancez ensuite l’import et collez le jeton quand il est demandé (lu sans écho, passé par l’environnement, jamais en argument) :</p>') + pre(CMD_IMPORT_AGENTS('fr')) + blocSource('fr', 'serveur') +
               prose(`<p>${c('--version')} fige la version (par défaut la dernière release publique) et ${c('--dry-run')} télécharge et vérifie sans rien publier. Pour chaque système, le script vérifie le SHA-256 de chaque fichier contre la page publique et le manifeste avant le premier envoi : une empreinte qui ne correspond pas arrête l’import sans rien publier. Il est rejouable : un fichier déjà publié avec la même empreinte est sauté. Pour un miroir des releases, ${c('--public-url')}. ${APRES[0].toUpperCase() + APRES.slice(1)}, la console affiche cette commande avec l’adresse de votre instance quand le catalogue est vide. Relancez l’import à chaque nouvelle version. Ce qu’il publie :</p>`) +
               table(['Système', 'Publié'], [
                 ['Windows', `${c('rmm-agent.exe')}, x64 et ARM64 (type Binaire : mise à jour et installeur)`],

@@ -1,0 +1,14 @@
+PALMI — rmm-caddy
+Copyright (C) 2026 Aidalinfo / Pulse myIT
+
+FR — La configuration (Caddyfile) et les fichiers de construction de cette image sont distribués sous la
+licence publique générale GNU Affero (AGPL), version 3 uniquement (fichier LICENSE). Le binaire Caddy qu'elle
+contient est un logiciel tiers sous licence Apache-2.0, avec ses modules (dont caddy-l4) et ses dépendances :
+leurs licences sont dans THIRD-PARTY-NOTICES.txt. Ce programme est distribué SANS AUCUNE GARANTIE ; sans même
+la garantie implicite de COMMERCIALISATION ou d'ADÉQUATION À UN USAGE PARTICULIER.
+
+EN — The configuration (Caddyfile) and the build files of this image are distributed under the GNU Affero
+General Public License, version 3 only (LICENSE file). The Caddy binary it contains is third-party software
+under the Apache-2.0 license, with its modules (including caddy-l4) and dependencies: their licenses are in
+THIRD-PARTY-NOTICES.txt. This program is distributed WITHOUT ANY WARRANTY; without even the implied warranty
+of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.

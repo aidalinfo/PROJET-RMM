@@ -10,6 +10,7 @@ const version = useRuntimeConfig().public.appVersion
       <div class="w-full max-w-[380px] self-center flex flex-col gap-7"><slot /></div>
       <div class="flex flex-col gap-2" data-test="auth-footer">
         <LegalLinks />
+        <SourceCodeLink target="server" />
         <div class="flex justify-between gap-4 text-small text-(--text-3)">
           <span class="min-w-0 truncate">{{ host }}</span>
           <span class="flex-none">{{ $t('app.version', { version }) }}</span>

@@ -1,0 +1,3 @@
+Fichier relevé : https://raw.githubusercontent.com/oxc-project/oxc/crates_v0.160.0/LICENSE
+Référence : tag crates_v0.160.0 (oxc-project/oxc)
+Date du relevé : 2026-12-18

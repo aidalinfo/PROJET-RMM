@@ -42,11 +42,24 @@ pub fn main() -> ExitCode {
             println!("{USAGE}");
             ExitCode::SUCCESS
         }
+        Command::Licences => print_licences(),
         Command::Service => {
             init_file_logging();
             // Binaire de recette seulement (feature `recette`, absente des binaires livrés).
             #[cfg(feature = "recette")]
             crate::recette::fail_under_scm();
+            // Après une mise à jour, les licences installées à côté du binaire (versionné dans le même
+            // dossier) sont rafraîchies ; jamais fatal.
+            match std::env::current_exe() {
+                Ok(exe) => {
+                    if let Some(dir) = exe.parent() {
+                        rmm_agent::licences::refresh_and_log(&install::licences_dir(dir));
+                    }
+                }
+                Err(error) => {
+                    tracing::warn!(%error, "chemin du binaire illisible : licences installées non rafraîchies");
+                }
+            }
             let body: service::ServiceBody = Box::new(|stop| {
                 let restart = run_agent(config::default_config_path(), Stop::Service(stop), true)?;
                 if restart {
@@ -99,7 +112,8 @@ pub fn main() -> ExitCode {
         }
         Command::Install(options) => {
             init_console_logging();
-            match install::install(&options) {
+            let licences = rmm_agent::licences::files_with_marker();
+            match install::install(&options, &licences) {
                 Ok(path) => {
                     println!(
                         "agent installé ({}) ; service « {} » démarré",
@@ -155,6 +169,23 @@ pub fn main() -> ExitCode {
                     ExitCode::FAILURE
                 }
             }
+        }
+    }
+}
+
+/// Affiche la licence, les notices et le code source correspondant (issue #257) : sans droits ni
+/// connexion, sans journal.
+fn print_licences() -> ExitCode {
+    use std::io::Write;
+    let mut stdout = std::io::stdout().lock();
+    match stdout
+        .write_all(rmm_agent::licences::full_text().as_bytes())
+        .and_then(|()| stdout.flush())
+    {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("écriture sur la sortie standard impossible : {error}");
+            ExitCode::FAILURE
         }
     }
 }

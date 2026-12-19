@@ -1,0 +1,3 @@
+Fichier relevé : https://raw.githubusercontent.com/davidjerleke/embla-carousel/v8.6.0/LICENSE
+Référence : tag v8.6.0 (davidjerleke/embla-carousel, LICENSE à la racine du monorepo)
+Date du relevé : 2026-12-18

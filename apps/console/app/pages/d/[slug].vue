@@ -132,6 +132,8 @@ const steps = computed(() => [
             {{ $t('downloadPage.public.noApk') }}
           </p>
 
+          <SourceCodeLink target="android" />
+
           <form v-if="passwordRequired || apk" class="flex flex-col gap-3" @submit.prevent="download">
             <label v-if="passwordRequired" class="flex flex-col gap-1.5">
               <span class="rmm-label">{{ $t('downloadPage.public.password') }}</span>

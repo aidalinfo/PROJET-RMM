@@ -18,8 +18,9 @@ use windows::core::{HSTRING, Owned, PCWSTR};
 
 use super::pending_renames::{self, PENDING_VALUES};
 use super::{
-    ConfigError, InstallOptions, ReadTokenError, TokenSource, Uninstalled, identity_kept,
-    install_dir_in, read_token, removal_deferrable, render_agent_config, require_token,
+    ConfigError, InstallOptions, LicenceFile, ReadTokenError, TokenSource, Uninstalled,
+    identity_kept, install_dir_in, licences_dir, read_token, removal_deferrable,
+    render_agent_config, require_token, write_licences,
 };
 use crate::service::{self, ServiceError};
 use crate::{DATA_DIR, EXECUTABLE_NAME, SystemError, acl};
@@ -50,8 +51,12 @@ fn io_error(what: &'static str, path: &Path) -> impl FnOnce(io::Error) -> Instal
     move |source| InstallError::Io { what, path, source }
 }
 
-/// Installe l'agent et démarre le service ; rend le chemin du binaire installé.
-pub fn install(options: &InstallOptions) -> Result<PathBuf, InstallError> {
+/// Installe l'agent, pose la licence et les notices (`<dossier d'installation>\licences`, échec =
+/// installation refusée) et démarre le service ; rend le chemin du binaire installé.
+pub fn install(
+    options: &InstallOptions,
+    licences: &[LicenceFile],
+) -> Result<PathBuf, InstallError> {
     let kept = identity_kept(Path::new(DATA_DIR), crate::keystore::AGENT_KEY_FILE);
     let token = match require_token(options.token_source.as_ref(), kept)? {
         Some(TokenSource::File(path)) => {
@@ -97,6 +102,12 @@ pub fn install(options: &InstallOptions) -> Result<PathBuf, InstallError> {
         std::fs::copy(&current, &installed).map_err(io_error("copie du binaire", &installed))?;
     }
 
+    let licences_dir = licences_dir(install_dir);
+    write_licences(&licences_dir, licences).map_err(io_error(
+        "écriture de la licence et des notices",
+        &licences_dir,
+    ))?;
+
     service::install(&installed)?;
     service::start()?;
     Ok(installed)
@@ -124,6 +135,18 @@ pub fn uninstall(purge: bool) -> Result<Uninstalled, InstallError> {
         }
     }
     let install_dir = &resolve_install_dir()?;
+    // Dossier de la licence et des notices : jamais un binaire en cours d'exécution, supprimé d'un coup.
+    let licences_dir = licences_dir(install_dir);
+    match std::fs::remove_dir_all(&licences_dir) {
+        Ok(()) => {}
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        Err(error) => {
+            return Err(io_error(
+                "suppression de la licence et des notices",
+                &licences_dir,
+            )(error));
+        }
+    }
     let mut at_reboot = remove_binaries(install_dir)?;
     match std::fs::remove_dir(install_dir) {
         Ok(()) => {}

@@ -65,5 +65,8 @@ for target in x86_64-pc-windows-msvc aarch64-pc-windows-msvc; do
     recette) [ "$recette" = 1 ] || fail "$exe ne contient pas le code de recette" ;;
   esac
   sh "$(dirname "$0")/check-versioninfo.sh" "$exe" "$version" || fail "$exe sans VERSIONINFO conforme"
+  # Licence AGPL et notices tierces embarquées (issue #257) : l'exe se distribue seul, `install` les écrit.
+  grep -aq 'GNU AFFERO GENERAL PUBLIC LICENSE' "$exe" || fail "$exe : texte de l'AGPL non embarqué (issue #257)"
+  grep -aq 'NOTICES-TIERCES (composants Rust)' "$exe" || fail "$exe : notices tierces non embarquées (issue #257)"
   echo "$target : version $version, code de recette : $recette"
 done

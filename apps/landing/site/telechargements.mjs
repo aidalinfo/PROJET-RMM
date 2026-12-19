@@ -7,7 +7,12 @@
 //
 // Source : docs/exploitation/release.md § 4.1 (canaux d'agents publics depuis 0.16.0) et § 2 (registre
 // public `pulsemyit-public`). Adresse d'une release : <base>/public/r/<id du canal>/releases/<version>.
+// Code source correspondant (AGPL-3.0 § 6(d), issue #257) : `DEPOT` n'est pas une seconde constante, c'est le
+// dépôt déjà référencé par textes.mjs (`LIENS.code`) ; `adresseSource()`, `adresseArchive()` et
+// `adresseConstruction()` en dérivent les liens du tag publié.
 // Monter de version = changer `version` ici, puis régénérer (`pnpm --filter @rmm/landing pages`).
+
+import { LIENS } from './textes.mjs'
 
 export const RELEASES = {
   /** Serveur Sève qui publie les releases publiques des agents. */
@@ -53,4 +58,29 @@ export const IMAGES = {
   RMM_SERVER_IMAGE: `${RELEASES.registre}/rmm-server:${TAG}`,
   RMM_CONSOLE_IMAGE: `${RELEASES.registre}/rmm-console:${TAG}`,
   RMM_CADDY_IMAGE: `${RELEASES.registre}/rmm-caddy:${TAG}`
+}
+
+/** Dépôt public du code source (valeur unique : `LIENS.code` de textes.mjs, jamais récrite ailleurs). */
+export const DEPOT = LIENS.code
+
+/** Page du dépôt au tag de la version publiée (le source exact de ce qui est téléchargé). */
+export const adresseSource = (tag = TAG) => `${DEPOT}/tree/${tag}`
+
+/** Archive du source au tag, téléchargeable sans compte. */
+export const adresseArchive = (tag = TAG) => `${DEPOT}/archive/refs/tags/${tag}.tar.gz`
+
+/** Documents de construction des binaires, par système, dans le tag (le Dockerfile est dans `build/<dossier>`). */
+const CONSTRUCTION = {
+  windows: { doc: 'docs/exploitation/binaires-agent.md', build: 'build/agent-windows' },
+  linux: { doc: 'docs/exploitation/agent-linux.md', build: 'build/agent-linux' },
+  macos: { doc: 'docs/exploitation/agent-macos.md', build: 'build/agent-macos' },
+  android: { doc: 'docs/exploitation/agent-android.md', build: 'build/agent-android' },
+  serveur: { doc: 'docs/exploitation/installation.md', build: 'build/server' }
+}
+
+/** Instructions de construction (document) et dossier des Dockerfile, au tag, pour un système. */
+export function adresseConstruction (systeme = 'windows', tag = TAG) {
+  const c = CONSTRUCTION[systeme]
+  if (!c) throw new Error(`système de construction inconnu : ${systeme}`)
+  return { doc: `${DEPOT}/blob/${tag}/${c.doc}`, build: `${DEPOT}/tree/${tag}/${c.build}`, dossier: c.build, fichier: c.doc }
 }

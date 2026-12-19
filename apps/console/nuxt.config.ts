@@ -55,6 +55,15 @@ export default defineNuxtConfig({
       // Pages juridiques du service hébergé (app/utils/legal.ts, docs/exploitation/pages-juridiques.md) :
       // URL de base de la page publique qui les sert (NUXT_PUBLIC_LEGAL_BASE_URL). Vide = aucun lien.
       legal: { baseUrl: '' },
+      // Code source correspondant (AGPL-3.0 § 6(d) et § 13, app/utils/source-code.ts). AUCUN dépôt par défaut : les
+      // trois variables sont posées par la construction de l'image console (build/console/Dockerfile, workflows),
+      // jamais déduites de la version affichée :
+      //   NUXT_PUBLIC_SOURCE_REPOSITORY  dépôt du code construit (https seulement) : le dépôt du run, fork compris ;
+      //   NUXT_PUBLIC_SOURCE_COMMIT      SHA exact du commit construit (40 hexadécimaux) ;
+      //   NUXT_PUBLIC_SOURCE_REF         ref COMPLÈTE du workflow : `refs/tags/vX.Y.Z` en release (c'est seulement
+      //                                  alors qu'un tag existe), `refs/heads/...` sinon (source désigné par le commit).
+      // Vides ou invalides : la console n'affiche aucun lien, mais le commit exact ou un message « source non configuré ».
+      source: { repository: '', commit: '', ref: '' },
     },
   },
   colorMode: {

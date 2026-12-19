@@ -1,0 +1,3 @@
+Fichier relevé : https://raw.githubusercontent.com/xiel/embla-carousel-wheel-gestures/v8.1.0/LICENSE
+Référence : tag v8.1.0 (xiel/embla-carousel-wheel-gestures)
+Date du relevé : 2026-12-18
