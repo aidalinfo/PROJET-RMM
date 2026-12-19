@@ -153,6 +153,7 @@ footer .fgrid p{margin:16px 0 0;max-width:30ch}
 .bref{max-width:72ch;margin-top:40px;background:var(--surface);border:1px solid var(--bord);border-left:4px solid var(--vis);border-radius:14px;padding:24px 28px}
 .bref .kick{font-size:12px}
 .bref .lede{font-size:18px;line-height:1.55;color:var(--t1);margin:10px 0 0}
+.bref .maj{font-size:13px;line-height:1.4;color:var(--t3);margin:14px 0 0}
 
 /* Sections de contenu */
 section.s{padding:80px 0;overflow-x:clip}

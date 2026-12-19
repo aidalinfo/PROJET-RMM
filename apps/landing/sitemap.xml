@@ -577,20 +577,26 @@
   </url>
   <url>
     <loc>{{SITE_URL}}/juridique/annexe-rgpd.html</loc>
+    <lastmod>2026-12-11</lastmod>
   </url>
   <url>
     <loc>{{SITE_URL}}/juridique/cgu.html</loc>
+    <lastmod>2026-12-11</lastmod>
   </url>
   <url>
     <loc>{{SITE_URL}}/juridique/cgv.html</loc>
+    <lastmod>2026-12-11</lastmod>
   </url>
   <url>
     <loc>{{SITE_URL}}/juridique/conditions.html</loc>
+    <lastmod>2026-12-11</lastmod>
   </url>
   <url>
     <loc>{{SITE_URL}}/juridique/confidentialite.html</loc>
+    <lastmod>2026-12-11</lastmod>
   </url>
   <url>
     <loc>{{SITE_URL}}/juridique/mentions-legales.html</loc>
+    <lastmod>2026-12-11</lastmod>
   </url>
 </urlset>

@@ -31,6 +31,7 @@ export const LIENS = {
   /** Site de l'éditeur et son organisation GitHub (« Pulse myIT - aidalinfo »), pour le JSON-LD Organization. */
   editeur: 'https://www.pulsemyit.fr',
   editeurGithub: 'https://github.com/aidalinfo',
+  licenceAgpl: 'https://www.gnu.org/licenses/agpl-3.0.html',
   /** Pages du menu principal, dans l'ordre. */
   menu: ['fonctionnalites', 'msp', 'securite', 'open-source', 'hebergement', 'tarifs', 'comparatifs', 'faq'],
   /** Colonne « Produit » du pied. */
@@ -66,6 +67,8 @@ export const TEXTES = {
     filAriane: 'Fil d’Ariane',
     enSavoirPlus: 'Découvrir',
     enBref: 'En bref',
+    majLe: 'Mis à jour le',
+    mois: ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
     toutesFonctions: 'Toutes les fonctionnalités',
     retour: 'Retour à',
     voirAussi: 'À lire aussi :',
@@ -119,6 +122,8 @@ export const TEXTES = {
     filAriane: 'Breadcrumb',
     enSavoirPlus: 'Discover',
     enBref: 'In brief',
+    majLe: 'Updated',
+    mois: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
     toutesFonctions: 'All features',
     retour: 'Back to',
     voirAussi: 'See also:',
