@@ -1,0 +1,1627 @@
+{
+  "palmi": {
+    "inventaire": {
+      "e": "oui",
+      "fr": "Matériel, système, disques, réseau et logiciels, recherche par version",
+      "en": "Hardware, system, disks, network and software, search by version",
+      "preuves": [
+        {
+          "f": "palmi/p09-palmi-project-org-fonctionnalites-inventaire.txt",
+          "x": "PALMI tient l’inventaire de chaque appareil enrôlé : système, matériel, disques, réseau et logiciels installés, remontés par l’agent."
+        },
+        {
+          "f": "palmi/p09-palmi-project-org-fonctionnalites-inventaire.txt",
+          "x": "La console retrouve en une recherche les appareils qui ont un logiciel donné, dans une version donnée."
+        }
+      ],
+      "preuvesEn": [
+        {
+          "f": "palmi-en/e09-palmi-project-org-en-features-inventory.txt",
+          "x": "PALMI keeps the inventory of each enrolled device: system, hardware,"
+        },
+        {
+          "f": "palmi-en/e09-palmi-project-org-en-features-inventory.txt",
+          "x": "Hardware, system and software of each device, search by version."
+        }
+      ],
+      "remarque": "Page Inventaire : inventaire matériel et logiciel remonté par l’agent."
+    },
+    "agent": {
+      "e": "oui",
+      "fr": "Agent installé sur chaque appareil, enrôlement par jeton",
+      "en": "Agent installed on each device, token enrollment",
+      "preuves": [
+        {
+          "f": "palmi/p13-palmi-project-org-fonctionnalites-agent.txt",
+          "x": "L’agent est un service installé sur chaque appareil à administrer, écrit en Rust et publié sous AGPL-3.0 comme le reste de PALMI."
+        },
+        {
+          "f": "palmi/p13-palmi-project-org-fonctionnalites-agent.txt",
+          "x": "Un jeton d’enrôlement suffit pour qu’il apparaisse dans la console."
+        }
+      ],
+      "preuvesEn": [
+        {
+          "f": "palmi-en/e13-palmi-project-org-en-features-agent.txt",
+          "x": "The agent is a service installed on each device you manage, written in Rust"
+        },
+        {
+          "f": "palmi-en/e13-palmi-project-org-en-features-agent.txt",
+          "x": "One enrollment token is enough for it to show up in the console."
+        }
+      ],
+      "remarque": "Page Agent et enrôlement."
+    },
+    "bureau": {
+      "e": "oui",
+      "fr": "Depuis le navigateur, consentement réglable par groupe",
+      "en": "From the browser, consent set per group",
+      "preuves": [
+        {
+          "f": "palmi/p03-palmi-project-org-fonctionnalites-bureau-a-distance.txt",
+          "x": "un technicien prend la main sur l’écran d’un appareil Windows, Linux, macOS ou Android depuis le navigateur"
+        },
+        {
+          "f": "palmi/p03-palmi-project-org-fonctionnalites-bureau-a-distance.txt",
+          "x": "Le consentement de l’utilisateur se règle par groupe d’appareils"
+        }
+      ],
+      "preuvesEn": [
+        {
+          "f": "palmi-en/e03-palmi-project-org-en-features-remote-desktop.txt",
+          "x": "With PALMI, a technician takes control of the screen of a Windows, Linux,"
+        },
+        {
+          "f": "palmi-en/e03-palmi-project-org-en-features-remote-desktop.txt",
+          "x": "Take control of the screen from the browser, consent per group."
+        }
+      ],
+      "remarque": "Page Bureau à distance ; extraits FR repris de la preuve n° 37."
+    },
+    "terminal": {
+      "e": "oui",
+      "fr": "PowerShell, cmd, sh ou Bash, session enregistrée ; pas sur Android",
+      "en": "PowerShell, cmd, sh or Bash, session recorded; not on Android",
+      "preuves": [
+        {
+          "f": "palmi/p02-palmi-project-org-fonctionnalites.txt",
+          "x": "Terminal à distance PowerShell, cmd, sh ou Bash, en SYSTEM ou au nom de l’utilisateur connecté, session enregistrée."
+        },
+        {
+          "f": "palmi/p02-palmi-project-org-fonctionnalites.txt",
+          "x": "Terminal à distance Oui (PowerShell, cmd) Oui (sh, Bash) Oui (sh, Bash) Non"
+        }
+      ],
+      "preuvesEn": [
+        {
+          "f": "palmi-en/e02-palmi-project-org-en-features.txt",
+          "x": "PowerShell, cmd, sh or Bash, as SYSTEM"
+        },
+        {
+          "f": "palmi-en/e02-palmi-project-org-en-features.txt",
+          "x": "Remote terminal              Yes              Yes (sh,        Yes (sh,   No"
+        },
+        {
+          "f": "palmi-en/e11-palmi-project-org-en-features-audit-log.txt",
+          "x": "Recorded terminal sessions can be replayed from the log"
+        }
+      ],
+      "remarque": "Page Fonctionnalités (description et tableau par système : Android = Non) ; pas de page dédiée capturée."
+    },
+    "fichiers": {
+      "e": "oui",
+      "fr": "Parcourir, envoyer et récupérer des fichiers ; pas sur Android",
+      "en": "Browse, upload and download files; not on Android",
+      "preuves": [
+        {
+          "f": "palmi/p02-palmi-project-org-fonctionnalites.txt",
+          "x": "Transfert de fichiers Parcourir, envoyer et récupérer des fichiers, avec une empreinte vérifiée de bout en bout."
+        },
+        {
+          "f": "palmi/p02-palmi-project-org-fonctionnalites.txt",
+          "x": "Transfert de fichiers Oui Oui Oui Non"
+        }
+      ],
+      "preuvesEn": [
+        {
+          "f": "palmi-en/e02-palmi-project-org-en-features.txt",
+          "x": "Browse, upload and download files, with"
+        },
+        {
+          "f": "palmi-en/e02-palmi-project-org-en-features.txt",
+          "x": "File transfer                Yes              Yes             Yes        No"
+        }
+      ],
+      "remarque": "Page Fonctionnalités (description et tableau par système : Android = Non) ; pas de page dédiée capturée."
+    },
+    "scripts": {
+      "e": "oui",
+      "fr": "PowerShell, cmd, sh, Bash ; bibliothèque par organisation",
+      "en": "PowerShell, cmd, sh, Bash; library per organization",
+      "preuves": [
+        {
+          "f": "palmi/p04-palmi-project-org-fonctionnalites-scripts.txt",
+          "x": "PALMI lance un script PowerShell, cmd, sh ou Bash sur un appareil, une sélection ou un groupe"
+        },
+        {
+          "f": "palmi/p04-palmi-project-org-fonctionnalites-scripts.txt",
+          "x": "Les scripts sont rangés dans une bibliothèque propre à chaque organisation."
+        }
+      ],
+      "preuvesEn": [
+        {
+          "f": "palmi-en/e04-palmi-project-org-en-features-scripts.txt",
+          "x": "PALMI runs a PowerShell, cmd, sh or Bash script on a device, a selection or"
+        },
+        {
+          "f": "palmi-en/e04-palmi-project-org-en-features-scripts.txt",
+          "x": "Scripts are kept in a library that belongs to each organization."
+        }
+      ],
+      "remarque": "Page Scripts."
+    },
+    "taches": {
+      "e": "oui",
+      "fr": "Récurrence cron, rattrapage des appareils hors ligne",
+      "en": "Cron schedule, catch-up for offline devices",
+      "preuves": [
+        {
+          "f": "palmi/p05-palmi-project-org-fonctionnalites-taches-planifiees.txt",
+          "x": "Une tâche planifiée PALMI relance un script de la bibliothèque selon une récurrence cron"
+        },
+        {
+          "f": "palmi/p05-palmi-project-org-fonctionnalites-taches-planifiees.txt",
+          "x": "Un appareil hors ligne au passage reçoit le script à son retour, dans le délai de rattrapage choisi."
+        }
+      ],
+      "preuvesEn": [
+        {
+          "f": "palmi-en/e05-palmi-project-org-en-features-scheduled-tasks.txt",
+          "x": "A PALMI scheduled task runs a library script again on a cron schedule, in"
+        },
+        {
+          "f": "palmi-en/e05-palmi-project-org-en-features-scheduled-tasks.txt",
+          "x": "Scripts run on a cron schedule, catch-up for offline devices."
+        }
+      ],
+      "remarque": "Page Tâches planifiées."
+    },
+    "deploiement": {
+      "e": "oui",
+      "fr": "MSI, EXE, winget, .deb, .rpm, suivis appareil par appareil",
+      "en": "MSI, EXE, winget, .deb, .rpm, tracked device by device",
+      "preuves": [
+        {
+          "f": "palmi/p06-palmi-project-org-fonctionnalites-deploiement-logiciels.txt",
+          "x": "Les paquets MSI, EXE silencieux, winget, .deb et .rpm sont pris en charge"
+        },
+        {
+          "f": "palmi/p06-palmi-project-org-fonctionnalites-deploiement-logiciels.txt",
+          "x": "PALMI installe un logiciel sur un ensemble d’appareils Windows ou Linux et suit le résultat appareil par appareil."
+        }
+      ],
+      "preuvesEn": [
+        {
+          "f": "palmi-en/e06-palmi-project-org-en-features-software-deployment.txt",
+          "x": "MSI, EXE, winget, .deb and .rpm, tracked device by device."
+        },
+        {
+          "f": "palmi-en/e06-palmi-project-org-en-features-software-deployment.txt",
+          "x": "PALMI installs software on a set of Windows or Linux devices and tracks"
+        }
+      ],
+      "remarque": "Page Déploiement de logiciels ; Windows et Linux seulement (macOS non proposé)."
+    },
+    "correctifs": {
+      "e": "oui",
+      "fr": "Correctifs en attente par poste, installés tout de suite ou planifiés",
+      "en": "Pending updates per computer, installed now or scheduled",
+      "preuves": [
+        {
+          "f": "palmi/p07-palmi-project-org-fonctionnalites-correctifs-windows.txt",
+          "x": "PALMI liste les correctifs Windows en attente sur chaque poste, avec leur numéro KB, leur classification et leur taille, puis les installe tout de suite ou à l’heure choisie."
+        }
+      ],
+      "preuvesEn": [
+        {
+          "f": "palmi-en/e07-palmi-project-org-en-features-windows-updates.txt",
+          "x": "PALMI lists the pending Windows updates of each computer, with their KB"
+        },
+        {
+          "f": "palmi-en/e07-palmi-project-org-en-features-windows-updates.txt",
+          "x": "Pending updates per computer, installed now or scheduled."
+        }
+      ],
+      "remarque": "Page Correctifs Windows ; extrait FR repris de la preuve n° 49."
+    },
+    "maintenance": {
+      "e": "oui",
+      "fr": "Plages horaires où déploiements et tâches démarrent",
+      "en": "Time slots in which deployments and tasks start",
+      "preuves": [
+        {
+          "f": "palmi/p08-palmi-project-org-fonctionnalites-fenetres-de-maintenance.txt",
+          "x": "Une fenêtre de maintenance PALMI est une plage horaire récurrente dans laquelle les déploiements et les tâches planifiées qui lui sont rattachés ont le droit de démarrer."
+        }
+      ],
+      "preuvesEn": [
+        {
+          "f": "palmi-en/e08-palmi-project-org-en-features-maintenance-windows.txt",
+          "x": "A PALMI maintenance window is a recurring time slot in which the"
+        },
+        {
+          "f": "palmi-en/e08-palmi-project-org-en-features-maintenance-windows.txt",
+          "x": "Time slots in which deployments and tasks start."
+        }
+      ],
+      "remarque": "Page Fenêtres de maintenance."
+    },
+    "journaux": {
+      "e": "oui",
+      "fr": "Observateur d’événements lu depuis la console, Windows seulement",
+      "en": "Event Viewer read from the console, Windows only",
+      "preuves": [
+        {
+          "f": "palmi/p10-palmi-project-org-fonctionnalites-journaux-windows.txt",
+          "x": "PALMI lit les journaux d’événements Windows d’un poste depuis la console, sans ouvrir de session interactive."
+        },
+        {
+          "f": "palmi/p10-palmi-project-org-fonctionnalites-journaux-windows.txt",
+          "x": "Fonction propre à Windows ; elle n’est pas proposée sur Linux, macOS ni Android."
+        }
+      ],
+      "preuvesEn": [
+        {
+          "f": "palmi-en/e10-palmi-project-org-en-features-windows-event-logs.txt",
+          "x": "PALMI reads a computer’s Windows event logs from the console, without"
+        },
+        {
+          "f": "palmi-en/e10-palmi-project-org-en-features-windows-event-logs.txt",
+          "x": "The Event Viewer of your computers, read from the console."
+        },
+        {
+          "f": "palmi-en/e10-palmi-project-org-en-features-windows-event-logs.txt",
+          "x": "A Windows-specific feature; it is not"
+        }
+      ],
+      "remarque": "Page Journaux Windows (fonction propre à Windows, dite sur la page)."
+    },
+    "audit": {
+      "e": "oui",
+      "fr": "Chaque action, réussite ou échec, en ajout seul",
+      "en": "Each action, success or failure, append-only",
+      "preuves": [
+        {
+          "f": "palmi/p11-palmi-project-org-fonctionnalites-journal-d-audit.txt",
+          "x": "PALMI inscrit chaque action dans un journal d’audit propre à l’organisation : son auteur, sa cible, son résultat et sa date, réussites comme échecs."
+        },
+        {
+          "f": "palmi/p11-palmi-project-org-fonctionnalites-journal-d-audit.txt",
+          "x": "le journal est en ajout seul"
+        }
+      ],
+      "preuvesEn": [
+        {
+          "f": "palmi-en/e11-palmi-project-org-en-features-audit-log.txt",
+          "x": "Each action, success or failure, with author, target and date."
+        },
+        {
+          "f": "palmi-en/e11-palmi-project-org-en-features-audit-log.txt",
+          "x": "written in the same transaction as the action, and the log is append-only."
+        }
+      ],
+      "remarque": "Page Journal d’audit."
+    },
+    "ia": {
+      "e": "oui",
+      "fr": "Serveur MCP désactivé par défaut ; un humain valide",
+      "en": "MCP server off by default; a person approves",
+      "preuves": [
+        {
+          "f": "palmi/p12-palmi-project-org-fonctionnalites-agents-ia.txt",
+          "x": "PALMI expose un serveur MCP qui permet à un assistant IA de lire le parc d’une organisation"
+        },
+        {
+          "f": "palmi/p12-palmi-project-org-fonctionnalites-agents-ia.txt",
+          "x": "Un agent IA peut proposer un script, mais rien ne s’exécute sans la validation d’un humain dans la console."
+        },
+        {
+          "f": "palmi/p12-palmi-project-org-fonctionnalites-agents-ia.txt",
+          "x": "La fonction est désactivée par défaut."
+        }
+      ],
+      "preuvesEn": [
+        {
+          "f": "palmi-en/e12-palmi-project-org-en-features-ai-agents.txt",
+          "x": "PALMI provides an MCP server that lets an AI assistant read an"
+        },
+        {
+          "f": "palmi-en/e12-palmi-project-org-en-features-ai-agents.txt",
+          "x": "An AI assistant reads the fleet and proposes; a person approves."
+        },
+        {
+          "f": "palmi-en/e12-palmi-project-org-en-features-ai-agents.txt",
+          "x": "the console. The feature is off by default."
+        }
+      ],
+      "remarque": "Page Agents IA."
+    },
+    "supervision": {
+      "e": "non",
+      "fr": "Pas de supervision ni d’alertes",
+      "en": "No monitoring or alerting",
+      "preuves": [
+        {
+          "f": "palmi/p16-palmi-project-org-open-source.txt",
+          "x": "Pas de supervision ni d’alertes"
+        },
+        {
+          "f": "palmi/p20-palmi-project-org-faq.txt",
+          "x": "Il ne couvre ni ticketing, ni supervision ou alertes."
+        }
+      ],
+      "preuvesEn": [
+        {
+          "f": "palmi-en/e16-palmi-project-org-en-open-source.txt",
+          "x": "No monitoring or alerting"
+        }
+      ],
+      "remarque": "La page Open source le dit explicitement (preuve n° 13)."
+    },
+    "licence": {
+      "e": "info",
+      "fr": "AGPL-3.0 (open source), agent compris",
+      "en": "AGPL-3.0 (open source), agent included",
+      "preuves": [
+        {
+          "f": "palmi/p16-palmi-project-org-open-source.txt",
+          "x": "PALMI est un logiciel libre publié sous licence GNU AGPL-3.0, agent compris."
+        }
+      ],
+      "preuvesEn": [
+        {
+          "f": "palmi-en/e16-palmi-project-org-en-open-source.txt",
+          "x": "PALMI is open-source software published under the GNU AGPL-3.0"
+        },
+        {
+          "f": "palmi-en/e16-palmi-project-org-en-open-source.txt",
+          "x": "AGPL-3.0, agent included, no feature held back."
+        }
+      ],
+      "remarque": "Page Open source (preuve n° 3)."
+    },
+    "autoheb": {
+      "e": "oui",
+      "fr": "Sur votre serveur Linux, avec Docker Compose",
+      "en": "On your own Linux server, with Docker Compose",
+      "preuves": [
+        {
+          "f": "palmi/p17-palmi-project-org-hebergement.txt",
+          "x": "PALMI s’installe dès maintenant sur votre propre serveur Linux avec Docker Compose, sans compte tiers."
+        }
+      ],
+      "preuvesEn": [
+        {
+          "f": "palmi-en/e17-palmi-project-org-en-hosting.txt",
+          "x": "PALMI installs right now on your own Linux server with Docker Compose,"
+        },
+        {
+          "f": "palmi-en/e17-palmi-project-org-en-hosting.txt",
+          "x": "Self-hosting with Docker Compose now; the offer hosted by Pulse myIT soon."
+        }
+      ],
+      "remarque": "Page Hébergement (preuve n° 1)."
+    },
+    "france": {
+      "e": "partiel",
+      "fr": "Prévue (Pulse myIT), pas encore ouverte : liste d’attente",
+      "en": "Planned (Pulse myIT), not open yet: waitlist",
+      "preuves": [
+        {
+          "f": "palmi/p17-palmi-project-org-hebergement.txt",
+          "x": "L’offre hébergée, dont l’hébergement en France par Pulse myIT est prévu, n’est pas encore ouverte : une liste d’attente permet d’être prévenu."
+        },
+        {
+          "f": "palmi/p17-palmi-project-org-hebergement.txt",
+          "x": "Hébergement en France prévu ; le fournisseur et le périmètre des données seront confirmés avant l’ouverture."
+        }
+      ],
+      "preuvesEn": [
+        {
+          "f": "palmi-en/e17-palmi-project-org-en-hosting.txt",
+          "x": "Hosting in France is planned; the provider and data scope will"
+        },
+        {
+          "f": "palmi-en/e17-palmi-project-org-en-hosting.txt",
+          "x": "Not open yet: waitlist; planned pricing from €1.50 per device"
+        }
+      ],
+      "remarque": "Offre hébergée en France prévue mais pas encore ouverte (preuve n° 5)."
+    },
+    "prix": {
+      "e": "info",
+      "fr": "Auto-hébergé sans frais de licence ; hébergé prévu : 1,50 € HT/appareil/mois",
+      "en": "Self-hosted, no license fee; hosted planned: €1.50/device/month excl. VAT",
+      "preuves": [
+        {
+          "f": "palmi/p18-palmi-project-org-tarifs.txt",
+          "x": "Libre auto-hébergé gratuit dès maintenant ; SaaS prévu dès 1,50 € HT par appareil et par mois."
+        },
+        {
+          "f": "palmi/p20-palmi-project-org-faq.txt",
+          "x": "Le logiciel est libre, sous AGPL-3.0, et s’héberge soi-même gratuitement, sans limite, sans fonction payante ni compte tiers."
+        }
+      ],
+      "preuvesEn": [
+        {
+          "f": "palmi-en/e18-palmi-project-org-en-pricing.txt",
+          "x": "Free self-hosted open source now; SaaS planned from €1.50 per device per month"
+        },
+        {
+          "f": "palmi-en/e18-palmi-project-org-en-pricing.txt",
+          "x": "Self-hosted PALMI, under the AGPL-3.0 license, is available right now: free,"
+        }
+      ],
+      "remarque": "Page Tarifs ; libellé raccourci (AGPL-3.0 déjà dans la ligne licence) pour tenir en 90 caractères."
+    },
+    "plateformes": {
+      "e": "info",
+      "fr": "Windows, Linux, macOS, Android",
+      "en": "Windows, Linux, macOS, Android",
+      "preuves": [
+        {
+          "f": "palmi/p20-palmi-project-org-faq.txt",
+          "x": "Windows 10 et 11, Windows Server ; Debian, Ubuntu, Rocky Linux, AlmaLinux et Fedora ; les deux dernières versions de macOS ; Android 10 ou plus récent en assistance accompagnée."
+        }
+      ],
+      "preuvesEn": [
+        {
+          "f": "palmi-en/e03-palmi-project-org-en-features-remote-desktop.txt",
+          "x": "a technician takes control of the screen of a Windows, Linux,"
+        },
+        {
+          "f": "palmi-en/e03-palmi-project-org-en-features-remote-desktop.txt",
+          "x": "macOS or Android device from the browser"
+        },
+        {
+          "f": "palmi-en/e13-palmi-project-org-en-features-agent.txt",
+          "x": "Windows 10 and 11, Windows Server"
+        }
+      ],
+      "remarque": "FAQ (preuve n° 57) ; côté EN, la FAQ capturée est repliée, d’où la page Bureau à distance (phrase coupée en deux lignes) et la page Agent."
+    }
+  },
+  "palmi-vs-tactical-rmm": {
+    "inventaire": {
+      "e": "oui",
+      "fr": "Inventaire logiciel et matériel",
+      "en": "Software and hardware inventory",
+      "preuves": [
+        {
+          "f": "concurrents/c01-docs-tacticalrmm-com.txt",
+          "x": "Software and hardware inventory"
+        }
+      ],
+      "remarque": "Fonction listée telle quelle dans la liste des fonctionnalités de la documentation."
+    },
+    "agent": {
+      "e": "oui",
+      "fr": "Agent écrit en Go, intégré à MeshCentral",
+      "en": "Agent written in Golang, integrates with MeshCentral",
+      "preuves": [
+        {
+          "f": "concurrents/c01-docs-tacticalrmm-com.txt",
+          "x": "It uses an agent written in Golang and integrates with MeshCentral"
+        }
+      ],
+      "remarque": "La documentation décrit un agent installé ; l'enrôlement n'est cité que comme intitulé de menu (Agent Installation), non retenu comme preuve."
+    },
+    "bureau": {
+      "e": "oui",
+      "fr": "Prise en main du bureau à distance « TeamViewer-like »",
+      "en": "TeamViewer-like remote desktop control",
+      "preuves": [
+        {
+          "f": "concurrents/c01-docs-tacticalrmm-com.txt",
+          "x": "TeamViewer-like remote desktop control"
+        }
+      ],
+      "remarque": "Fonction listée explicitement ; reprise du tableau déjà validé."
+    },
+    "terminal": {
+      "e": "oui",
+      "fr": "Shell à distance en temps réel",
+      "en": "Real-time remote shell",
+      "preuves": [
+        {
+          "f": "concurrents/c01-docs-tacticalrmm-com.txt",
+          "x": "Real-time remote shell"
+        }
+      ],
+      "remarque": "Shell interactif distinct de l'exécution de scripts, listé dans les fonctionnalités."
+    },
+    "fichiers": {
+      "e": "oui",
+      "fr": "Explorateur de fichiers à distance (envoi, téléchargement, ZIP)",
+      "en": "Remote file browser (upload, download, ZIP)",
+      "preuves": [
+        {
+          "f": "concurrents/c01-docs-tacticalrmm-com.txt",
+          "x": "Remote file browser (browse, upload, download, ZIP downloads and ZIP extraction)"
+        }
+      ],
+      "remarque": "Envoi et téléchargement cités explicitement."
+    },
+    "scripts": {
+      "e": "oui",
+      "fr": "Commandes et scripts bash, batch, PowerShell, Python, Nushell, Deno",
+      "en": "Commands and bash, batch, PowerShell, Python, Nushell, Deno scripts",
+      "preuves": [
+        {
+          "f": "concurrents/c01-docs-tacticalrmm-com.txt",
+          "x": "Remote command and script execution (bash, batch, powershell, python, nushell and deno scripts)"
+        }
+      ],
+      "remarque": "Fonction listée explicitement ; reprise du tableau déjà validé."
+    },
+    "taches": {
+      "e": "oui",
+      "fr": "Exécution de scripts planifiée",
+      "en": "Automated task runner (scripts on a schedule)",
+      "preuves": [
+        {
+          "f": "concurrents/c01-docs-tacticalrmm-com.txt",
+          "x": "Automated task runner (run scripts on a schedule)"
+        }
+      ],
+      "remarque": "Planification de scripts citée explicitement."
+    },
+    "deploiement": {
+      "e": "oui",
+      "fr": "Installation de logiciels à distance via Chocolatey",
+      "en": "Remote software installation via Chocolatey",
+      "preuves": [
+        {
+          "f": "concurrents/c01-docs-tacticalrmm-com.txt",
+          "x": "Remote software installation via chocolatey"
+        }
+      ],
+      "remarque": "Fonction listée explicitement ; reprise du tableau déjà validé."
+    },
+    "correctifs": {
+      "e": "oui",
+      "fr": "Gestion des correctifs Windows",
+      "en": "Windows patch management",
+      "preuves": [
+        {
+          "f": "concurrents/c01-docs-tacticalrmm-com.txt",
+          "x": "Windows patch management"
+        }
+      ],
+      "remarque": "Fonction listée explicitement ; reprise du tableau déjà validé."
+    },
+    "maintenance": {
+      "e": "nv",
+      "fr": "",
+      "en": "",
+      "preuves": [],
+      "remarque": "Les captures citent un « maintenance mode » (menu et liste d'actions) sans dire qu'il se planifie en fenêtres : aucun extrait n'établit la case seul."
+    },
+    "journaux": {
+      "e": "oui",
+      "fr": "Visionneuse des journaux d'événements",
+      "en": "Event log viewer",
+      "preuves": [
+        {
+          "f": "concurrents/c01-docs-tacticalrmm-com.txt",
+          "x": "Event log viewer"
+        }
+      ],
+      "remarque": "Fonction listée explicitement ; la source ne précise pas « Windows » dans cet item, d'où un libellé fidèle sans ce mot."
+    },
+    "audit": {
+      "e": "nv",
+      "fr": "",
+      "en": "",
+      "preuves": [],
+      "remarque": "Aucune mention d'un journal d'audit des actions dans les captures c01 à c04."
+    },
+    "ia": {
+      "e": "nv",
+      "fr": "",
+      "en": "",
+      "preuves": [],
+      "remarque": "Aucune mention d'IA ni de MCP dans les captures c01 à c04."
+    },
+    "supervision": {
+      "e": "oui",
+      "fr": "Vérifications automatiques, alertes e-mail, SMS, webhooks",
+      "en": "Automated checks with email/SMS/webhook alerting",
+      "preuves": [
+        {
+          "f": "concurrents/c01-docs-tacticalrmm-com.txt",
+          "x": "Automated checks with email/SMS/Webhooks alerting (cpu, disk, memory, services, scripts, event logs)"
+        }
+      ],
+      "remarque": "Fonction listée explicitement ; reprise des preuves n° 11 et 55."
+    },
+    "licence": {
+      "e": "info",
+      "fr": "Tactical RMM License 1.0, « pas une licence open source » ; usage commercial ou à but lucratif soumis à l'accord écrit préalable d'AmidaWare",
+      "en": "Tactical RMM License 1.0, \"not an open-source software license\"; commercial or for-profit use requires AmidaWare's prior written approval",
+      "preuves": [
+        {
+          "f": "concurrents/c02-docs-tacticalrmm-com-license.txt",
+          "x": "The Tactical RMM License is not an open-source software license."
+        },
+        {
+          "f": "concurrents/c02-docs-tacticalrmm-com-license.txt",
+          "x": "The prior written approval of AmidaWare LLC must be obtained for all commercial use and/or for-profit service use"
+        }
+      ],
+      "remarque": "Revue du 19/12 (#267) : accord écrit préalable rétabli, à confirmer par la relecture juridique."
+    },
+    "autoheb": {
+      "e": "oui",
+      "fr": "Hébergement autorisé pour gérer ses réseaux ou ceux de ses clients",
+      "en": "Hosting permitted to manage in-house or customer networks",
+      "preuves": [
+        {
+          "f": "concurrents/c02-docs-tacticalrmm-com-license.txt",
+          "x": "The hosting and use of the Licensed Software to monitor and manage in-house networks/systems and/or customer networks/systems is permitted."
+        }
+      ],
+      "remarque": "Reprise de la preuve n° 27 du tableau validé."
+    },
+    "france": {
+      "e": "info",
+      "fr": "Offre « Hosted » de l'éditeur ; lieu d'hébergement non indiqué dans les pages consultées",
+      "en": "Publisher's \"Hosted\" plans; hosting location not stated in the pages consulted",
+      "preuves": [
+        {
+          "f": "../2026-12-19/concurrents/c26-tacticalrmm-com-pricing.txt",
+          "x": "Self-hosted Hosted Monthly Annually"
+        },
+        {
+          "f": "../2026-12-19/concurrents/c26-tacticalrmm-com-pricing.txt",
+          "x": "Request Hosted Instance"
+        }
+      ]
+    },
+    "prix": {
+      "e": "info",
+      "fr": "Auto-hébergé : parrainage de 55 à 850 $/mois ; hébergé (« Hosted ») : de 65 à 280 $/mois ; taxes non précisées",
+      "en": "Self-hosted: sponsorship from $55 to $850/month; hosted (\"Hosted\"): from $65 to $280/month; taxes not stated",
+      "preuves": [
+        {
+          "f": "concurrents/c03-docs-tacticalrmm-com-sponsor.txt",
+          "x": "Tier 7 $850/month - Suggested sponsorship for less than 10,000 agents"
+        },
+        {
+          "f": "../2026-12-19/concurrents/c26-tacticalrmm-com-pricing.txt",
+          "x": "Tier 1 Starter $ 600 /year $ 55 /month $ 715 /year $ 65 /month"
+        },
+        {
+          "f": "../2026-12-19/concurrents/c26-tacticalrmm-com-pricing.txt",
+          "x": "Tier 4 Business $ 1800 /year $ 155 /month $ 3080 /year $ 280 /month"
+        },
+        {
+          "f": "../2026-12-19/concurrents/c26-tacticalrmm-com-pricing-attributs.txt",
+          "x": "data-hosted-monthly-price=\"65\" data-self-hosted-annual-price=\"600\" data-self-hosted-monthly-price=\"55\""
+        },
+        {
+          "f": "../2026-12-19/concurrents/c26-tacticalrmm-com-pricing-attributs.txt",
+          "x": "data-hosted-monthly-price=\"280\""
+        }
+      ]
+    },
+    "plateformes": {
+      "e": "info",
+      "fr": "Windows 7, 8.1, 10 et 11, Server 2008 R2, 2012 R2, 2016, 2019, 2022 et 2025 ; Linux (systemd) et macOS dès le premier palier de parrainage",
+      "en": "Windows 7, 8.1, 10 and 11, Server 2008 R2, 2012 R2, 2016, 2019, 2022 and 2025; Linux (systemd) and macOS from the first sponsorship tier",
+      "preuves": [
+        {
+          "f": "concurrents/c01-docs-tacticalrmm-com.txt",
+          "x": "Windows 7, 8.1, 10, 11 Server 2008 R2, 2012 R2, 2016, 2019, 2022, 2025"
+        },
+        {
+          "f": "concurrents/c01-docs-tacticalrmm-com.txt",
+          "x": "Any distro with systemd"
+        },
+        {
+          "f": "concurrents/c01-docs-tacticalrmm-com.txt",
+          "x": "Sponsorship Features ¶ Mac and Linux Agents"
+        }
+      ]
+    }
+  },
+  "palmi-vs-teamviewer": {
+    "inventaire": {
+      "e": "partiel",
+      "fr": "Module complémentaire « Gestion des ressources » : identification et inventaire",
+      "en": "\"Asset management\" add-on: asset identification and inventory",
+      "preuves": [
+        {
+          "f": "concurrents/c05-teamviewer-com-fr-pricing-overview.txt",
+          "x": "Gestion des ressources Identifiez et gérez chaque appareil, logiciel et ressource masquée de votre réseau. Vos avantages : Identification et inventaire des ressources"
+        },
+        {
+          "f": "concurrents/c05-teamviewer-com-fr-pricing-overview.txt",
+          "x": "Améliorez votre expérience TeamViewer avec nos modules d’extension avancés Les modules d’extension peuvent être sélectionnés au moment du paiement."
+        }
+      ],
+      "remarque": "L’inventaire figure dans un module d’extension choisi au paiement, pas dans les licences de base."
+    },
+    "agent": {
+      "e": "oui",
+      "fr": "Module Host pour l’accès sans surveillance ; « Déploiement en masse » de TeamViewer",
+      "en": "Host module for unattended access; \"Mass deployment\" of TeamViewer",
+      "preuves": [
+        {
+          "f": "concurrents/c07-teamviewer-com-en-global-support-knowledge-base-teamviewer-classic-mod.txt",
+          "x": "we recommend the Host. This will allow you to connect unattended"
+        },
+        {
+          "f": "concurrents/c05-teamviewer-com-fr-pricing-overview.txt",
+          "x": "Déploiement en masse Installez et configurez TeamViewer sur plusieurs appareils à la fois."
+        }
+      ],
+      "remarque": "Le module Host permet la connexion sans surveillance et TeamViewer s’installe en masse ; le palier exact du déploiement en masse (listé sous Premium et Corporate) n’est pas établi par le texte capturé."
+    },
+    "bureau": {
+      "e": "oui",
+      "fr": "Contrôle à distance ; sur iPhone et iPad, partage d’écran seulement",
+      "en": "Remote control; screen sharing only on iPhone and iPad",
+      "preuves": [
+        {
+          "f": "concurrents/c07-teamviewer-com-en-global-support-knowledge-base-teamviewer-classic-mod.txt",
+          "x": "It enables incoming remote control connections"
+        },
+        {
+          "f": "concurrents/c05-teamviewer-com-fr-pricing-overview.txt",
+          "x": "Fonction de changement de côté Transférez le télécontrôle à l’autre participant pendant une session."
+        },
+        {
+          "f": "concurrents/c08-teamviewer-com-en-global-support-knowledge-base-teamviewer-classic-mob.txt",
+          "x": "Compared to connections to other operating systems like Android , iOS does not allow the remote controlling of any iOS device ."
+        }
+      ],
+      "remarque": "Fonction centrale du produit ; la restriction iOS est écrite dans la base de connaissances."
+    },
+    "terminal": {
+      "e": "nv",
+      "fr": "",
+      "en": "",
+      "preuves": [],
+      "remarque": "Seul un titre d’article de la barre latérale de c07 (« Access the Command Prompt via Remote terminal connection ») l’évoque : intitulé de menu, insuffisant."
+    },
+    "fichiers": {
+      "e": "oui",
+      "fr": "Transfert de fichiers entre appareils",
+      "en": "File transfer between devices",
+      "preuves": [
+        {
+          "f": "concurrents/c05-teamviewer-com-fr-pricing-overview.txt",
+          "x": "Transfert de fichiers / File d’attente Transférez plusieurs fichiers en toute sécurité entre vos appareil."
+        }
+      ],
+      "remarque": "Fonction listée dans les licences de la page tarifs."
+    },
+    "scripts": {
+      "e": "partiel",
+      "fr": "Exécution de scripts à distance dans le module « Surveillance des appareils »",
+      "en": "Remote script execution in the \"Device monitoring\" add-on",
+      "preuves": [
+        {
+          "f": "concurrents/c05-teamviewer-com-fr-pricing-overview.txt",
+          "x": "Vos avantages : Stratégies de surveillance personnalisées Exécution de scripts à distance Alertes instantanées Essai de 30 jours gratuit"
+        },
+        {
+          "f": "concurrents/c05-teamviewer-com-fr-pricing-overview.txt",
+          "x": "Essai de 30 jours gratuit Surveillance des appareils Évitez les temps d’arrêt inutiles et garantissez la stabilité, la sécurité et le fonctionnement optimal de vos systèmes informatiques."
+        },
+        {
+          "f": "concurrents/c05-teamviewer-com-fr-pricing-overview.txt",
+          "x": "Améliorez votre expérience TeamViewer avec nos modules d’extension avancés Les modules d’extension peuvent être sélectionnés au moment du paiement."
+        }
+      ],
+      "remarque": "Formulation déjà validée (ligne 53 des preuves) ; l’exécution de scripts en session n’apparaît que comme titre d’article dans c07."
+    },
+    "taches": {
+      "e": "nv",
+      "fr": "",
+      "en": "",
+      "preuves": [],
+      "remarque": "Aucun extrait des captures ne décrit des tâches planifiées."
+    },
+    "deploiement": {
+      "e": "nv",
+      "fr": "",
+      "en": "",
+      "preuves": [],
+      "remarque": "« Déploiement en masse » vise l’installation de TeamViewer lui-même, pas de logiciels tiers (ligne 57 des preuves)."
+    },
+    "correctifs": {
+      "e": "nv",
+      "fr": "",
+      "en": "",
+      "preuves": [],
+      "remarque": "Seule mention : article MCP (« unites … patch management »), sans offre ni périmètre : non retenue."
+    },
+    "maintenance": {
+      "e": "nv",
+      "fr": "",
+      "en": "",
+      "preuves": [],
+      "remarque": "Aucun extrait sur des fenêtres de maintenance."
+    },
+    "journaux": {
+      "e": "nv",
+      "fr": "",
+      "en": "",
+      "preuves": [],
+      "remarque": "c09 cite l’accès aux « session data and logs » par MCP : journaux de session, pas les journaux d’événements Windows."
+    },
+    "audit": {
+      "e": "partiel",
+      "fr": "« Journal d’audit » listé dans l’offre Tensor (licence personnalisée)",
+      "en": "\"Audit log\" listed in the Tensor plan (custom license)",
+      "preuves": [
+        {
+          "f": "concurrents/c05-teamviewer-com-fr-pricing-overview.txt",
+          "x": "Licence entièrement personnalisée Fonctions supplémentaires pour entreprises Authentification unique (SSO)"
+        },
+        {
+          "f": "concurrents/c05-teamviewer-com-fr-pricing-overview.txt",
+          "x": "TeamViewer IA 150 crédits Déploiement en masse amélioré (MSI) Vérifiabilité (journal d’audit et API)"
+        }
+      ],
+      "remarque": "La ligne figure dans le bloc Tensor (150 crédits = Tensor, ligne 75 des preuves) ; non établie pour les autres licences."
+    },
+    "ia": {
+      "e": "oui",
+      "fr": "Intégration MCP pour agents IA, annoncée le 24/09/2026, sans les fonctions en session",
+      "en": "MCP integration for AI agents, announced 24/09/2026, without in-session features",
+      "preuves": [
+        {
+          "f": "concurrents/c09-teamviewer-com-en-insights-introducing-teamviewer-model-context-protoc.txt",
+          "x": "Sep 24, 2026 Introducing the TeamViewer Model Context Protocol (MCP) integration"
+        },
+        {
+          "f": "concurrents/c09-teamviewer-com-en-insights-introducing-teamviewer-model-context-protoc.txt",
+          "x": "It enables AI agents including Microsoft Copilot, Claude, or custom agents, to interact with TeamViewer through a standard interface."
+        },
+        {
+          "f": "concurrents/c09-teamviewer-com-en-insights-introducing-teamviewer-model-context-protoc.txt",
+          "x": "no in-session capabilities will be available through the MCP server"
+        }
+      ],
+      "remarque": "Serveur MCP annoncé par l’éditeur ; sa limite (pas de fonctions en session) est écrite."
+    },
+    "supervision": {
+      "e": "partiel",
+      "fr": "Module complémentaire « Surveillance des appareils » avec alertes instantanées",
+      "en": "\"Device monitoring\" add-on with instant alerts",
+      "preuves": [
+        {
+          "f": "concurrents/c05-teamviewer-com-fr-pricing-overview.txt",
+          "x": "Vos avantages : Stratégies de surveillance personnalisées Exécution de scripts à distance Alertes instantanées"
+        },
+        {
+          "f": "concurrents/c05-teamviewer-com-fr-pricing-overview.txt",
+          "x": "Essai de 30 jours gratuit Surveillance des appareils Évitez les temps d’arrêt inutiles et garantissez la stabilité, la sécurité et le fonctionnement optimal de vos systèmes informatiques."
+        }
+      ],
+      "remarque": "Supervision et alertes vendues en module d’extension (ligne 61 des preuves)."
+    },
+    "licence": {
+      "e": "info",
+      "fr": "Propriétaire (CLUF), sans droit sur le code source",
+      "en": "Proprietary (EULA), no rights to the source code",
+      "preuves": [
+        {
+          "f": "concurrents/c06-teamviewer-com-fr-legal-eula.txt",
+          "x": "B.1.8. Source code The rights of use granted shall not include any rights to the source code of the Software."
+        }
+      ],
+      "remarque": "Extrait déjà validé (lignes 1 et 41 des preuves)."
+    },
+    "autoheb": {
+      "e": "nv",
+      "fr": "",
+      "en": "",
+      "preuves": [],
+      "remarque": "Seule mention : clause « Customer Hosting » du CLUF, selon accord : non retenue."
+    },
+    "france": {
+      "e": "nv",
+      "fr": "",
+      "en": "",
+      "preuves": [],
+      "remarque": "Aucune capture n’indique un hébergement en France (seulement « Sécurité made in Germany » et le droit allemand)."
+    },
+    "prix": {
+      "e": "info",
+      "fr": "15,90 € à 164,90 € HT par mois, facturés annuellement ; Tensor : prix non affiché",
+      "en": "€15.90 to €164.90 per month excl. VAT, billed annually; Tensor: price not shown",
+      "preuves": [
+        {
+          "f": "concurrents/c05-teamviewer-com-fr-pricing-overview.txt",
+          "x": "TeamViewer Remote Access Accéder à 3 appareils non surveillés 15,90 € par mois/facturé annuellement/hors taxes"
+        },
+        {
+          "f": "concurrents/c05-teamviewer-com-fr-pricing-overview.txt",
+          "x": "TeamViewer Corporate Accéder à 500 appareils non surveillés 164,90 € par mois/facturé annuellement/hors taxes"
+        },
+        {
+          "f": "concurrents/c05-teamviewer-com-fr-pricing-overview.txt",
+          "x": "Laissez-nous vous créer une solution Nous contacter"
+        }
+      ],
+      "remarque": "Fourchette des quatre licences affichées ; Tensor renvoie au contact commercial (ligne 39 des preuves)."
+    },
+    "plateformes": {
+      "e": "info",
+      "fr": "Windows, macOS, Linux, Android, iOS (iOS : partage d’écran)",
+      "en": "Windows, macOS, Linux, Android, iOS (iOS: screen sharing)",
+      "preuves": [
+        {
+          "f": "concurrents/c07-teamviewer-com-en-global-support-knowledge-base-teamviewer-classic-mod.txt",
+          "x": "TeamViewer QuickSupport is available for:  Windows ,  macOS , Linux , Android , iOS ."
+        },
+        {
+          "f": "concurrents/c08-teamviewer-com-en-global-support-knowledge-base-teamviewer-classic-mob.txt",
+          "x": "Compared to connections to other operating systems like Android , iOS does not allow the remote controlling of any iOS device ."
+        }
+      ],
+      "remarque": "Systèmes du module QuickSupport, côté appareil assisté ; sur iOS, partage d’écran seulement."
+    }
+  },
+  "palmi-vs-meshcentral": {
+    "inventaire": {
+      "e": "oui",
+      "fr": "Commandes de l'agent listant les applications installées, le CPU et la mémoire",
+      "en": "Agent commands listing installed apps, CPU and memory",
+      "preuves": [
+        {
+          "f": "concurrents/c12-docs-meshcentral-com-meshcentral-agents.txt",
+          "x": "installedapps : Returns the list of installed apps/packages"
+        },
+        {
+          "f": "concurrents/c12-docs-meshcentral-com-meshcentral-agents.txt",
+          "x": "cpuinfo : Returns JSON-formatted info about CPU, memory and temperatures"
+        }
+      ],
+      "remarque": "Les commandes de la console de l'agent renvoient la liste des applications installées et les infos CPU/mémoire ; aucune capture ne décrit un écran d'inventaire consolidé, d'où un libellé limité aux commandes."
+    },
+    "agent": {
+      "e": "oui",
+      "fr": "Agent à installer sur chaque ordinateur ; exécutable Windows, script d'installation Linux",
+      "en": "Agent installed on each computer; Windows executable, Linux installation script",
+      "preuves": [
+        {
+          "f": "concurrents/c10-github-com-ylianst-meshcentral.txt",
+          "x": "create device group and download and install an agent on each computer you want to manage"
+        },
+        {
+          "f": "concurrents/c11-docs-meshcentral-com-meshcentral.txt",
+          "x": "For Linux *, instead of an executable, an installation script is provided to add remote computers."
+        }
+      ],
+      "remarque": "Le README et le guide décrivent explicitement l'installation de l'agent par groupe d'appareils."
+    },
+    "bureau": {
+      "e": "oui",
+      "fr": "Bureau à distance dans le navigateur, via l'agent Mesh, RDP ou Intel AMT",
+      "en": "Remote desktop in the browser, via the Mesh agent, RDP or Intel AMT",
+      "preuves": [
+        {
+          "f": "concurrents/c10-github-com-ylianst-meshcentral.txt",
+          "x": "MeshCentral includes full web-based remote desktop, terminal and file management capability."
+        },
+        {
+          "f": "concurrents/c11-docs-meshcentral-com-meshcentral.txt",
+          "x": "Depending on how the agent is connected to the server, there are multiple methods to remote control : Mesh Agent , RDP , and AMT"
+        }
+      ],
+      "remarque": "Formulation reprise du tableau déjà validé (ligne Bureau à distance)."
+    },
+    "terminal": {
+      "e": "oui",
+      "fr": "Onglet « Terminal » dans le navigateur, avec intégration SSH",
+      "en": "\"Terminal\" tab in the browser, with SSH integration",
+      "preuves": [
+        {
+          "f": "concurrents/c11-docs-meshcentral-com-meshcentral.txt",
+          "x": "go into “Terminal” to perform scripting or quick tasks with CLI tools."
+        },
+        {
+          "f": "concurrents/c11-docs-meshcentral-com-meshcentral.txt",
+          "x": "MeshCentral has built-in web-based integration of SSH in the \"Terminal\" tab and SFTP in the \"Files\" tab."
+        }
+      ],
+      "remarque": "Terminal interactif explicitement documenté (guide, section Remote Terminal et intégration SSH)."
+    },
+    "fichiers": {
+      "e": "oui",
+      "fr": "Onglet « Files » pour le transfert de fichiers, avec intégration SFTP",
+      "en": "\"Files\" tab for file transfer, with SFTP integration",
+      "preuves": [
+        {
+          "f": "concurrents/c11-docs-meshcentral-com-meshcentral.txt",
+          "x": "go into the “Desktop” and “Files” tabs to remotely manage the computer or perform file transfer."
+        },
+        {
+          "f": "concurrents/c11-docs-meshcentral-com-meshcentral.txt",
+          "x": "MeshCentral has built-in web-based integration of SSH in the \"Terminal\" tab and SFTP in the \"Files\" tab."
+        }
+      ],
+      "remarque": "Transfert de fichiers explicitement décrit dans le guide."
+    },
+    "scripts": {
+      "e": "nv",
+      "fr": "",
+      "en": "",
+      "preuves": [],
+      "remarque": "Seul le terminal est décrit pour « scripting » (déjà utilisé dans le tableau) et la commande d'agent « eval » exécute du JavaScript ; aucune capture ne décrit une exécution de scripts à distance comme fonction distincte. Le tableau publié note que l'absence n'est pas prouvée."
+    },
+    "taches": {
+      "e": "nv",
+      "fr": "",
+      "en": "",
+      "preuves": [],
+      "remarque": "Aucune capture ne décrit de tâches planifiées (seul un message de commit mentionne « stript-task », insuffisant)."
+    },
+    "deploiement": {
+      "e": "nv",
+      "fr": "",
+      "en": "",
+      "preuves": [],
+      "remarque": "Aucune capture ne décrit le déploiement de logiciels tiers."
+    },
+    "correctifs": {
+      "e": "nv",
+      "fr": "",
+      "en": "",
+      "preuves": [],
+      "remarque": "Aucune mention de gestion des correctifs dans les captures c10 à c13."
+    },
+    "maintenance": {
+      "e": "nv",
+      "fr": "",
+      "en": "",
+      "preuves": [],
+      "remarque": "Aucune mention de fenêtres de maintenance dans les captures."
+    },
+    "journaux": {
+      "e": "nv",
+      "fr": "",
+      "en": "",
+      "preuves": [],
+      "remarque": "Les captures citent des vues « Device events » de l'interface, sans établir la consultation des journaux d'événements Windows."
+    },
+    "audit": {
+      "e": "nv",
+      "fr": "",
+      "en": "",
+      "preuves": [],
+      "remarque": "Des vues « User Events », « Events Report » et « Users Recordings » sont listées comme modes d'affichage, mais aucun extrait n'établit à lui seul un journal d'audit des actions des techniciens."
+    },
+    "ia": {
+      "e": "nv",
+      "fr": "",
+      "en": "",
+      "preuves": [],
+      "remarque": "Aucune mention d'IA ni de MCP dans les captures ; absence non écrite, donc pas « non »."
+    },
+    "supervision": {
+      "e": "nv",
+      "fr": "",
+      "en": "",
+      "preuves": [],
+      "remarque": "Notifications par messageries seulement ; aucune vérification ni alerte décrite : non retenue."
+    },
+    "licence": {
+      "e": "info",
+      "fr": "Apache-2.0",
+      "en": "Apache-2.0",
+      "preuves": [
+        {
+          "f": "concurrents/c10-github-com-ylianst-meshcentral.txt",
+          "x": "This software is licensed under Apache 2.0"
+        }
+      ],
+      "remarque": "Section License du README, déjà retenue dans les preuves."
+    },
+    "autoheb": {
+      "e": "oui",
+      "fr": "Oui, serveur à installer soi-même (notamment Windows ou Linux)",
+      "en": "Yes, server you install yourself (on Windows or Linux, among others)",
+      "preuves": [
+        {
+          "f": "concurrents/c11-docs-meshcentral-com-meshcentral.txt",
+          "x": "You could setup your own management server on a local network or on the internet"
+        },
+        {
+          "f": "concurrents/c11-docs-meshcentral-com-meshcentral.txt",
+          "x": "Because the MeshCentral server is written in NodeJS it can be installed on many operating systems including Windows, Linux."
+        }
+      ],
+      "remarque": "Mêmes extraits que la ligne Auto-hébergement validée."
+    },
+    "france": {
+      "e": "nv",
+      "fr": "",
+      "en": "",
+      "preuves": [],
+      "remarque": "Aucune capture ne mentionne d'offre hébergée (ni en France ni ailleurs) ; le tableau publié n'écrit pas « uniquement » pour cette raison."
+    },
+    "prix": {
+      "e": "info",
+      "fr": "Logiciel libre, sans frais de licence",
+      "en": "Open-source software, no license fee",
+      "preuves": [
+        {
+          "f": "concurrents/c11-docs-meshcentral-com-meshcentral.txt",
+          "x": "MeshCentral is a free open source web-based remote computer management software."
+        }
+      ],
+      "remarque": "Reprend la formulation validée de la ligne Prix."
+    },
+    "plateformes": {
+      "e": "info",
+      "fr": "Windows, Linux, macOS (11 et plus), Android",
+      "en": "Windows, Linux, macOS (11 and later), Android",
+      "preuves": [
+        {
+          "f": "concurrents/c11-docs-meshcentral-com-meshcentral.txt",
+          "x": "Mesh Agent is available for Windows * and Linux *."
+        },
+        {
+          "f": "concurrents/c12-docs-meshcentral-com-meshcentral-agents.txt",
+          "x": "Apple macOS Universal For OSx 11+ including Big Sur, Monterey and later"
+        },
+        {
+          "f": "concurrents/c10-github-com-ylianst-meshcentral.txt",
+          "x": "Installing and using the MeshCentral Android agent."
+        }
+      ],
+      "remarque": "Agents établis par OS ; l'agent iOS n'apparaît que dans un message de commit (agenttypes.js), non retenu. Intel AMT sans agent non mis dans le libellé."
+    }
+  },
+  "palmi-vs-rustdesk": {
+    "inventaire": {
+      "e": "nv",
+      "fr": "",
+      "en": "",
+      "preuves": [],
+      "remarque": "Aucune capture ne mentionne d'inventaire matériel ou logiciel ; « device management » (Server Pro) ne le précise pas."
+    },
+    "agent": {
+      "e": "oui",
+      "fr": "Client installé sur les appareils ; installation silencieuse sous Windows",
+      "en": "Client installed on devices; silent install on Windows",
+      "preuves": [
+        {
+          "f": "concurrents/c16-rustdesk-com-docs-en-client.txt",
+          "x": "The RustDesk Client is the application you install on devices to start or receive remote desktop sessions"
+        },
+        {
+          "f": "concurrents/c16-rustdesk-com-docs-en-client.txt",
+          "x": "--silent-install can be used to install RustDesk silently on Windows."
+        }
+      ],
+      "remarque": "Le client RustDesk s'installe sur chaque appareil et peut être déployé en silencieux sous Windows ; c'est un client de bureau à distance plutôt qu'un agent d'administration."
+    },
+    "bureau": {
+      "e": "oui",
+      "fr": "Application de bureau à distance",
+      "en": "Remote desktop application",
+      "preuves": [
+        {
+          "f": "concurrents/c17-github-com-rustdesk-rustdesk.txt",
+          "x": "An open-source remote desktop application designed for self-hosting, as an alternative to TeamViewer."
+        },
+        {
+          "f": "concurrents/c16-rustdesk-com-docs-en-client.txt",
+          "x": "The RustDesk Client is the application you install on devices to start or receive remote desktop sessions"
+        }
+      ],
+      "remarque": "Fonction principale du produit, dite explicitement par le dépôt et la documentation."
+    },
+    "terminal": {
+      "e": "nv",
+      "fr": "",
+      "en": "",
+      "preuves": [],
+      "remarque": "Aucune capture ne mentionne de terminal distant interactif (les « Command Line Parameters » concernent le client local)."
+    },
+    "fichiers": {
+      "e": "oui",
+      "fr": "Transfert de fichiers et copier-coller de fichiers (README du dépôt)",
+      "en": "File transfer and file copy and paste (repository README)",
+      "preuves": [
+        {
+          "f": "concurrents/c17-github-com-rustdesk-rustdesk.txt",
+          "x": "libs/base : protobuf, fs functions for file transfer, keyboard and platform code used only by this app"
+        },
+        {
+          "f": "concurrents/c17-github-com-rustdesk-rustdesk.txt",
+          "x": "libs/clipboard : file copy and paste implementation for Windows, Linux, macOS."
+        }
+      ],
+      "remarque": "Seule source : la description de l'arborescence du code dans le README, qui cite des fonctions de transfert de fichiers propres à l'application."
+    },
+    "scripts": {
+      "e": "nv",
+      "fr": "",
+      "en": "",
+      "preuves": [],
+      "remarque": "Aucune capture ne mentionne d'exécution de scripts à distance."
+    },
+    "taches": {
+      "e": "nv",
+      "fr": "",
+      "en": "",
+      "preuves": [],
+      "remarque": "Aucune capture ne mentionne de tâches planifiées."
+    },
+    "deploiement": {
+      "e": "nv",
+      "fr": "",
+      "en": "",
+      "preuves": [],
+      "remarque": "Aucune capture ne mentionne le déploiement de logiciels tiers ; « Client Deployment » concerne le client RustDesk lui-même."
+    },
+    "correctifs": {
+      "e": "nv",
+      "fr": "",
+      "en": "",
+      "preuves": [],
+      "remarque": "Aucune capture ne mentionne la gestion des correctifs Windows."
+    },
+    "maintenance": {
+      "e": "nv",
+      "fr": "",
+      "en": "",
+      "preuves": [],
+      "remarque": "Aucune capture ne mentionne de fenêtres de maintenance."
+    },
+    "journaux": {
+      "e": "nv",
+      "fr": "",
+      "en": "",
+      "preuves": [],
+      "remarque": "Aucune capture ne mentionne la consultation des journaux d'événements Windows."
+    },
+    "audit": {
+      "e": "partiel",
+      "fr": "Journal d'audit dans les offres payantes Server Pro",
+      "en": "Audit log in paid Server Pro plans",
+      "preuves": [
+        {
+          "f": "concurrents/c14-rustdesk-com-pricing.txt",
+          "x": "Individual self-hosting Pro plan $ 11.88 /month USD billed annually 1 login user ? 20 managed devices ? Unlimited concurrent connections 2FA Web console Address book Audit log"
+        }
+      ],
+      "remarque": "« Audit log » figure dans l'offre payante Individual (et donc les supérieures), pas dans l'offre Free."
+    },
+    "ia": {
+      "e": "nv",
+      "fr": "",
+      "en": "",
+      "preuves": [],
+      "remarque": "Aucune capture ne mentionne d'agent IA ou de serveur MCP dans le produit (les fichiers AGENTS.md concernent le développement du dépôt)."
+    },
+    "supervision": {
+      "e": "nv",
+      "fr": "",
+      "en": "",
+      "preuves": [],
+      "remarque": "Seul « Online status » apparaît (offre Free) ; ni supervision ni alertes ne sont décrites."
+    },
+    "licence": {
+      "e": "info",
+      "fr": "AGPL-3.0 (client et serveur libre) ; Server Pro payant",
+      "en": "AGPL-3.0 (client and open-source server); Server Pro is paid",
+      "preuves": [
+        {
+          "f": "concurrents/c17-github-com-rustdesk-rustdesk.txt",
+          "x": "Resources Readme AGPL-3.0 license Code of conduct"
+        },
+        {
+          "f": "concurrents/c18-github-com-rustdesk-rustdesk-server.txt",
+          "x": "Resources Readme AGPL-3.0 license Activity"
+        },
+        {
+          "f": "concurrents/c14-rustdesk-com-pricing.txt",
+          "x": "Individual self-hosting Pro plan $ 11.88 /month USD billed annually"
+        }
+      ],
+      "remarque": "Reprend la ligne déjà relue du comparatif (n° 15/16) : dépôts client et serveur sous AGPL-3.0, Server Pro commercial."
+    },
+    "autoheb": {
+      "e": "oui",
+      "fr": "Oui, serveur libre ou Server Pro",
+      "en": "Yes, open-source server or Server Pro",
+      "preuves": [
+        {
+          "f": "concurrents/c18-github-com-rustdesk-rustdesk-server.txt",
+          "x": "Self-host your own RustDesk server, it is free and open source."
+        },
+        {
+          "f": "concurrents/c14-rustdesk-com-pricing.txt",
+          "x": "Note: This pricing is for self-hosting solution, it is NOT a SaaS subscription."
+        }
+      ],
+      "remarque": "Le serveur libre et les offres Server Pro sont des solutions auto-hébergées."
+    },
+    "france": {
+      "e": "nv",
+      "fr": "",
+      "en": "",
+      "preuves": [],
+      "remarque": "La page de prix dit que les offres ne sont pas un abonnement SaaS, mais aucune capture ne parle d'hébergement en France et le client se connecte par défaut aux serveurs publics de RustDesk ; « non » serait une déduction."
+    },
+    "prix": {
+      "e": "info",
+      "fr": "Serveur libre 0 $ ; Server Pro dès 11,88 $/mois, facturé à l'année",
+      "en": "Open-source server $0; Server Pro from $11.88/month, billed annually",
+      "preuves": [
+        {
+          "f": "concurrents/c14-rustdesk-com-pricing.txt",
+          "x": "Free Free self-hosting plan $ 0 /month USD Open source and free"
+        },
+        {
+          "f": "concurrents/c14-rustdesk-com-pricing.txt",
+          "x": "Individual self-hosting Pro plan $ 11.88 /month USD billed annually"
+        },
+        {
+          "f": "concurrents/c14-rustdesk-com-pricing.txt",
+          "x": "Do you have monthly payment? No, we only offer annual payment plans."
+        }
+      ],
+      "remarque": "Prix relevés sur la page tarifs le 18/12/2026, déjà relus pour le comparatif (n° 5, 7, 51)."
+    },
+    "plateformes": {
+      "e": "info",
+      "fr": "Windows, macOS, Linux, Android ; iOS non contrôlable à distance",
+      "en": "Windows, macOS, Linux, Android; iOS cannot be controlled remotely",
+      "preuves": [
+        {
+          "f": "concurrents/c16-rustdesk-com-docs-en-client.txt",
+          "x": "Microsoft Windows macOS Debian Derivatives (Ubuntu ≥ 16, Linux Mint, etc.) Red Hat Derivatives (CentOS, Fedora ≥ 18, Rocky Linux, etc.) Arch Linux/Manjaro openSUSE NixOS AppImage / Flatpak Android iOS (cannot be controlled remotely) Web"
+        }
+      ],
+      "remarque": "Plateformes du client ; iOS seulement en contrôleur, « Web » désigne le client web et non un appareil administré."
+    }
+  },
+  "palmi-vs-ninjaone": {
+    "inventaire": {
+      "e": "oui",
+      "fr": "Inventaire logiciel mis à jour en temps réel",
+      "en": "Software inventory updated in real time",
+      "preuves": [
+        {
+          "f": "concurrents/c22-ninjaone-com-software-deployment.txt",
+          "x": "Inventory See a complete software inventory updated in real-time"
+        }
+      ],
+      "remarque": "La page déploiement logiciel annonce un inventaire logiciel en temps réel ; l'inventaire matériel n'est pas établi par un extrait (seule la surveillance des « Hardware changes » est citée)."
+    },
+    "agent": {
+      "e": "oui",
+      "fr": "Agent déployé sur les appareils, sans VPN ni infrastructure sur site",
+      "en": "Agent deployed to devices, no VPN or on-prem infrastructure",
+      "preuves": [
+        {
+          "f": "concurrents/c20-ninjaone-com-pricing.txt",
+          "x": "The more devices you deploy the agent to, the lower the cost-per-device."
+        },
+        {
+          "f": "concurrents/c23-ninjaone-com-patch-management.txt",
+          "x": "Leverage cloud-native, agent-driven technology to patch endpoints anywhere without VPN or on-prem infrastructure."
+        }
+      ],
+      "remarque": "La page tarifs parle explicitement du déploiement de l'agent sur les appareils et la page correctifs d'une technologie à agent."
+    },
+    "bureau": {
+      "e": "oui",
+      "fr": "Prise de contrôle directe via l'une de quatre solutions d'accès à distance",
+      "en": "Direct control through one of four remote access solutions",
+      "preuves": [
+        {
+          "f": "concurrents/c19-ninjaone-com-rmm.txt",
+          "x": "Take direct control of managed endpoints with one of the four NinjaOne remote access solutions for fast, secure, hands-on support."
+        }
+      ],
+      "remarque": "Extrait déjà retenu dans les preuves (ligne 6 FR) ; « take direct control » établit la prise de main."
+    },
+    "terminal": {
+      "e": "oui",
+      "fr": "Sessions de terminal à distance, en arrière-plan",
+      "en": "Remote terminal sessions, run in the background",
+      "preuves": [
+        {
+          "f": "concurrents/c19-ninjaone-com-rmm.txt",
+          "x": "Initiate actions, deploy remediations, stop tasks, and initiate terminal sessions in the background for hands-on management without interrupting end-users."
+        }
+      ],
+      "remarque": "La page RMM cite l'ouverture de sessions de terminal et, plus loin, « Remote command line / PowerShell / terminal »."
+    },
+    "fichiers": {
+      "e": "nv",
+      "fr": "",
+      "en": "",
+      "preuves": [],
+      "remarque": "Seul « File explorer / finder » figure dans une liste d'outils ; aucun extrait ne parle explicitement de transfert de fichiers vers ou depuis l'appareil."
+    },
+    "scripts": {
+      "e": "oui",
+      "fr": "Scripts déployés à distance, y compris sur condition",
+      "en": "Scripts deployed remotely, including condition-based",
+      "preuves": [
+        {
+          "f": "concurrents/c19-ninjaone-com-rmm.txt",
+          "x": "Fully automate the detection and resolution of endpoint issues such as stopped services, missed reboots, open ports, and missing applications with condition-based script deployments"
+        },
+        {
+          "f": "concurrents/c19-ninjaone-com-rmm.txt",
+          "x": "Katana AI recommends the right script for the issue, and your technician runs it in one click."
+        }
+      ],
+      "remarque": "La page RMM décrit le déploiement de scripts sur condition et leur exécution en un clic par le technicien."
+    },
+    "taches": {
+      "e": "oui",
+      "fr": "Tâches planifiées, citées pour le déploiement de paquets logiciels",
+      "en": "Scheduled tasks, cited for software package deployment",
+      "preuves": [
+        {
+          "f": "concurrents/c22-ninjaone-com-software-deployment.txt",
+          "x": "Run Software Installation Packages as part of a scheduled task, ad hoc, from within a policy, or as an automation triggered by a condition threshold."
+        },
+        {
+          "f": "concurrents/c22-ninjaone-com-software-deployment.txt",
+          "x": "These packages can be deployed on demand, through scheduled tasks, or through policy-based automation."
+        }
+      ],
+      "remarque": "Les tâches planifiées sont explicites mais seulement à propos des paquets d'installation ; la planification de scripts quelconques n'est pas citée, d'où le libellé restrictif."
+    },
+    "deploiement": {
+      "e": "oui",
+      "fr": "Déploiement de logiciels sur Windows, macOS et Linux",
+      "en": "Software deployment on Windows, macOS and Linux",
+      "preuves": [
+        {
+          "f": "concurrents/c22-ninjaone-com-software-deployment.txt",
+          "x": "Multi-OS Support Deploy, patch, and manage software across Windows, macOS, and Linux endpoints."
+        }
+      ],
+      "remarque": "Extrait déjà retenu dans les preuves (ligne 8 FR)."
+    },
+    "correctifs": {
+      "e": "oui",
+      "fr": "Correctifs Windows, macOS, Linux et plus de 14 000 applications tierces",
+      "en": "Patching for Windows, macOS, Linux and 14,000+ third-party apps",
+      "preuves": [
+        {
+          "f": "concurrents/c19-ninjaone-com-rmm.txt",
+          "x": "Automatically patch Windows, macOS, Linux, and over 14,000 third-party applications with NinjaOne Autonomous Patch Management"
+        }
+      ],
+      "remarque": "Extrait déjà retenu dans les preuves (ligne 9 FR)."
+    },
+    "maintenance": {
+      "e": "nv",
+      "fr": "",
+      "en": "",
+      "preuves": [],
+      "remarque": "Aucune capture ne parle de fenêtres de maintenance (le mot « maintenance » n'apparaît qu'au sens d'automatisation de tâches)."
+    },
+    "journaux": {
+      "e": "nv",
+      "fr": "",
+      "en": "",
+      "preuves": [],
+      "remarque": "Aucune capture ne mentionne la consultation à distance des journaux d'événements Windows."
+    },
+    "audit": {
+      "e": "nv",
+      "fr": "",
+      "en": "",
+      "preuves": [],
+      "remarque": "Journal des approbations de correctifs et piste d audit de l IA seulement : non retenu comme journal des actions des techniciens."
+    },
+    "ia": {
+      "e": "partiel",
+      "fr": "Serveur MCP en accès anticipé, périmètre « monitoring » seulement à ce jour",
+      "en": "MCP server in early access, monitoring scope only for now",
+      "preuves": [
+        {
+          "f": "concurrents/c25-ninjaone-com-docs-ticketing-katana-ai-getting-started-with-the-model-c.txt",
+          "x": "This feature is in early access."
+        },
+        {
+          "f": "concurrents/c25-ninjaone-com-docs-ticketing-katana-ai-getting-started-with-the-model-c.txt",
+          "x": "Currently, we only support the monitoring scope for the MCP."
+        }
+      ],
+      "remarque": "La doc MCP dit l'accès anticipé et le seul périmètre monitoring (reprend le tableau publié, ligne 11 FR)."
+    },
+    "supervision": {
+      "e": "oui",
+      "fr": "Surveillance en temps réel et notification automatique des techniciens",
+      "en": "Real-time monitoring and automatic technician notification",
+      "preuves": [
+        {
+          "f": "concurrents/c19-ninjaone-com-rmm.txt",
+          "x": "Monitoring and alerting Monitor devices in real time and automatically notify technicians when an issue arises so they can remediate faster and minimize end-user impact."
+        }
+      ],
+      "remarque": "Extrait déjà retenu dans les preuves (ligne 10 FR)."
+    },
+    "licence": {
+      "e": "info",
+      "fr": "Logiciel commercial, pas open source",
+      "en": "Commercial software, not open source",
+      "preuves": [
+        {
+          "f": "concurrents/c19-ninjaone-com-rmm.txt",
+          "x": "NinjaOne RMM is not an open-source RMM tool"
+        },
+        {
+          "f": "concurrents/c23-ninjaone-com-patch-management.txt",
+          "x": "NinjaOne Autonomous Patch Management® is not open-source software."
+        }
+      ],
+      "remarque": "L'éditeur écrit lui-même que ses produits ne sont pas open source ; le nom exact de la licence n'est pas dans les captures."
+    },
+    "autoheb": {
+      "e": "nv",
+      "fr": "",
+      "en": "",
+      "preuves": [],
+      "remarque": "Les sources décrivent une plateforme SaaS (« SaaS-native platform », « 100% cloud-based ») mais aucune ne dit explicitement que l'auto-hébergement est impossible : « non » serait une déduction."
+    },
+    "france": {
+      "e": "nv",
+      "fr": "",
+      "en": "",
+      "preuves": [],
+      "remarque": "Aucune capture n'indique la localisation de l'hébergement (seul un numéro commercial français apparaît)."
+    },
+    "prix": {
+      "e": "info",
+      "fr": "Sur devis ; dès 1,50 $ par appareil et par mois à 10 000 appareils",
+      "en": "Quote-based; from $1.50 per device per month at 10,000 endpoints",
+      "preuves": [
+        {
+          "f": "concurrents/c20-ninjaone-com-pricing.txt",
+          "x": "NinjaOne starts as low as $1.50 USD per month at 10,000 endpoints, increasing to $3.75 USD at 50 or fewer endpoints; pricing varies by region and products purchased."
+        },
+        {
+          "f": "concurrents/c20-ninjaone-com-pricing.txt",
+          "x": "But like many companies who sell through the channel, we don’t publicly list our full pricing."
+        }
+      ],
+      "remarque": "Reprend les lignes 1 et 2 des preuves ; la page renvoie au devis et cite 3,75 $ à 50 appareils ou moins, prix variables selon région et produits."
+    },
+    "plateformes": {
+      "e": "info",
+      "fr": "Windows, macOS, Linux ; Android et Apple via MDM",
+      "en": "Windows, macOS, Linux; Android and Apple via MDM",
+      "preuves": [
+        {
+          "f": "concurrents/c22-ninjaone-com-software-deployment.txt",
+          "x": "Multi-OS Support Deploy, patch, and manage software across Windows, macOS, and Linux endpoints."
+        },
+        {
+          "f": "concurrents/c24-ninjaone-com-mdm.txt",
+          "x": "Gain visibility into and control of Android and Apple mobile devices alongside Windows, macOS, ChromeOS, Linux, VMs, and networking devices"
+        }
+      ],
+      "remarque": "Reprend la ligne 12 des preuves ; ChromeOS figure aussi dans l'extrait MDM mais n'est pas repris dans le libellé publié."
+    }
+  }
+}

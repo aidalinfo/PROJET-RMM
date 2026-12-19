@@ -1,0 +1,701 @@
+[
+ {
+  "n": "1",
+  "p": "/en/compare/palmi-vs-meshcentral/ (EN)",
+  "verdict": "ok",
+  "motif": "Le README GitHub indique « licensed under Apache 2.0 » (API GitHub : Apache-2.0) et la doc décrit un logiciel « free open source ».",
+  "sources": [
+   "https://github.com/Ylianst/MeshCentral",
+   "https://docs.meshcentral.com/meshcentral/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "8",
+  "p": "/en/compare/palmi-vs-meshcentral/ (EN)",
+  "verdict": "ok",
+  "motif": "La page Tarifs EN confirme l'auto-hébergé AGPL-3.0 gratuit, la doc EN liste les releases publiques 0.17.0 (Windows, Linux, macOS, Android), toujours accessibles sans compte, et la page Sécurité EN indique l'absence de notarisation macOS ; la release GitHub v0.17.1 du 18/12 confirme aussi « Agents 0.17.0 are downloadable without an account ».",
+  "sources": [
+   "https://palmi-project.org/en/pricing/",
+   "https://palmi-project.org/en/docs/",
+   "https://palmi-project.org/en/security/",
+   "https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.0",
+   "https://github.com/aidalinfo/PROJET-RMM/releases/tag/v0.17.1"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "62",
+  "p": "/en/compare/palmi-vs-meshcentral/ (EN)",
+  "verdict": "ok",
+  "motif": "La page Tarifs EN contient mot pour mot les deux phrases sur le MCP et l'abonnement IA, et la page AI agents décrit le serveur MCP.",
+  "sources": [
+   "https://palmi-project.org/en/pricing/",
+   "https://palmi-project.org/en/features/ai-agents/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "64",
+  "p": "/en/compare/palmi-vs-meshcentral/ (EN)",
+  "verdict": "ok",
+  "motif": "Les pages Hosting et Pricing EN confirment Docker Compose disponible maintenant, AGPL-3.0 gratuit et liste d'attente pour l'offre hébergée prévue en France.",
+  "sources": [
+   "https://palmi-project.org/en/hosting/",
+   "https://palmi-project.org/en/pricing/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "74",
+  "p": "/en/compare/palmi-vs-meshcentral/ (EN)",
+  "verdict": "ok",
+  "motif": "⚠ Phrase présente, mais prolongée en ligne par « ; prices planned at launch: from €1.50 excl. VAT per device per month (…) » au lieu d'un point ; le fond est prouvé (MeshCentral « free open source », auto-hébergeable ; PALMI auto-hébergé gratuit, offre hébergée vendue pas encore ouverte, prix conformes à la page Pricing).",
+  "sources": [
+   "https://docs.meshcentral.com/meshcentral/",
+   "https://palmi-project.org/en/pricing/",
+   "https://palmi-project.org/en/open-source/",
+   "https://palmi-project.org/en/hosting/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "2",
+  "p": "/comparatifs/palmi-vs-meshcentral/ (FR)",
+  "verdict": "ok",
+  "motif": "Traduction fidèle de la ligne EN n°1, établie par le README (Apache 2.0) et le guide MeshCentral (« free open source »).",
+  "sources": [
+   "https://github.com/Ylianst/MeshCentral",
+   "https://docs.meshcentral.com/meshcentral/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "7",
+  "p": "/comparatifs/palmi-vs-meshcentral/ (FR)",
+  "verdict": "ok",
+  "motif": "Mêmes preuves en FR : Tarifs (AGPL-3.0, gratuit, dès maintenant), Documentation (releases publiques 0.17.0 sans compte), Sécurité (macOS sans notarisation), pages Sève 0.17.0 en ligne.",
+  "sources": [
+   "https://palmi-project.org/tarifs/",
+   "https://palmi-project.org/documentation/",
+   "https://palmi-project.org/securite/",
+   "https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.0"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "23",
+  "p": "/comparatifs/palmi-vs-meshcentral/ (FR)",
+  "verdict": "ok",
+  "motif": "Les pages Scripts et Tâches planifiées FR confirment la bibliothèque par organisation, la sortie par appareil et le délai de rattrapage.",
+  "sources": [
+   "https://palmi-project.org/fonctionnalites/scripts/",
+   "https://palmi-project.org/fonctionnalites/taches-planifiees/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "55",
+  "p": "/comparatifs/palmi-vs-meshcentral/ (FR)",
+  "verdict": "ok",
+  "motif": "La page d'accueil FR parle d'une seule console, et les pages Déploiement, Correctifs Windows et Tâches planifiées confirment le résultat par appareil.",
+  "sources": [
+   "https://palmi-project.org/",
+   "https://palmi-project.org/fonctionnalites/deploiement-logiciels/",
+   "https://palmi-project.org/fonctionnalites/correctifs-windows/",
+   "https://palmi-project.org/fonctionnalites/taches-planifiees/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "61",
+  "p": "/comparatifs/palmi-vs-meshcentral/ (FR)",
+  "verdict": "ok",
+  "motif": "La page Tarifs FR contient mot pour mot les deux phrases sur le MCP et l'abonnement IA, et la page Agents IA décrit le serveur MCP.",
+  "sources": [
+   "https://palmi-project.org/tarifs/",
+   "https://palmi-project.org/fonctionnalites/agents-ia/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "63",
+  "p": "/comparatifs/palmi-vs-meshcentral/ (FR)",
+  "verdict": "ok",
+  "motif": "Les pages Hébergement et Tarifs FR confirment Docker Compose dès maintenant, AGPL-3.0 gratuit et liste d'attente SaaS pour l'offre prévue en France.",
+  "sources": [
+   "https://palmi-project.org/hebergement/",
+   "https://palmi-project.org/tarifs/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "73",
+  "p": "/comparatifs/palmi-vs-meshcentral/ (FR)",
+  "verdict": "ok",
+  "motif": "⚠ Phrase présente, mais prolongée en ligne par « ; tarifs prévus à l'ouverture : à partir de 1,50 € HT par appareil et par mois (…) » au lieu d'un point ; le fond est prouvé (MeshCentral libre auto-hébergeable ; offre hébergée PALMI vendue, prévue en France, pas encore ouverte ; prix conformes à la page Tarifs).",
+  "sources": [
+   "https://docs.meshcentral.com/meshcentral/",
+   "https://palmi-project.org/tarifs/",
+   "https://palmi-project.org/open-source/",
+   "https://palmi-project.org/hebergement/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "4",
+  "p": "/en/compare/palmi-vs-meshcentral/ (EN)",
+  "verdict": "ok",
+  "motif": "La page Open source EN indique « published under the GNU AGPL-3.0 license, agent included » ; le dépôt GitHub déclare AGPL-3.0.",
+  "sources": [
+   "https://palmi-project.org/en/open-source/",
+   "https://github.com/aidalinfo/PROJET-RMM"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "9",
+  "p": "/en/compare/palmi-vs-meshcentral/ (EN)",
+  "verdict": "ok",
+  "motif": "Le guide MeshCentral indique que le serveur NodeJS « can be installed on many operating systems including Windows, Linux » et qu'on peut monter son propre serveur.",
+  "sources": [
+   "https://docs.meshcentral.com/meshcentral/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "12",
+  "p": "/en/compare/palmi-vs-meshcentral/ (EN)",
+  "verdict": "ok",
+  "motif": "La page Hosting EN dit mot pour mot : auto-hébergement disponible maintenant, hébergement en France par Pulse myIT prévu, pas encore ouvert, avec liste d'attente.",
+  "sources": [
+   "https://palmi-project.org/en/hosting/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "16",
+  "p": "/en/compare/palmi-vs-meshcentral/ (EN)",
+  "verdict": "ok",
+  "motif": "La page MSP EN donne une organisation isolée par client, un tableau de 4 rôles (Owner, Administrator, Technician, Read-only), et la page Audit log un journal propre à chaque organisation.",
+  "sources": [
+   "https://palmi-project.org/en/msp/",
+   "https://palmi-project.org/en/features/audit-log/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "20",
+  "p": "/en/compare/palmi-vs-meshcentral/ (EN)",
+  "verdict": "ok",
+  "motif": "La page Remote desktop EN confirme l'accès depuis le navigateur, le consentement par groupe d'appareils et Linux X11 ou Wayland sous GNOME et KDE Plasma.",
+  "sources": [
+   "https://palmi-project.org/en/features/remote-desktop/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "32",
+  "p": "/en/compare/palmi-vs-meshcentral/ (EN)",
+  "verdict": "ok",
+  "motif": "La doc EN liste les releases 0.17.0 Windows, Linux, macOS et Android, et la page Agent EN les systèmes pris en charge.",
+  "sources": [
+   "https://palmi-project.org/en/docs/",
+   "https://palmi-project.org/en/features/agent/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "36",
+  "p": "/en/compare/palmi-vs-meshcentral/ (EN)",
+  "verdict": "ok",
+  "motif": "Licences confirmées (Apache-2.0 dans le README MeshCentral, AGPL-3.0 sur la page Open source PALMI), et auto-hébergement documenté des deux côtés.",
+  "sources": [
+   "https://palmi-project.org/en/open-source/",
+   "https://palmi-project.org/en/hosting/",
+   "https://github.com/Ylianst/MeshCentral",
+   "https://docs.meshcentral.com/meshcentral/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "56",
+  "p": "/en/compare/palmi-vs-meshcentral/ (EN)",
+  "verdict": "ok",
+  "motif": "La page d'accueil EN parle d'une seule console, et les pages Software deployment, Windows updates et Scheduled tasks confirment le résultat par appareil.",
+  "sources": [
+   "https://palmi-project.org/en/",
+   "https://palmi-project.org/en/features/software-deployment/",
+   "https://palmi-project.org/en/features/windows-updates/",
+   "https://palmi-project.org/en/features/scheduled-tasks/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "3",
+  "p": "/comparatifs/palmi-vs-meshcentral/ (FR)",
+  "verdict": "ok",
+  "motif": "La page Open source FR indique « publié sous licence GNU AGPL-3.0, agent compris » ; le dépôt GitHub déclare AGPL-3.0.",
+  "sources": [
+   "https://palmi-project.org/open-source/",
+   "https://github.com/aidalinfo/PROJET-RMM"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "11",
+  "p": "/comparatifs/palmi-vs-meshcentral/ (FR)",
+  "verdict": "ok",
+  "motif": "La page Hébergement FR dit mot pour mot : auto-hébergement disponible maintenant, hébergement en France par Pulse myIT prévu, pas encore ouvert, avec liste d'attente SaaS.",
+  "sources": [
+   "https://palmi-project.org/hebergement/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "15",
+  "p": "/comparatifs/palmi-vs-meshcentral/ (FR)",
+  "verdict": "ok",
+  "motif": "La page MSP FR donne une organisation cloisonnée par client et 4 rôles (Propriétaire, Administrateur, Technicien, Lecture seule), et la page Journal d'audit un journal propre à chaque organisation.",
+  "sources": [
+   "https://palmi-project.org/msp/",
+   "https://palmi-project.org/fonctionnalites/journal-d-audit/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "19",
+  "p": "/comparatifs/palmi-vs-meshcentral/ (FR)",
+  "verdict": "ok",
+  "motif": "La page Bureau à distance FR confirme le navigateur, le consentement par groupe d'appareils et Linux X11 ou Wayland sous GNOME et KDE Plasma.",
+  "sources": [
+   "https://palmi-project.org/fonctionnalites/bureau-a-distance/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "31",
+  "p": "/comparatifs/palmi-vs-meshcentral/ (FR)",
+  "verdict": "ok",
+  "motif": "La documentation FR liste les releases 0.17.0 Windows, Linux, macOS et Android, et la page Agent les systèmes pris en charge.",
+  "sources": [
+   "https://palmi-project.org/documentation/",
+   "https://palmi-project.org/fonctionnalites/agent/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "35",
+  "p": "/comparatifs/palmi-vs-meshcentral/ (FR)",
+  "verdict": "ok",
+  "motif": "Licences confirmées (Apache-2.0 dans le README MeshCentral, AGPL-3.0 sur la page Open source PALMI), et auto-hébergement documenté des deux côtés.",
+  "sources": [
+   "https://palmi-project.org/open-source/",
+   "https://palmi-project.org/hebergement/",
+   "https://github.com/Ylianst/MeshCentral",
+   "https://docs.meshcentral.com/meshcentral/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "6",
+  "p": "/comparatifs/palmi-vs-meshcentral/ (FR)",
+  "verdict": "ok",
+  "motif": "Traduction fidèle : le README indique « licensed under Apache 2.0 ».",
+  "sources": [
+   "https://github.com/Ylianst/MeshCentral"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "10",
+  "p": "/comparatifs/palmi-vs-meshcentral/ (FR)",
+  "verdict": "ok",
+  "motif": "Traduction fidèle de la ligne n°9, établie par le guide MeshCentral.",
+  "sources": [
+   "https://docs.meshcentral.com/meshcentral/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "14",
+  "p": "/comparatifs/palmi-vs-meshcentral/ (FR)",
+  "verdict": "ok",
+  "motif": "Traduction fidèle de « Your own server » : le guide indique « setup your own management server ».",
+  "sources": [
+   "https://docs.meshcentral.com/meshcentral/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "18",
+  "p": "/comparatifs/palmi-vs-meshcentral/ (FR)",
+  "verdict": "ok",
+  "motif": "Traduction fidèle : la section Domains du guide décrit le multi-tenant, des comptes et administrateurs séparés par domaine, et des groupes d'appareils.",
+  "sources": [
+   "https://docs.meshcentral.com/meshcentral/#domains"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "22",
+  "p": "/comparatifs/palmi-vs-meshcentral/ (FR)",
+  "verdict": "ok",
+  "motif": "Traduction fidèle : le guide cite les méthodes Mesh Agent, RDP et AMT et les onglets Desktop, Files et Terminal ; la description GitHub précise que c'est une interface web.",
+  "sources": [
+   "https://github.com/Ylianst/MeshCentral",
+   "https://docs.meshcentral.com/meshcentral/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "26",
+  "p": "/comparatifs/palmi-vs-meshcentral/ (FR)",
+  "verdict": "ok",
+  "motif": "Citation exacte du guide (« scripting or quick tasks with CLI tools »).",
+  "sources": [
+   "https://docs.meshcentral.com/meshcentral/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "38",
+  "p": "/comparatifs/palmi-vs-meshcentral/ (FR)",
+  "verdict": "ok",
+  "motif": "Traduction fidèle de la description GitHub (« complete web-based remote monitoring and management ») et de la prise en charge Intel AMT dans le guide.",
+  "sources": [
+   "https://github.com/Ylianst/MeshCentral",
+   "https://docs.meshcentral.com/meshcentral/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "48",
+  "p": "/comparatifs/palmi-vs-meshcentral/ (FR)",
+  "verdict": "ok",
+  "motif": "Le guide décrit le groupe « Intel AMT Agent-less » et la gestion de machines Intel AMT ; la traduction est fidèle.",
+  "sources": [
+   "https://docs.meshcentral.com/meshcentral/",
+   "https://github.com/Ylianst/MeshCentral"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "50",
+  "p": "/comparatifs/palmi-vs-meshcentral/ (FR)",
+  "verdict": "ok",
+  "motif": "L'API GitHub donne 7 934 étoiles le 19/12/2026, ce qui confirme « environ 7 900 » ; la mise en garde est correcte.",
+  "sources": [
+   "https://github.com/Ylianst/MeshCentral"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "54",
+  "p": "/comparatifs/palmi-vs-meshcentral/ (FR)",
+  "verdict": "ok",
+  "motif": "Le README cite « remote desktop, terminal and file access » comme usages de base ; la phrase est une recommandation fidèle.",
+  "sources": [
+   "https://github.com/Ylianst/MeshCentral"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "5",
+  "p": "/en/compare/palmi-vs-meshcentral/ (EN)",
+  "verdict": "ok",
+  "motif": "Le README indique « licensed under Apache 2.0 » (API GitHub : Apache-2.0).",
+  "sources": [
+   "https://github.com/Ylianst/MeshCentral"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "13",
+  "p": "/en/compare/palmi-vs-meshcentral/ (EN)",
+  "verdict": "ok",
+  "motif": "Le guide indique « You could setup your own management server ».",
+  "sources": [
+   "https://docs.meshcentral.com/meshcentral/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "17",
+  "p": "/en/compare/palmi-vs-meshcentral/ (EN)",
+  "verdict": "ok",
+  "motif": "La section Domains décrit « separate user accounts, administrators » par domaine et les device groups.",
+  "sources": [
+   "https://docs.meshcentral.com/meshcentral/#domains"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "21",
+  "p": "/en/compare/palmi-vs-meshcentral/ (EN)",
+  "verdict": "ok",
+  "motif": "Le guide cite Mesh Agent, RDP et AMT pour la prise en main, ainsi que les onglets Desktop, Files et Terminal ; la description GitHub précise que c'est une interface web.",
+  "sources": [
+   "https://github.com/Ylianst/MeshCentral",
+   "https://docs.meshcentral.com/meshcentral/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "24",
+  "p": "/en/compare/palmi-vs-meshcentral/ (EN)",
+  "verdict": "ok",
+  "motif": "Les pages Scripts et Scheduled tasks EN confirment la bibliothèque par organisation, la sortie par appareil et le rattrapage.",
+  "sources": [
+   "https://palmi-project.org/en/features/scripts/",
+   "https://palmi-project.org/en/features/scheduled-tasks/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "25",
+  "p": "/en/compare/palmi-vs-meshcentral/ (EN)",
+  "verdict": "ok",
+  "motif": "Citation exacte du guide MeshCentral.",
+  "sources": [
+   "https://docs.meshcentral.com/meshcentral/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "28",
+  "p": "/en/compare/palmi-vs-meshcentral/ (EN)",
+  "verdict": "ok",
+  "motif": "La page Open source EN indique « No monitoring or alerting », d'où le « — » dans la colonne PALMI.",
+  "sources": [
+   "https://palmi-project.org/en/open-source/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "37",
+  "p": "/en/compare/palmi-vs-meshcentral/ (EN)",
+  "verdict": "ok",
+  "motif": "La description GitHub (« web-based remote monitoring and management ») et le guide (Intel AMT) établissent la phrase.",
+  "sources": [
+   "https://github.com/Ylianst/MeshCentral",
+   "https://docs.meshcentral.com/meshcentral/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "42",
+  "p": "/en/compare/palmi-vs-meshcentral/ (EN)",
+  "verdict": "ok",
+  "motif": "La page Open source EN indique « No monitoring or alerting », la doc décrit la version 0.17.0, et les notes de la release 0.17.1 du 18/12 n'ajoutent aucune supervision.",
+  "sources": [
+   "https://palmi-project.org/en/open-source/",
+   "https://palmi-project.org/en/docs/",
+   "https://github.com/aidalinfo/PROJET-RMM/releases/tag/v0.17.1"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "44",
+  "p": "/en/compare/palmi-vs-meshcentral/ (EN)",
+  "verdict": "corriger",
+  "motif": "La phrase n'a aucune source et elle est en retrait par rapport à la documentation MeshCentral, que le tableau de la même page cite : celle-ci décrit l'envoi de notifications vers des messageries.",
+  "correction": "EN : « For MeshCentral, the documentation describes notifications sent to messaging platforms (Telegram, Discord, XMPP, CallMeBot, among others); check the documentation for your version to see whether they meet your alerting needs. » (source : https://docs.meshcentral.com/messaging/)",
+  "sources": [
+   "https://docs.meshcentral.com/messaging/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "47",
+  "p": "/en/compare/palmi-vs-meshcentral/ (EN)",
+  "verdict": "ok",
+  "motif": "Le guide décrit le groupe « Intel AMT Agent-less » et la gestion des machines Intel AMT.",
+  "sources": [
+   "https://docs.meshcentral.com/meshcentral/",
+   "https://github.com/Ylianst/MeshCentral"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "49",
+  "p": "/en/compare/palmi-vs-meshcentral/ (EN)",
+  "verdict": "ok",
+  "motif": "L'API GitHub donne 7 934 étoiles le 19/12/2026, ce qui confirme « about 7,900 ».",
+  "sources": [
+   "https://github.com/Ylianst/MeshCentral"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "53",
+  "p": "/en/compare/palmi-vs-meshcentral/ (EN)",
+  "verdict": "ok",
+  "motif": "Le README cite « remote desktop, terminal and file access » comme usages de base.",
+  "sources": [
+   "https://github.com/Ylianst/MeshCentral"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "58",
+  "p": "/en/compare/palmi-vs-meshcentral/ (EN)",
+  "verdict": "ok",
+  "motif": "La page MSP EN le dit mot pour mot (organisation isolée, membres, rôles, journal d'audit).",
+  "sources": [
+   "https://palmi-project.org/en/msp/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "66",
+  "p": "/en/compare/palmi-vs-meshcentral/ (EN)",
+  "verdict": "ok",
+  "motif": "La page MSP EN dit que l'administrateur crée l'organisation et invite ses membres, et la doc MeshCentral que chaque domaine a ses propres comptes, ce qui justifie la correspondance.",
+  "sources": [
+   "https://palmi-project.org/en/msp/",
+   "https://docs.meshcentral.com/meshcentral/#domains"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "68",
+  "p": "/en/compare/palmi-vs-meshcentral/ (EN)",
+  "verdict": "ok",
+  "motif": "Les pages Scripts (bibliothèque par organisation) et Scheduled tasks (relance cron d'un script de la bibliothèque) établissent la phrase.",
+  "sources": [
+   "https://palmi-project.org/en/features/scripts/",
+   "https://palmi-project.org/en/features/scheduled-tasks/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "70",
+  "p": "/en/compare/palmi-vs-meshcentral/ (EN)",
+  "verdict": "ok",
+  "motif": "La page Open source EN indique « No Intel AMT », et le guide MeshCentral documente la gestion Intel AMT.",
+  "sources": [
+   "https://palmi-project.org/en/open-source/",
+   "https://docs.meshcentral.com/meshcentral/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "76",
+  "p": "/en/compare/palmi-vs-meshcentral/ (EN)",
+  "verdict": "ok",
+  "motif": "Mention de processus : les preuves sont datées des 17 et 18/12, et une revérification le 19/12 ne montre aucun écart (licence, étoiles, doc). On peut passer la date au 19/12/2026 si la page est republiée.",
+  "sources": [
+   "https://github.com/Ylianst/MeshCentral",
+   "https://docs.meshcentral.com/meshcentral/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "78",
+  "p": "/en/compare/palmi-vs-meshcentral/ (EN)",
+  "verdict": "ok",
+  "motif": "L'adresse hello@pulsemyit.fr est publiée comme contact sur la page Hosting EN.",
+  "sources": [
+   "https://palmi-project.org/en/hosting/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "27",
+  "p": "/comparatifs/palmi-vs-meshcentral/ (FR)",
+  "verdict": "ok",
+  "motif": "La page Open source FR indique « Pas de supervision ni d'alertes », d'où le « — » dans la colonne PALMI.",
+  "sources": [
+   "https://palmi-project.org/open-source/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "41",
+  "p": "/comparatifs/palmi-vs-meshcentral/ (FR)",
+  "verdict": "ok",
+  "motif": "La page Open source FR indique « Pas de supervision ni d'alertes », la documentation décrit la version 0.17.0, et la release 0.17.1 n'ajoute aucune supervision.",
+  "sources": [
+   "https://palmi-project.org/open-source/",
+   "https://palmi-project.org/documentation/",
+   "https://github.com/aidalinfo/PROJET-RMM/releases/tag/v0.17.1"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "43",
+  "p": "/comparatifs/palmi-vs-meshcentral/ (FR)",
+  "verdict": "corriger",
+  "motif": "La phrase n'a aucune source et elle est en retrait par rapport à la documentation MeshCentral, que le tableau de la même page cite : celle-ci décrit l'envoi de notifications vers des messageries.",
+  "correction": "FR : « Pour MeshCentral, la documentation décrit l'envoi de notifications vers des messageries (Telegram, Discord, XMPP, CallMeBot, entre autres) ; vérifiez dans la documentation de la version utilisée si elles couvrent vos besoins d'alerte. » (source : https://docs.meshcentral.com/messaging/)",
+  "sources": [
+   "https://docs.meshcentral.com/messaging/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "57",
+  "p": "/comparatifs/palmi-vs-meshcentral/ (FR)",
+  "verdict": "ok",
+  "motif": "La page MSP FR le dit mot pour mot (organisation cloisonnée, rôles, journal d'audit).",
+  "sources": [
+   "https://palmi-project.org/msp/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "65",
+  "p": "/comparatifs/palmi-vs-meshcentral/ (FR)",
+  "verdict": "ok",
+  "motif": "La page MSP FR dit que l'administrateur crée l'organisation et invite ses membres, et la doc MeshCentral que chaque domaine a ses propres comptes.",
+  "sources": [
+   "https://palmi-project.org/msp/",
+   "https://docs.meshcentral.com/meshcentral/#domains"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "67",
+  "p": "/comparatifs/palmi-vs-meshcentral/ (FR)",
+  "verdict": "ok",
+  "motif": "Les pages Scripts et Tâches planifiées FR établissent la phrase.",
+  "sources": [
+   "https://palmi-project.org/fonctionnalites/scripts/",
+   "https://palmi-project.org/fonctionnalites/taches-planifiees/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "69",
+  "p": "/comparatifs/palmi-vs-meshcentral/ (FR)",
+  "verdict": "ok",
+  "motif": "La page Open source FR indique « Ni Intel AMT, ni agent iOS », et le guide MeshCentral documente la gestion Intel AMT.",
+  "sources": [
+   "https://palmi-project.org/open-source/",
+   "https://docs.meshcentral.com/meshcentral/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "75",
+  "p": "/comparatifs/palmi-vs-meshcentral/ (FR)",
+  "verdict": "ok",
+  "motif": "Mention de processus : les preuves sont datées des 17 et 18/12, et une revérification le 19/12 ne montre aucun écart. On peut passer la date au 19/12/2026 si la page est republiée.",
+  "sources": [
+   "https://github.com/Ylianst/MeshCentral",
+   "https://docs.meshcentral.com/meshcentral/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "77",
+  "p": "/comparatifs/palmi-vs-meshcentral/ (FR)",
+  "verdict": "ok",
+  "motif": "L'adresse hello@pulsemyit.fr est publiée comme contact sur la page Hébergement FR.",
+  "sources": [
+   "https://palmi-project.org/hebergement/"
+  ],
+  "verifie_le": "2026-12-19"
+ }
+]

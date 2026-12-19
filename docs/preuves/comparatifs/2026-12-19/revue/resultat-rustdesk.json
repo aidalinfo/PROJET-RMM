@@ -1,0 +1,795 @@
+[
+ {
+  "n": "1",
+  "p": "/comparatifs/palmi-vs-rustdesk/ (FR)",
+  "verdict": "ok",
+  "motif": "Tarifs FR : « PALMI auto-hébergé, sous licence AGPL-3.0, est disponible dès maintenant : gratuit, illimité » ; phrase présente telle quelle.",
+  "sources": [
+   "https://palmi-project.org/tarifs/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "2",
+  "p": "/en/compare/palmi-vs-rustdesk/ (EN)",
+  "verdict": "ok",
+  "motif": "Pricing EN : « Self-hosted PALMI, under the AGPL-3.0 license, is available right now: free, unlimited » ; phrase présente, sens identique au FR.",
+  "sources": [
+   "https://palmi-project.org/en/pricing/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "5",
+  "p": "/comparatifs/palmi-vs-rustdesk/ (FR)",
+  "verdict": "ok",
+  "motif": "Pricing RustDesk : plan Free « $ 0 /month … Open source and free » et note « it is NOT a SaaS subscription » ; phrase présente.",
+  "sources": [
+   "https://rustdesk.com/pricing"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "6",
+  "p": "/en/compare/palmi-vs-rustdesk/ (EN)",
+  "verdict": "ok",
+  "motif": "Pricing RustDesk : plan Free $0 et « NOT a SaaS subscription » ; phrase présente, traduction fidèle.",
+  "sources": [
+   "https://rustdesk.com/pricing"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "7",
+  "p": "/comparatifs/palmi-vs-rustdesk/ (FR)",
+  "verdict": "ok",
+  "motif": "Pricing RustDesk : Individual « $ 11.88 /month USD billed annually », 1 login user, 20 managed devices ; facturation annuelle précisée en fin de cellule.",
+  "sources": [
+   "https://rustdesk.com/pricing"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "8",
+  "p": "/en/compare/palmi-vs-rustdesk/ (EN)",
+  "verdict": "ok",
+  "motif": "Pricing RustDesk : Individual $11.88/month USD billed annually, 1 user, 20 devices ; conforme.",
+  "sources": [
+   "https://rustdesk.com/pricing"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "9",
+  "p": "/comparatifs/palmi-vs-rustdesk/ (FR)",
+  "verdict": "ok",
+  "motif": "Pricing RustDesk : Basic « $ 23.88 /month USD billed annually », 10 login users, 100 managed devices ; conforme.",
+  "sources": [
+   "https://rustdesk.com/pricing"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "10",
+  "p": "/en/compare/palmi-vs-rustdesk/ (EN)",
+  "verdict": "ok",
+  "motif": "Pricing RustDesk : Basic $23.88/month USD billed annually, 10 users, 100 devices ; conforme.",
+  "sources": [
+   "https://rustdesk.com/pricing"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "11",
+  "p": "/comparatifs/palmi-vs-rustdesk/ (FR)",
+  "verdict": "ok",
+  "motif": "Pricing RustDesk : Customized et Customized V2 « $1.20 for each additional user / $0.12 for each additional device », FAQ « we only offer annual payment plans » ; conforme.",
+  "sources": [
+   "https://rustdesk.com/pricing"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "12",
+  "p": "/en/compare/palmi-vs-rustdesk/ (EN)",
+  "verdict": "ok",
+  "motif": "Pricing RustDesk : Customized (V1/V2) +$1.20/utilisateur et +$0.12/appareil supplémentaires, paiement annuel uniquement ; conforme.",
+  "sources": [
+   "https://rustdesk.com/pricing"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "13",
+  "p": "/comparatifs/palmi-vs-rustdesk/ (FR)",
+  "verdict": "ok",
+  "motif": "Page open-source FR et dépôt aidalinfo/PROJET-RMM (licence GitHub AGPL-3.0) : PALMI sous AGPL-3.0-only.",
+  "sources": [
+   "https://palmi-project.org/open-source/",
+   "https://github.com/aidalinfo/PROJET-RMM"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "14",
+  "p": "/en/compare/palmi-vs-rustdesk/ (EN)",
+  "verdict": "ok",
+  "motif": "Page open-source EN et dépôt aidalinfo/PROJET-RMM : AGPL-3.0-only ; conforme.",
+  "sources": [
+   "https://palmi-project.org/en/open-source/",
+   "https://github.com/aidalinfo/PROJET-RMM"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "17",
+  "p": "/comparatifs/palmi-vs-rustdesk/ (FR)",
+  "verdict": "ok",
+  "motif": "Hébergement FR (« s'installe dès maintenant … Docker Compose ») et Tarifs FR (« AGPL-3.0 … gratuit ») établissent la phrase.",
+  "sources": [
+   "https://palmi-project.org/hebergement/",
+   "https://palmi-project.org/tarifs/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "18",
+  "p": "/en/compare/palmi-vs-rustdesk/ (EN)",
+  "verdict": "ok",
+  "motif": "Hosting EN et Pricing EN établissent la disponibilité immédiate, gratuite, sous AGPL-3.0.",
+  "sources": [
+   "https://palmi-project.org/en/hosting/",
+   "https://palmi-project.org/en/pricing/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "19",
+  "p": "/comparatifs/palmi-vs-rustdesk/ (FR)",
+  "verdict": "ok",
+  "motif": "Documentation FR : images publiques au tag v0.17.0 et agents 0.17.0 en releases publiques (liens Sève vérifiés, HTTP 200) ; vrai, mais 0.17.0 n'est plus la dernière version (agents 0.17.9 publiés le 19/12/2026) — à surveiller.",
+  "sources": [
+   "https://palmi-project.org/documentation/",
+   "https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases",
+   "https://github.com/aidalinfo/PROJET-RMM/blob/main/docs/exploitation/notes-de-version.md"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "20",
+  "p": "/en/compare/palmi-vs-rustdesk/ (EN)",
+  "verdict": "ok",
+  "motif": "Docs EN : images v0.17.0 publiques et agents 0.17.0 téléchargeables (liens vérifiés) ; vrai, mais version dépassée (0.17.9 au 19/12/2026) — à surveiller.",
+  "sources": [
+   "https://palmi-project.org/en/docs/",
+   "https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases",
+   "https://github.com/aidalinfo/PROJET-RMM/blob/main/docs/exploitation/notes-de-version.md"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "21",
+  "p": "/comparatifs/palmi-vs-rustdesk/ (FR)",
+  "verdict": "ok",
+  "motif": "Sécurité FR : macOS « sans Developer ID ni notarisation » ; release Sève 0.17.0 macOS : « sans notarisation Apple ».",
+  "sources": [
+   "https://palmi-project.org/securite/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "22",
+  "p": "/en/compare/palmi-vs-rustdesk/ (EN)",
+  "verdict": "ok",
+  "motif": "Security EN : « without Developer ID or notarization » ; conforme.",
+  "sources": [
+   "https://palmi-project.org/en/security/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "23",
+  "p": "/comparatifs/palmi-vs-rustdesk/ (FR)",
+  "verdict": "ok",
+  "motif": "Docs self-host RustDesk : OSS et Pro, « install via installation script / docker compose / deb » ; conforme.",
+  "sources": [
+   "https://rustdesk.com/docs/en/self-host/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "24",
+  "p": "/en/compare/palmi-vs-rustdesk/ (EN)",
+  "verdict": "ok",
+  "motif": "Docs self-host RustDesk : Server OSS et Pro, installation script / docker compose / deb ; conforme.",
+  "sources": [
+   "https://rustdesk.com/docs/en/self-host/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "25",
+  "p": "/comparatifs/palmi-vs-rustdesk/ (FR)",
+  "verdict": "ok",
+  "motif": "Hébergement FR : auto-hébergement disponible, offre hébergée en France par Pulse myIT prévue, pas encore ouverte, liste d'attente ; conforme.",
+  "sources": [
+   "https://palmi-project.org/hebergement/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "26",
+  "p": "/en/compare/palmi-vs-rustdesk/ (EN)",
+  "verdict": "ok",
+  "motif": "Hosting EN : self-hosting now, hosted offer in France planned, not open, waitlist ; conforme.",
+  "sources": [
+   "https://palmi-project.org/en/hosting/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "27",
+  "p": "/comparatifs/palmi-vs-rustdesk/ (FR)",
+  "verdict": "ok",
+  "motif": "Pricing RustDesk : « This pricing is for self-hosting solution, it is NOT a SaaS subscription » ; conforme.",
+  "sources": [
+   "https://rustdesk.com/pricing"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "28",
+  "p": "/en/compare/palmi-vs-rustdesk/ (EN)",
+  "verdict": "ok",
+  "motif": "Pricing RustDesk : « NOT a SaaS subscription » ; conforme.",
+  "sources": [
+   "https://rustdesk.com/pricing"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "29",
+  "p": "/comparatifs/palmi-vs-rustdesk/ (FR)",
+  "verdict": "ok",
+  "motif": "MSP FR (« une organisation par client, cloisonnée … journal d'audit ») et Sécurité FR (« Quatre rôles par organisation ») ; conforme.",
+  "sources": [
+   "https://palmi-project.org/msp/",
+   "https://palmi-project.org/securite/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "30",
+  "p": "/en/compare/palmi-vs-rustdesk/ (EN)",
+  "verdict": "ok",
+  "motif": "MSP EN et Security EN (« Four roles per organization ») ; conforme.",
+  "sources": [
+   "https://palmi-project.org/en/msp/",
+   "https://palmi-project.org/en/security/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "31",
+  "p": "/comparatifs/palmi-vs-rustdesk/ (FR)",
+  "verdict": "ok",
+  "motif": "Pricing RustDesk : Individual inclut Web console, Address book, Access control ; Basic ajoute OIDC (SSO), LDAP, Cross group access ; conforme.",
+  "sources": [
+   "https://rustdesk.com/pricing"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "32",
+  "p": "/en/compare/palmi-vs-rustdesk/ (EN)",
+  "verdict": "ok",
+  "motif": "Pricing RustDesk : idem (Individual / Basic) ; conforme.",
+  "sources": [
+   "https://rustdesk.com/pricing"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "33",
+  "p": "/comparatifs/palmi-vs-rustdesk/ (FR)",
+  "verdict": "ok",
+  "motif": "Bureau à distance FR (« depuis le navigateur ») et Agent FR (service installé sur chaque appareil) ; conforme.",
+  "sources": [
+   "https://palmi-project.org/fonctionnalites/bureau-a-distance/",
+   "https://palmi-project.org/fonctionnalites/agent/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "34",
+  "p": "/en/compare/palmi-vs-rustdesk/ (EN)",
+  "verdict": "ok",
+  "motif": "Remote desktop EN (« from the browser ») et Agent EN ; conforme.",
+  "sources": [
+   "https://palmi-project.org/en/features/remote-desktop/",
+   "https://palmi-project.org/en/features/agent/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "35",
+  "p": "/comparatifs/palmi-vs-rustdesk/ (FR)",
+  "verdict": "ok",
+  "motif": "Docs client RustDesk (application client) et FAQ pricing (« requires a plan that satisfies (users × 10) + devices ≥ 400 ») ; conforme.",
+  "sources": [
+   "https://rustdesk.com/docs/en/client/",
+   "https://rustdesk.com/pricing"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "36",
+  "p": "/en/compare/palmi-vs-rustdesk/ (EN)",
+  "verdict": "ok",
+  "motif": "Docs client + FAQ pricing web client (users × 10) + devices ≥ 400 ; conforme.",
+  "sources": [
+   "https://rustdesk.com/docs/en/client/",
+   "https://rustdesk.com/pricing"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "37",
+  "p": "/comparatifs/palmi-vs-rustdesk/ (FR)",
+  "verdict": "ok",
+  "motif": "Bureau à distance FR (X11, Wayland GNOME/KDE Plasma) et Agent FR (« iOS et iPadOS ne sont pas pris en charge ») ; conforme.",
+  "sources": [
+   "https://palmi-project.org/fonctionnalites/bureau-a-distance/",
+   "https://palmi-project.org/fonctionnalites/agent/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "38",
+  "p": "/en/compare/palmi-vs-rustdesk/ (EN)",
+  "verdict": "ok",
+  "motif": "Remote desktop EN et Agent EN (« iOS and iPadOS are not supported ») ; conforme.",
+  "sources": [
+   "https://palmi-project.org/en/features/remote-desktop/",
+   "https://palmi-project.org/en/features/agent/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "39",
+  "p": "/comparatifs/palmi-vs-rustdesk/ (FR)",
+  "verdict": "ok",
+  "motif": "Docs client RustDesk : « Android, iOS (cannot be controlled remotely), Web » et app App Store ; « en contrôleur » est la lecture directe d'une app iOS non contrôlable.",
+  "sources": [
+   "https://rustdesk.com/docs/en/client/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "40",
+  "p": "/en/compare/palmi-vs-rustdesk/ (EN)",
+  "verdict": "ok",
+  "motif": "Docs client RustDesk : liste des plateformes et « iOS (cannot be controlled remotely) » ; conforme.",
+  "sources": [
+   "https://rustdesk.com/docs/en/client/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "41",
+  "p": "/comparatifs/palmi-vs-rustdesk/ (FR)",
+  "verdict": "ok",
+  "motif": "GitHub (API) : rustdesk/rustdesk et rustdesk/rustdesk-server sous AGPL-3.0 ; conforme.",
+  "sources": [
+   "https://github.com/rustdesk/rustdesk",
+   "https://github.com/rustdesk/rustdesk-server"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "42",
+  "p": "/en/compare/palmi-vs-rustdesk/ (EN)",
+  "verdict": "ok",
+  "motif": "GitHub : licences AGPL-3.0 des deux dépôts ; conforme.",
+  "sources": [
+   "https://github.com/rustdesk/rustdesk",
+   "https://github.com/rustdesk/rustdesk-server"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "43",
+  "p": "/comparatifs/palmi-vs-rustdesk/ (FR)",
+  "verdict": "ok",
+  "motif": "Open-source FR : PALMI sous GNU AGPL-3.0 ; conforme.",
+  "sources": [
+   "https://palmi-project.org/open-source/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "44",
+  "p": "/en/compare/palmi-vs-rustdesk/ (EN)",
+  "verdict": "ok",
+  "motif": "Open-source EN : AGPL-3.0 ; conforme.",
+  "sources": [
+   "https://palmi-project.org/en/open-source/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "45",
+  "p": "/comparatifs/palmi-vs-rustdesk/ (FR)",
+  "verdict": "ok",
+  "motif": "Hébergement FR (Docker Compose) et docs self-host RustDesk (Server OSS auto-hébergé) ; conforme.",
+  "sources": [
+   "https://palmi-project.org/hebergement/",
+   "https://rustdesk.com/docs/en/self-host/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "46",
+  "p": "/en/compare/palmi-vs-rustdesk/ (EN)",
+  "verdict": "ok",
+  "motif": "Hosting EN et docs self-host RustDesk ; conforme.",
+  "sources": [
+   "https://palmi-project.org/en/hosting/",
+   "https://rustdesk.com/docs/en/self-host/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "47",
+  "p": "/comparatifs/palmi-vs-rustdesk/ (FR)",
+  "verdict": "ok",
+  "motif": "Dépôt rustdesk/rustdesk : « An open-source remote desktop application designed for self-hosting » ; conforme.",
+  "sources": [
+   "https://github.com/rustdesk/rustdesk"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "48",
+  "p": "/en/compare/palmi-vs-rustdesk/ (EN)",
+  "verdict": "ok",
+  "motif": "Dépôt rustdesk/rustdesk : « open-source remote desktop application » ; conforme.",
+  "sources": [
+   "https://github.com/rustdesk/rustdesk"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "49",
+  "p": "/comparatifs/palmi-vs-rustdesk/ (FR)",
+  "verdict": "ok",
+  "motif": "README rustdesk-server : « free and open source » et plan Free $0 ; conforme.",
+  "sources": [
+   "https://github.com/rustdesk/rustdesk-server",
+   "https://rustdesk.com/pricing"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "50",
+  "p": "/en/compare/palmi-vs-rustdesk/ (EN)",
+  "verdict": "ok",
+  "motif": "README rustdesk-server et plan Free $0 ; conforme.",
+  "sources": [
+   "https://github.com/rustdesk/rustdesk-server",
+   "https://rustdesk.com/pricing"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "51",
+  "p": "/comparatifs/palmi-vs-rustdesk/ (FR)",
+  "verdict": "ok",
+  "motif": "Pricing RustDesk : Individual $11.88/month billed annually (plan Pro le moins cher), paiement annuel uniquement ; conforme.",
+  "sources": [
+   "https://rustdesk.com/pricing"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "52",
+  "p": "/en/compare/palmi-vs-rustdesk/ (EN)",
+  "verdict": "ok",
+  "motif": "Pricing RustDesk : from $11.88/month billed annually ; conforme.",
+  "sources": [
+   "https://rustdesk.com/pricing"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "53",
+  "p": "/comparatifs/palmi-vs-rustdesk/ (FR)",
+  "verdict": "ok",
+  "motif": "MSP FR + pages Scripts, Déploiement, Correctifs Windows, Journal d'audit (journal propre à l'organisation) ; conforme.",
+  "sources": [
+   "https://palmi-project.org/msp/",
+   "https://palmi-project.org/fonctionnalites/scripts/",
+   "https://palmi-project.org/fonctionnalites/deploiement-logiciels/",
+   "https://palmi-project.org/fonctionnalites/correctifs-windows/",
+   "https://palmi-project.org/fonctionnalites/journal-d-audit/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "54",
+  "p": "/en/compare/palmi-vs-rustdesk/ (EN)",
+  "verdict": "ok",
+  "motif": "MSP EN + features Scripts, Software deployment, Windows updates, Audit log ; conforme.",
+  "sources": [
+   "https://palmi-project.org/en/msp/",
+   "https://palmi-project.org/en/features/scripts/",
+   "https://palmi-project.org/en/features/software-deployment/",
+   "https://palmi-project.org/en/features/windows-updates/",
+   "https://palmi-project.org/en/features/audit-log/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "57",
+  "p": "/comparatifs/palmi-vs-rustdesk/ (FR)",
+  "verdict": "ok",
+  "motif": "Open-source FR « Pas de supervision ni d'alertes » et accueil « Ce que PALMI ne fait pas : supervision, alertes » ; notes de version jusqu'à 0.17.9 sans supervision ; conforme.",
+  "sources": [
+   "https://palmi-project.org/open-source/",
+   "https://palmi-project.org/",
+   "https://github.com/aidalinfo/PROJET-RMM/blob/main/docs/exploitation/notes-de-version.md"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "58",
+  "p": "/en/compare/palmi-vs-rustdesk/ (EN)",
+  "verdict": "ok",
+  "motif": "Open-source EN « No monitoring or alerting » ; conforme.",
+  "sources": [
+   "https://palmi-project.org/en/open-source/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "67",
+  "p": "/comparatifs/palmi-vs-rustdesk/ (FR)",
+  "verdict": "ok",
+  "motif": "Docs client RustDesk : application installée pour démarrer des sessions, sur Windows/macOS/Linux ; conforme.",
+  "sources": [
+   "https://rustdesk.com/docs/en/client/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "68",
+  "p": "/en/compare/palmi-vs-rustdesk/ (EN)",
+  "verdict": "ok",
+  "motif": "Docs client RustDesk ; conforme.",
+  "sources": [
+   "https://rustdesk.com/docs/en/client/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "71",
+  "p": "/comparatifs/palmi-vs-rustdesk/ (FR)",
+  "verdict": "ok",
+  "motif": "Pricing RustDesk : Individual 20 managed devices, $11.88/month billed annually ; conforme.",
+  "sources": [
+   "https://rustdesk.com/pricing"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "72",
+  "p": "/en/compare/palmi-vs-rustdesk/ (EN)",
+  "verdict": "ok",
+  "motif": "Pricing RustDesk : Individual 20 devices, $11.88/month billed annually ; conforme.",
+  "sources": [
+   "https://rustdesk.com/pricing"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "73",
+  "p": "/comparatifs/palmi-vs-rustdesk/ (FR)",
+  "verdict": "ok",
+  "motif": "Pages Scripts, Déploiement de logiciels et Correctifs Windows FR ; conforme.",
+  "sources": [
+   "https://palmi-project.org/fonctionnalites/scripts/",
+   "https://palmi-project.org/fonctionnalites/deploiement-logiciels/",
+   "https://palmi-project.org/fonctionnalites/correctifs-windows/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "74",
+  "p": "/en/compare/palmi-vs-rustdesk/ (EN)",
+  "verdict": "ok",
+  "motif": "Features Scripts, Software deployment, Windows updates EN ; conforme.",
+  "sources": [
+   "https://palmi-project.org/en/features/scripts/",
+   "https://palmi-project.org/en/features/software-deployment/",
+   "https://palmi-project.org/en/features/windows-updates/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "75",
+  "p": "/comparatifs/palmi-vs-rustdesk/ (FR)",
+  "verdict": "ok",
+  "motif": "MSP FR et Journal d'audit FR (« Un journal par organisation ») ; conforme.",
+  "sources": [
+   "https://palmi-project.org/msp/",
+   "https://palmi-project.org/fonctionnalites/journal-d-audit/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "76",
+  "p": "/en/compare/palmi-vs-rustdesk/ (EN)",
+  "verdict": "ok",
+  "motif": "MSP EN et Audit log EN (« One log per organization ») ; conforme.",
+  "sources": [
+   "https://palmi-project.org/en/msp/",
+   "https://palmi-project.org/en/features/audit-log/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "77",
+  "p": "/comparatifs/palmi-vs-rustdesk/ (FR)",
+  "verdict": "ok",
+  "motif": "Inventaire FR (matériel, logiciels par appareil) et Journaux Windows FR (« sans ouvrir de session interactive ») ; conforme.",
+  "sources": [
+   "https://palmi-project.org/fonctionnalites/inventaire/",
+   "https://palmi-project.org/fonctionnalites/journaux-windows/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "78",
+  "p": "/en/compare/palmi-vs-rustdesk/ (EN)",
+  "verdict": "ok",
+  "motif": "Inventory EN et Windows event logs EN ; conforme.",
+  "sources": [
+   "https://palmi-project.org/en/features/inventory/",
+   "https://palmi-project.org/en/features/windows-event-logs/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "83",
+  "p": "/comparatifs/palmi-vs-rustdesk/ (FR)",
+  "verdict": "ok",
+  "motif": "Hébergement FR et Tarifs FR : Docker Compose dès maintenant, AGPL-3.0 gratuit, liste d'attente offre hébergée en France prévue ; conforme.",
+  "sources": [
+   "https://palmi-project.org/hebergement/",
+   "https://palmi-project.org/tarifs/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "84",
+  "p": "/en/compare/palmi-vs-rustdesk/ (EN)",
+  "verdict": "ok",
+  "motif": "Hosting EN et Pricing EN ; conforme.",
+  "sources": [
+   "https://palmi-project.org/en/hosting/",
+   "https://palmi-project.org/en/pricing/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "85",
+  "p": "/comparatifs/palmi-vs-rustdesk/ (FR)",
+  "verdict": "ok",
+  "motif": "MSP FR : « L'administrateur de l'instance crée l'organisation et invite ses membres » ; conforme.",
+  "sources": [
+   "https://palmi-project.org/msp/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "86",
+  "p": "/en/compare/palmi-vs-rustdesk/ (EN)",
+  "verdict": "ok",
+  "motif": "MSP EN : « The instance administrator creates the organization and invites its members » ; conforme.",
+  "sources": [
+   "https://palmi-project.org/en/msp/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "87",
+  "p": "/comparatifs/palmi-vs-rustdesk/ (FR)",
+  "verdict": "ok",
+  "motif": "Bureau à distance FR : « Le consentement … se règle par groupe d'appareils » ; conforme.",
+  "sources": [
+   "https://palmi-project.org/fonctionnalites/bureau-a-distance/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "88",
+  "p": "/en/compare/palmi-vs-rustdesk/ (EN)",
+  "verdict": "ok",
+  "motif": "Remote desktop EN : « User consent is set per device group » ; conforme.",
+  "sources": [
+   "https://palmi-project.org/en/features/remote-desktop/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "91",
+  "p": "/comparatifs/palmi-vs-rustdesk/ (FR)",
+  "verdict": "corriger",
+  "motif": "La doc publie bien l'agent 0.17.0, mais ce n'est plus la dernière version (agents 0.17.9 publiés le 19/12/2026, install.sh installe par défaut le dernier tag, et seule la dernière version reçoit les correctifs de sécurité) : recommander 0.17.0 est obsolète.",
+  "correction": "FR : « Installez la dernière version publiée de l'agent PALMI (Windows, Linux, macOS ou Android, voir « Télécharger les agents PALMI »), de la même version que votre serveur, sur les appareils de chaque organisation » — et mettre à jour la page Documentation / les liens de téléchargement (releases/latest) ; sources : https://palmi-project.org/securite/ (seule la dernière version reçoit les correctifs), https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases (0.17.9 latest).",
+  "sources": [
+   "https://palmi-project.org/documentation/",
+   "https://palmi-project.org/fonctionnalites/bureau-a-distance/",
+   "https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases",
+   "https://palmi-project.org/securite/",
+   "https://github.com/aidalinfo/PROJET-RMM/blob/main/docs/exploitation/notes-de-version.md"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "92",
+  "p": "/en/compare/palmi-vs-rustdesk/ (EN)",
+  "verdict": "corriger",
+  "motif": "Agent 0.17.0 publié mais dépassé (0.17.9 au 19/12/2026 ; « Only the latest published version receives security fixes ») : la consigne d'installer 0.17.0 est obsolète.",
+  "correction": "EN: « Install the latest published PALMI agent (Windows, Linux, macOS or Android, see \"Download the PALMI agents\"), matching your server version, on each organization's devices » — and update the docs/download links (releases/latest); sources: https://palmi-project.org/en/security/, https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases.",
+  "sources": [
+   "https://palmi-project.org/en/docs/",
+   "https://palmi-project.org/en/features/remote-desktop/",
+   "https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases",
+   "https://palmi-project.org/en/security/",
+   "https://github.com/aidalinfo/PROJET-RMM/blob/main/docs/exploitation/notes-de-version.md"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "99",
+  "p": "/comparatifs/palmi-vs-rustdesk/ (FR)",
+  "verdict": "ok",
+  "motif": "Open-source FR et accueil : pas de supervision ni d'alertes ; conforme.",
+  "sources": [
+   "https://palmi-project.org/open-source/",
+   "https://palmi-project.org/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "100",
+  "p": "/en/compare/palmi-vs-rustdesk/ (EN)",
+  "verdict": "ok",
+  "motif": "Open-source EN : « No monitoring or alerting » ; conforme.",
+  "sources": [
+   "https://palmi-project.org/en/open-source/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "103",
+  "p": "/comparatifs/palmi-vs-rustdesk/ (FR)",
+  "verdict": "ok",
+  "motif": "Sécurité FR cite hello@pulsemyit.fr comme adresse de contact de Pulse myIT ; conforme.",
+  "sources": [
+   "https://palmi-project.org/securite/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "104",
+  "p": "/en/compare/palmi-vs-rustdesk/ (EN)",
+  "verdict": "ok",
+  "motif": "Security EN cite hello@pulsemyit.fr ; conforme.",
+  "sources": [
+   "https://palmi-project.org/en/security/"
+  ],
+  "verifie_le": "2026-12-19"
+ }
+]

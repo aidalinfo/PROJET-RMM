@@ -213,7 +213,8 @@ test('JSON-LD valide : éditeur, site, logiciel sur chaque page ; fil d’Ariane
       if (p[l].faq) {
         assert.deepEqual([].concat(web['@type']).sort(), ['FAQPage', 'WebPage'])
         const questions = p[l].faq.flatMap((g) => g.questions)
-        assert.equal(web.mainEntity.length, questions.length)
+        // comparatifs : la question d'ouverture visible en tête de page ouvre la FAQPage (#267)
+        assert.equal(web.mainEntity.length, questions.length + (p[l].geo ? 1 : 0))
         assert.equal([...html.matchAll(/<details>/g)].length, questions.length, `${name} : questions visibles`)
         for (const q of web.mainEntity) assert.ok(q.acceptedAnswer.text.length > 20 && !/</.test(q.acceptedAnswer.text))
       }
@@ -300,6 +301,7 @@ test('les pages anglaises sont traduites : aucun mot français courant dans le t
     const html = read(fileOf(p.key, 'en'))
     const visible = html.replace(/<head>[\s\S]*?<\/head>|<script[\s\S]*?<\/script>|<svg[\s\S]*?<\/svg>|<!--[\s\S]*?-->/g, ' ')
       .replace(/<[^>]*\blang="fr"[^>]*>[^<]*<\/a>/g, ' ')
+      .replace(/<q lang="fr">[^<]*<\/q>/g, ' ') // citation d'une source française (détails des comparatifs)
     const attrs = [...visible.matchAll(/\b(?:alt|aria-label)="([^"]*)"/g)].map((m) => m[1]).join(' ')
     const text = `${visible.replace(/<[^>]+>/g, ' ')} ${attrs}`
     for (const word of ['le', 'la', 'les', 'des', 'du', 'une', 'et', 'est', 'pour', 'avec', 'appareils', 'organisation', 'Fonctions', 'Hébergement']) {

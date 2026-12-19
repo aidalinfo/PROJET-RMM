@@ -1,0 +1,1002 @@
+[
+ {
+  "n": "1",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "La FAQ de la page tarifs NinjaOne contient mot pour mot « we don’t publicly list our full pricing ».",
+  "sources": [
+   "https://www.ninjaone.com/pricing/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "2",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "La FAQ tarifs indique « starts as low as $1.50 USD per month at 10,000 endpoints, increasing to $3.75 USD at 50 or fewer endpoints; pricing varies by region and products purchased… commercial, non-FedRAMP instance » ; montant, unité (par appareil, par mois, USD), offre et périmètre conformes, aucune mention HT/TTC ajoutée.",
+  "sources": [
+   "https://www.ninjaone.com/pricing/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "3",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "La FAQ tarifs indique « Yes, we offer a 14-day free trial ».",
+  "sources": [
+   "https://www.ninjaone.com/pricing/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "13",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "Le menu produits indique Backup et Mobile Device Management (MDM), et la liste produits du pied de page de la page tarifs indique Ticketing.",
+  "sources": [
+   "https://www.ninjaone.com/pricing/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "15",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "La FAQ tarifs contient « we don’t publicly list our full pricing ».",
+  "sources": [
+   "https://www.ninjaone.com/pricing/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "16",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "Fourchette 1,50 $ (10 000 appareils) à 3,75 $ (50 ou moins), par appareil et par mois, variable selon la région et les produits, instance commerciale hors FedRAMP : conforme à la FAQ tarifs.",
+  "sources": [
+   "https://www.ninjaone.com/pricing/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "18",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "Les pages Tarifs, FAQ et Code ouvert indiquent : RMM open source sous AGPL-3.0, auto-hébergé « disponible dès maintenant : gratuit » ; licence AGPL-3.0 confirmée aussi sur GitHub.",
+  "sources": [
+   "https://palmi-project.org/en/faq/",
+   "https://palmi-project.org/en/pricing/",
+   "https://palmi-project.org/en/open-source/",
+   "https://github.com/aidalinfo/PROJET-RMM"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "25",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "La page Tarifs indique « auto-hébergé, sous licence AGPL-3.0, disponible dès maintenant : gratuit » ; le mot « gratuit » couvre « sans frais de licence ».",
+  "sources": [
+   "https://palmi-project.org/en/pricing/",
+   "https://palmi-project.org/en/hosting/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "45",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "La page Code ouvert donne accès au code AGPL-3.0, et Tarifs et Hébergement disent l’auto-hébergement disponible maintenant et gratuit.",
+  "sources": [
+   "https://palmi-project.org/en/open-source/",
+   "https://palmi-project.org/en/pricing/",
+   "https://palmi-project.org/en/hosting/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "49",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "La page Hébergement indique que l’auto-hébergement Docker Compose est disponible maintenant et qu’une liste d’attente existe pour l’offre hébergée prévue en France ; Tarifs indique AGPL-3.0, gratuit.",
+  "sources": [
+   "https://palmi-project.org/en/hosting/",
+   "https://palmi-project.org/en/pricing/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "55",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "La page Tarifs indique que l’auto-hébergé AGPL-3.0 est disponible maintenant et gratuit.",
+  "sources": [
+   "https://palmi-project.org/en/pricing/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "1",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "La FAQ de la page tarifs NinjaOne contient mot pour mot « we don’t publicly list our full pricing ».",
+  "sources": [
+   "https://www.ninjaone.com/pricing/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "2",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "La FAQ tarifs indique « starts as low as $1.50 USD per month at 10,000 endpoints, increasing to $3.75 USD at 50 or fewer endpoints; pricing varies by region and products purchased… commercial, non-FedRAMP instance » ; montant, unité (par appareil, par mois, USD), offre et périmètre conformes, aucune mention HT/TTC ajoutée.",
+  "sources": [
+   "https://www.ninjaone.com/pricing/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "3",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "La FAQ tarifs indique « Yes, we offer a 14-day free trial ».",
+  "sources": [
+   "https://www.ninjaone.com/pricing/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "13",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "Le menu produits indique Backup et Mobile Device Management (MDM), et la liste produits du pied de page de la page tarifs indique Ticketing.",
+  "sources": [
+   "https://www.ninjaone.com/pricing/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "16",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "Fourchette 1,50 $ (10 000 appareils) à 3,75 $ (50 ou moins), par appareil et par mois, variable selon la région et les produits, instance commerciale hors FedRAMP : conforme à la FAQ tarifs.",
+  "sources": [
+   "https://www.ninjaone.com/pricing/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "18",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "Les pages Tarifs, FAQ et Code ouvert indiquent : RMM open source sous AGPL-3.0, auto-hébergé « disponible dès maintenant : gratuit » ; licence AGPL-3.0 confirmée aussi sur GitHub.",
+  "sources": [
+   "https://palmi-project.org/faq/",
+   "https://palmi-project.org/tarifs/",
+   "https://palmi-project.org/open-source/",
+   "https://github.com/aidalinfo/PROJET-RMM"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "25",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "La page Tarifs indique « auto-hébergé, sous licence AGPL-3.0, disponible dès maintenant : gratuit » ; le mot « gratuit » couvre « sans frais de licence ».",
+  "sources": [
+   "https://palmi-project.org/tarifs/",
+   "https://palmi-project.org/hebergement/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "45",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "La page Code ouvert donne accès au code AGPL-3.0, et Tarifs et Hébergement disent l’auto-hébergement disponible maintenant et gratuit.",
+  "sources": [
+   "https://palmi-project.org/open-source/",
+   "https://palmi-project.org/tarifs/",
+   "https://palmi-project.org/hebergement/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "49",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "La page Hébergement indique que l’auto-hébergement Docker Compose est disponible maintenant et qu’une liste d’attente existe pour l’offre hébergée prévue en France ; Tarifs indique AGPL-3.0, gratuit.",
+  "sources": [
+   "https://palmi-project.org/hebergement/",
+   "https://palmi-project.org/tarifs/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "55",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "La page Tarifs indique que l’auto-hébergé AGPL-3.0 est disponible maintenant et gratuit.",
+  "sources": [
+   "https://palmi-project.org/tarifs/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "8",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "La page Software deployment indique « Deploy, patch, and manage software across Windows, macOS, and Linux endpoints ».",
+  "sources": [
+   "https://www.ninjaone.com/software-deployment/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "9",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "Pages RMM et Patch Management : « patch Windows, macOS, Linux, and over 14,000 third-party applications ».",
+  "sources": [
+   "https://www.ninjaone.com/rmm/",
+   "https://www.ninjaone.com/patch-management/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "11",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "La doc NinjaOne (mise à jour le 8 décembre 2026) indique « This feature is in early access » et « Currently, we only support the monitoring scope… future releases will expand functionality to the management scope ».",
+  "sources": [
+   "https://www.ninjaone.com/docs/ticketing/katana-ai-getting-started-with-the-model-context-protocol/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "12",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "Les pages RMM et Software deployment couvrent Windows, macOS et Linux ; la page MDM couvre « Android and Apple mobile devices » (elle cite aussi ChromeOS, VMs et équipements réseau, que la cellule omet sans rien fausser).",
+  "sources": [
+   "https://www.ninjaone.com/software-deployment/",
+   "https://www.ninjaone.com/rmm/",
+   "https://www.ninjaone.com/mdm/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "14",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "La page MSP présente « one SaaS-native platform » ; le menu produits liste RMM, Autonomous Patch Management, Backup, MDM et Remote ; la page RMM décrit l’accès à distance.",
+  "sources": [
+   "https://www.ninjaone.com/msp/",
+   "https://www.ninjaone.com/pricing/",
+   "https://www.ninjaone.com/rmm/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "17",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "Jugement comparatif étayé : NinjaOne liste supervision et alertes, sauvegarde, MDM et ticketing, que PALMI déclare ne pas fournir (page Code ouvert).",
+  "sources": [
+   "https://www.ninjaone.com/pricing/",
+   "https://www.ninjaone.com/rmm/",
+   "https://palmi-project.org/open-source/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "19",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "La page Hébergement indique que l’offre hébergée en France par Pulse myIT est prévue, pas encore ouverte, avec une liste d’attente.",
+  "sources": [
+   "https://palmi-project.org/en/hosting/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "20",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "Les pages fonctionnalités (bureau à distance, scripts, déploiement, correctifs Windows) et la page MSP (une organisation par client) établissent ces fonctions ; « certaines » reste prudent.",
+  "sources": [
+   "https://palmi-project.org/en/features/remote-desktop/",
+   "https://palmi-project.org/en/features/scripts/",
+   "https://palmi-project.org/en/features/software-deployment/",
+   "https://palmi-project.org/en/features/windows-updates/",
+   "https://palmi-project.org/en/msp/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "26",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "⚠ Formulation réelle : « Disponible dès maintenant, sans frais de licence (AGPL-3.0) : serveur et agents PALMI 0.17.0 téléchargeables publiquement (Windows, Linux, macOS, Android ; l'agent macOS n'est pas notarisé par Apple) » (EN : « …PALMI 0.17.0 server and agents publicly downloadable (Windows, Linux, macOS, Android; the macOS agent is not notarized by Apple) ») ; prouvée : la doc publie les releases 0.17.0, les liens d’agents répondent 200, et les images rmm-server, rmm-console et rmm-caddy v0.17.0 se tirent sans compte (vérifié). À noter : GitHub a publié la release 0.17.1 (18/12) et contient des tags jusqu’à v0.17.9, donc à mettre à jour quand la doc changera de version.",
+  "sources": [
+   "https://palmi-project.org/en/docs/",
+   "https://palmi-project.org/en/docs/installation/",
+   "https://github.com/aidalinfo/PROJET-RMM/releases/tag/v0.17.1"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "27",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "La page Sécurité indique, pour macOS, « sans Developer ID ni notarisation » ; même mention dans les notes de la release GitHub 0.17.1.",
+  "sources": [
+   "https://palmi-project.org/en/security/",
+   "https://github.com/aidalinfo/PROJET-RMM/releases/tag/v0.17.1"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "28",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "La page Hébergement indique : hébergement en France par Pulse myIT prévu, « pas encore ouverte : liste d’attente ».",
+  "sources": [
+   "https://palmi-project.org/en/hosting/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "29",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "La page MSP indique « une organisation cloisonnée par client » et la page Sécurité « Quatre rôles par organisation ».",
+  "sources": [
+   "https://palmi-project.org/en/msp/",
+   "https://palmi-project.org/en/security/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "33",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "La page Correctifs Windows indique « Sur quels systèmes ? Windows seulement ».",
+  "sources": [
+   "https://palmi-project.org/en/features/windows-updates/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "39",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "La Documentation indique « Installer l’agent sur Windows, Linux, macOS ou Android » et la page Agent « iOS et iPadOS ne sont pas pris en charge ».",
+  "sources": [
+   "https://palmi-project.org/en/docs/",
+   "https://palmi-project.org/en/features/agent/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "40",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "NinjaOne présente une plateforme unique (« one SaaS-native platform ») qui couvre supervision et alertes (page RMM), sauvegarde, MDM et ticketing (menu et pied de page des produits).",
+  "sources": [
+   "https://www.ninjaone.com/msp/",
+   "https://www.ninjaone.com/pricing/",
+   "https://www.ninjaone.com/rmm/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "41",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "NinjaOne corrige macOS et Linux (pages RMM et Patch Management) et gère les mobiles Android et Apple (page MDM).",
+  "sources": [
+   "https://www.ninjaone.com/rmm/",
+   "https://www.ninjaone.com/mdm/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "42",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "La page Correctifs Windows indique « Windows seulement » ; sous Linux, les mises à jour passent par paquets ou scripts. Remarque facultative : le FR « PALMI ne fait que les correctifs Windows » peut se lire comme « PALMI ne fait que cela » ; « PALMI ne gère les correctifs que sous Windows » serait plus clair.",
+  "sources": [
+   "https://palmi-project.org/en/features/windows-updates/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "47",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "Les pages fonctionnalités établissent prise en main, scripts, déploiement et correctifs Windows, et la page Code ouvert l’absence de supervision : la recommandation est cohérente.",
+  "sources": [
+   "https://palmi-project.org/en/features/remote-desktop/",
+   "https://palmi-project.org/en/features/scripts/",
+   "https://palmi-project.org/en/features/software-deployment/",
+   "https://palmi-project.org/en/features/windows-updates/",
+   "https://palmi-project.org/en/open-source/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "51",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "Les pages Scripts, Tâches planifiées et Fenêtres de maintenance montrent que ces trois objets existent dans PALMI.",
+  "sources": [
+   "https://palmi-project.org/en/features/scripts/",
+   "https://palmi-project.org/en/features/scheduled-tasks/",
+   "https://palmi-project.org/en/features/maintenance-windows/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "52",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "La Documentation publie les agents 0.17.0 pour Windows, Linux, macOS et Android, et les liens de la section « Télécharger les agents PALMI » répondent (200). Même remarque de version que pour le N°26 (release GitHub 0.17.1).",
+  "sources": [
+   "https://palmi-project.org/en/docs/",
+   "https://github.com/aidalinfo/PROJET-RMM/releases/tag/v0.17.1"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "54",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "Les pages fonctionnalités (bureau à distance, scripts, déploiement, correctifs Windows) établissent ces fonctions.",
+  "sources": [
+   "https://palmi-project.org/en/features/remote-desktop/",
+   "https://palmi-project.org/en/features/scripts/",
+   "https://palmi-project.org/en/features/software-deployment/",
+   "https://palmi-project.org/en/features/windows-updates/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "57",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "La page Hébergement indique l’auto-hébergement disponible maintenant sur votre serveur et une offre hébergée en France par Pulse myIT, prévue, pas encore ouverte, avec liste d’attente.",
+  "sources": [
+   "https://palmi-project.org/en/hosting/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "19",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "La page Hébergement indique que l’offre hébergée en France par Pulse myIT est prévue, pas encore ouverte, avec une liste d’attente.",
+  "sources": [
+   "https://palmi-project.org/hebergement/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "20",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "Les pages fonctionnalités (bureau à distance, scripts, déploiement, correctifs Windows) et la page MSP (une organisation par client) établissent ces fonctions ; « certaines » reste prudent.",
+  "sources": [
+   "https://palmi-project.org/fonctionnalites/bureau-a-distance/",
+   "https://palmi-project.org/fonctionnalites/scripts/",
+   "https://palmi-project.org/fonctionnalites/deploiement-logiciels/",
+   "https://palmi-project.org/fonctionnalites/correctifs-windows/",
+   "https://palmi-project.org/msp/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "26",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "⚠ Formulation réelle : « Disponible dès maintenant, sans frais de licence (AGPL-3.0) : serveur et agents PALMI 0.17.0 téléchargeables publiquement (Windows, Linux, macOS, Android ; l'agent macOS n'est pas notarisé par Apple) » (EN : « …PALMI 0.17.0 server and agents publicly downloadable (Windows, Linux, macOS, Android; the macOS agent is not notarized by Apple) ») ; prouvée : la doc publie les releases 0.17.0, les liens d’agents répondent 200, et les images rmm-server, rmm-console et rmm-caddy v0.17.0 se tirent sans compte (vérifié). À noter : GitHub a publié la release 0.17.1 (18/12) et contient des tags jusqu’à v0.17.9, donc à mettre à jour quand la doc changera de version.",
+  "sources": [
+   "https://palmi-project.org/documentation/",
+   "https://palmi-project.org/documentation/installation/",
+   "https://github.com/aidalinfo/PROJET-RMM/releases/tag/v0.17.1"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "27",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "La page Sécurité indique, pour macOS, « sans Developer ID ni notarisation » ; même mention dans les notes de la release GitHub 0.17.1.",
+  "sources": [
+   "https://palmi-project.org/securite/",
+   "https://github.com/aidalinfo/PROJET-RMM/releases/tag/v0.17.1"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "28",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "La page Hébergement indique : hébergement en France par Pulse myIT prévu, « pas encore ouverte : liste d’attente ».",
+  "sources": [
+   "https://palmi-project.org/hebergement/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "29",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "La page MSP indique « une organisation cloisonnée par client » et la page Sécurité « Quatre rôles par organisation ».",
+  "sources": [
+   "https://palmi-project.org/msp/",
+   "https://palmi-project.org/securite/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "33",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "La page Correctifs Windows indique « Sur quels systèmes ? Windows seulement ».",
+  "sources": [
+   "https://palmi-project.org/fonctionnalites/correctifs-windows/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "39",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "La Documentation indique « Installer l’agent sur Windows, Linux, macOS ou Android » et la page Agent « iOS et iPadOS ne sont pas pris en charge ».",
+  "sources": [
+   "https://palmi-project.org/documentation/",
+   "https://palmi-project.org/fonctionnalites/agent/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "42",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "La page Correctifs Windows indique « Windows seulement » ; sous Linux, les mises à jour passent par paquets ou scripts. Remarque facultative : le FR « PALMI ne fait que les correctifs Windows » peut se lire comme « PALMI ne fait que cela » ; « PALMI ne gère les correctifs que sous Windows » serait plus clair.",
+  "sources": [
+   "https://palmi-project.org/fonctionnalites/correctifs-windows/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "47",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "Les pages fonctionnalités établissent prise en main, scripts, déploiement et correctifs Windows, et la page Code ouvert l’absence de supervision : la recommandation est cohérente.",
+  "sources": [
+   "https://palmi-project.org/fonctionnalites/bureau-a-distance/",
+   "https://palmi-project.org/fonctionnalites/scripts/",
+   "https://palmi-project.org/fonctionnalites/deploiement-logiciels/",
+   "https://palmi-project.org/fonctionnalites/correctifs-windows/",
+   "https://palmi-project.org/open-source/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "52",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "La Documentation publie les agents 0.17.0 pour Windows, Linux, macOS et Android, et les liens de la section « Télécharger les agents PALMI » répondent (200). Même remarque de version que pour le N°26 (release GitHub 0.17.1).",
+  "sources": [
+   "https://palmi-project.org/documentation/",
+   "https://github.com/aidalinfo/PROJET-RMM/releases/tag/v0.17.1"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "54",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "Les pages fonctionnalités (bureau à distance, scripts, déploiement, correctifs Windows) établissent ces fonctions.",
+  "sources": [
+   "https://palmi-project.org/fonctionnalites/bureau-a-distance/",
+   "https://palmi-project.org/fonctionnalites/scripts/",
+   "https://palmi-project.org/fonctionnalites/deploiement-logiciels/",
+   "https://palmi-project.org/fonctionnalites/correctifs-windows/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "57",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "La page Hébergement indique l’auto-hébergement disponible maintenant sur votre serveur et une offre hébergée en France par Pulse myIT, prévue, pas encore ouverte, avec liste d’attente.",
+  "sources": [
+   "https://palmi-project.org/hebergement/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "5",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "La page MSP de NinjaOne présente « The NinjaOne platform for MSPs » et « Support 100,000+ endpoints per tenant ».",
+  "sources": [
+   "https://www.ninjaone.com/msp/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "6",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "« Remote Access » figure dans les « Products of Interest » du formulaire tarifs et « Remote » dans le menu produits ; la page RMM décrit « four NinjaOne remote access solutions ».",
+  "sources": [
+   "https://www.ninjaone.com/pricing/",
+   "https://www.ninjaone.com/rmm/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "8",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "La page Software deployment indique « Deploy, patch, and manage software across Windows, macOS, and Linux endpoints ».",
+  "sources": [
+   "https://www.ninjaone.com/software-deployment/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "9",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "Pages RMM et Patch Management : « patch Windows, macOS, Linux, and over 14,000 third-party applications ».",
+  "sources": [
+   "https://www.ninjaone.com/rmm/",
+   "https://www.ninjaone.com/patch-management/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "10",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "La page RMM indique « Monitor devices in real time and automatically notify technicians when an issue arises ».",
+  "sources": [
+   "https://www.ninjaone.com/rmm/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "11",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "La doc NinjaOne (mise à jour le 8 décembre 2026) indique « This feature is in early access » et « Currently, we only support the monitoring scope… future releases will expand functionality to the management scope ».",
+  "sources": [
+   "https://www.ninjaone.com/docs/ticketing/katana-ai-getting-started-with-the-model-context-protocol/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "12",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "Les pages RMM et Software deployment couvrent Windows, macOS et Linux ; la page MDM couvre « Android and Apple mobile devices » (elle cite aussi ChromeOS, VMs et équipements réseau, que la cellule omet sans rien fausser).",
+  "sources": [
+   "https://www.ninjaone.com/software-deployment/",
+   "https://www.ninjaone.com/rmm/",
+   "https://www.ninjaone.com/mdm/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "14",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "La page MSP présente « one SaaS-native platform » ; le menu produits liste RMM, Autonomous Patch Management, Backup, MDM et Remote ; la page RMM décrit l’accès à distance.",
+  "sources": [
+   "https://www.ninjaone.com/msp/",
+   "https://www.ninjaone.com/pricing/",
+   "https://www.ninjaone.com/rmm/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "15",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "La FAQ tarifs contient « we don’t publicly list our full pricing ».",
+  "sources": [
+   "https://www.ninjaone.com/pricing/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "17",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "Jugement comparatif étayé : NinjaOne liste supervision et alertes, sauvegarde, MDM et ticketing, que PALMI déclare ne pas fournir (page Code ouvert).",
+  "sources": [
+   "https://www.ninjaone.com/pricing/",
+   "https://www.ninjaone.com/rmm/",
+   "https://palmi-project.org/open-source/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "40",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "NinjaOne présente une plateforme unique (« one SaaS-native platform ») qui couvre supervision et alertes (page RMM), sauvegarde, MDM et ticketing (menu et pied de page des produits).",
+  "sources": [
+   "https://www.ninjaone.com/msp/",
+   "https://www.ninjaone.com/pricing/",
+   "https://www.ninjaone.com/rmm/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "41",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "NinjaOne corrige macOS et Linux (pages RMM et Patch Management) et gère les mobiles Android et Apple (page MDM).",
+  "sources": [
+   "https://www.ninjaone.com/rmm/",
+   "https://www.ninjaone.com/mdm/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "43",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "La page MSP indique « Support 100,000+ endpoints per tenant ».",
+  "sources": [
+   "https://www.ninjaone.com/msp/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "56",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "La page tarifs NinjaOne indique des prix variables « by region and products purchased » et propose un formulaire commercial : renvoyer au devis est fondé.",
+  "sources": [
+   "https://www.ninjaone.com/pricing/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "5",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "La page MSP de NinjaOne présente « The NinjaOne platform for MSPs » et « Support 100,000+ endpoints per tenant ».",
+  "sources": [
+   "https://www.ninjaone.com/msp/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "6",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "« Remote Access » figure dans les « Products of Interest » du formulaire tarifs et « Remote » dans le menu produits ; la page RMM décrit « four NinjaOne remote access solutions ».",
+  "sources": [
+   "https://www.ninjaone.com/pricing/",
+   "https://www.ninjaone.com/rmm/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "10",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "La page RMM indique « Monitor devices in real time and automatically notify technicians when an issue arises ».",
+  "sources": [
+   "https://www.ninjaone.com/rmm/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "30",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "La page Bureau à distance indique « Prendre la main sur l’écran depuis le navigateur, consentement par groupe ».",
+  "sources": [
+   "https://palmi-project.org/en/features/remote-desktop/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "31",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "La page Scripts indique une bibliothèque par organisation, et la page Tâches planifiées des scripts relancés selon une récurrence cron.",
+  "sources": [
+   "https://palmi-project.org/en/features/scripts/",
+   "https://palmi-project.org/en/features/scheduled-tasks/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "32",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "La page Déploiement indique « MSI, EXE silencieux, winget, .deb et .rpm ».",
+  "sources": [
+   "https://palmi-project.org/en/features/software-deployment/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "34",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "corriger",
+  "motif": "⚠ Ce texte n’est pas sur la page : la cellule « Supervision et alertes » affiche seulement « — », c’est prouvé (Code ouvert : « Pas de supervision ni d’alertes »), et « PALMI n’en propose pas. » suit la phrase hors tableau sur sauvegarde, MDM et ticketing. Sauvegarde managée et ticketing sont prouvés, mais aucune page publique PALMI ni le dépôt ne disent que PALMI ne fait pas de MDM : seule l’absence d’iOS/iPadOS est écrite.",
+  "correction": "Keep “—” in the Monitoring and alerts cell (source: /en/open-source/ “No monitoring or alerting”). Outside the table, replace “PALMI does not.” with: “PALMI offers neither managed backup nor ticketing, and does not support iOS/iPadOS.” To keep “no MDM”, first add it to the “What does PALMI not do?” list on /en/open-source/.",
+  "sources": [
+   "https://palmi-project.org/en/open-source/",
+   "https://palmi-project.org/en/features/agent/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "35",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "La page Agents IA indique que le serveur MCP permet de lire le parc et de proposer un script, et que « rien ne s’exécute sans la validation d’un humain dans la console ».",
+  "sources": [
+   "https://palmi-project.org/en/features/ai-agents/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "36",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "Sur la page Agents IA, le tableau des actions d’un agent IA indique « Dépannage visuel : session de 5 à 30 minutes, suivie en direct… une personne doit l’accepter dans la console ».",
+  "sources": [
+   "https://palmi-project.org/en/features/ai-agents/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "43",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "La page MSP indique « Support 100,000+ endpoints per tenant ».",
+  "sources": [
+   "https://www.ninjaone.com/msp/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "50",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "La page MSP indique une organisation par client et des membres invités par courriel.",
+  "sources": [
+   "https://palmi-project.org/en/msp/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "56",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "La page tarifs NinjaOne indique des prix variables « by region and products purchased » et propose un formulaire commercial : renvoyer au devis est fondé.",
+  "sources": [
+   "https://www.ninjaone.com/pricing/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "58",
+  "p": "/en/compare/palmi-vs-ninjaone/ (EN)",
+  "verdict": "ok",
+  "motif": "L’adresse hello@pulsemyit.fr est publiée sur la page source (Tarifs ou Hébergement) et sur le comparatif.",
+  "sources": [
+   "https://palmi-project.org/en/pricing/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "30",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "La page Bureau à distance indique « Prendre la main sur l’écran depuis le navigateur, consentement par groupe ».",
+  "sources": [
+   "https://palmi-project.org/fonctionnalites/bureau-a-distance/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "31",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "La page Scripts indique une bibliothèque par organisation, et la page Tâches planifiées des scripts relancés selon une récurrence cron.",
+  "sources": [
+   "https://palmi-project.org/fonctionnalites/scripts/",
+   "https://palmi-project.org/fonctionnalites/taches-planifiees/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "32",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "La page Déploiement indique « MSI, EXE silencieux, winget, .deb et .rpm ».",
+  "sources": [
+   "https://palmi-project.org/fonctionnalites/deploiement-logiciels/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "34",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "corriger",
+  "motif": "⚠ Ce texte n’est pas sur la page : la cellule « Supervision et alertes » affiche seulement « — », c’est prouvé (Code ouvert : « Pas de supervision ni d’alertes »), et « PALMI n’en propose pas. » suit la phrase hors tableau sur sauvegarde, MDM et ticketing. Sauvegarde managée et ticketing sont prouvés, mais aucune page publique PALMI ni le dépôt ne disent que PALMI ne fait pas de MDM : seule l’absence d’iOS/iPadOS est écrite.",
+  "correction": "Garder « — » dans la cellule Supervision et alertes (source : /open-source/ « Pas de supervision ni d’alertes »). Hors tableau, remplacer « PALMI n'en propose pas. » par : « PALMI ne propose ni sauvegarde managée ni ticketing, et ne prend pas en charge iOS/iPadOS. » Pour garder « ni MDM », il faut d’abord l’écrire dans la liste « Qu’est-ce que PALMI ne fait pas ? » de /open-source/.",
+  "sources": [
+   "https://palmi-project.org/open-source/",
+   "https://palmi-project.org/fonctionnalites/agent/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "35",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "La page Agents IA indique que le serveur MCP permet de lire le parc et de proposer un script, et que « rien ne s’exécute sans la validation d’un humain dans la console ».",
+  "sources": [
+   "https://palmi-project.org/fonctionnalites/agents-ia/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "36",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "Sur la page Agents IA, le tableau des actions d’un agent IA indique « Dépannage visuel : session de 5 à 30 minutes, suivie en direct… une personne doit l’accepter dans la console ».",
+  "sources": [
+   "https://palmi-project.org/fonctionnalites/agents-ia/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "50",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "La page MSP indique une organisation par client et des membres invités par courriel.",
+  "sources": [
+   "https://palmi-project.org/msp/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "51",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "Les pages Scripts, Tâches planifiées et Fenêtres de maintenance montrent que ces trois objets existent dans PALMI.",
+  "sources": [
+   "https://palmi-project.org/fonctionnalites/scripts/",
+   "https://palmi-project.org/fonctionnalites/taches-planifiees/",
+   "https://palmi-project.org/fonctionnalites/fenetres-de-maintenance/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "58",
+  "p": "/comparatifs/palmi-vs-ninjaone/ (FR)",
+  "verdict": "ok",
+  "motif": "L’adresse hello@pulsemyit.fr est publiée sur la page source (Tarifs ou Hébergement) et sur le comparatif.",
+  "sources": [
+   "https://palmi-project.org/tarifs/"
+  ],
+  "verifie_le": "2026-12-19"
+ }
+]

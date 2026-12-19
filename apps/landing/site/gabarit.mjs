@@ -224,7 +224,8 @@ export function jsonLd (key, lang) {
     }
   }
   if (isFaq) {
-    node.mainEntity = c.faq.flatMap((g) => g.questions).map((q) => ({
+    // la question d'ouverture d'un comparatif (GEO, #267) est visible en tête de page : elle ouvre la FAQPage
+    node.mainEntity = [...(c.geo ? [{ q: c.geo.q, a: `<p>${c.geo.a}</p>` }] : []), ...c.faq.flatMap((g) => g.questions)].map((q) => ({
       '@type': 'Question',
       name: q.q,
       acceptedAnswer: { '@type': 'Answer', text: texte(sansLienFinal(q.a)) }
@@ -423,7 +424,9 @@ export function renderPage (key, lang) {
   })
   // réponse directe : bloc « En bref » sous l'en-tête, texte en clair (la 404 garde un simple sous-titre)
   const sub = p.noindex ? c.lede : c.sansSous ? '' : c.resume
-  const bref = p.noindex ? '' : `<div class="wrap"><div class="bref"><span class="kick">${t.enBref}</span><p class="lede">${c.lede}</p></div>${c.ledeNote ? `<p class="vsnote">${c.ledeNote}</p>` : ''}</div>\n`
+  // comparatifs (#267) : la question d'un lecteur et sa réponse courte ouvrent le bloc, le résumé validé suit
+  const geo = c.geo ? `<h2 class="bref-q">${c.geo.q}</h2><p class="lede">${c.geo.a}</p><p class="bref-liens">${c.geo.liens}</p><p class="bref-suite">${c.lede}</p>` : `<p class="lede">${c.lede}</p>`
+  const bref = p.noindex ? '' : `<div class="wrap"><div class="bref${c.geo ? ' geo' : ''}"><span class="kick">${t.enBref}</span>${geo}</div>${c.ledeNote ? `<p class="vsnote">${c.ledeNote}</p>` : ''}</div>\n`
   return `<!doctype html>
 <html lang="${lang}">
 <head>

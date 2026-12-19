@@ -1,0 +1,854 @@
+[
+ {
+  "n": "6",
+  "p": "/en/compare/palmi-vs-teamviewer/ (EN)",
+  "verdict": "ok",
+  "motif": "Page tarifs FR du 19/12/2026 : Premium 76,90 € par mois/facturé annuellement/hors taxes, 300 appareils gérés ; traduction fidèle. Prix lus sur la page tarifs France (EUR, HT) ; TeamViewer affiche des prix par région (sélecteur « Changer de région »), le montant peut différer hors France.",
+  "sources": [
+   "https://www.teamviewer.com/fr/pricing/overview/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "38",
+  "p": "/en/compare/palmi-vs-teamviewer/ (EN)",
+  "verdict": "ok",
+  "motif": "FAQ tarifs : « par mois/facturé annuellement/hors taxes » et « se renouvellera automatiquement tous les 12 mois » (préavis 28 jours) ; traduction fidèle.",
+  "sources": [
+   "https://www.teamviewer.com/fr/pricing/overview/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "62",
+  "p": "/en/compare/palmi-vs-teamviewer/ (EN)",
+  "verdict": "ok",
+  "motif": "Module « Device Monitoring » (page EN) / « Surveillance des appareils » (page FR) : stratégies de surveillance personnalisées, alertes instantanées, essai de 30 jours gratuit.",
+  "sources": [
+   "https://www.teamviewer.com/fr/pricing/overview/",
+   "https://www.teamviewer.com/en/pricing/overview/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "72",
+  "p": "/en/compare/palmi-vs-teamviewer/ (EN)",
+  "verdict": "ok",
+  "motif": "Phrase identique sur /en/pricing/ et /en/features/ai-agents/ (commit 7ce2db7a, #242 sur main).",
+  "sources": [
+   "https://palmi-project.org/en/pricing/",
+   "https://palmi-project.org/en/features/ai-agents/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "5",
+  "p": "/comparatifs/palmi-vs-teamviewer/ (FR)",
+  "verdict": "ok",
+  "motif": "Page tarifs FR du 19/12/2026 : Premium 76,90 € par mois/facturé annuellement/hors taxes, 300 appareils gérés. Prix lus sur la page tarifs France (EUR, HT) ; TeamViewer affiche des prix par région (sélecteur « Changer de région »), le montant peut différer hors France.",
+  "sources": [
+   "https://www.teamviewer.com/fr/pricing/overview/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "29",
+  "p": "/comparatifs/palmi-vs-teamviewer/ (FR)",
+  "verdict": "ok",
+  "motif": "Remote Access 15,90 € par mois/facturé annuellement/HT, 1 utilisateur possédant une licence, 3 appareils gérés (onglet « Pour les utilisateurs individuels »). Prix lus sur la page tarifs France (EUR, HT) ; TeamViewer affiche des prix par région (sélecteur « Changer de région »), le montant peut différer hors France.",
+  "sources": [
+   "https://www.teamviewer.com/fr/pricing/overview/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "31",
+  "p": "/comparatifs/palmi-vs-teamviewer/ (FR)",
+  "verdict": "ok",
+  "motif": "Business 35,90 € par mois/facturé annuellement/HT, 1 utilisateur possédant une licence, 200 appareils gérés. Prix lus sur la page tarifs France (EUR, HT) ; TeamViewer affiche des prix par région (sélecteur « Changer de région »), le montant peut différer hors France.",
+  "sources": [
+   "https://www.teamviewer.com/fr/pricing/overview/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "33",
+  "p": "/comparatifs/palmi-vs-teamviewer/ (FR)",
+  "verdict": "ok",
+  "motif": "Premium 76,90 € par mois/facturé annuellement/HT, 15 utilisateurs, 1 connexion simultanée (canal), 300 appareils gérés. Prix lus sur la page tarifs France (EUR, HT) ; TeamViewer affiche des prix par région (sélecteur « Changer de région »), le montant peut différer hors France.",
+  "sources": [
+   "https://www.teamviewer.com/fr/pricing/overview/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "35",
+  "p": "/comparatifs/palmi-vs-teamviewer/ (FR)",
+  "verdict": "ok",
+  "motif": "Corporate 164,90 € par mois/facturé annuellement/HT, 30 utilisateurs, 3 connexions simultanées (canaux), 500 appareils gérés. Prix lus sur la page tarifs France (EUR, HT) ; TeamViewer affiche des prix par région (sélecteur « Changer de région »), le montant peut différer hors France.",
+  "sources": [
+   "https://www.teamviewer.com/fr/pricing/overview/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "37",
+  "p": "/comparatifs/palmi-vs-teamviewer/ (FR)",
+  "verdict": "ok",
+  "motif": "FAQ tarifs : « par mois/facturé annuellement/hors taxes » et renouvellement automatique tous les 12 mois (préavis 28 jours).",
+  "sources": [
+   "https://www.teamviewer.com/fr/pricing/overview/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "61",
+  "p": "/comparatifs/palmi-vs-teamviewer/ (FR)",
+  "verdict": "ok",
+  "motif": "Module « Surveillance des appareils » : stratégies de surveillance personnalisées, exécution de scripts à distance, alertes instantanées, essai de 30 jours gratuit.",
+  "sources": [
+   "https://www.teamviewer.com/fr/pricing/overview/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "71",
+  "p": "/comparatifs/palmi-vs-teamviewer/ (FR)",
+  "verdict": "ok",
+  "motif": "Phrase identique sur /tarifs/ et /fonctionnalites/agents-ia/ (commit 7ce2db7a, #242 sur main).",
+  "sources": [
+   "https://palmi-project.org/tarifs/",
+   "https://palmi-project.org/fonctionnalites/agents-ia/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "4",
+  "p": "/en/compare/palmi-vs-teamviewer/ (EN)",
+  "verdict": "ok",
+  "motif": "FAQ tarifs : abonnements annuels payés et renouvelés chaque année ; traduction fidèle.",
+  "sources": [
+   "https://www.teamviewer.com/fr/pricing/overview/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "10",
+  "p": "/en/compare/palmi-vs-teamviewer/ (EN)",
+  "verdict": "ok",
+  "motif": "Page Open source EN : GNU AGPL-3.0 (AGPL-3.0-only) ; LICENSE du dépôt = AGPL v3.",
+  "sources": [
+   "https://palmi-project.org/en/open-source/",
+   "https://github.com/aidalinfo/PROJET-RMM/blob/main/LICENSE"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "12",
+  "p": "/en/compare/palmi-vs-teamviewer/ (EN)",
+  "verdict": "ok",
+  "motif": "Pages features EN et Open source : fonctions présentes et aucune réservée à une offre payante ; traduction fidèle.",
+  "sources": [
+   "https://palmi-project.org/en/features/remote-desktop/",
+   "https://palmi-project.org/en/features/scripts/",
+   "https://palmi-project.org/en/features/software-deployment/",
+   "https://palmi-project.org/en/features/windows-updates/",
+   "https://palmi-project.org/en/open-source/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "16",
+  "p": "/en/compare/palmi-vs-teamviewer/ (EN)",
+  "verdict": "ok",
+  "motif": "Page Agent EN : « iOS and iPadOS are not supported ».",
+  "sources": [
+   "https://palmi-project.org/en/features/agent/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "24",
+  "p": "/en/compare/palmi-vs-teamviewer/ (EN)",
+  "verdict": "corriger",
+  "motif": "Même problème que la version FR : « connection method » n'est pas établi par le KB QuickSupport cité ; seules la licence et le système le sont.",
+  "correction": "EN : \"TeamViewer offers remote-support solutions; the features available depend on the license and on the operating system of the supported device.\"",
+  "sources": [
+   "https://www.teamviewer.com/en/global/support/knowledge-base/teamviewer-classic/modules/quicksupport/",
+   "https://www.teamviewer.com/en/global/support/knowledge-base/teamviewer-classic/mobile/ios/share-the-screen-on-your-ipad-iphone/",
+   "https://www.teamviewer.com/fr/pricing/overview/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "26",
+  "p": "/en/compare/palmi-vs-teamviewer/ (EN)",
+  "verdict": "ok",
+  "motif": "KB QuickSupport : « runs without installation or Windows or macOS administrative rights ».",
+  "sources": [
+   "https://www.teamviewer.com/en/global/support/knowledge-base/teamviewer-classic/modules/quicksupport/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "30",
+  "p": "/en/compare/palmi-vs-teamviewer/ (EN)",
+  "verdict": "ok",
+  "motif": "Remote Access 15,90 € par mois/facturé annuellement/HT, 1 utilisateur, 3 appareils gérés ; traduction fidèle (le tableau EN précise « French price page »). Prix lus sur la page tarifs France (EUR, HT) ; TeamViewer affiche des prix par région (sélecteur « Changer de région »), le montant peut différer hors France.",
+  "sources": [
+   "https://www.teamviewer.com/fr/pricing/overview/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "32",
+  "p": "/en/compare/palmi-vs-teamviewer/ (EN)",
+  "verdict": "ok",
+  "motif": "Business 35,90 € par mois/facturé annuellement/HT, 1 utilisateur, 200 appareils gérés ; traduction fidèle. Prix lus sur la page tarifs France (EUR, HT) ; TeamViewer affiche des prix par région (sélecteur « Changer de région »), le montant peut différer hors France.",
+  "sources": [
+   "https://www.teamviewer.com/fr/pricing/overview/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "34",
+  "p": "/en/compare/palmi-vs-teamviewer/ (EN)",
+  "verdict": "ok",
+  "motif": "Premium 76,90 €, 15 utilisateurs, 1 canal, 300 appareils gérés ; traduction fidèle. Prix lus sur la page tarifs France (EUR, HT) ; TeamViewer affiche des prix par région (sélecteur « Changer de région »), le montant peut différer hors France.",
+  "sources": [
+   "https://www.teamviewer.com/fr/pricing/overview/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "36",
+  "p": "/en/compare/palmi-vs-teamviewer/ (EN)",
+  "verdict": "ok",
+  "motif": "Corporate 164,90 €, 30 utilisateurs, 3 canaux, 500 appareils gérés ; traduction fidèle. Prix lus sur la page tarifs France (EUR, HT) ; TeamViewer affiche des prix par région (sélecteur « Changer de région »), le montant peut différer hors France.",
+  "sources": [
+   "https://www.teamviewer.com/fr/pricing/overview/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "44",
+  "p": "/en/compare/palmi-vs-teamviewer/ (EN)",
+  "verdict": "ok",
+  "motif": "AGPL-3.0-only, page Open source EN et LICENSE du dépôt.",
+  "sources": [
+   "https://palmi-project.org/en/open-source/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "82",
+  "p": "/en/compare/palmi-vs-teamviewer/ (EN)",
+  "verdict": "ok",
+  "motif": "Pages Agent et Remote desktop EN : Windows, Linux, macOS, Android ; iOS/iPadOS non pris en charge.",
+  "sources": [
+   "https://palmi-project.org/en/features/agent/",
+   "https://palmi-project.org/en/features/remote-desktop/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "84",
+  "p": "/en/compare/palmi-vs-teamviewer/ (EN)",
+  "verdict": "ok",
+  "motif": "« Assistance aux appareils mobiles (extension) » et citation exacte du KB iOS ; traduction fidèle.",
+  "sources": [
+   "https://www.teamviewer.com/fr/pricing/overview/",
+   "https://www.teamviewer.com/en/global/support/knowledge-base/teamviewer-classic/mobile/ios/share-the-screen-on-your-ipad-iphone/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "88",
+  "p": "/en/compare/palmi-vs-teamviewer/ (EN)",
+  "verdict": "ok",
+  "motif": "Conseil prudent cohérent avec le KB iOS ; traduction fidèle.",
+  "sources": [
+   "https://www.teamviewer.com/en/global/support/knowledge-base/teamviewer-classic/mobile/ios/share-the-screen-on-your-ipad-iphone/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "92",
+  "p": "/en/compare/palmi-vs-teamviewer/ (EN)",
+  "verdict": "ok",
+  "motif": "Mêmes sources EN ; « no feature held back » ; traduction fidèle.",
+  "sources": [
+   "https://palmi-project.org/en/features/scripts/",
+   "https://palmi-project.org/en/features/software-deployment/",
+   "https://palmi-project.org/en/features/windows-updates/",
+   "https://palmi-project.org/en/open-source/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "106",
+  "p": "/en/compare/palmi-vs-teamviewer/ (EN)",
+  "verdict": "ok",
+  "motif": "Phrase présente (texte réel : « Install the PALMI 0.17.0 agent (Windows, Linux, macOS or Android, see \"Download the PALMI agents\") … ») ; agent 0.17.0 publié ; même remarque : dernier agent public 0.17.9, code identique.",
+  "sources": [
+   "https://palmi-project.org/en/docs/",
+   "https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.0"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "3",
+  "p": "/comparatifs/palmi-vs-teamviewer/ (FR)",
+  "verdict": "ok",
+  "motif": "FAQ tarifs : « abonnements annuels, payés et renouvelés sur une base annuelle » ; prix « facturé annuellement ».",
+  "sources": [
+   "https://www.teamviewer.com/fr/pricing/overview/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "9",
+  "p": "/comparatifs/palmi-vs-teamviewer/ (FR)",
+  "verdict": "ok",
+  "motif": "Page Code ouvert : GNU AGPL-3.0 (AGPL-3.0-only), agent compris ; LICENSE du dépôt = AGPL v3.",
+  "sources": [
+   "https://palmi-project.org/open-source/",
+   "https://github.com/aidalinfo/PROJET-RMM/blob/main/LICENSE"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "11",
+  "p": "/comparatifs/palmi-vs-teamviewer/ (FR)",
+  "verdict": "ok",
+  "motif": "Pages fonctionnalités (bureau à distance navigateur, scripts, déploiement, correctifs Windows) et Tarifs/Code ouvert : toutes les fonctions incluses, aucune réservée.",
+  "sources": [
+   "https://palmi-project.org/fonctionnalites/bureau-a-distance/",
+   "https://palmi-project.org/fonctionnalites/scripts/",
+   "https://palmi-project.org/fonctionnalites/deploiement-logiciels/",
+   "https://palmi-project.org/fonctionnalites/correctifs-windows/",
+   "https://palmi-project.org/open-source/",
+   "https://palmi-project.org/tarifs/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "15",
+  "p": "/comparatifs/palmi-vs-teamviewer/ (FR)",
+  "verdict": "ok",
+  "motif": "Page Agent : « iOS et iPadOS ne sont pas pris en charge ».",
+  "sources": [
+   "https://palmi-project.org/fonctionnalites/agent/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "23",
+  "p": "/comparatifs/palmi-vs-teamviewer/ (FR)",
+  "verdict": "corriger",
+  "motif": "Le KB QuickSupport cité ne parle pas de « mode de connexion » ; il montre seulement que fonctions et disponibilité varient selon la licence (QuickSupport personnalisé réservé aux détenteurs de licence) et le système (Windows Server/RDP déconseillé, iOS en partage d'écran seul).",
+  "correction": "FR : « TeamViewer propose des solutions d'assistance à distance, dont les fonctions varient selon la licence et le système de l'appareil assisté. »",
+  "sources": [
+   "https://www.teamviewer.com/en/global/support/knowledge-base/teamviewer-classic/modules/quicksupport/",
+   "https://www.teamviewer.com/en/global/support/knowledge-base/teamviewer-classic/mobile/ios/share-the-screen-on-your-ipad-iphone/",
+   "https://www.teamviewer.com/fr/pricing/overview/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "25",
+  "p": "/comparatifs/palmi-vs-teamviewer/ (FR)",
+  "verdict": "ok",
+  "motif": "KB QuickSupport (modifié le 8 mai 2026) : « runs without installation or Windows or macOS administrative rights ».",
+  "sources": [
+   "https://www.teamviewer.com/en/global/support/knowledge-base/teamviewer-classic/modules/quicksupport/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "43",
+  "p": "/comparatifs/palmi-vs-teamviewer/ (FR)",
+  "verdict": "ok",
+  "motif": "AGPL-3.0-only, page Code ouvert et LICENSE du dépôt.",
+  "sources": [
+   "https://palmi-project.org/open-source/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "81",
+  "p": "/comparatifs/palmi-vs-teamviewer/ (FR)",
+  "verdict": "ok",
+  "motif": "FAQ : Windows, Linux, macOS, Android ; iOS et iPadOS non pris en charge.",
+  "sources": [
+   "https://palmi-project.org/faq/",
+   "https://palmi-project.org/fonctionnalites/agent/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "83",
+  "p": "/comparatifs/palmi-vs-teamviewer/ (FR)",
+  "verdict": "ok",
+  "motif": "Page tarifs : « Assistance aux appareils mobiles (extension) » ; KB iOS : citation exacte, partage d'écran, iOS 15 requis, toutes licences.",
+  "sources": [
+   "https://www.teamviewer.com/fr/pricing/overview/",
+   "https://www.teamviewer.com/en/global/support/knowledge-base/teamviewer-classic/mobile/ios/share-the-screen-on-your-ipad-iphone/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "87",
+  "p": "/comparatifs/palmi-vs-teamviewer/ (FR)",
+  "verdict": "ok",
+  "motif": "Conseil prudent cohérent avec le KB iOS (partage d'écran seul, iOS 15 requis, s'applique à toutes les licences).",
+  "sources": [
+   "https://www.teamviewer.com/en/global/support/knowledge-base/teamviewer-classic/mobile/ios/share-the-screen-on-your-ipad-iphone/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "91",
+  "p": "/comparatifs/palmi-vs-teamviewer/ (FR)",
+  "verdict": "ok",
+  "motif": "Scripts, déploiement et correctifs Windows présents ; « aucune fonction réservée, pas d'open-core » (Code ouvert, Tarifs).",
+  "sources": [
+   "https://palmi-project.org/fonctionnalites/scripts/",
+   "https://palmi-project.org/fonctionnalites/deploiement-logiciels/",
+   "https://palmi-project.org/fonctionnalites/correctifs-windows/",
+   "https://palmi-project.org/open-source/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "105",
+  "p": "/comparatifs/palmi-vs-teamviewer/ (FR)",
+  "verdict": "ok",
+  "motif": "Phrase présente (texte réel : « Installez l'agent PALMI 0.17.0 (Windows, Linux, macOS ou Android, voir « Télécharger les agents PALMI ») … ») ; l'agent 0.17.0 reste publié et la Documentation décrit 0.17.0. Attention : le dernier agent public est 0.17.9 (19/12/2026, même code que 0.17.0 d'après les notes de version) ; mise à jour du numéro facultative.",
+  "sources": [
+   "https://palmi-project.org/documentation/",
+   "https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.0"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "2",
+  "p": "/en/compare/palmi-vs-teamviewer/ (EN)",
+  "verdict": "ok",
+  "motif": "CLUF : TeamViewer conserve tous les droits, interdit la décompilation et la redistribution, donc licence propriétaire ; produit d'accès à distance.",
+  "sources": [
+   "https://www.teamviewer.com/fr/legal/eula/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "8",
+  "p": "/en/compare/palmi-vs-teamviewer/ (EN)",
+  "verdict": "ok",
+  "motif": "Modules complémentaires « Device Monitoring » et « Asset Management » sur la page tarifs.",
+  "sources": [
+   "https://www.teamviewer.com/fr/pricing/overview/",
+   "https://www.teamviewer.com/en/pricing/overview/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "18",
+  "p": "/en/compare/palmi-vs-teamviewer/ (EN)",
+  "verdict": "ok",
+  "motif": "Open source EN : « No monitoring or alerting » ; toujours vrai en 0.17.9 (notes de version : aucune fonction de supervision ajoutée).",
+  "sources": [
+   "https://palmi-project.org/en/open-source/",
+   "https://palmi-project.org/en/docs/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "42",
+  "p": "/en/compare/palmi-vs-teamviewer/ (EN)",
+  "verdict": "ok",
+  "motif": "Lien « CLUF (EN) » en pied de la page tarifs vers l'EULA, qui est une licence propriétaire.",
+  "sources": [
+   "https://www.teamviewer.com/fr/legal/eula/",
+   "https://www.teamviewer.com/fr/pricing/overview/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "46",
+  "p": "/en/compare/palmi-vs-teamviewer/ (EN)",
+  "verdict": "ok",
+  "motif": "Prise en main à distance proposée dans toutes les licences, et QuickSupport.",
+  "sources": [
+   "https://www.teamviewer.com/fr/pricing/overview/",
+   "https://www.teamviewer.com/en/global/support/knowledge-base/teamviewer-classic/modules/quicksupport/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "48",
+  "p": "/en/compare/palmi-vs-teamviewer/ (EN)",
+  "verdict": "ok",
+  "motif": "KB QuickSupport : exécutable unique qui tourne sans installation.",
+  "sources": [
+   "https://www.teamviewer.com/en/global/support/knowledge-base/teamviewer-classic/modules/quicksupport/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "52",
+  "p": "/en/compare/palmi-vs-teamviewer/ (EN)",
+  "verdict": "ok",
+  "motif": "Remote desktop EN : depuis le navigateur, « no port to open at the customer site » ; l'agent est requis.",
+  "sources": [
+   "https://palmi-project.org/en/features/remote-desktop/",
+   "https://palmi-project.org/en/features/agent/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "54",
+  "p": "/en/compare/palmi-vs-teamviewer/ (EN)",
+  "verdict": "ok",
+  "motif": "Page tarifs EN : « Remote script execution » dans l'add-on Device Monitoring.",
+  "sources": [
+   "https://www.teamviewer.com/fr/pricing/overview/",
+   "https://www.teamviewer.com/en/pricing/overview/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "56",
+  "p": "/en/compare/palmi-vs-teamviewer/ (EN)",
+  "verdict": "ok",
+  "motif": "Scripts : bibliothèque par organisation ; Tâches planifiées ; aucune fonction réservée.",
+  "sources": [
+   "https://palmi-project.org/en/features/scripts/",
+   "https://palmi-project.org/en/features/scheduled-tasks/",
+   "https://palmi-project.org/en/open-source/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "60",
+  "p": "/en/compare/palmi-vs-teamviewer/ (EN)",
+  "verdict": "ok",
+  "motif": "Déploiement : MSI, EXE silencieux, winget, .deb, .rpm.",
+  "sources": [
+   "https://palmi-project.org/en/features/software-deployment/",
+   "https://palmi-project.org/en/open-source/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "64",
+  "p": "/en/compare/palmi-vs-teamviewer/ (EN)",
+  "verdict": "ok",
+  "motif": "« No monitoring or alerting » (Open source EN).",
+  "sources": [
+   "https://palmi-project.org/en/open-source/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "66",
+  "p": "/en/compare/palmi-vs-teamviewer/ (EN)",
+  "verdict": "ok",
+  "motif": "Page AI agents : lecture du parc par MCP ; un script proposé ne s'exécute qu'après validation humaine dans la console.",
+  "sources": [
+   "https://palmi-project.org/en/features/ai-agents/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "74",
+  "p": "/en/compare/palmi-vs-teamviewer/ (EN)",
+  "verdict": "ok",
+  "motif": "Phrase identique sur /en/pricing/ et /en/features/ai-agents/.",
+  "sources": [
+   "https://palmi-project.org/en/pricing/",
+   "https://palmi-project.org/en/features/ai-agents/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "76",
+  "p": "/en/compare/palmi-vs-teamviewer/ (EN)",
+  "verdict": "ok",
+  "motif": "TeamViewer IA : 25 crédits (Business), 50 (Premium), 100 (Corporate), 150 (Tensor) sur la page tarifs.",
+  "sources": [
+   "https://www.teamviewer.com/fr/pricing/overview/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "80",
+  "p": "/en/compare/palmi-vs-teamviewer/ (EN)",
+  "verdict": "ok",
+  "motif": "Article TeamViewer daté du 24 septembre 2026 (« Sep 24, 2026 »).",
+  "sources": [
+   "https://www.teamviewer.com/en/insights/introducing-teamviewer-model-context-protocol-integration/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "90",
+  "p": "/en/compare/palmi-vs-teamviewer/ (EN)",
+  "verdict": "ok",
+  "motif": "Add-ons Device Monitoring et Asset Management, et « Mobile device support (extension) » sur la page tarifs ; traduction fidèle.",
+  "sources": [
+   "https://www.teamviewer.com/fr/pricing/overview/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "96",
+  "p": "/en/compare/palmi-vs-teamviewer/ (EN)",
+  "verdict": "ok",
+  "motif": "Page MSPs EN : une organisation isolée par client, avec son journal d'audit.",
+  "sources": [
+   "https://palmi-project.org/en/msp/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "100",
+  "p": "/en/compare/palmi-vs-teamviewer/ (EN)",
+  "verdict": "ok",
+  "motif": "Page MSPs : l'administrateur de l'instance crée l'organisation et invite les membres par courriel.",
+  "sources": [
+   "https://palmi-project.org/en/msp/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "102",
+  "p": "/en/compare/palmi-vs-teamviewer/ (EN)",
+  "verdict": "ok",
+  "motif": "Remote desktop EN : consentement Ask / Notify / None réglé par groupe d'appareils.",
+  "sources": [
+   "https://palmi-project.org/en/features/remote-desktop/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "104",
+  "p": "/en/compare/palmi-vs-teamviewer/ (EN)",
+  "verdict": "ok",
+  "motif": "Conseil cohérent avec la FAQ tarifs : renouvellement automatique tous les 12 mois, préavis de 28 jours.",
+  "sources": [
+   "https://www.teamviewer.com/fr/pricing/overview/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "1",
+  "p": "/comparatifs/palmi-vs-teamviewer/ (FR)",
+  "verdict": "ok",
+  "motif": "CLUF : licence propriétaire (TeamViewer conserve tous les droits, décompilation interdite) ; produit de prise en main à distance.",
+  "sources": [
+   "https://www.teamviewer.com/fr/legal/eula/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "7",
+  "p": "/comparatifs/palmi-vs-teamviewer/ (FR)",
+  "verdict": "ok",
+  "motif": "Modules complémentaires « Surveillance des appareils » et « Gestion des ressources » sur la page tarifs.",
+  "sources": [
+   "https://www.teamviewer.com/fr/pricing/overview/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "17",
+  "p": "/comparatifs/palmi-vs-teamviewer/ (FR)",
+  "verdict": "ok",
+  "motif": "Code ouvert : « Pas de supervision ni d'alertes » ; toujours vrai en 0.17.9, la dernière version.",
+  "sources": [
+   "https://palmi-project.org/open-source/",
+   "https://palmi-project.org/documentation/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "41",
+  "p": "/comparatifs/palmi-vs-teamviewer/ (FR)",
+  "verdict": "ok",
+  "motif": "Lien « CLUF (EN) » en pied de la page tarifs vers l'EULA, qui est une licence propriétaire.",
+  "sources": [
+   "https://www.teamviewer.com/fr/legal/eula/",
+   "https://www.teamviewer.com/fr/pricing/overview/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "45",
+  "p": "/comparatifs/palmi-vs-teamviewer/ (FR)",
+  "verdict": "ok",
+  "motif": "Prise en main à distance proposée dans toutes les licences, et QuickSupport.",
+  "sources": [
+   "https://www.teamviewer.com/fr/pricing/overview/",
+   "https://www.teamviewer.com/en/global/support/knowledge-base/teamviewer-classic/modules/quicksupport/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "47",
+  "p": "/comparatifs/palmi-vs-teamviewer/ (FR)",
+  "verdict": "ok",
+  "motif": "KB QuickSupport : exécutable unique qui tourne sans installation.",
+  "sources": [
+   "https://www.teamviewer.com/en/global/support/knowledge-base/teamviewer-classic/modules/quicksupport/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "51",
+  "p": "/comparatifs/palmi-vs-teamviewer/ (FR)",
+  "verdict": "ok",
+  "motif": "Bureau à distance : navigateur, « sans port à ouvrir chez le client » ; l'agent est requis.",
+  "sources": [
+   "https://palmi-project.org/fonctionnalites/bureau-a-distance/",
+   "https://palmi-project.org/fonctionnalites/agent/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "53",
+  "p": "/comparatifs/palmi-vs-teamviewer/ (FR)",
+  "verdict": "ok",
+  "motif": "Page tarifs FR : « Exécution de scripts à distance » dans le module Surveillance des appareils.",
+  "sources": [
+   "https://www.teamviewer.com/fr/pricing/overview/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "55",
+  "p": "/comparatifs/palmi-vs-teamviewer/ (FR)",
+  "verdict": "ok",
+  "motif": "Scripts : bibliothèque par organisation ; Tâches planifiées ; aucune fonction réservée.",
+  "sources": [
+   "https://palmi-project.org/fonctionnalites/scripts/",
+   "https://palmi-project.org/fonctionnalites/taches-planifiees/",
+   "https://palmi-project.org/open-source/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "59",
+  "p": "/comparatifs/palmi-vs-teamviewer/ (FR)",
+  "verdict": "ok",
+  "motif": "Déploiement : MSI, EXE silencieux, winget, .deb, .rpm.",
+  "sources": [
+   "https://palmi-project.org/fonctionnalites/deploiement-logiciels/",
+   "https://palmi-project.org/open-source/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "63",
+  "p": "/comparatifs/palmi-vs-teamviewer/ (FR)",
+  "verdict": "ok",
+  "motif": "« Pas de supervision ni d'alertes » (Code ouvert, FAQ).",
+  "sources": [
+   "https://palmi-project.org/open-source/",
+   "https://palmi-project.org/faq/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "65",
+  "p": "/comparatifs/palmi-vs-teamviewer/ (FR)",
+  "verdict": "ok",
+  "motif": "Page Agents IA : lecture du parc par MCP ; un script proposé ne s'exécute qu'après validation humaine dans la console.",
+  "sources": [
+   "https://palmi-project.org/fonctionnalites/agents-ia/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "73",
+  "p": "/comparatifs/palmi-vs-teamviewer/ (FR)",
+  "verdict": "ok",
+  "motif": "Phrase identique sur /tarifs/ et /fonctionnalites/agents-ia/.",
+  "sources": [
+   "https://palmi-project.org/tarifs/",
+   "https://palmi-project.org/fonctionnalites/agents-ia/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "75",
+  "p": "/comparatifs/palmi-vs-teamviewer/ (FR)",
+  "verdict": "ok",
+  "motif": "TeamViewer IA : 25 crédits (Business), 50 (Premium), 100 (Corporate), 150 (Tensor) sur la page tarifs.",
+  "sources": [
+   "https://www.teamviewer.com/fr/pricing/overview/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "79",
+  "p": "/comparatifs/palmi-vs-teamviewer/ (FR)",
+  "verdict": "ok",
+  "motif": "Article TeamViewer daté du 24 septembre 2026.",
+  "sources": [
+   "https://www.teamviewer.com/en/insights/introducing-teamviewer-model-context-protocol-integration/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "89",
+  "p": "/comparatifs/palmi-vs-teamviewer/ (FR)",
+  "verdict": "ok",
+  "motif": "Modules Surveillance des appareils et Gestion des ressources, et « Assistance aux appareils mobiles (extension) » sur la page tarifs.",
+  "sources": [
+   "https://www.teamviewer.com/fr/pricing/overview/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "95",
+  "p": "/comparatifs/palmi-vs-teamviewer/ (FR)",
+  "verdict": "ok",
+  "motif": "Page MSP : une organisation cloisonnée par client, avec son journal d'audit.",
+  "sources": [
+   "https://palmi-project.org/msp/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "99",
+  "p": "/comparatifs/palmi-vs-teamviewer/ (FR)",
+  "verdict": "ok",
+  "motif": "Page MSP : l'administrateur de l'instance crée l'organisation et invite les membres par courriel.",
+  "sources": [
+   "https://palmi-project.org/msp/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "101",
+  "p": "/comparatifs/palmi-vs-teamviewer/ (FR)",
+  "verdict": "ok",
+  "motif": "Bureau à distance et MSP : Demander / Notifier / Aucun, réglé par groupe d'appareils.",
+  "sources": [
+   "https://palmi-project.org/fonctionnalites/bureau-a-distance/",
+   "https://palmi-project.org/msp/"
+  ],
+  "verifie_le": "2026-12-19"
+ },
+ {
+  "n": "103",
+  "p": "/comparatifs/palmi-vs-teamviewer/ (FR)",
+  "verdict": "ok",
+  "motif": "Conseil cohérent avec la FAQ tarifs : renouvellement automatique tous les 12 mois, préavis de 28 jours.",
+  "sources": [
+   "https://www.teamviewer.com/fr/pricing/overview/"
+  ],
+  "verifie_le": "2026-12-19"
+ }
+]

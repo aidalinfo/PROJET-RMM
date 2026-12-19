@@ -2,6 +2,7 @@
 // repris mot pour mot de pages-vs-v2.md : ne pas reformuler ici. Le balisage est du Markdown léger (**gras**,
 // adresses nues), rendu par vs.mjs. Source : issue #212 (commentaires).
 import { mentionMcp, versionPubliee } from './agents.mjs'
+import { GEO } from './vs-geo.mjs'
 
 const BRUT_EN = [
   {
@@ -11,8 +12,8 @@ const BRUT_EN = [
     "title": "PALMI vs Tactical RMM: two self-hosted RMMs compared",
     "description": "License, pricing, monitoring, multi-tenancy: how PALMI (AGPL-3.0) and Tactical RMM differ, with dated sources and the limits of both.",
     "h1": "PALMI or Tactical RMM: which one should manage your fleet?",
-    "enBref": "PALMI and Tactical RMM are both RMM tools whose server you install on your own infrastructure. PALMI is released under AGPL-3.0, an open-source license, and a service hosted in France is planned (SaaS waiting list); Tactical RMM's license states it \"is not an open-source software license\", and its sponsorship page lists the first tier ($55/month) as the minimum tier required for code-signed Windows agents, Linux and macOS agents and SSO. Tactical RMM includes monitoring with alerts; PALMI does not provide monitoring or alerts in the version reviewed.",
-    "statut": "PALMI is in beta (version 0.16).",
+    "enBref": "PALMI and Tactical RMM are both RMM tools whose server you can install on your own infrastructure; Tactical RMM's publisher also sells hosted instances (\"Hosted\" plans). PALMI is released under AGPL-3.0, an open-source license, and a service hosted in France is planned (SaaS waiting list); Tactical RMM's license states it \"is not an open-source software license\", and its sponsorship page lists the first tier ($55/month) as the minimum tier required for code-signed Windows agents, Linux and macOS agents and SSO. Tactical RMM includes monitoring with alerts; PALMI does not provide monitoring or alerts in the version reviewed.",
+    "statut": "PALMI is in beta (version {{VERSION}}).",
     "sections": [
       {
         "title": "How do PALMI and Tactical RMM differ?",
@@ -23,32 +24,32 @@ const BRUT_EN = [
               "Criterion",
               "PALMI",
               "Tactical RMM",
-              "Tactical RMM source (checked 18/12/2026)"
+              "Tactical RMM source (checked 19/12/2026)"
             ],
             "rows": [
               [
                 "Price",
-                "PALMI hosted offer (SaaS), not yet open; prices planned at launch: €1.50 excl. VAT per device per month from one device, with no minimum; or €1.25 excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed €1.00 excl. VAT per month, or €0.85 excl. VAT per month when billed annually; the first 100 stay at €1.50 excl. VAT (or €1.25 excl. VAT billed annually). Example for 250 devices: €300 excl. VAT per month billed monthly, €252.50 excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: free and available now, no license fee.",
-                "Sponsorship in 7 tiers, from $55/month ($600/year, suggested for fewer than 200 agents) to $850/month. The first tier is the minimum tier required for code-signed Windows agents, Linux and macOS agents and SSO",
-                "https://docs.tacticalrmm.com/sponsor/"
+                "PALMI hosted offer (SaaS), not yet open; prices planned at launch: €1.50 excl. VAT per device per month from one device, with no minimum; or €1.25 excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed €1.00 excl. VAT per month, or €0.85 excl. VAT per month when billed annually; the first 100 stay at €1.50 excl. VAT (or €1.25 excl. VAT billed annually). Example for 250 devices: €300 excl. VAT per month billed monthly, €252.50 excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: available now, with no license fee (AGPL-3.0).",
+                "Self-hosted: sponsorship in 7 tiers, from $55/month ($600/year, suggested for fewer than 200 agents) to $850/month; the first tier is the minimum tier required for code-signed Windows agents, Linux and macOS agents and SSO. Hosted (\"Hosted\" plans): Starter $65/month or $715/year (0 to 100 endpoints), Essentials $80/month or $880/year (101 to 250), Professional $150/month or $1650/year (251 to 600), Business $280/month or $3080/year (number of endpoints on request). The pages consulted do not state whether taxes are included",
+                "https://docs.tacticalrmm.com/sponsor/ and https://tacticalrmm.com/pricing/ (checked 19/12/2026)"
               ],
               [
                 "License",
                 "AGPL-3.0 (open source)",
-                "Tactical RMM License Version 1.0: \"not an open-source software license\"; the license permits management of internal or customer networks and restricts certain commercial services, including SaaS or managed hosting; check its terms directly with the licensor",
+                "Tactical RMM License Version 1.0: \"not an open-source software license\"; the license permits hosting and use to manage in-house or customer networks, but requires AmidaWare's prior written approval for \"all commercial use and/or for-profit service use\" and does not allow its use as part of any other commercial or for-profit service, including SaaS, managed hosting, installation or configuration services and the sale of services or products; check its terms directly with the licensor",
                 "https://docs.tacticalrmm.com/license/"
               ],
               [
                 "Self-hosting",
-                "Available now, with no license fee (AGPL-3.0): PALMI 0.16.0 server and agents publicly downloadable (Windows, Linux, macOS, Android; the macOS agent is not notarized by Apple).",
+                "Available now, with no license fee (AGPL-3.0): PALMI server and agents publicly downloadable (Windows, Linux, macOS, Android; the macOS agent is not notarized by Apple).",
                 "Yes; the license permits hosting and use to manage \"in-house networks/systems and/or customer networks/systems\"",
                 "https://docs.tacticalrmm.com/license/"
               ],
               [
                 "Hosting location stated for the plan reviewed",
                 "Your own server (self-hosting available); service hosted by Pulse myIT in France planned, not yet open (SaaS waiting list)",
-                "Your own server: the license permits hosting by the user; no hosted offer is mentioned in the pages consulted",
-                "https://docs.tacticalrmm.com/license/"
+                "Your own server: the license permits hosting by the user; or an instance hosted by the publisher (\"Hosted\" plans), whose hosting location is not stated in the pages consulted",
+                "https://docs.tacticalrmm.com/license/ and https://tacticalrmm.com/pricing/ (checked 19/12/2026)"
               ],
               [
                 "Multi-tenant",
@@ -89,7 +90,7 @@ const BRUT_EN = [
               [
                 "Operating systems",
                 "Windows, Linux, macOS, Android",
-                "Windows 7 to 11, Server 2008 R2 to 2025; Linux with systemd; macOS Intel and Apple Silicon (Linux and macOS agents: first sponsorship tier required)",
+                "Windows 7, 8.1, 10 and 11, Server 2008 R2, 2012 R2, 2016, 2019, 2022 and 2025; Linux with systemd; macOS Intel and Apple Silicon (Linux and macOS agents: first sponsorship tier required)",
                 "https://docs.tacticalrmm.com/ and https://docs.tacticalrmm.com/sponsor/"
               ]
             ]
@@ -132,7 +133,7 @@ const BRUT_EN = [
               "Create one PALMI organization per customer and invite technicians with the right role.",
               "Recreate your PowerShell and bash scripts in the PALMI library, then your scheduled tasks and maintenance windows.",
               "Keep or add a monitoring tool: PALMI does not replace Tactical RMM's checks and alerts.",
-              "Install the PALMI 0.16.0 agent (Windows, Linux, macOS or Android, see \"Download the PALMI agents\") on each organization's devices, run both tools side by side and remove the old agent only after verifying that PALMI meets each device's needs."
+              "Install the latest published PALMI agent (Windows, Linux, macOS or Android, see \"Download the PALMI agents\"), matching your server version, on each organization's devices, run both tools side by side and remove the old agent only after verifying that PALMI meets each device's needs."
             ]
           }
         ]
@@ -155,11 +156,11 @@ const BRUT_EN = [
       {
         "q": "Can I offer hosted PALMI to my own customers?",
         "a": [
-          "PALMI is published under AGPL-3.0; read the license text for its terms (notably section 13 on remote network interaction). For Tactical RMM (https://docs.tacticalrmm.com/license/, checked 18/12/2026): the license permits management of internal or customer networks and restricts certain commercial services, including SaaS or managed hosting; check its terms directly with the licensor."
+          "PALMI is published under AGPL-3.0; read the license text for its terms (notably section 13 on remote network interaction). For Tactical RMM (https://docs.tacticalrmm.com/license/, checked 19/12/2026): the license permits hosting and use to manage in-house or customer networks, but requires AmidaWare's prior written approval for \"all commercial use and/or for-profit service use\" and does not allow its use as part of any other commercial or for-profit service, including SaaS, managed hosting, installation or configuration services and the sale of services or products; check its terms directly with the licensor."
         ]
       }
     ],
-    "note": "Comparison prepared by Pulse myIT. Versions, plans, scope and sources are identified above; sources last checked on 18 December 2026. Features and prices may change. Product names are used for identification; Pulse myIT is not affiliated with any of the vendors named. Report an error: hello@pulsemyit.fr."
+    "note": "Comparison prepared by Pulse myIT. Versions, plans, scope and sources are identified above; sources last checked on 19 December 2026. Features and prices may change. Product names are used for identification; Pulse myIT is not affiliated with any of the vendors named. Report an error: hello@pulsemyit.fr."
   },
   {
     "key": "palmi-vs-teamviewer",
@@ -169,14 +170,14 @@ const BRUT_EN = [
     "description": "Remote support or fleet management? PALMI (AGPL-3.0, self-hostable) vs TeamViewer: pricing, features, limits, with dated sources.",
     "h1": "PALMI or TeamViewer: which fits your managed fleets?",
     "enBref": "TeamViewer is proprietary remote access software sold as licenses billed annually (for example Premium at €76.90 excl. VAT per month, 300 managed devices), with device monitoring and asset management as add-ons. PALMI is open-source software (AGPL-3.0) that adds scripts, software deployment and Windows patches to browser-based remote desktop, included in the offer. PALMI works with an agent installed on each managed device; no no-install module is described; PALMI does not support iOS and does not provide monitoring or alerts in the version reviewed.",
-    "statut": "PALMI is in beta (version 0.16.0).",
+    "statut": "PALMI is in beta (version {{VERSION}}).",
     "sections": [
       {
         "title": "One-off support or managed fleet: what is the difference?",
         "blocks": [
           {
             "t": "p",
-            "text": "TeamViewer offers remote-support solutions; conditions depend on the license, operating system and connection method. Its QuickSupport module, for example, runs without installation or administrative rights on Windows or macOS (https://www.teamviewer.com/en/global/support/knowledge-base/teamviewer-classic/modules/quicksupport/, checked 18/12/2026). PALMI controls devices where its agent is installed; it is built to manage the computers of several customers from one place."
+            "text": "TeamViewer offers remote-support solutions; the features available depend on the license and on the operating system of the supported device. Its QuickSupport module, for example, runs without installation or administrative rights on Windows or macOS (https://www.teamviewer.com/en/global/support/knowledge-base/teamviewer-classic/modules/quicksupport/, checked 19/12/2026). PALMI controls devices where its agent is installed; it is built to manage the computers of several customers from one place."
           }
         ]
       },
@@ -189,12 +190,12 @@ const BRUT_EN = [
               "Criterion",
               "PALMI",
               "TeamViewer",
-              "TeamViewer source (checked 18/12/2026)"
+              "TeamViewer source (checked 19/12/2026)"
             ],
             "rows": [
               [
                 "Price",
-                "PALMI hosted offer (SaaS), not yet open; prices planned at launch: €1.50 excl. VAT per device per month from one device, with no minimum; or €1.25 excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed €1.00 excl. VAT per month, or €0.85 excl. VAT per month when billed annually; the first 100 stay at €1.50 excl. VAT (or €1.25 excl. VAT billed annually). Example for 250 devices: €300 excl. VAT per month billed monthly, €252.50 excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: free and available now, no license fee. MCP server and AI agents included, with no additional charge per user or per AI-agent connection. The AI provider subscription remains the customer's responsibility.",
+                "PALMI hosted offer (SaaS), not yet open; prices planned at launch: €1.50 excl. VAT per device per month from one device, with no minimum; or €1.25 excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed €1.00 excl. VAT per month, or €0.85 excl. VAT per month when billed annually; the first 100 stay at €1.50 excl. VAT (or €1.25 excl. VAT billed annually). Example for 250 devices: €300 excl. VAT per month billed monthly, €252.50 excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: available now, with no license fee (AGPL-3.0). MCP server and AI agents included, with no additional charge per user or per AI-agent connection. The AI provider subscription remains the customer's responsibility.",
                 "Monthly prices excl. VAT billed annually, auto-renewed every 12 months: Remote Access €15.90 (1 user, 3 managed devices), Business €35.90 (1 user, 200 managed devices), Premium €76.90 (15 users, 1 channel, 300 devices), Corporate €164.90 (30 users, 3 channels, 500 devices); Tensor: custom license, price not shown (contact sales) (French price page)",
                 "https://www.teamviewer.com/fr/pricing/overview/"
               ],
@@ -281,7 +282,7 @@ const BRUT_EN = [
               "Create one organization per customer and invite your technicians.",
               "Set consent per group (ask, notify or none) to match what your users expect.",
               "Keep TeamViewer for agentless one-off support if you need it. Check the renewal date and notice period in your TeamViewer contract.",
-              "Install the PALMI 0.16.0 agent (Windows, Linux, macOS or Android, see \"Download the PALMI agents\") on each organization's devices, run both tools side by side and remove the old agent only after verifying that PALMI meets each device's needs."
+              "Install the latest published PALMI agent (Windows, Linux, macOS or Android, see \"Download the PALMI agents\"), matching your server version, on each organization's devices, run both tools side by side and remove the old agent only after verifying that PALMI meets each device's needs."
             ]
           }
         ]
@@ -308,7 +309,7 @@ const BRUT_EN = [
         ]
       }
     ],
-    "note": "Comparison prepared by Pulse myIT. Versions, plans, scope and sources are identified above; sources last checked on 18 December 2026. Features and prices may change. Product names are used for identification; Pulse myIT is not affiliated with any of the vendors named. Report an error: hello@pulsemyit.fr."
+    "note": "Comparison prepared by Pulse myIT. Versions, plans, scope and sources are identified above; sources last checked on 19 December 2026. Features and prices may change. Product names are used for identification; Pulse myIT is not affiliated with any of the vendors named. Report an error: hello@pulsemyit.fr."
   },
   {
     "key": "palmi-vs-meshcentral",
@@ -317,8 +318,8 @@ const BRUT_EN = [
     "title": "PALMI vs MeshCentral: two open-source tools compared",
     "description": "MeshCentral (Apache-2.0) and PALMI (AGPL-3.0): remote access, scripts, deployment, patches, multi-tenancy. What each does, with dated sources.",
     "h1": "PALMI or MeshCentral: which one should you choose?",
-    "enBref": "MeshCentral and PALMI are both open-source tools you can install on your own server: MeshCentral under Apache-2.0, PALMI under AGPL-3.0. MeshCentral is a web console for remote access and management that supports Intel AMT; PALMI provides, in one console, remote desktop and terminal, software deployment (MSI, winget, .deb, .rpm), Windows updates, scheduled scripts and one isolated organization per customer. PALMI does not provide monitoring or alerts in the version reviewed. For MeshCentral, check the documentation for your version to determine its alerting capabilities.",
-    "statut": "PALMI is in beta (version 0.16).",
+    "enBref": "MeshCentral and PALMI are both open-source tools you can install on your own server: MeshCentral under Apache-2.0, PALMI under AGPL-3.0. MeshCentral is a web console for remote access and management that supports Intel AMT; PALMI provides, in one console, remote desktop and terminal, software deployment (MSI, winget, .deb, .rpm), Windows updates, scheduled scripts and one isolated organization per customer. PALMI does not provide monitoring or alerts in the version reviewed. For MeshCentral, the documentation describes notifications sent to messaging platforms (Telegram, Discord, XMPP, CallMeBot, among others); check the documentation for your version to see whether they meet your alerting needs.",
+    "statut": "PALMI is in beta (version {{VERSION}}).",
     "sections": [
       {
         "title": "How do PALMI and MeshCentral differ?",
@@ -329,12 +330,12 @@ const BRUT_EN = [
               "Criterion",
               "PALMI",
               "MeshCentral",
-              "MeshCentral source (checked 18/12/2026)"
+              "MeshCentral source (checked 19/12/2026)"
             ],
             "rows": [
               [
                 "Price",
-                "PALMI hosted offer (SaaS), not yet open; prices planned at launch: €1.50 excl. VAT per device per month from one device, with no minimum; or €1.25 excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed €1.00 excl. VAT per month, or €0.85 excl. VAT per month when billed annually; the first 100 stay at €1.50 excl. VAT (or €1.25 excl. VAT billed annually). Example for 250 devices: €300 excl. VAT per month billed monthly, €252.50 excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: free and available now, no license fee.",
+                "PALMI hosted offer (SaaS), not yet open; prices planned at launch: €1.50 excl. VAT per device per month from one device, with no minimum; or €1.25 excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed €1.00 excl. VAT per month, or €0.85 excl. VAT per month when billed annually; the first 100 stay at €1.50 excl. VAT (or €1.25 excl. VAT billed annually). Example for 250 devices: €300 excl. VAT per month billed monthly, €252.50 excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: available now, with no license fee (AGPL-3.0).",
                 "Open-source software under Apache-2.0, no license fee",
                 "https://github.com/Ylianst/MeshCentral"
               ],
@@ -346,7 +347,7 @@ const BRUT_EN = [
               ],
               [
                 "Self-hosting",
-                "Available now, with no license fee (AGPL-3.0): PALMI 0.16.0 server and agents publicly downloadable (Windows, Linux, macOS, Android; the macOS agent is not notarized by Apple).",
+                "Available now, with no license fee (AGPL-3.0): PALMI server and agents publicly downloadable (Windows, Linux, macOS, Android; the macOS agent is not notarized by Apple).",
                 "Yes (server on Windows or Linux, among others)",
                 "https://docs.meshcentral.com/meshcentral/"
               ],
@@ -428,7 +429,7 @@ const BRUT_EN = [
               "Create one organization per customer (or per MeshCentral domain) and invite your technicians.",
               "Recreate your usual scripts in the PALMI library and schedule them.",
               "Keep MeshCentral for machines managed through Intel AMT, if any.",
-              "Install the PALMI 0.16.0 agent (Windows, Linux, macOS or Android, see \"Where do I download version 0.16.0?\" in the PALMI documentation) on each organization's devices; run both tools side by side and remove the old agent only after verifying that PALMI meets each device's needs."
+              "Install the latest published PALMI agent (Windows, Linux, macOS or Android, see \"Download the PALMI agents\"), matching your server version, on each organization's devices; run both tools side by side and remove the old agent only after verifying that PALMI meets each device's needs."
             ]
           }
         ]
@@ -443,7 +444,7 @@ const BRUT_EN = [
         ]
       }
     ],
-    "note": "Comparison prepared by Pulse myIT. Versions, plans, scope and sources are identified above; sources last checked on 18 December 2026. Features and prices may change. Product names are used for identification; Pulse myIT is not affiliated with any of the vendors named. Report an error: hello@pulsemyit.fr."
+    "note": "Comparison prepared by Pulse myIT. Versions, plans, scope and sources are identified above; sources last checked on 19 December 2026. Features and prices may change. Product names are used for identification; Pulse myIT is not affiliated with any of the vendors named. Report an error: hello@pulsemyit.fr."
   },
   {
     "key": "palmi-vs-rustdesk",
@@ -453,7 +454,7 @@ const BRUT_EN = [
     "description": "RustDesk (client and OSS server) and PALMI are AGPL-3.0. One is remote desktop software, the other a multi-tenant RMM. Dated sources inside.",
     "h1": "PALMI or RustDesk: which one should you choose?",
     "enBref": "RustDesk's client and open-source server are released under AGPL-3.0, like PALMI, and both can be self-hosted. RustDesk is first of all remote desktop software, with an open-source server and no license fee, plus a paid Server Pro offer (from $11.88/month, billed annually); PALMI is a multi-tenant fleet management console that adds scripts, software deployment, Windows patches and a per-organization audit log to remote desktop. RustDesk offers an iOS app (App Store); its documentation states that iOS cannot be controlled remotely. PALMI does not provide monitoring or alerts in the version reviewed.",
-    "statut": "PALMI is in beta (version 0.16.0).",
+    "statut": "PALMI is in beta (version {{VERSION}}).",
     "sections": [
       {
         "title": "How do PALMI and RustDesk differ?",
@@ -464,12 +465,12 @@ const BRUT_EN = [
               "Criterion",
               "PALMI",
               "RustDesk",
-              "RustDesk source (checked 18/12/2026)"
+              "RustDesk source (checked 19/12/2026)"
             ],
             "rows": [
               [
                 "Price",
-                "PALMI hosted offer (SaaS), not yet open; prices planned at launch: €1.50 excl. VAT per device per month from one device, with no minimum; or €1.25 excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed €1.00 excl. VAT per month, or €0.85 excl. VAT per month when billed annually; the first 100 stay at €1.50 excl. VAT (or €1.25 excl. VAT billed annually). Example for 250 devices: €300 excl. VAT per month billed monthly, €252.50 excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: free and available now, no license fee.",
+                "PALMI hosted offer (SaaS), not yet open; prices planned at launch: €1.50 excl. VAT per device per month from one device, with no minimum; or €1.25 excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed €1.00 excl. VAT per month, or €0.85 excl. VAT per month when billed annually; the first 100 stay at €1.50 excl. VAT (or €1.25 excl. VAT billed annually). Example for 250 devices: €300 excl. VAT per month billed monthly, €252.50 excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: available now, with no license fee (AGPL-3.0).",
                 "OSS server: $0. Server Pro (self-hosted, \"NOT a SaaS subscription\"): Individual $11.88/month (1 user, 20 devices), Basic $23.88/month (10 users, 100 devices); \"Customized\" plans: +$1.20 per user and +$0.12 per device; annual billing",
                 "https://rustdesk.com/pricing"
               ],
@@ -481,7 +482,7 @@ const BRUT_EN = [
               ],
               [
                 "Self-hosting",
-                "Available now, with no license fee (AGPL-3.0): PALMI 0.16.0 server and agents publicly downloadable (Windows, Linux, macOS, Android; the macOS agent is not notarized by Apple).",
+                "Available now, with no license fee (AGPL-3.0): PALMI server and agents publicly downloadable (Windows, Linux, macOS, Android; the macOS agent is not notarized by Apple).",
                 "Yes (OSS or Pro; install script, Docker Compose or deb package)",
                 "https://rustdesk.com/docs/en/self-host/"
               ],
@@ -555,7 +556,7 @@ const BRUT_EN = [
               "Create one organization per customer and invite your technicians.",
               "Set consent per group for remote control.",
               "Keep RustDesk if you need its iOS app (iPhone, iPad) or occasional support on a device where the PALMI agent is not installed.",
-              "Install the PALMI 0.16.0 agent (Windows, Linux, macOS or Android, see \"Download the PALMI agents\") on each organization's devices, run both tools side by side and remove the old agent only after verifying that PALMI meets each device's needs."
+              "Install the latest published PALMI agent (Windows, Linux, macOS or Android, see \"Download the PALMI agents\"), matching your server version, on each organization's devices, run both tools side by side and remove the old agent only after verifying that PALMI meets each device's needs."
             ]
           }
         ]
@@ -582,7 +583,7 @@ const BRUT_EN = [
         ]
       }
     ],
-    "note": "Comparison prepared by Pulse myIT. Versions, plans, scope and sources are identified above; sources last checked on 18 December 2026. Features and prices may change. Product names are used for identification; Pulse myIT is not affiliated with any of the vendors named. Report an error: hello@pulsemyit.fr."
+    "note": "Comparison prepared by Pulse myIT. Versions, plans, scope and sources are identified above; sources last checked on 19 December 2026. Features and prices may change. Product names are used for identification; Pulse myIT is not affiliated with any of the vendors named. Report an error: hello@pulsemyit.fr."
   },
   {
     "key": "palmi-vs-ninjaone",
@@ -592,7 +593,7 @@ const BRUT_EN = [
     "description": "Per-device pricing, open code, hosting: how PALMI (AGPL-3.0) differs from NinjaOne, and what NinjaOne does that PALMI does not. Dated sources.",
     "h1": "PALMI or NinjaOne: which one for your customers?",
     "enBref": "NinjaOne is a commercial SaaS IT management platform (RMM, patching, backup, MDM, remote access) that does not publish its full price list: its pricing page states from $1.50 per device per month at 10,000 endpoints up to $3.75 at 50 or fewer, varying by region and products, for the commercial non-FedRAMP instance. PALMI is an open-source RMM (AGPL-3.0), self-hostable now with no license fee, with a service hosted in France planned (SaaS waiting list), that covers some remote access, scripting, deployment and Windows patching functions across several customers. PALMI does not provide monitoring or alerts in the version reviewed, nor managed device backup or ticketing: NinjaOne covers a wider scope.",
-    "statut": "PALMI is in beta (version 0.16.0).",
+    "statut": "PALMI is in beta (version {{VERSION}}).",
     "sections": [
       {
         "title": "How do PALMI and NinjaOne differ?",
@@ -603,18 +604,18 @@ const BRUT_EN = [
               "Criterion",
               "PALMI",
               "NinjaOne",
-              "NinjaOne source (checked 18/12/2026)"
+              "NinjaOne source (checked 19/12/2026)"
             ],
             "rows": [
               [
                 "Price",
-                "PALMI hosted offer (SaaS), not yet open; prices planned at launch: €1.50 excl. VAT per device per month from one device, with no minimum; or €1.25 excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed €1.00 excl. VAT per month, or €0.85 excl. VAT per month when billed annually; the first 100 stay at €1.50 excl. VAT (or €1.25 excl. VAT billed annually). Example for 250 devices: €300 excl. VAT per month billed monthly, €252.50 excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: free and available now, no license fee. MCP server and AI agents included, with no additional charge per user or per AI-agent connection. The AI provider subscription remains the customer's responsibility.",
+                "PALMI hosted offer (SaaS), not yet open; prices planned at launch: €1.50 excl. VAT per device per month from one device, with no minimum; or €1.25 excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed €1.00 excl. VAT per month, or €0.85 excl. VAT per month when billed annually; the first 100 stay at €1.50 excl. VAT (or €1.25 excl. VAT billed annually). Example for 250 devices: €300 excl. VAT per month billed monthly, €252.50 excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: available now, with no license fee (AGPL-3.0). MCP server and AI agents included, with no additional charge per user or per AI-agent connection. The AI provider subscription remains the customer's responsibility.",
                 "Full price list not published (\"we don't publicly list our full pricing\"). \"As low as\" $1.50 per device per month at 10,000 endpoints, $3.75 at 50 or fewer; varies by region and products; commercial non-FedRAMP instance. 14-day free trial",
                 "https://www.ninjaone.com/pricing/"
               ],
               [
                 "Delivery model",
-                "Available now, with no license fee (AGPL-3.0): PALMI 0.16.0 server and agents publicly downloadable (Windows, Linux, macOS, Android; the macOS agent is not notarized by Apple). Service hosted by Pulse myIT in France planned, not yet open (SaaS waiting list).",
+                "Available now, with no license fee (AGPL-3.0): PALMI server and agents publicly downloadable (Windows, Linux, macOS, Android; the macOS agent is not notarized by Apple). Service hosted by Pulse myIT in France planned, not yet open (SaaS waiting list).",
                 "SaaS platform (\"SaaS-native platform\")",
                 "https://www.ninjaone.com/patch-management/ and https://www.ninjaone.com/msp/"
               ],
@@ -670,7 +671,7 @@ const BRUT_EN = [
           },
           {
             "t": "p",
-            "text": "Outside the table: NinjaOne also offers backup, MDM and ticketing (https://www.ninjaone.com/pricing/ and the site's product menu, checked 18/12/2026). PALMI does not."
+            "text": "Outside the table: NinjaOne also offers backup, MDM and ticketing (https://www.ninjaone.com/pricing/ and the site's product menu, checked 19/12/2026). PALMI offers neither managed backup nor ticketing, and does not support iOS/iPadOS."
           }
         ]
       },
@@ -712,7 +713,7 @@ const BRUT_EN = [
               "Install the self-hosted server, available now with no license fee (AGPL-3.0), or join the waiting list for the service hosted in France.",
               "Create one organization per customer and invite your technicians.",
               "Recreate your scripts, scheduled tasks and maintenance windows.",
-              "Install the PALMI 0.16.0 agent (Windows, Linux, macOS or Android, see \"Download the PALMI agents\") on each organization's devices, run both tools side by side and remove the old agent only after verifying that PALMI meets each device's needs."
+              "Install the latest published PALMI agent (Windows, Linux, macOS or Android, see \"Download the PALMI agents\"), matching your server version, on each organization's devices, run both tools side by side and remove the old agent only after verifying that PALMI meets each device's needs."
             ]
           }
         ]
@@ -739,7 +740,7 @@ const BRUT_EN = [
         ]
       }
     ],
-    "note": "Comparison prepared by Pulse myIT. Versions, plans, scope and sources are identified above; sources last checked on 18 December 2026. Features and prices may change. Product names are used for identification; Pulse myIT is not affiliated with any of the vendors named. Report an error: hello@pulsemyit.fr."
+    "note": "Comparison prepared by Pulse myIT. Versions, plans, scope and sources are identified above; sources last checked on 19 December 2026. Features and prices may change. Product names are used for identification; Pulse myIT is not affiliated with any of the vendors named. Report an error: hello@pulsemyit.fr."
   },
   {
     "key": "palmi-vs-atera",
@@ -749,7 +750,7 @@ const BRUT_EN = [
     "description": "Atera charges per technician; per-device pricing is planned when PALMI Cloud opens. License, hosting, ticketing, monitoring, AI: a sourced, dated comparison, limits included.",
     "h1": "PALMI or Atera: which one for your MSP business?",
     "enBref": "Atera is a commercial SaaS RMM and ticketing platform, priced per technician with unlimited devices (MSP Pro at €129 per technician per month, billed annually; the page does not state how VAT applies). PALMI is an open-source RMM (AGPL-3.0), self-hostable now with no license fee, with a service hosted in France planned (SaaS waiting list), priced per device. Depending on the MSP plan, Atera offers ticketing and management features, as well as monitoring and alerts; PALMI does not provide monitoring or alerts in the version reviewed, and an MSP that needs a built-in PSA keeps a separate tool alongside PALMI.",
-    "statut": "PALMI is in early access (version 0.16).",
+    "statut": "PALMI is in early access (version {{VERSION}}).",
     "sections": [
       {
         "title": "How do PALMI and Atera differ?",
@@ -760,12 +761,12 @@ const BRUT_EN = [
               "Criterion",
               "PALMI",
               "Atera",
-              "Atera source (checked 18/12/2026)"
+              "Atera source (checked 19/12/2026)"
             ],
             "rows": [
               [
                 "Price",
-                "PALMI hosted offer (SaaS), not yet open; prices planned at launch: €1.50 excl. VAT per device per month from one device, with no minimum; or €1.25 excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed €1.00 excl. VAT per month, or €0.85 excl. VAT per month when billed annually; the first 100 stay at €1.50 excl. VAT (or €1.25 excl. VAT billed annually). Example for 250 devices: €300 excl. VAT per month billed monthly, €252.50 excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: free and available now, no license fee. MCP server and AI agents included, with no additional charge per user or per AI-agent connection. The AI provider subscription remains the customer's responsibility.",
+                "PALMI hosted offer (SaaS), not yet open; prices planned at launch: €1.50 excl. VAT per device per month from one device, with no minimum; or €1.25 excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed €1.00 excl. VAT per month, or €0.85 excl. VAT per month when billed annually; the first 100 stay at €1.50 excl. VAT (or €1.25 excl. VAT billed annually). Example for 250 devices: €300 excl. VAT per month billed monthly, €252.50 excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: available now, with no license fee (AGPL-3.0). MCP server and AI agents included, with no additional charge per user or per AI-agent connection. The AI provider subscription remains the customer's responsibility.",
                 "Per technician, unlimited devices (\"Pay-per-technician for unlimited endpoints\"). MSP: Pro €129/month billed annually (€139 monthly), Growth €159 (€189), Power €209 (€249), Superpower: contact sales. VAT not stated on the page. 30-day free trial, no credit card",
                 "https://www.atera.com/msp-pricing/"
               ],
@@ -862,7 +863,7 @@ const BRUT_EN = [
               "Install the self-hosted server, available now with no license fee (AGPL-3.0), or join the waiting list for the service hosted in France.",
               "Create one organization per Atera customer and invite your technicians.",
               "Recreate your scripts, deployments and maintenance windows.",
-              "Install the PALMI 0.16.0 agent (Windows, Linux, macOS or Android, see \"Download the PALMI agents\") on each organization's devices, run both tools side by side and remove the old agent only after verifying that PALMI meets each device's needs."
+              "Install the latest published PALMI agent (Windows, Linux, macOS or Android, see \"Download the PALMI agents\"), matching your server version, on each organization's devices, run both tools side by side and remove the old agent only after verifying that PALMI meets each device's needs."
             ]
           }
         ]
@@ -883,7 +884,7 @@ const BRUT_EN = [
         ]
       }
     ],
-    "note": "Comparison prepared by Pulse myIT. Versions, plans, scope and sources are identified above; sources last checked on 18 December 2026. Features and prices may change. Product names are used for identification; Pulse myIT is not affiliated with any of the vendors named. Report an error: hello@pulsemyit.fr."
+    "note": "Comparison prepared by Pulse myIT. Versions, plans, scope and sources are identified above; sources last checked on 19 December 2026. Features and prices may change. Product names are used for identification; Pulse myIT is not affiliated with any of the vendors named. Report an error: hello@pulsemyit.fr."
   }
 ]
 
@@ -894,4 +895,5 @@ const TOUS_EN = mentionMcp(versionPubliee(BRUT_EN), 'en')
 // Atera reporté (décision de Killian, 18/12/2026) : texte conservé, non publié.
 export const VS_REPORTES = ['palmi-vs-atera']
 export const VS_EN_REPORTES = TOUS_EN.filter((d) => VS_REPORTES.includes(d.key))
-export const VS_EN = TOUS_EN.filter((d) => !VS_REPORTES.includes(d.key))
+// Ouverture GEO et titre de page par besoin (#267), voir vs-geo.mjs.
+export const VS_EN = TOUS_EN.filter((d) => !VS_REPORTES.includes(d.key)).map((d) => ({ ...d, title: GEO[d.key].en.title, geo: GEO[d.key].en }))
