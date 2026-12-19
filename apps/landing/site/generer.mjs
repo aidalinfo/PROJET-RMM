@@ -12,7 +12,7 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { footer, header, jsonLd, renderPage, sansLienFinal, texte, TOKEN, url } from './gabarit.mjs'
-import { fileOf, MAJ_SITE, page, pages } from './pages.mjs'
+import { fileOf, majRecente, MAJ_SITE, page, pages } from './pages.mjs'
 import { pagesJuridiques } from './juridique.mjs'
 import { LIENS, TEXTES } from './textes.mjs'
 import { MENTION_MCP, TARIFS, boutonsAttente, eur } from './tarifs.mjs'
@@ -32,6 +32,18 @@ export function legalPages (root = ROOT) {
   return readdirSync(join(root, 'juridique')).filter((f) => f.endsWith('.html')).sort()
     .filter((f) => !/<meta name="robots" content="noindex">/.test(readFileSync(join(root, 'juridique', f), 'utf8')))
     .map((f) => `/juridique/${f}`)
+}
+
+const MOIS_FR = TEXTES.fr.mois.map((m) => m.toLowerCase())
+
+/**
+ * Date de mise en vigueur d'une page juridique (`YYYY-MM-DD`), lue dans la mention visible « En vigueur au
+ * 11 décembre 2026 » : le `<lastmod>` du sitemap dit ce que la page affiche. `null` sans mention.
+ */
+export function vigueurJuridique (root, path) {
+  const m = readFileSync(join(root, path), 'utf8').match(/En vigueur au (\d{1,2})(?:er)? (\p{L}+) (\d{4})/u)
+  const mois = m ? MOIS_FR.indexOf(m[2].toLowerCase()) + 1 : 0
+  return mois ? `${m[3]}-${String(mois).padStart(2, '0')}-${m[1].padStart(2, '0')}` : null
 }
 
 /** Remplace le contenu d'une zone `<!-- site:nom -->…<!-- /site:nom -->` (erreur si elle manque). */
@@ -69,7 +81,10 @@ function sitemap (root) {
     `    <xhtml:link rel="alternate" hreflang="x-default" href="${url(p.fr.path)}"/>`
   ].join('\n')
   const entries = indexables().flatMap((p) => LANGS.map((l) => `  <url>\n    <loc>${url(p[l].path)}</loc>\n    <lastmod>${p.maj ?? MAJ_SITE}</lastmod>\n${alt(p)}\n  </url>`))
-  const legal = legalPages(root).map((path) => `  <url>\n    <loc>${url(path)}</loc>\n  </url>`)
+  const legal = legalPages(root).map((path) => {
+    const maj = vigueurJuridique(root, path.slice(1))
+    return `  <url>\n    <loc>${url(path)}</loc>\n${maj ? `    <lastmod>${maj}</lastmod>\n` : ''}  </url>`
+  })
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!-- Plan du site de PALMI, généré par site/generer.mjs (issue #178). -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
@@ -130,11 +145,19 @@ function llmsBrut () {
   const isVs = (p) => p.parent === 'comparatifs'
   // comparatifs par besoin (GEO, #267) : la question d'ouverture de chaque page et sa réponse courte
   const besoins = (l) => BESOINS.map((k) => page(k)[l]).map((c) => `- [${texte(c.geo.q)}](${url(c.path)}): ${texte(c.geo.a)}`).join('\n')
+  // « Alternatives » : une ligne par comparatif, nom du concurrent tiré de « PALMI vs X » ; description = celle de la page
+  const alt = (l) => indexables().filter(isVs).map((p) => {
+    const nom = p[l].crumb.replace(/^PALMI vs /, '')
+    return `- [${l === 'fr' ? 'Alternative à' : 'Alternative to'} ${nom} : PALMI vs ${nom}](${url(p[l].path)}): ${p[l].resume}`
+  }).join('\n')
+  // courte FAQ : le premier groupe de la page FAQ, mêmes réponses que la page (texte brut, sans lien de renvoi)
+  const faq = (l) => page('faq')[l].faq[0].questions.map((q) => `### ${q.q}\n\n${markdown(sansLienFinal(q.a))}`).join('\n\n')
+  const maj = majRecente()
   return `# PALMI
 
 > ${TEXTES.fr.logiciel.description} ${TEXTES.en.logiciel.description}
 
-PALMI est un RMM open source : une console web d'administration et de prise en main à distance des postes et serveurs, pour les prestataires informatiques (MSP) et les services informatiques. Le texte complet des pages est dans ${url('/llms-full.txt')}.
+PALMI est un RMM open source : une console web d'administration et de prise en main à distance des postes et serveurs, pour les prestataires informatiques (MSP) et les services informatiques. Le texte complet des pages est dans ${url('/llms-full.txt')}. Contenu mis à jour le ${maj}.
 
 ## Faits clés
 
@@ -158,13 +181,19 @@ ${group('fr', isFeature)}
 
 ${group('fr', isDoc)}
 
-## Comparatifs
+## Alternatives et comparatifs
 
-${group('fr', isVs)}
+Les tableaux de chaque page citent leurs sources et la date de leur vérification.
+
+${alt('fr')}
 
 ### Comparatifs par besoin
 
 ${besoins('fr')}
+
+## Questions fréquentes
+
+${faq('fr')}
 
 ## English
 
@@ -172,13 +201,19 @@ ${group('en', (p) => !isFeature(p) && !isDoc(p) && !isVs(p))}
 ${group('en', isFeature)}
 ${group('en', isDoc)}
 
-## Comparisons
+## Alternatives and comparisons
 
-${group('en', isVs)}
+Each page cites its sources and the date they were checked. Content updated on ${maj}.
+
+${alt('en')}
 
 ### Comparisons by need
 
 ${besoins('en')}
+
+## Frequently asked questions
+
+${faq('en')}
 
 ## Code et documentation
 

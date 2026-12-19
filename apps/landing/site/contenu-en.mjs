@@ -815,6 +815,14 @@ export const EN = {
     resume: 'Short answers: price, network, systems, consent, security.',
     faq: [
       {
+        titre: 'Choosing an RMM',
+        questions: [
+          { q: 'Which open source RMM for an MSP?', a: '<p>PALMI is an open source RMM (AGPL-3.0, agent included) built for IT providers: one isolated organization per customer, with its members, roles, settings and audit log, all managed from one console. It does no monitoring or alerting and no ticketing: those needs stay with other tools. <a href="/en/msp/">IT providers and MSPs</a>.</p>' },
+          { q: 'Is there a self-hosted alternative to TeamViewer?', a: '<p>PALMI runs on your own Linux server (Docker Compose) and takes control of the screen of Windows, Linux, macOS or Android devices from the browser, with nothing to install on the technician side; the user’s consent is set per group. It is not a clone: no desktop app for technicians, no iOS agent, and the desktop relay is not end-to-end encrypted between the browser and the agent. <a href="/en/compare/palmi-vs-teamviewer/">PALMI vs TeamViewer</a>.</p>' },
+          { q: 'Is there a French open-source RMM, hosted in France?', a: '<p>PALMI is open-source software (AGPL-3.0) published by Pulse myIT, a company based in Clisson, in Loire-Atlantique, France. When you self-host, the server is yours: it is in France if you put it there. The offer hosted by Pulse myIT, whose hosting in France is planned, is not open yet; a waiting list lets you be told when it is. <a href="/en/hosting/">Hosting</a>.</p>' }
+        ]
+      },
+      {
         titre: 'The product',
         questions: [
           { q: 'What is PALMI?', a: '<p>PALMI is an open-source web console for device management and remote control: remote desktop and terminal, scripts, software deployment, Windows updates and event logs, audit log. An agent installed on each device connects it to the server. <a href="/en/features/">All features</a>.</p>' },

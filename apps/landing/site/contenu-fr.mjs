@@ -819,6 +819,14 @@ export const FR = {
     resume: 'Réponses courtes : prix, réseau, systèmes, consentement, sécurité.',
     faq: [
       {
+        titre: 'Choisir un RMM',
+        questions: [
+          { q: 'Quel RMM open source pour un MSP ?', a: '<p>PALMI est un RMM open source (AGPL-3.0, agent compris) pensé pour les prestataires informatiques : une organisation cloisonnée par client, avec ses membres, ses rôles, ses réglages et son journal d’audit, administrées depuis une seule console. Il ne fait ni supervision ni alertes, ni ticketing : ces besoins restent à couvrir par d’autres outils. <a href="/msp/">Prestataires et MSP</a>.</p>' },
+          { q: 'Existe-t-il une alternative auto-hébergée à TeamViewer ?', a: '<p>PALMI s’héberge sur votre propre serveur Linux (Docker Compose) et prend la main sur l’écran d’appareils Windows, Linux, macOS ou Android depuis le navigateur, sans logiciel à installer côté technicien ; le consentement de l’utilisateur se règle par groupe. Ce n’est pas un clone : pas d’application de bureau pour le technicien, pas d’agent iOS, et le relais du bureau ne chiffre pas de bout en bout entre le navigateur et l’agent. <a href="/comparatifs/palmi-vs-teamviewer/">PALMI vs TeamViewer</a>.</p>' },
+          { q: 'Existe-t-il un RMM libre français, hébergé en France ?', a: '<p>PALMI est un logiciel libre (AGPL-3.0) édité par Pulse myIT, société basée à Clisson, en Loire-Atlantique. En auto-hébergement, le serveur est le vôtre : il est en France si vous l’y placez. L’offre hébergée par Pulse myIT, dont l’hébergement en France est prévu, n’est pas encore ouverte ; une liste d’attente permet d’être prévenu. <a href="/hebergement/">Hébergement</a>.</p>' }
+        ]
+      },
+      {
         titre: 'Le produit',
         questions: [
           { q: 'Qu’est-ce que PALMI ?', a: '<p>PALMI est une console web libre d’administration et de prise en main à distance du parc : bureau et terminal à distance, scripts, déploiements de logiciels, correctifs et journaux Windows, journal d’audit. Un agent installé sur chaque appareil la relie au serveur. <a href="/fonctionnalites/">Toutes les fonctionnalités</a>.</p>' },

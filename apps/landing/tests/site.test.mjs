@@ -195,7 +195,7 @@ test('JSON-LD valide : éditeur, site, logiciel sur chaque page ; fil d’Ariane
       assert.match(VERSION, /^\d+\.\d+\.\d+$/)
       const org = byType('Organization')[0]
       assert.equal(org.url, LIENS.editeur)
-      assert.deepEqual(org.sameAs, [LIENS.editeurGithub])
+      assert.deepEqual(org.sameAs, [LIENS.editeurGithub, LIENS.code])
       const web = byType('WebPage')[0]
       assert.equal(web.url, `${SITE_URL}${p[l].path}`, `${name} : WebPage.url`)
       assert.equal(web.inLanguage, l)
@@ -291,7 +291,9 @@ test('réponse directe « En bref » sous l’en-tête de chaque page : 3 phrase
       assert.ok(lede.split(/\s+/).length <= 60, `${p.key}/${l} : plus de 60 mots`)
       assert.ok(lede.length >= 80, `${p.key}/${l} : réponse trop courte`)
       const html = read(fileOf(p.key, l))
-      assert.ok(html.includes(`<div class="bref"><span class="kick">${TEXTES[l].enBref}</span><p class="lede">${p[l].lede}</p></div>`), `${p.key}/${l} : bloc « En bref »`)
+      // « Mis à jour le » (#270) peut clore le bloc : tests/geo.test.mjs le vérifie
+      const bloc = html.match(/<div class="bref">([\s\S]*?)<\/div>/)?.[1].replace(/<p class="maj">[\s\S]*?<\/p>$/, '')
+      assert.equal(bloc, `<span class="kick">${TEXTES[l].enBref}</span><p class="lede">${p[l].lede}</p>`, `${p.key}/${l} : bloc « En bref »`)
       assert.ok(html.indexOf('class="bref"') > html.indexOf('</h1>'), `${p.key}/${l} : « En bref » sous le h1`)
     }
   }

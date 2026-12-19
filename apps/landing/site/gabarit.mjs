@@ -3,7 +3,7 @@
 // Adresses absolues : jeton `{{SITE_URL}}`, remplacé par serve.mjs à chaque réponse (jamais de domaine écrit).
 import { cards, esc, ext, formulaire, icon } from './composants.mjs'
 import { MAJ_DOCS } from './docs-commun.mjs'
-import { PAGES, page, pages } from './pages.mjs'
+import { PAGES, datesPage, page, pages } from './pages.mjs'
 import { LIENS, TEXTES } from './textes.mjs'
 import { TARIFS } from './tarifs.mjs'
 
@@ -141,7 +141,7 @@ export function graphBase (lang) {
       legalName: 'PULSE MYIT',
       url: LIENS.editeur,
       email: LIENS.courriel,
-      sameAs: [LIENS.editeurGithub],
+      sameAs: [LIENS.editeurGithub, LIENS.code],
       address: { '@type': 'PostalAddress', streetAddress: '38 route de Saint-Hilaire', postalCode: '44190', addressLocality: 'Clisson', addressCountry: 'FR' }
     },
     {
@@ -161,7 +161,7 @@ export function graphBase (lang) {
       applicationCategory: 'BusinessApplication',
       applicationSubCategory: t.logiciel.categorie,
       operatingSystem: t.logiciel.systemes,
-      license: 'https://www.gnu.org/licenses/agpl-3.0.html',
+      license: LIENS.licenceAgpl,
       isAccessibleForFree: true,
       // version du produit : jeton remplacé par serve.mjs (apps/landing/package.json, suivi par version.mjs)
       softwareVersion: VERSION_TOKEN,
@@ -170,6 +170,16 @@ export function graphBase (lang) {
       featureList: pages().filter((p) => p.parent === 'fonctionnalites').map((p) => p[lang].crumb),
       publisher: { '@id': `${TOKEN}/#editeur` },
       sameAs: [LIENS.code]
+    },
+    {
+      // dépôt public : `codeRepository` est une propriété de SoftwareSourceCode, rattachée au logiciel par `targetProduct`
+      '@type': 'SoftwareSourceCode',
+      '@id': `${TOKEN}/#code`,
+      name: 'PALMI',
+      codeRepository: LIENS.code,
+      license: LIENS.licenceAgpl,
+      targetProduct: { '@id': `${TOKEN}/#palmi` },
+      publisher: { '@id': `${TOKEN}/#editeur` }
     }
   ]
 }
@@ -216,7 +226,9 @@ export function jsonLd (key, lang) {
     isPartOf: { '@id': `${TOKEN}/#site` },
     about: { '@id': `${TOKEN}/#palmi` }
   }
+  // fraîcheur (GEO) : dates du manifeste ; les comparatifs gardent leur date de vérification
   if (p.vs) node.dateModified = p.maj
+  else if (!p.noindex && !p.home) Object.assign(node, { datePublished: datesPage(p).publiee, dateModified: datesPage(p).modifiee })
   if (p.parent) {
     node.breadcrumb = {
       '@type': 'BreadcrumbList',
@@ -281,6 +293,13 @@ export function docNodes (p, lang) {
     })
   }
   return nodes
+}
+
+/** Date lisible d'une date ISO (`2026-12-17`) : « 17 décembre 2026 » ; « December 17, 2026 ». */
+export function dateLongue (iso, lang) {
+  const [y, m, d] = iso.split('-').map(Number)
+  const mois = TEXTES[lang].mois[m - 1]
+  return lang === 'fr' ? `${d === 1 ? '1er' : d} ${mois} ${y}` : `${mois} ${d}, ${y}`
 }
 
 /** Texte brut d'un fragment HTML (réponses de la FAQ, llms-full.txt). */
@@ -426,7 +445,9 @@ export function renderPage (key, lang) {
   const sub = p.noindex ? c.lede : c.sansSous ? '' : c.resume
   // comparatifs (#267) : la question d'un lecteur et sa réponse courte ouvrent le bloc, le résumé validé suit
   const geo = c.geo ? `<h2 class="bref-q">${c.geo.q}</h2><p class="lede">${c.geo.a}</p><p class="bref-liens">${c.geo.liens}</p><p class="bref-suite">${c.lede}</p>` : `<p class="lede">${c.lede}</p>`
-  const bref = p.noindex ? '' : `<div class="wrap"><div class="bref${c.geo ? ' geo' : ''}"><span class="kick">${t.enBref}</span>${geo}</div>${c.ledeNote ? `<p class="vsnote">${c.ledeNote}</p>` : ''}</div>\n`
+  // « Mis à jour le » (#270) : sur les pages du site (le comparatif porte sa propre date de vérification, le plan du site aucune)
+  const maj = p.noindex || p.vs || p.key === 'plan' ? '' : `<p class="maj">${t.majLe} <time datetime="${datesPage(p).modifiee}">${dateLongue(datesPage(p).modifiee, lang)}</time></p>`
+  const bref = p.noindex ? '' : `<div class="wrap"><div class="bref${c.geo ? ' geo' : ''}"><span class="kick">${t.enBref}</span>${geo}${maj}</div>${c.ledeNote ? `<p class="vsnote">${c.ledeNote}</p>` : ''}</div>\n`
   return `<!doctype html>
 <html lang="${lang}">
 <head>
