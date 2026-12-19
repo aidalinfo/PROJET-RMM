@@ -55,17 +55,42 @@ RUN --network=none set -eu; \
     cp -r apps/console/.output /out/.output; \
     du -sh /out/.output /out/scripts
 
+# Dossier de licences de l'image (/usr/share/licenses/palmi/, issue #257, AGPL-3.0) : LICENSE, NOTICE,
+# COPYRIGHT.txt, SOURCE.txt (code source correspondant) et notices des paquets npm de production de la console
+# (pnpm list --prod, lu dans node_modules : `pnpm licenses` exige l'index du magasin), plus le texte Apache-2.0 des icônes Material Symbols.
+# Après la construction Nuxt pour ne pas en invalider le cache ; Cargo.toml donne dépôt et version.
+ARG GIT_COMMIT=unknown
+ARG SOURCE_REF=
+ARG SOURCE_REPOSITORY=
+COPY Cargo.toml LICENSE NOTICE ./
+COPY build/licences ./build/licences
+RUN set -eu; \
+    pnpm --filter @rmm/console list --prod --depth Infinity --json > /tmp/pnpm-list.json \
+      || { echo "pnpm list a échoué :" >&2; head -c 2000 /tmp/pnpm-list.json >&2; exit 1; }; \
+    sh build/licences/verifier-hors-image.sh apps/console/.output build/licences/hors-image.txt;     node build/licences/liste-npm.mjs /tmp/pnpm-list.json /tmp/licences.json build/licences/hors-image.txt; \
+    node build/licences/inventaire-npm.mjs /tmp/licences.json /tmp/npm-notices.txt rmm-console \
+      || { echo "inventaire npm refusé (voir ci-dessus)" >&2; head -c 600 /tmp/licences.json >&2; exit 1; }; \
+    GIT_COMMIT="${GIT_COMMIT}" SOURCE_REF="${SOURCE_REF}" SOURCE_REPOSITORY="${SOURCE_REPOSITORY}" SOURCE_JSON=/out/source.json sh build/licences/assembler.sh /licenses console build/console/Dockerfile \
+      /tmp/npm-notices.txt build/licences/texts/Apache-2.0.txt
+
 # Étape finale : Node seul, sans shell, sans npm (moins de surface et de vulnérabilités), compte
 # « nonroot » (65532).
 FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:675c532423b908f9e56f9d60a4e62309b63cd2a3175acb90a46b96f7ee68e121 AS runtime
 
 ARG GIT_COMMIT=unknown
+ARG SOURCE_REF=
+ARG SOURCE_REPOSITORY=
 LABEL org.opencontainers.image.title="rmm-console" \
       org.opencontainers.image.description="Console de la plateforme RMM (Nuxt, Better Auth)" \
       org.opencontainers.image.licenses="AGPL-3.0-only" \
       org.opencontainers.image.source="https://github.com/aidalinfo/PROJET-RMM" \
       org.opencontainers.image.revision="${GIT_COMMIT}"
 
+# Source exact affiché par la console (AGPL §13, apps/console/app/utils/source-code.ts) : commit, référence
+# construite et dépôt effectif sont calculés UNE fois, par le même calcul que SOURCE.txt (assembler.sh), et écrits dans
+# /app/source.json ; rmm-console.mjs les lit au démarrage (NUXT_PUBLIC_SOURCE_* de l'exploitant prime). Vides = « non
+# configuré » : la console n'invente aucun lien et refuse de démarrer en production accessible à distance
+# (server/plugins/source-code.ts, docs/exploitation/licences.md).
 ENV NODE_ENV=production \
     NUXT_TELEMETRY_DISABLED=1 \
     HOST=0.0.0.0 \
@@ -73,6 +98,7 @@ ENV NODE_ENV=production \
 WORKDIR /app
 # Fichiers à root, en lecture seule pour le compte du service.
 COPY --from=builder /out/ /app/
+COPY --from=builder /licenses/ /usr/share/licenses/palmi/
 COPY build/console/rmm-console.mjs /app/rmm-console.mjs
 USER 65532:65532
 EXPOSE 3000

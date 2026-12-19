@@ -4,7 +4,7 @@
 // deploy/compose/, deploy/backup/ et la CLI `console-admin` (apps/console/server/lib/cli/main.ts).
 // Les adresses de téléchargement viennent de telechargements.mjs (seule constante de configuration).
 import { cards, esc } from './composants.mjs'
-import { adresseRelease, IMAGES, TAG, VERSION_NOUVEAUTES } from './telechargements.mjs'
+import { adresseArchive, adresseConstruction, adresseRelease, adresseSource, IMAGES, TAG, VERSION_NOUVEAUTES } from './telechargements.mjs'
 import { LIENS } from './textes.mjs'
 
 /**
@@ -40,6 +40,19 @@ export const c = (code) => `<code>${esc(code)}</code>`
 
 /** Lien externe vers une release publique d'un canal (texte libre). */
 export const releaseLien = (canal, texte) => `<a href="${adresseRelease(canal)}" rel="noopener">${texte}</a>`
+
+/**
+ * Bloc « Code source correspondant (AGPL-3.0) » à côté d'un téléchargement (issue #257, AGPL § 6(d)) : source
+ * exact du tag publié, archive et instructions de construction. Les adresses dérivent de telechargements.mjs.
+ */
+export function blocSource (lang, systeme = 'windows') {
+  const k = adresseConstruction(systeme)
+  const l = (href, t) => `<a href="${href}" rel="noopener">${t}</a>`
+  const dock = `<code>${k.dossier}/Dockerfile</code>`
+  return lang === 'fr'
+    ? `<div class="prose source-agpl">\n<p><strong>Code source correspondant (AGPL-3.0)</strong></p>\n<p>Ce que vous téléchargez est construit depuis le tag ${l(adresseSource(), `<code>${TAG}</code>`)} du dépôt public, gratuitement et sans compte : ${l(adresseSource(), 'parcourir le source')} ou ${l(adresseArchive(), 'télécharger l’archive')}. Instructions de construction : ${l(k.doc, `<code>${k.fichier}</code>`)} et ${dock} (${l(k.build, 'dossier du tag')}).</p>\n</div>`
+    : `<div class="prose source-agpl">\n<p><strong>Corresponding source code (AGPL-3.0)</strong></p>\n<p>What you download is built from the ${l(adresseSource(), `<code>${TAG}</code>`)} tag of the public repository, free of charge and without an account: ${l(adresseSource(), 'browse the source')} or ${l(adresseArchive(), 'download the archive')}. Build instructions: ${l(k.doc, `<code>${k.fichier}</code>`)} and ${dock} (${l(k.build, 'folder at the tag')}). The guides linked are in French.</p>\n</div>`
+}
 
 /** Liste ordonnée d'étapes numérotées à partir de `depart` ; chaque étape a un titre (h3) et un corps. */
 function listeEtapes (steps, depart) {

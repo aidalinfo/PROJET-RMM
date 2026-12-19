@@ -1,0 +1,3 @@
+Fichier relevé : https://raw.githubusercontent.com/unovue/vaul-vue/vaul-vue%400.4.1/LICENSE
+Référence : tag vaul-vue@0.4.1 (unovue/vaul-vue, anciennement Elliot-Alexander/vaul-vue)
+Date du relevé : 2026-12-18

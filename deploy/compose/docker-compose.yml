@@ -258,6 +258,12 @@ services:
       RMM_RETENTION_DRY_RUN: ${RMM_RETENTION_DRY_RUN:-false}
       BETTER_AUTH_URL: ${RMM_CONSOLE_URL:-https://${RMM_CONSOLE_HOST:-console.${RMM_DOMAIN:?RMM_DOMAIN manquant}}}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?BETTER_AUTH_SECRET manquant (generate-secrets.sh)}
+      # Source exact (AGPL-3.0 § 13) : l'image le porte (/app/source.json). À renseigner SEULEMENT pour une image
+      # reconstruite sans SOURCE_REPOSITORY : sans lien vers le source, la console refuse de démarrer en production
+      # accessible à distance (docs/exploitation/licences.md). Vide = valeur de l'image.
+      NUXT_PUBLIC_SOURCE_REPOSITORY: ${RMM_SOURCE_REPOSITORY:-}
+      NUXT_PUBLIC_SOURCE_COMMIT: ${RMM_SOURCE_COMMIT:-}
+      NUXT_PUBLIC_SOURCE_REF: ${RMM_SOURCE_REF:-}
       # S14, seconde application : même liste que le proxy, adresse lue à travers Caddy seulement.
       # Quand la liste est restreinte, l'adresse INTERNE de rmm-server y est ajoutée : il lit le JWKS de
       # la console en direct (son X-Forwarded-For n'est pas lu : il n'est pas un proxy de confiance).

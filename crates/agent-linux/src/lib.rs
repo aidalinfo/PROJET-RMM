@@ -47,5 +47,9 @@ pub const STATE_DIR: &str = "/var/lib/rmm-agent";
 pub const PACKAGE_CACHE_DIR: &str = "/var/cache/rmm-agent/packages";
 /// Unité systemd livrée par les paquets.
 pub const UNIT_NAME: &str = "rmm-agent.service";
+/// Dossier de la licence, des notices et du code source correspondant (issue #257) : celui où les
+/// paquets .deb et .rpm les posent ; `install` y recrée ce qui manque (binaire nu).
+pub const LICENCES_DIR: &str = "/usr/share/doc/rmm-agent";
+
 /// Binaire livré par les paquets.
 pub const BINARY_PATH: &str = "/usr/bin/rmm-agent";

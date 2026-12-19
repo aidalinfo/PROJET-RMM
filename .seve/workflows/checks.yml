@@ -248,6 +248,46 @@ jobs:
         inputs: ['build/agent-macos/sign.sh', 'build/agent-macos/verify.sh', 'build/agent-macos/tests/**']
         run: sh build/agent-macos/tests/ci.sh
 
+  # Licence AGPL-3.0, notices et accès au source dans chaque artefact distribué (issue #257,
+  # docs/exploitation/licences.md) : scripts d'assemblage exécutés sur des fichiers témoins, câblage de chaque
+  # chaîne de construction. L'unité reste prouvée tant qu'aucune de ces entrées ne change.
+  licences:
+    runs-on: [linux]
+    timeout-minutes: 5
+    steps:
+      - name: Licences et notices des artefacts (tests)
+        inputs: ['tools/licences/**', 'build/**', 'deploy/**', 'android/build.sh', 'LICENSE', 'NOTICE', 'Cargo.toml', '.seve/workflows/*.yml', 'docs/exploitation/licences.md']
+        run: node --test tools/licences/licences.test.mjs
+
+  # Notices des composants Rust de chaque artefact (issue #257) : l'inventaire des Dockerfiles, rejoué à la gate. Un
+  # crate sans fichier de licence dans son paquet publié (ou une licence MIT/BSD sans copyright) fait échouer la
+  # PR avec la liste complète, au lieu de casser une construction d'image le jour de la release.
+  licences-rust:
+    runs-on: [linux, amd64]
+    timeout-minutes: 30
+    steps:
+      - uses: seve/setup-rust@v1
+      - name: Inventaire des licences Rust (serveur, agents, Android)
+        inputs: ['Cargo.lock', 'Cargo.toml', 'crates/*/Cargo.toml', 'rust-toolchain.toml', 'build/licences/**']
+        run: |
+          # `cargo tree --offline` ne lit que les sources déjà téléchargées : toutes les cibles, DANS cette étape (une
+          # étape de téléchargement à part pouvait être « prouvée » et sautée sans que le cache cargo suive).
+          cargo fetch --locked
+          for target in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu x86_64-apple-darwin aarch64-apple-darwin \
+                        x86_64-pc-windows-msvc aarch64-pc-windows-msvc aarch64-linux-android x86_64-linux-android; do
+            cargo fetch --locked --target "$target"
+          done
+          # Dépendances propres à la crate hôte Windows (hors graphe par défaut du workspace).
+          cargo fetch --locked --manifest-path crates/agent-windows-host/Cargo.toml --target x86_64-pc-windows-msvc
+          cargo fetch --locked --manifest-path crates/agent-windows-host/Cargo.toml --target aarch64-pc-windows-msvc
+          # Tous les inventaires sont rejoués avant de conclure : la liste des composants en cause est complète.
+          status=0
+          sh build/licences/inventaire-rust.sh rmm-server /tmp/rust-server.txt x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu || status=1
+          sh build/licences/inventaire-rust.sh rmm-agent /tmp/rust-agent-unix.txt x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu x86_64-apple-darwin aarch64-apple-darwin || status=1
+          sh build/licences/inventaire-rust.sh rmm-agent-windows-host /tmp/rust-agent-windows.txt x86_64-pc-windows-msvc aarch64-pc-windows-msvc || status=1
+          sh build/licences/inventaire-rust.sh rmm-agent-android /tmp/rust-agent-android.txt aarch64-linux-android x86_64-linux-android || status=1
+          exit $status
+
   # Version du produit (docs/exploitation/release.md) : tests de tools/release/version.mjs, puis cohérence
   # de la version dans tous les fichiers qui la portent (source apps/console/package.json, lue par
   # `bumped()` de main.yml). Un bump oublié d'un côté est refusé ici, avec la commande à lancer.
@@ -341,6 +381,10 @@ jobs:
       - name: Entrées de construction figées
         inputs: ['tools/**', 'build/**', 'deploy/**', 'package.json']
         run: node --test tools/entrees-figees.test.mjs
+      # Licence AGPL et notices dans l'APK et l'AAB Android (issue #257) : contrôle statique.
+      - name: Licence et notices de l'agent Android
+        inputs: ['tools/licence-android.test.mjs', 'android/**', 'build/agent-android/package.sh']
+        run: node --test tools/licence-android.test.mjs
       # Trivy bloquant sur CRITICAL avant chaque publication d'image de production (issue #41).
       - name: Trivy bloquant avant publication
         inputs: ['tools/trivy-bloquant.test.mjs', '.seve/workflows/main.yml']

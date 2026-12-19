@@ -66,6 +66,8 @@ fake_dist() { # <dossier> <version> <marqueur : 0|1> [VERSIONINFO : 1|0, défaut
     mkdir -p "$1/$target"
     {
       if [ "$3" = 1 ]; then printf 'MZ...RMM_RECETTE_SCM...'; else printf 'MZ...agent livré...'; fi
+      # Licence et notices embarquées (issue #257) : check-dist.sh les cherche dans l'exe.
+      printf 'GNU AFFERO GENERAL PUBLIC LICENSE NOTICES-TIERCES (composants Rust)'
       if [ "${4:-1}" = 1 ]; then fake_versioninfo "$2"; fi
       # Certificat Authenticode : contient PULSE MyIT, ne vaut jamais une VERSIONINFO.
       printf 'CN=PULSE MyIT'

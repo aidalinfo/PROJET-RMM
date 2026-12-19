@@ -116,6 +116,7 @@ const version = useRuntimeConfig().public.appVersion
       <SidebarGroups />
       <div class="mt-auto px-2 flex flex-col gap-1.5">
         <LegalLinks tone="side" />
+        <SourceCodeLink tone="side" target="server" />
         <div class="font-mono text-caption text-(--side-text-2)" data-test="app-version">{{ $t('app.version', { version }) }}</div>
       </div>
       <div class="-mt-4 flex items-center gap-2.5 pt-3 pb-1 px-2 border-t border-(--side-border)">

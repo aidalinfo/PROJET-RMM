@@ -23,6 +23,9 @@ echo "distribution : $PRETTY_NAME ; glibc : $(ldd --version 2>&1 | head -n 1)"
 
 case "$kind" in
   deb)
+    # Les images Docker minimales d'Ubuntu et de Debian excluent /usr/share/doc (dpkg path-exclude) :
+    # une machine réelle ne le fait pas. On lève l'exclusion pour contrôler les licences du paquet (issue #257).
+    rm -f /etc/dpkg/dpkg.cfg.d/excludes /etc/dpkg/dpkg.cfg.d/docker
     package=$(ls /dist/packages/rmm-agent_*_amd64.deb)
     test_package=$(ls /test-packages/rmm-test-paquet_*_amd64.deb)
     export DEBIAN_FRONTEND=noninteractive
@@ -54,6 +57,24 @@ esac
 step "installation de $(basename "$package")"
 pkg_install "$package"
 pkg_installed rmm-agent || fail "paquet rmm-agent non installé"
+
+step "licences installées (issue #257)"
+for file in LICENSE NOTICE COPYRIGHT.txt SOURCE.txt THIRD-PARTY-NOTICES.txt; do
+  [ -s "/usr/share/doc/rmm-agent/$file" ] || fail "/usr/share/doc/rmm-agent/$file absent ou vide"
+done
+grep -q 'GNU AFFERO GENERAL PUBLIC LICENSE' /usr/share/doc/rmm-agent/LICENSE || fail "LICENSE : texte de l'AGPL absent"
+grep -q 'SANS AUCUNE GARANTIE' /usr/share/doc/rmm-agent/COPYRIGHT.txt || fail "COPYRIGHT.txt : absence de garantie non mentionnée"
+# Source exact : archive du tag (release), archive du commit (dépôt configuré) ou « NON CONFIGUR » ; jamais `<version>`.
+! grep -qF '<version>' /usr/share/doc/rmm-agent/SOURCE.txt || fail "SOURCE.txt : version littérale"
+grep -Eq '/archive/(refs/tags/v[0-9]+[.][0-9]+[.][0-9]+|[0-9a-f]{40})[.]tar[.]gz|NON CONFIGUR' /usr/share/doc/rmm-agent/SOURCE.txt \
+  || fail "SOURCE.txt : ni lien vers le source exact ni mention « non configuré"
+grep -q 'NOTICES-TIERCES (composants Rust)' /usr/share/doc/rmm-agent/THIRD-PARTY-NOTICES.txt || fail "notices tierces absentes"
+# Le binaire nu les porte aussi : `rmm-agent licences` rend le même texte de licence.
+rmm-agent licences > /tmp/licences.txt || fail "rmm-agent licences : échec d'exécution"
+grep -q 'GNU AFFERO GENERAL PUBLIC LICENSE' /tmp/licences.txt || fail "rmm-agent licences : texte de l'AGPL absent"
+grep -q 'NOTICES-TIERCES (composants Rust)' /tmp/licences.txt || fail "rmm-agent licences : notices tierces absentes"
+grep -q '^Commit     : ' /tmp/licences.txt || fail "rmm-agent licences : ligne de commit absente"
+grep -Eq '(/archive/|dépôt du source non configuré)' /tmp/licences.txt || fail "rmm-agent licences : lien vers le source (ou mention d'absence de configuration) absent"
 
 step "le binaire démarre"
 rmm-agent --help | tee /tmp/help.txt

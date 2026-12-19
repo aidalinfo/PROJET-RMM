@@ -866,6 +866,10 @@ Cette documentation mène d’un serveur Linux vierge à un parc enrôlé : pr�
 
 - Android : APK universel : Release 0.17.0
 
+Code source correspondant (AGPL-3.0)
+
+Ce que vous téléchargez est construit depuis le tag v0.17.0 du dépôt public, gratuitement et sans compte : parcourir le source ou télécharger l’archive. Instructions de construction : docs/exploitation/installation.md et build/server/Dockerfile (dossier du tag).
+
 Chaque release contient un fichier SHA256SUMS : vérifiez l’empreinte de ce que vous téléchargez. Les images rmm-server, rmm-console et rmm-caddy se tirent du registre public, au tag v0.17.0 (voir Installation).
 
 ## Et pour aller plus loin ?
@@ -947,6 +951,10 @@ Le script install.sh est dans le dépôt public. Lisez-le avant de le lancer ave
 curl -fsSLO https://raw.githubusercontent.com/aidalinfo/PROJET-RMM/main/deploy/install.sh
 less install.sh   # le lire avant de le lancer en root
 ```
+
+Code source correspondant (AGPL-3.0)
+
+Ce que vous téléchargez est construit depuis le tag v0.17.0 du dépôt public, gratuitement et sans compte : parcourir le source ou télécharger l’archive. Instructions de construction : docs/exploitation/installation.md et build/server/Dockerfile (dossier du tag).
 
 Lancer l’installation
 ```
@@ -1204,6 +1212,10 @@ Installer l’agent PALMI demande trois choses : l’adresse des agents, l’em
 
 - Android : APK universel : Release 0.17.0
 
+Code source correspondant (AGPL-3.0)
+
+Ce que vous téléchargez est construit depuis le tag v0.17.0 du dépôt public, gratuitement et sans compte : parcourir le source ou télécharger l’archive. Instructions de construction : docs/exploitation/installation.md et build/server/Dockerfile (dossier du tag).
+
 La fenêtre Ajouter un appareil de la console propose aussi le téléchargement, à une condition : que le catalogue de l’instance contienne l’agent pour ce système. Sur une instance neuve il est vide, et l’administrateur de l’instance l’importe en une commande depuis les releases publiques (voir mises à jour) ; depuis la v0.17.0, la console affiche cette commande tant que le catalogue est vide. Sinon, téléchargez depuis la release et installez avec les commandes des pages ci-dessus. Le jeton ne s’écrit jamais en argument d’une commande : il se lit au clavier ou dans un fichier.
 
 ## Pour continuer
@@ -1240,6 +1252,10 @@ Select-String rmm-agent.exe .\SHA256SUMS
 ```
 
 S’il diffère, n’installez pas ce fichier.
+
+Code source correspondant (AGPL-3.0)
+
+Ce que vous téléchargez est construit depuis le tag v0.17.0 du dépôt public, gratuitement et sans compte : parcourir le source ou télécharger l’archive. Instructions de construction : docs/exploitation/binaires-agent.md et build/agent-windows/Dockerfile (dossier du tag).
 
 Installer dans PowerShell en administrateur
 Ouvrez PowerShell en administrateur, placez-vous dans le dossier du fichier, remplacez EMPREINTE et l’adresse par les vôtres, puis collez le jeton quand il est demandé :
@@ -1311,6 +1327,10 @@ Depuis la release Linux 0.17.0, ne téléchargez que le paquet de votre architec
 sha256sum --ignore-missing -c SHA256SUMS
 ```
 
+Code source correspondant (AGPL-3.0)
+
+Ce que vous téléchargez est construit depuis le tag v0.17.0 du dépôt public, gratuitement et sans compte : parcourir le source ou télécharger l’archive. Instructions de construction : docs/exploitation/agent-linux.md et build/agent-linux/Dockerfile (dossier du tag).
+
 Installer le paquet
 ```
 # Debian, Ubuntu
@@ -1373,6 +1393,10 @@ shasum -a 256 rmm-agent-macos-*.tar.gz
 grep tar.gz SHA256SUMS
 ```
 
+Code source correspondant (AGPL-3.0)
+
+Ce que vous téléchargez est construit depuis le tag v0.17.0 du dépôt public, gratuitement et sans compte : parcourir le source ou télécharger l’archive. Instructions de construction : docs/exploitation/agent-macos.md et build/agent-macos/Dockerfile (dossier du tag).
+
 Décompresser et installer
 install.sh retire l’attribut de quarantaine du binaire vérifié (macOS avertit à l’ouverture d’un fichier téléchargé : ne désactivez jamais Gatekeeper), puis lance rmm-agent install. Remplacez EMPREINTE et l’adresse :
 
@@ -1421,6 +1445,10 @@ L’application myIT Agent s’installe depuis un fichier APK, hors du Play Stor
 
 Télécharger l’APK
 Téléchargez l’APK universel depuis la release Android 0.17.0 (avec SHA256SUMS pour contrôler le fichier), ou activez la page de téléchargement de l’organisation dans la console (Paramètres › Politiques de sécurité), un lien permanent à envoyer à l’utilisateur.
+
+Code source correspondant (AGPL-3.0)
+
+Ce que vous téléchargez est construit depuis le tag v0.17.0 du dépôt public, gratuitement et sans compte : parcourir le source ou télécharger l’archive. Instructions de construction : docs/exploitation/agent-android.md et build/agent-android/Dockerfile (dossier du tag).
 
 Installer l’application
 Ouvrez le fichier sur le téléphone. Android demande d’autoriser l’installation depuis cette source (« Applications inconnues »), puis Play Protect peut afficher un avertissement : « Plus de détails » › « Installer quand même ». L’application s’appelle myIT Agent.
@@ -1674,6 +1702,10 @@ printf '%s' 'Jeton API : ' && IFS= read -rs RMM_JWT && echo && export RMM_JWT
 node tools/release/publish-agents.mjs --from-public --api https://console.example.com/api/v1
 unset RMM_JWT
 ```
+
+Code source correspondant (AGPL-3.0)
+
+Ce que vous téléchargez est construit depuis le tag v0.17.0 du dépôt public, gratuitement et sans compte : parcourir le source ou télécharger l’archive. Instructions de construction : docs/exploitation/installation.md et build/server/Dockerfile (dossier du tag).
 
 --version fige la version (par défaut la dernière release publique) et --dry-run télécharge et vérifie sans rien publier. Pour chaque système, le script vérifie le SHA-256 de chaque fichier contre la page publique et le manifeste avant le premier envoi : une empreinte qui ne correspond pas arrête l’import sans rien publier. Il est rejouable : un fichier déjà publié avec la même empreinte est sauté. Pour un miroir des releases, --public-url. Depuis la v0.17.0, la console affiche cette commande avec l’adresse de votre instance quand le catalogue est vide. Relancez l’import à chaque nouvelle version. Ce qu’il publie :
 
@@ -2750,6 +2782,10 @@ This documentation goes from a blank Linux server to an enrolled fleet: requirem
 
 - Android : Universal APK : Release 0.17.0
 
+Corresponding source code (AGPL-3.0)
+
+What you download is built from the v0.17.0 tag of the public repository, free of charge and without an account: browse the source or download the archive. Build instructions: docs/exploitation/installation.md and build/server/Dockerfile (folder at the tag). The guides linked are in French.
+
 Every release contains a SHA256SUMS file: check the fingerprint of what you download. The rmm-server, rmm-console and rmm-caddy images are pulled from the public registry at tag v0.17.0 (see Installation).
 
 ## Where to go from here?
@@ -2831,6 +2867,10 @@ The install.sh script is in the public repository. Read it before running it wit
 curl -fsSLO https://raw.githubusercontent.com/aidalinfo/PROJET-RMM/main/deploy/install.sh
 less install.sh   # read it before running it as root
 ```
+
+Corresponding source code (AGPL-3.0)
+
+What you download is built from the v0.17.0 tag of the public repository, free of charge and without an account: browse the source or download the archive. Build instructions: docs/exploitation/installation.md and build/server/Dockerfile (folder at the tag). The guides linked are in French.
 
 Run the installation
 ```
@@ -3088,6 +3128,10 @@ Installing the PALMI agent takes three things: the agents address, the fingerpri
 
 - Android : Universal APK : Release 0.17.0
 
+Corresponding source code (AGPL-3.0)
+
+What you download is built from the v0.17.0 tag of the public repository, free of charge and without an account: browse the source or download the archive. Build instructions: docs/exploitation/installation.md and build/server/Dockerfile (folder at the tag). The guides linked are in French.
+
 The console Add a device window also offers the download, on one condition: the instance catalog must contain the agent for that system. On a new instance it is empty, and the instance administrator imports it with one command from the public releases (see updates); since v0.17.0, the console shows that command while the catalog is empty. Otherwise, download from the release and install with the commands of the pages above. The token is never written as a command argument: it is read from the keyboard or from a file.
 
 ## Keep going
@@ -3124,6 +3168,10 @@ Select-String rmm-agent.exe .\SHA256SUMS
 ```
 
 If it differs, do not install this file.
+
+Corresponding source code (AGPL-3.0)
+
+What you download is built from the v0.17.0 tag of the public repository, free of charge and without an account: browse the source or download the archive. Build instructions: docs/exploitation/binaires-agent.md and build/agent-windows/Dockerfile (folder at the tag). The guides linked are in French.
 
 Install in an elevated PowerShell
 Open PowerShell as administrator, go to the file folder, replace FINGERPRINT and the address with yours, then paste the token when prompted:
@@ -3195,6 +3243,10 @@ From the Linux 0.17.0 release, download only the package for your architecture, 
 sha256sum --ignore-missing -c SHA256SUMS
 ```
 
+Corresponding source code (AGPL-3.0)
+
+What you download is built from the v0.17.0 tag of the public repository, free of charge and without an account: browse the source or download the archive. Build instructions: docs/exploitation/agent-linux.md and build/agent-linux/Dockerfile (folder at the tag). The guides linked are in French.
+
 Install the package
 ```
 # Debian, Ubuntu
@@ -3257,6 +3309,10 @@ shasum -a 256 rmm-agent-macos-*.tar.gz
 grep tar.gz SHA256SUMS
 ```
 
+Corresponding source code (AGPL-3.0)
+
+What you download is built from the v0.17.0 tag of the public repository, free of charge and without an account: browse the source or download the archive. Build instructions: docs/exploitation/agent-macos.md and build/agent-macos/Dockerfile (folder at the tag). The guides linked are in French.
+
 Extract and install
 install.sh removes the quarantine attribute from the verified binary (macOS warns when opening a downloaded file: never disable Gatekeeper), then runs rmm-agent install. Replace FINGERPRINT and the address:
 
@@ -3305,6 +3361,10 @@ The myIT Agent app installs from an APK file, outside the Play Store, on Android
 
 Download the APK
 Download the universal APK from the Android 0.17.0 release (with SHA256SUMS to check the file), or enable the organization download page in the console (Settings › Security policies), a permanent link to send to the user.
+
+Corresponding source code (AGPL-3.0)
+
+What you download is built from the v0.17.0 tag of the public repository, free of charge and without an account: browse the source or download the archive. Build instructions: docs/exploitation/agent-android.md and build/agent-android/Dockerfile (folder at the tag). The guides linked are in French.
 
 Install the app
 Open the file on the phone. Android asks to allow installing from this source (“Unknown apps”), then Play Protect may show a warning: “More details” › “Install anyway”. The app is called myIT Agent.
@@ -3558,6 +3618,10 @@ printf '%s' 'API token: ' && IFS= read -rs RMM_JWT && echo && export RMM_JWT
 node tools/release/publish-agents.mjs --from-public --api https://console.example.com/api/v1
 unset RMM_JWT
 ```
+
+Corresponding source code (AGPL-3.0)
+
+What you download is built from the v0.17.0 tag of the public repository, free of charge and without an account: browse the source or download the archive. Build instructions: docs/exploitation/installation.md and build/server/Dockerfile (folder at the tag). The guides linked are in French.
 
 --version pins the version (default: the latest public release) and --dry-run downloads and checks without publishing anything. For each system, the script checks the SHA-256 of every file against the public page and the manifest before the first upload: a mismatching fingerprint stops the import without publishing anything. It can be rerun: a file already published with the same fingerprint is skipped. For a mirror of the releases, --public-url. Since v0.17.0, the console shows this command with your instance address while the catalog is empty. Run the import again for every new version. What it publishes:
 

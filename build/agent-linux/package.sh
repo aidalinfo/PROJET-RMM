@@ -12,7 +12,7 @@ for target in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu; do
     aarch64-*) arch=arm64 ;;
   esac
   config="/tmp/nfpm-${arch}.yaml"
-  sed -e "s|@ARCH@|${arch}|" -e "s|@VERSION@|${version}|" -e "s|@BINARY@|/out/bin/${target}/rmm-agent|" \
+  sed -e "s|@ARCH@|${arch}|" -e "s|@VERSION@|${version}|" -e "s|@BINARY@|/out/bin/${target}/rmm-agent|" -e "s|@LICENSES@|/out/licences|" \
     build/agent-linux/nfpm.yaml > "$config"
   for packager in deb rpm; do
     nfpm package --config "$config" --packager "$packager" --target /out/packages/

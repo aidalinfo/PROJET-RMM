@@ -80,6 +80,11 @@ for file in $binaries; do
   [ -n "$glibc" ] || { echo "$file : aucune version de glibc lue (binaire statique ?)" >&2; exit 1; }
   version_le "$glibc" "$glibc_max" \
     || { echo "$file exige GLIBC_$glibc, au-delà de GLIBC_$glibc_max (Rocky/AlmaLinux 9) : refusé" >&2; exit 1; }
+  # Le binaire se distribue nu (mise à jour automatique) : licence et notices tierces y sont embarquées.
+  grep -aq 'GNU AFFERO GENERAL PUBLIC LICENSE' "$file" \
+    || { echo "$file : texte de l'AGPL non embarqué (issue #257)" >&2; exit 1; }
+  grep -aq 'NOTICES-TIERCES (composants Rust)' "$file" \
+    || { echo "$file : notices tierces non embarquées (issue #257)" >&2; exit 1; }
   size=$(wc -c < "$file" | tr -d ' ')
   sha=$(sha256sum "$file" | cut -d' ' -f1)
   echo "bin/$target/rmm-agent : $size octets, sha256 $sha, e_machine 0x$machine, GLIBC_$glibc au plus"
@@ -97,6 +102,17 @@ for file in $packages; do
     *amd64*|*x86_64*) arch=x86_64 ;;
     *arm64*|*aarch64*) arch=aarch64 ;;
     *) echo "$name : architecture illisible" >&2; exit 1 ;;
+  esac
+  # Licence et notices dans le paquet (issue #257) : listing du .deb ; le .rpm est contrôlé à l'installation
+  # réelle (test-install.sh), l'image de construction n'ayant pas rpm.
+  case "$kind" in
+    deb)
+      listing=$(dpkg-deb -c "$file")
+      for licence_file in LICENSE NOTICE COPYRIGHT.txt SOURCE.txt THIRD-PARTY-NOTICES.txt; do
+        printf '%s\n' "$listing" | grep -q " \./usr/share/doc/rmm-agent/$licence_file\$" \
+          || { echo "$name : /usr/share/doc/rmm-agent/$licence_file absent du paquet (issue #257)" >&2; exit 1; }
+      done
+      ;;
   esac
   size=$(wc -c < "$file" | tr -d ' ')
   sha=$(sha256sum "$file" | cut -d' ' -f1)

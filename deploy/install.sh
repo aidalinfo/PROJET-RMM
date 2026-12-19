@@ -587,6 +587,9 @@ cmd_install() {
   fi
   [ ! -f "$COMPOSE_DIR/amorcage/$ENROLLMENT_TOKEN_FILE" ] \
     || log "$(m "  Jeton d'enrôlement   : fichier $COMPOSE_DIR/amorcage/$ENROLLMENT_TOKEN_FILE (0600, groupe « Postes », 7 jours)" "  Enrollment token     : file $COMPOSE_DIR/amorcage/$ENROLLMENT_TOKEN_FILE (0600, group Postes, 7 days)")"
+  # Code source correspondant (AGPL-3.0 § 6(d), issue #257) : le tag installé, dérivé du dépôt (REPO_URL, en
+  # tête de fichier : jamais une adresse écrite ici).
+  log "$(m "  Code source (AGPL-3.0): ${REPO_URL%.git}/tree/v$VERSION" "  Source code (AGPL-3.0): ${REPO_URL%.git}/tree/v$VERSION")"
   log ""
   log "$(m "Ensuite : se connecter à la console, publier les binaires de l'agent (docs/exploitation/release.md § 2)," "Next: sign in to the console, publish the agent binaries (docs/exploitation/release.md § 2),")"
   log "$(m "puis « Ajouter un appareil ». Vérifier la santé à tout moment : sh install.sh check --dir $ROOT" "then Add a device. Check health at any time: sh install.sh check --dir $ROOT")"

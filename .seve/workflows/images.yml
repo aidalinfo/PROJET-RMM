@@ -41,6 +41,14 @@ jobs:
       matrix:
         arch: [amd64, arm64]
     steps:
+      - name: Le tag pointe sur le commit construit (issue #257)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        run: sh build/licences/verifier-tag.sh "${{ seve.ref_name }}" "${{ seve.sha }}"
+      - name: Le source annoncé existe en ligne (issue #257)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        run: |
+          repository=$(sed -n 's/^repository = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+          sh build/licences/verifier-source-distant.sh "$repository" "${{ seve.ref_name }}" "${{ seve.sha }}"
       - id: build
         name: Construction de rmm-server
         uses: seve/docker-build@v1
@@ -49,6 +57,7 @@ jobs:
           platforms: linux/${{ matrix.arch }}
           build-args: |
             GIT_COMMIT=${{ seve.sha }}
+            SOURCE_REF=${{ seve.ref }}
       # Essai de fumée DANS l'image finale, pour la plateforme du runner seulement (sans émulation).
       - name: Essai de fumée (amd64)
         if: ${{ matrix.arch == 'amd64' }}
@@ -104,6 +113,14 @@ jobs:
       matrix:
         arch: [amd64, arm64]
     steps:
+      - name: Le tag pointe sur le commit construit (issue #257)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        run: sh build/licences/verifier-tag.sh "${{ seve.ref_name }}" "${{ seve.sha }}"
+      - name: Le source annoncé existe en ligne (issue #257)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        run: |
+          repository=$(sed -n 's/^repository = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+          sh build/licences/verifier-source-distant.sh "$repository" "${{ seve.ref_name }}" "${{ seve.sha }}"
       - id: build
         name: Construction de rmm-console
         uses: seve/docker-build@v1
@@ -112,6 +129,7 @@ jobs:
           platforms: linux/${{ matrix.arch }}
           build-args: |
             GIT_COMMIT=${{ seve.sha }}
+            SOURCE_REF=${{ seve.ref }}
       # Essai de fumée DANS l'image finale, pour la plateforme du runner seulement (sans émulation).
       - name: Essai de fumée (amd64)
         if: ${{ matrix.arch == 'amd64' }}
@@ -167,6 +185,14 @@ jobs:
       matrix:
         arch: [amd64, arm64]
     steps:
+      - name: Le tag pointe sur le commit construit (issue #257)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        run: sh build/licences/verifier-tag.sh "${{ seve.ref_name }}" "${{ seve.sha }}"
+      - name: Le source annoncé existe en ligne (issue #257)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        run: |
+          repository=$(sed -n 's/^repository = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+          sh build/licences/verifier-source-distant.sh "$repository" "${{ seve.ref_name }}" "${{ seve.sha }}"
       - id: build
         name: Construction de rmm-caddy
         uses: seve/docker-build@v1
@@ -174,6 +200,9 @@ jobs:
           dockerfile: deploy/compose/caddy/Dockerfile
           context: deploy/compose
           platforms: linux/${{ matrix.arch }}
+          build-args: |
+            GIT_COMMIT=${{ seve.sha }}
+            SOURCE_REF=${{ seve.ref }}
       - name: Trivy (non bloquant)
         uses: seve/trivy@v1
         with:
@@ -212,3 +241,36 @@ jobs:
           version: ${{ seve.ref_name }}
           files: |
             dist/rmm-caddy-linux-${{ matrix.arch }}.tar
+
+  # Image de la landing (rmm.pulsemyit.fr) : publiée au registre de production par main.yml (job rmm-landing) ; ici
+  # elle est seulement CONSTRUITE et essayée (issue #257), sans artefact ni registre, pour que sa licence, ses
+  # notices et son SOURCE.txt soient vérifiés par la même construction que celle de la release
+  # (`seve ci dispatch images.yml`), sans attendre un tag.
+  landing:
+    runs-on: [linux, docker, amd64]
+    timeout-minutes: 30
+    steps:
+      - name: Le tag pointe sur le commit construit (issue #257)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        run: sh build/licences/verifier-tag.sh "${{ seve.ref_name }}" "${{ seve.sha }}"
+      - name: Le source annoncé existe en ligne (issue #257)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        run: |
+          repository=$(sed -n 's/^repository = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+          sh build/licences/verifier-source-distant.sh "$repository" "${{ seve.ref_name }}" "${{ seve.sha }}"
+      - id: build
+        name: Construction de rmm-landing
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/landing/Dockerfile
+          platforms: linux/amd64
+          build-args: |
+            GIT_COMMIT=${{ seve.sha }}
+            SOURCE_REF=${{ seve.ref }}
+      # La cible `smoke` exige /usr/share/licenses/palmi/ (cinq fichiers, AGPL, SOURCE.txt) dans l'image.
+      - name: Essai de fumée
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/landing/Dockerfile
+          target: smoke
+          platforms: linux/amd64

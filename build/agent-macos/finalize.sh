@@ -10,18 +10,21 @@
 #      Dockerfile quand les secrets de signature sont fournis, ADR 0017), puis vérification par
 #      VERIFY_COMMAND, obligatoire avec elle (verify.sh pour le certificat interne, issue #39) ; notarisation si
 #      NOTARIZE_COMMAND est défini (désactivée : pas de Developer ID) ;
-#   4. archive rmm-agent-macos-<version>.tar.gz (binaire universel + install.sh) ;
+#   4. archive rmm-agent-macos-<version>.tar.gz (binaire universel, install.sh et, À LA RACINE de l'archive, le
+#      dossier de licences : LICENSE, NOTICE, COPYRIGHT.txt, SOURCE.txt, THIRD-PARTY-NOTICES.txt, issue #257) ;
 #   5. manifeste manifest.json (chemin, type, architecture, taille, SHA-256 ; version, commit ;
 #      signature : `signed`, `signing` = internal | custom | none, empreinte du certificat interne),
 #      calculé APRÈS la signature.
 # Usage : SIGN_COMMAND=… VERIFY_COMMAND=… SIGNING=… SIGNING_CERT_SHA1=… NOTARIZE_COMMAND=… GIT_COMMIT=… \
 #         DEPLOYMENT_TARGET=13.0 \
-#         finalize.sh <sortie> <Cargo.toml du workspace> <install.sh>
+#         finalize.sh <sortie> <Cargo.toml du workspace> <install.sh> <dossier de licences>
 set -eu
 
 out=$1
 workspace_manifest=$2
 install_script=$3
+licenses_dir=${4:-}
+licence_files="LICENSE NOTICE COPYRIGHT.txt SOURCE.txt THIRD-PARTY-NOTICES.txt"
 commit=${GIT_COMMIT:-unknown}
 sign_command=${SIGN_COMMAND:-}
 verify_command=${VERIFY_COMMAND:-}
@@ -112,6 +115,14 @@ case " $archs " in
   *) fail "$universal : arm64 absent ($archs)" ;;
 esac
 echo "$universal : binaire universel ($archs)"
+# Le binaire se distribue aussi nu (publié sans l'archive) : licence et notices y sont embarquées (issue #257).
+if ! grep -aq 'GNU AFFERO GENERAL PUBLIC LICENSE' "$universal" \
+  || ! grep -aq 'NOTICES-TIERCES (composants Rust)' "$universal"; then
+  fail "$universal : licence ou notices tierces non embarquées (issue #257)"
+fi
+for file in $licence_files; do
+  [ -s "$licenses_dir/$file" ] || fail "$licenses_dir/$file absent ou vide (issue #257)"
+done
 
 signed=false
 notarized=false
@@ -144,6 +155,9 @@ staging=$(mktemp -d)
 mkdir -p "$staging/$name" "$out/archives"
 install -m 0755 "$universal" "$staging/$name/rmm-agent"
 install -m 0755 "$install_script" "$staging/$name/install.sh"
+for file in $licence_files; do
+  install -m 0644 "$licenses_dir/$file" "$staging/$name/$file"
+done
 epoch=${SOURCE_DATE_EPOCH:-0}
 tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$epoch" \
   -C "$staging" -czf "$out/archives/$name.tar.gz" "$name"
@@ -152,6 +166,9 @@ listing=$(tar -tzvf "$out/archives/$name.tar.gz")
 echo "$listing"
 echo "$listing" | grep -q "^-rwxr-xr-x 0/0 .* $name/rmm-agent$" || fail "archive : binaire absent ou non exécutable"
 echo "$listing" | grep -q "^-rwxr-xr-x 0/0 .* $name/install.sh$" || fail "archive : install.sh absent"
+for file in $licence_files; do
+  echo "$listing" | grep -q "^-rw-r--r-- 0/0 .* $name/$file$" || fail "archive : $file absent de la racine (issue #257)"
+done
 
 # Les binaires fins ne sont jamais signés ni notarisés : seul l'universel est distribué.
 describe bin/x86_64-apple-darwin/rmm-agent binary x86_64 false false

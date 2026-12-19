@@ -169,4 +169,15 @@
     <string name="a11y_enabled">Contrôle à distance activé</string>
     <string name="a11y_banner_title">Contrôle à distance désactivé</string>
     <string name="a11y_banner_text">Le technicien pourra voir votre écran, pas le toucher.</string>
+
+    <string name="licence_link">Licence et code source</string>
+    <string name="licence_title">Licence et code source</string>
+    <string name="licence_warranty">Ce programme est un logiciel libre, distribué sans AUCUNE GARANTIE, dans les limites permises par la loi, selon les termes de la GNU Affero General Public License version 3.</string>
+    <string name="licence_source_title">Code source</string>
+    <string name="licence_open_source">Ouvrir le code source</string>
+    <string name="licence_text_title">Licence (GNU AGPL-3.0)</string>
+    <string name="licence_notice_title">Notice</string>
+    <string name="licence_third_party_title">Composants tiers</string>
+    <string name="licence_no_browser">Aucun navigateur ne peut ouvrir ce lien.</string>
+    <string name="licence_unreadable">(%1$s illisible)</string>
 </resources>

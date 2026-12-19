@@ -105,6 +105,7 @@ async function copy(kind: 'command' | 'verify' | 'scripted' | 'import') {
         <span class="text-small text-(--text-3)">{{ $t('enrollment.install.download.sha256') }}</span>
         <code class="font-mono text-small break-all select-all" data-test="install-sha256">{{ release.sha256 }}</code>
       </div>
+      <SourceCodeLink :target="target.os" />
       <FormError :message="downloadError" />
     </div>
     <div v-else-if="releasesState !== 'pending'" role="status" class="flex gap-2.5 px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-ui" data-test="install-no-release">

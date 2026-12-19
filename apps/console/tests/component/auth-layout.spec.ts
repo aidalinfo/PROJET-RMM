@@ -79,4 +79,21 @@ describe('gabarit de connexion', () => {
     }
   })
 
+  // AGPL-3.0 § 13 : la page de connexion offre le source à la personne qui s'y connecte à distance.
+  it('pied : lien vers le source exact configuré, ou message « non configuré » sans dépôt', async () => {
+    const source = useRuntimeConfig().public.source as { repository: string; commit: string; ref: string }
+    const saved = { ...source }
+    try {
+      Object.assign(source, { repository: 'https://git.example.test/org/rmm', commit: 'c'.repeat(40), ref: 'refs/heads/feature' })
+      let w = await mountLayout()
+      expect(w.get('[data-test="auth-footer"] [data-test="source-code-tree"]').attributes('href')).toBe(`https://git.example.test/org/rmm/tree/${'c'.repeat(40)}`)
+      Object.assign(source, { repository: '', commit: '', ref: '' })
+      w = await mountLayout()
+      const block = w.get('[data-test="auth-footer"] [data-test="source-code"]')
+      expect(block.find('a').exists()).toBe(false)
+      expect(block.text()).toContain('pas configuré')
+    } finally {
+      Object.assign(source, saved)
+    }
+  })
 })

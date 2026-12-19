@@ -1,6 +1,7 @@
 // Page publique de téléchargement de l'agent Android (ADR 0027) : la page `/d/<identifiant>` (APK, étapes
 // d'installation hors store, mot de passe, refus) et sa carte de réglage dans Paramètres › Politiques
 // (owner/admin seulement : activer, copier le lien, régénérer, définir ou retirer le mot de passe).
+import { useRuntimeConfig } from '#imports'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -9,6 +10,9 @@ import PublicDownloadPage from '~/pages/d/[slug].vue'
 import type { DownloadGrant, PublicPage } from '~/utils/download-page'
 
 import { createFakeClient, mount, ok, resetApp, waitFor } from './helpers'
+
+// Configuration publique du source (AGPL-3.0, #257) : posée par le test, jamais par défaut.
+const SOURCE = { repository: 'https://git.example.test/org/rmm', commit: 'a'.repeat(40), ref: 'refs/tags/v0.5.0' }
 
 const SLUG = 'AbCdEfGhIjKlMnOpQrStUvWxYz012-_9'
 const APK = { version: '0.5.0', file_name: 'rmm-agent-0.5.0.apk', size_bytes: 2_400_000, sha256: 'ab'.repeat(32) }
@@ -35,6 +39,7 @@ vi.mock('~/utils/auth-client', () => ({ authClient: { getSession: async () => ({
 
 beforeEach(async () => {
   await resetApp()
+  Object.assign(useRuntimeConfig().public.source as object, SOURCE)
   h.opened.length = 0
 })
 afterEach(async () => {
@@ -51,6 +56,12 @@ describe('page publique /d/<identifiant>', () => {
     expect(w.get('[data-test="download-version"]').text()).toBe('0.5.0')
     expect(w.get('[data-test="download-sha256"]').text()).toBe('ab'.repeat(32))
     expect(w.find('[data-test="download-password"]').exists()).toBe(false)
+    // Code source correspondant (AGPL-3.0, #257) : lien vers le tag de la configuration (jamais celui de l'APK)
+    expect(w.get('[data-test="source-code-tree"]').attributes('href')).toBe('https://git.example.test/org/rmm/tree/v0.5.0')
+    expect(w.get('[data-test="source-code-commit"]').attributes('title')).toBe('a'.repeat(40))
+    expect(w.get('[data-test="source-code-tree"]').text()).toBe('Code source (AGPL-3.0)')
+    expect(w.get('[data-test="source-code-archive"]').attributes('href')).toMatch(/\/archive\/refs\/tags\/v0\.5\.0\.tar\.gz$/)
+    expect(w.get('[data-test="source-code-build"]').attributes('href')).toMatch(/\/blob\/v0\.5\.0\/docs\/exploitation\/agent-android\.md$/)
     const steps = w.get('[data-test="download-steps"]').text()
     expect(steps).toContain('Autoriser depuis cette source')
     expect(steps).toContain('Play Protect')

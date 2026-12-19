@@ -1,0 +1,3 @@
+Source : paquet publié https://static.crates.io/crates/crc-catalog/crc-catalog-2.5.0.crate (dépôt https://github.com/akhilles/crc-catalog, tag 2.5.0).
+Fichiers LICENSES/MIT.txt et LICENSES/Apache-2.0.txt du paquet, copiés tels quels (LICENSE-MIT, LICENSE-APACHE).
+Relevé le 2026-12-18.

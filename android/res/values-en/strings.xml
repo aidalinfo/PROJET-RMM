@@ -167,4 +167,15 @@
     <string name="a11y_enabled">Remote control turned on</string>
     <string name="a11y_banner_title">Remote control turned off</string>
     <string name="a11y_banner_text">The technician will see your screen but not touch it.</string>
+
+    <string name="licence_link">License and source code</string>
+    <string name="licence_title">License and source code</string>
+    <string name="licence_warranty">This program is free software, distributed with ABSOLUTELY NO WARRANTY, to the extent permitted by law, under the terms of the GNU Affero General Public License version 3.</string>
+    <string name="licence_source_title">Source code</string>
+    <string name="licence_open_source">Open the source code</string>
+    <string name="licence_text_title">License (GNU AGPL-3.0)</string>
+    <string name="licence_notice_title">Notice</string>
+    <string name="licence_third_party_title">Third-party components</string>
+    <string name="licence_no_browser">No browser can open this link.</string>
+    <string name="licence_unreadable">(%1$s unreadable)</string>
 </resources>

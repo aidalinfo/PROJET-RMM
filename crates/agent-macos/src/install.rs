@@ -6,6 +6,7 @@
 //! rmm-agent uninstall [--purge]
 //! rmm-agent run [--config <chemin>]
 //! rmm-agent inventory
+//! rmm-agent licences
 //! rmm-agent install-package --file <paquet.pkg> --sha256 <empreinte>
 //! ```
 //!
@@ -20,6 +21,12 @@
 //! ([`crate::LAUNCHD_PLIST_PATH`], 0644) puis le charge (`launchctl bootstrap system`). Avec
 //! `--no-start`, rien n'est chargé. `uninstall` défait tout cela, et garde l'identité de l'agent
 //! sauf avec `--purge`.
+//!
+//! `licences` affiche (sortie standard, sans droits root ni connexion) la licence, les notices et la
+//! déclaration du code source embarquées dans le binaire (issue #257). `install` les écrit dans
+//! [`crate::LICENCES_DIR`] (0755, fichiers 0644) ; une écriture impossible fait ÉCHOUER
+//! l'installation (une licence absente est un défaut de conformité). `uninstall` supprime ce dossier
+//! avec le binaire.
 //!
 //! Même forme de ligne de commande que l'agent Linux (`rmm-agent-linux`, module `install`) ; pas de
 //! code commun, chacun restant dans son crate système.
@@ -38,7 +45,7 @@ use crate::package::{
 };
 use crate::{
     AGENT_DIR, AGENT_DIR_MODE, BINARY_DIR_MODE, BINARY_PATH, CONFIG_PATH, LAUNCHD_LABEL,
-    LAUNCHD_PLIST_PATH, LOG_DIR, PACKAGE_CACHE_DIR, STATE_DIR,
+    LAUNCHD_PLIST_PATH, LICENCES_DIR, LOG_DIR, PACKAGE_CACHE_DIR, STATE_DIR,
 };
 
 /// Commande demandée.
@@ -54,6 +61,8 @@ pub enum Command {
     },
     /// Affiche l'inventaire du poste en JSON (diagnostic).
     Inventory,
+    /// Affiche la licence, les notices et le code source correspondant embarqués (issue #257).
+    Licences,
     /// Installe un paquet local par le même chemin qu'un ordre du serveur (diagnostic).
     InstallPackage {
         file: PathBuf,
@@ -92,11 +101,13 @@ pub const USAGE: &str = "usage :
   rmm-agent uninstall [--purge]
   rmm-agent run [--config <chemin>]
   rmm-agent inventory
+  rmm-agent licences
   rmm-agent install-package --file <paquet.pkg> --sha256 <empreinte>
 
 Le jeton d'enrôlement se lit dans un fichier ou sur l'entrée standard (-), jamais en argument.
 Il est obligatoire, sauf pour réinstaller un agent dont l'identité a été gardée (uninstall sans --purge).
-install, uninstall et install-package demandent les droits de root (sudo).";
+install, uninstall et install-package demandent les droits de root (sudo).
+licences affiche la licence (AGPL-3.0-only), les notices et le code source correspondant, sans droits ni connexion.";
 
 /// Erreur de ligne de commande, affichée telle quelle avec l'aide.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -222,6 +233,17 @@ impl Options {
                 } else {
                     Ok(Command::MenubarHelper)
                 }
+            }
+            "licences" => {
+                if install_options
+                    || package_options
+                    || self.config.is_some()
+                    || self.purge
+                    || self.no_start
+                {
+                    return Err(unexpected("option"));
+                }
+                Ok(Command::Licences)
             }
             "run" | "uninstall" | "inventory" => {
                 if install_options || package_options || self.no_start {
@@ -378,6 +400,8 @@ pub struct Layout {
     pub agent_dir: PathBuf,
     pub config_path: PathBuf,
     pub state_dir: PathBuf,
+    /// Dossier de la licence et des notices ([`crate::LICENCES_DIR`]).
+    pub licences_dir: PathBuf,
     pub package_dir: PathBuf,
     pub binary_path: PathBuf,
     pub plist_path: PathBuf,
@@ -391,6 +415,7 @@ impl Layout {
             agent_dir: PathBuf::from(AGENT_DIR),
             config_path: PathBuf::from(CONFIG_PATH),
             state_dir: PathBuf::from(STATE_DIR),
+            licences_dir: PathBuf::from(LICENCES_DIR),
             package_dir: PathBuf::from(PACKAGE_CACHE_DIR),
             binary_path: PathBuf::from(BINARY_PATH),
             plist_path: PathBuf::from(LAUNCHD_PLIST_PATH),
@@ -485,13 +510,27 @@ pub enum ServiceState {
     NoLaunchd,
 }
 
-/// Copie le binaire en cours, écrit la configuration et le plist, puis charge le démon.
+/// Fichier de licence et de notices à poser sur le poste : `(nom, contenu)`.
+pub type LicenceFile = (&'static str, String);
+
+/// Écrit (ou réécrit) les fichiers de `files` dans `dir` (0755 ; fichiers 0644, écriture atomique).
+pub fn write_licences(dir: &Path, files: &[LicenceFile]) -> Result<(), FsError> {
+    fsutil::ensure_owned_dir(dir, 0o755)?;
+    for (name, content) in files {
+        fsutil::write_atomic(&dir.join(name), content.as_bytes(), 0o644)?;
+    }
+    Ok(())
+}
+
+/// Copie le binaire en cours, écrit la configuration, le plist, la licence et les notices
+/// ([`write_licences`], échec = installation refusée), puis charge le démon.
 /// `current_exe` est le binaire à installer (celui qui s'exécute).
 pub fn install(
     options: &InstallOptions,
     layout: &Layout,
     current_exe: &Path,
     services: &dyn ServiceManager,
+    licences: &[LicenceFile],
 ) -> Result<ServiceState, InstallError> {
     let kept = identity_kept(&layout.state_dir, IDENTITY_KEY_FILE);
     let token = match require_token(options.token_source.as_ref(), kept)? {
@@ -525,6 +564,7 @@ pub fn install(
     fsutil::ensure_owned_dir(&layout.state_dir, 0o700)?;
     fsutil::ensure_owned_dir(&layout.log_dir, 0o755)?;
     fsutil::write_atomic(&layout.plist_path, &plist, 0o644)?;
+    write_licences(&layout.licences_dir, licences)?;
 
     if !options.start {
         return Ok(ServiceState::NotStarted);
@@ -572,6 +612,7 @@ pub fn uninstall(
     fsutil::remove_all(&layout.plist_path)?;
     fsutil::remove_all(&layout.config_path)?;
     fsutil::remove_all(&layout.binary_path)?;
+    fsutil::remove_all(&layout.licences_dir)?;
     if purge {
         fsutil::remove_all(&layout.agent_dir)?;
         fsutil::remove_all(&layout.log_dir)?;
@@ -673,6 +714,20 @@ mod tests {
 
     const PIN: &str = "AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01";
 
+    /// Fichiers de licence de test (contenu court, noms réels).
+    fn licences() -> Vec<LicenceFile> {
+        [
+            "LICENSE",
+            "NOTICE",
+            "COPYRIGHT",
+            "SOURCE.txt",
+            "THIRD-PARTY-NOTICES.txt",
+        ]
+        .into_iter()
+        .map(|name| (name, format!("contenu de {name}\n")))
+        .collect()
+    }
+
     fn args(list: &[&str]) -> Vec<String> {
         list.iter().map(|s| (*s).to_owned()).collect()
     }
@@ -690,6 +745,13 @@ mod tests {
         );
         assert!(parse_args(args(&["menubar-helper", "--config", "/x"])).is_err());
         assert!(parse_args(args(&["desktop-helper", "--config", "/x"])).is_err());
+    }
+
+    #[test]
+    fn la_sous_commande_licences_se_lance_sans_option_et_figure_dans_l_aide() {
+        assert_eq!(parse_args(args(&["licences"])), Ok(Command::Licences));
+        assert!(USAGE.contains("rmm-agent licences"));
+        assert_eq!(parse_args(args(&["licences", "--help"])), Ok(Command::Help));
     }
 
     #[test]
@@ -752,6 +814,8 @@ mod tests {
         assert!(parse_args(args(&[])).is_err());
         assert!(parse_args(args(&["install", "--pin", PIN])).is_err());
         assert!(parse_args(args(&["run", "--pin", PIN])).is_err());
+        assert!(parse_args(args(&["licences", "--purge"])).is_err());
+        assert!(parse_args(args(&["licences", "--pin", PIN])).is_err());
         assert!(parse_args(args(&["run", "--purge"])).is_err());
         assert!(parse_args(args(&["inventory", "--config", "/x"])).is_err());
         assert!(parse_args(args(&["uninstall", "--no-start"])).is_err());
@@ -876,6 +940,7 @@ mod tests {
         Layout {
             config_path: agent_dir.join("agent.toml"),
             state_dir: agent_dir.join("state"),
+            licences_dir: agent_dir.join("licences"),
             package_dir: agent_dir.join("packages"),
             binary_path: agent_dir.join("bin/rmm-agent"),
             plist_path: root.join("Library/LaunchDaemons/fr.aidalinfo.rmm-agent.plist"),
@@ -909,7 +974,8 @@ mod tests {
             ..FakeLaunchd::default()
         };
 
-        let state = install(&options(token_file), &layout, &exe, &launchd).expect("installation");
+        let state = install(&options(token_file), &layout, &exe, &launchd, &licences())
+            .expect("installation");
         assert_eq!(state, ServiceState::Started);
         assert_eq!(
             *launchd.calls.borrow(),
@@ -930,6 +996,12 @@ mod tests {
             "une installation neuve n'a rien à réparer"
         );
         assert_eq!(mode(&layout.plist_path), 0o644);
+        assert_eq!(mode(&layout.licences_dir), 0o755);
+        for (name, content) in licences() {
+            let path = layout.licences_dir.join(name);
+            assert_eq!(std::fs::read_to_string(&path).expect("licence"), content);
+            assert_eq!(mode(&path), 0o644);
+        }
         assert_eq!(
             std::fs::read(&layout.binary_path).expect("binaire"),
             b"\xcf\xfa\xed\xfe binaire"
@@ -954,7 +1026,13 @@ mod tests {
 
         // Une seconde installation est refusée, sans toucher au fichier.
         assert!(matches!(
-            install(&options(dir.path().join("jeton")), &layout, &exe, &launchd),
+            install(
+                &options(dir.path().join("jeton")),
+                &layout,
+                &exe,
+                &launchd,
+                &licences()
+            ),
             Err(InstallError::AlreadyInstalled(_))
         ));
 
@@ -971,6 +1049,10 @@ mod tests {
         assert!(!layout.config_path.exists());
         assert!(!layout.plist_path.exists());
         assert!(!layout.binary_path.exists());
+        assert!(
+            !layout.licences_dir.exists(),
+            "le dossier des licences part avec le binaire"
+        );
         assert!(layout.state_dir.join("agent.key").exists());
 
         // Purge : plus rien.
@@ -992,7 +1074,7 @@ mod tests {
         std::fs::create_dir_all(first.plist_path.parent().expect("parent")).expect("dossier");
         let no_launchd = FakeLaunchd::default();
         assert_eq!(
-            install(&options, &first, &exe, &no_launchd).expect("installation"),
+            install(&options, &first, &exe, &no_launchd, &licences()).expect("installation"),
             ServiceState::NoLaunchd
         );
 
@@ -1004,7 +1086,7 @@ mod tests {
             ..FakeLaunchd::default()
         };
         assert_eq!(
-            install(&options, &second, &exe, &launchd).expect("installation"),
+            install(&options, &second, &exe, &launchd, &licences()).expect("installation"),
             ServiceState::NotStarted
         );
         assert!(second.plist_path.exists());
@@ -1026,8 +1108,14 @@ mod tests {
         std::fs::write(&token_file, "j").expect("jeton");
         let exe = dir.path().join("rmm-agent");
         std::fs::write(&exe, b"x").expect("binaire");
-        let state = install(&options(token_file), &layout, &exe, &FakeLaunchd::default())
-            .expect("installation");
+        let state = install(
+            &options(token_file),
+            &layout,
+            &exe,
+            &FakeLaunchd::default(),
+            &licences(),
+        )
+        .expect("installation");
         assert_eq!(state, ServiceState::NoLaunchd);
         assert_eq!(mode(&layout.agent_dir), 0o711);
         assert_eq!(mode(bin_dir), 0o755);
@@ -1132,7 +1220,13 @@ mod tests {
         let exe = dir.path().join("rmm-agent");
         std::fs::write(&exe, b"x").expect("binaire");
         assert!(matches!(
-            install(&options(token_file), &layout, &exe, &FakeLaunchd::default()),
+            install(
+                &options(token_file),
+                &layout,
+                &exe,
+                &FakeLaunchd::default(),
+                &licences()
+            ),
             Err(InstallError::Fs(FsError::NotADirectory(_)))
         ));
         assert_eq!(
@@ -1155,7 +1249,8 @@ mod tests {
                 &options,
                 &layout,
                 Path::new("/bin/sh"),
-                &FakeLaunchd::default()
+                &FakeLaunchd::default(),
+                &licences()
             ),
             Err(InstallError::Config(ConfigError::InsecureUrl))
         ));

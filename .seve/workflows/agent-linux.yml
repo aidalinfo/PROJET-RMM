@@ -24,6 +24,14 @@ jobs:
     runs-on: [linux, docker, amd64]
     timeout-minutes: 90
     steps:
+      - name: Le tag pointe sur le commit construit (issue #257)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        run: sh build/licences/verifier-tag.sh "${{ seve.ref_name }}" "${{ seve.sha }}"
+      - name: Le source annoncé existe en ligne (issue #257)
+        if: ${{ startsWith(seve.ref, 'refs/tags/v') }}
+        run: |
+          repository=$(sed -n 's/^repository = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+          sh build/licences/verifier-source-distant.sh "$repository" "${{ seve.ref_name }}" "${{ seve.sha }}"
       - id: build
         name: Construction (cargo-zigbuild, nfpm ; x86_64 et aarch64)
         uses: seve/docker-build@v1
@@ -31,6 +39,7 @@ jobs:
           dockerfile: build/agent-linux/Dockerfile
           build-args: |
             GIT_COMMIT=${{ seve.sha }}
+            SOURCE_REF=${{ seve.ref }}
       - name: Unité systemd (systemd-analyze verify)
         uses: seve/docker-build@v1
         with:
@@ -116,6 +125,8 @@ jobs:
           notes: |
             Agent RMM pour Linux : paquets .deb et .rpm (x86_64, aarch64). Ce qui change et comment mettre à jour :
             docs/exploitation/notes-de-version.md du dépôt. Vérifier les fichiers reçus : sha256sum -c SHA256SUMS.
+            Code source correspondant (AGPL-3.0) : tag ${{ seve.ref_name }} du dépôt PALMI, avec les instructions de construction (docs/exploitation/binaires-agent.md) ;
+            licence et notices : SOURCE.txt, LICENSE et THIRD-PARTY-NOTICES.txt de l'artefact, ou « rmm-agent licences » pour un binaire seul.
           files: |
             dist/packages/*.deb
             dist/packages/*.rpm
@@ -133,6 +144,8 @@ jobs:
           notes: |
             Agent RMM pour Linux x86_64 : binaire nu (auto-mise à jour). Ce qui change et comment mettre à jour :
             docs/exploitation/notes-de-version.md du dépôt. Vérifier les fichiers reçus : sha256sum -c SHA256SUMS.
+            Code source correspondant (AGPL-3.0) : tag ${{ seve.ref_name }} du dépôt PALMI, avec les instructions de construction (docs/exploitation/binaires-agent.md) ;
+            licence et notices : SOURCE.txt, LICENSE et THIRD-PARTY-NOTICES.txt de l'artefact, ou « rmm-agent licences » pour un binaire seul.
           files: |
             dist/bin/x86_64-unknown-linux-gnu/rmm-agent
             dist/manifest.json
@@ -149,6 +162,8 @@ jobs:
           notes: |
             Agent RMM pour Linux aarch64 : binaire nu (auto-mise à jour). Ce qui change et comment mettre à jour :
             docs/exploitation/notes-de-version.md du dépôt. Vérifier les fichiers reçus : sha256sum -c SHA256SUMS.
+            Code source correspondant (AGPL-3.0) : tag ${{ seve.ref_name }} du dépôt PALMI, avec les instructions de construction (docs/exploitation/binaires-agent.md) ;
+            licence et notices : SOURCE.txt, LICENSE et THIRD-PARTY-NOTICES.txt de l'artefact, ou « rmm-agent licences » pour un binaire seul.
           files: |
             dist/bin/aarch64-unknown-linux-gnu/rmm-agent
             dist/manifest.json

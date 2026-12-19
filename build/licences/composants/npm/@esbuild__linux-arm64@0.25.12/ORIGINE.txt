@@ -1,0 +1,3 @@
+Fichier relevé : https://raw.githubusercontent.com/evanw/esbuild/v0.25.12/LICENSE.md
+Référence : tag v0.25.12 (evanw/esbuild)
+Date du relevé : 2026-12-18

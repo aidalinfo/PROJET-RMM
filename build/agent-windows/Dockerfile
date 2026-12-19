@@ -62,6 +62,20 @@ RUN rustup show active-toolchain \
 COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
 RUN cargo fetch --locked
+# Licence et notices (issue #257, AGPL-3.0) : le binaire EMBARQUE LICENSE, NOTICE, la déclaration du code source
+# et les notices des crates qu'il contient (crates/agent/src/licences.rs ; `rmm-agent licences`, écrites par
+# `rmm-agent install`), car il se distribue nu. Les notices sont générées d'après Cargo.lock AVANT la
+# compilation et passées à crates/agent/build.rs par RMM_THIRD_PARTY_NOTICES.
+COPY LICENSE NOTICE ./
+COPY build/licences ./build/licences
+RUN sh build/licences/inventaire-rust.sh rmm-agent-windows-host /work-notices.txt x86_64-pc-windows-msvc aarch64-pc-windows-msvc
+ENV RMM_THIRD_PARTY_NOTICES=/work-notices.txt
+# Source exact embarqué dans le binaire (crates/agent/build.rs, AGPL §6 : `rmm-agent licences`) : commit, référence
+# construite et dépôt effectif. Avant la compilation (le binaire en dépend) ; vides = « non configuré ».
+ARG GIT_COMMIT=
+ARG SOURCE_REF=
+ARG SOURCE_REPOSITORY=
+ENV GIT_COMMIT=${GIT_COMMIT} SOURCE_REF=${SOURCE_REF} SOURCE_REPOSITORY=${SOURCE_REPOSITORY}
 
 ARG TARGETS="x86_64-pc-windows-msvc aarch64-pc-windows-msvc"
 # Features Cargo de rmm-agent-windows-host. VIDE pour tout binaire livré (agent-windows.yml ne la
@@ -95,6 +109,10 @@ RUN set -eu; \
         /usr/local/share/rmm-imports/imports-autorisees.txt || { echo "${exe} refusé" >&2; exit 1; }; \
       sh /usr/local/share/rmm-imports/check-versioninfo.sh "${exe}" "${version}" \
         || { echo "${exe} refusé" >&2; exit 1; }; \
+      grep -aq 'GNU AFFERO GENERAL PUBLIC LICENSE' "${exe}" \
+        || { echo "${exe} : texte de l'AGPL non embarqué (issue #257)" >&2; exit 1; }; \
+      grep -aq 'NOTICES-TIERCES (composants Rust)' "${exe}" \
+        || { echo "${exe} : notices tierces non embarquées (issue #257)" >&2; exit 1; }; \
       mkdir -p "/out/${target}"; \
       cp "${exe}" "/out/${target}/rmm-agent.exe"; \
     done

@@ -54,6 +54,10 @@ RUN set -eu; \
 COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
 RUN cargo fetch --locked
+# Licence et notices (issue #257, AGPL-3.0) : LICENSE et NOTICE du dépôt, et les scripts qui produisent le
+# dossier de licences de l'image (build/licences/).
+COPY LICENSE NOTICE ./
+COPY build/licences ./build/licences
 
 # Le répertoire du matériel cryptographique est créé ici en 0700 au compte du service : un volume nommé
 # monté dessus hérite de ce propriétaire et de ces droits à sa création. Le binaire reste à root.
@@ -73,6 +77,20 @@ RUN set -eu; \
     chown 65532:65532 /rootfs/var/lib/rmm-server /rootfs/var/lib/rmm-packages; \
     chmod 0700 /rootfs/var/lib/rmm-server /rootfs/var/lib/rmm-packages; \
     ls -l /rootfs/usr/local/bin/rmm-server
+
+# Dossier de licences de l'image (/usr/share/licenses/palmi/) : LICENSE, NOTICE, COPYRIGHT.txt, SOURCE.txt
+# (code source correspondant, AGPL §6) et notices des crates embarquées dans rmm-server, produites d'après
+# Cargo.lock (cargo tree, cible de l'image). GIT_COMMIT ici et non plus haut : il ne doit pas invalider le cache
+# de la compilation.
+ARG GIT_COMMIT=unknown
+ARG SOURCE_REF=
+ARG SOURCE_REPOSITORY=
+RUN set -eu; \
+    triple=$(cat /etc/rmm-target); \
+    sh build/licences/inventaire-rust.sh rmm-server /tmp/rust-notices.txt "${triple}"; \
+    GIT_COMMIT="${GIT_COMMIT}" SOURCE_REF="${SOURCE_REF}" SOURCE_REPOSITORY="${SOURCE_REPOSITORY}" sh build/licences/assembler.sh /rootfs/usr/share/licenses/palmi rmm-server \
+      build/server/Dockerfile /tmp/rust-notices.txt; \
+    grep -q 'openh264' /rootfs/usr/share/licenses/palmi/THIRD-PARTY-NOTICES.txt
 
 # Étape finale : glibc de Debian 13 (celle du builder), compte « nonroot » (65532). L'image « cc »
 # fournit aussi libstdc++ (OpenH264) ; la cible `smoke` le vérifie en lançant le binaire.
@@ -98,11 +116,30 @@ EXPOSE 8443 8080
 ENTRYPOINT ["/usr/local/bin/rmm-server"]
 CMD ["serve"]
 
+# Contrôle du dossier de licences de l'image FINALE (distroless : sans shell, on le lit depuis le builder) :
+# cinq fichiers non vides, LICENSE et NOTICE identiques à ceux du dépôt, notices propres au serveur
+# (OpenH264) et lien vers le source. Construire `check-licences` (ou `smoke`, qui en dépend) échoue sinon.
+FROM builder AS check-licences
+COPY --from=runtime /usr/share/licenses/palmi/ /final/
+RUN set -eu; \
+    for file in LICENSE NOTICE COPYRIGHT.txt SOURCE.txt THIRD-PARTY-NOTICES.txt; do \
+      [ -s "/final/$file" ] || { echo "image : /usr/share/licenses/palmi/$file absent ou vide" >&2; exit 1; }; \
+    done; \
+    cmp /final/LICENSE LICENSE; \
+    cmp /final/NOTICE NOTICE; \
+    grep -q 'GNU AFFERO GENERAL PUBLIC LICENSE' /final/LICENSE; \
+    grep -q 'SANS AUCUNE GARANTIE' /final/COPYRIGHT.txt; \
+    grep -q 'openh264' /final/THIRD-PARTY-NOTICES.txt; \
+    ! grep -qF '<version>' /final/SOURCE.txt; \
+    grep -Eq '/archive/(refs/tags/v[0-9]+[.][0-9]+[.][0-9]+|[0-9a-f]{40})[.]tar[.]gz|NON CONFIGUR' /final/SOURCE.txt; \
+    echo ok > /licences-ok
+
 # Essai de fumée (cible `smoke`, construite par .seve/workflows/images.yml pour la plateforme de l'hôte) :
-# le binaire tourne dans l'image finale (bibliothèques présentes), sous le compte du service, et crée
+# les licences de l'image (check-licences) ; le binaire tourne dans l'image finale (bibliothèques présentes), sous le compte du service, et crée
 # son matériel cryptographique dans RMM_DATA_DIR (droits du répertoire). Rien de ceci n'entre dans
 # l'image publiée.
 FROM runtime AS smoke
+COPY --from=check-licences /licences-ok /tmp/licences-ok
 RUN ["/usr/local/bin/rmm-server", "--help"]
 RUN ["/usr/local/bin/rmm-server", "cert-fingerprint"]
 

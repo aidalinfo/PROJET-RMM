@@ -83,6 +83,20 @@ RUN shellcheck build/agent-macos/install.sh build/agent-macos/finalize.sh build/
 COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
 RUN cargo fetch --locked
+# Licence et notices (issue #257, AGPL-3.0) : le binaire EMBARQUE LICENSE, NOTICE, la déclaration du code source
+# et les notices des crates qu'il contient (crates/agent/src/licences.rs ; `rmm-agent licences`, écrites par
+# `rmm-agent install`), car il se distribue nu. Les notices sont générées d'après Cargo.lock AVANT la
+# compilation et passées à crates/agent/build.rs par RMM_THIRD_PARTY_NOTICES.
+COPY LICENSE NOTICE ./
+COPY build/licences ./build/licences
+RUN sh build/licences/inventaire-rust.sh rmm-agent /work-notices.txt x86_64-apple-darwin aarch64-apple-darwin
+ENV RMM_THIRD_PARTY_NOTICES=/work-notices.txt
+# Source exact embarqué dans le binaire (crates/agent/build.rs, AGPL §6 : `rmm-agent licences`) : commit, référence
+# construite et dépôt effectif. Avant la compilation (le binaire en dépend) ; vides = « non configuré ».
+ARG GIT_COMMIT=
+ARG SOURCE_REF=
+ARG SOURCE_REPOSITORY=
+ENV GIT_COMMIT=${GIT_COMMIT} SOURCE_REF=${SOURCE_REF} SOURCE_REPOSITORY=${SOURCE_REPOSITORY}
 
 # Version minimale de macOS inscrite dans les binaires (LC_BUILD_VERSION). Plus basse que les
 # versions supportées (26 et 27, voir la doc) : le binaire se lance aussi sur un système plus
@@ -156,6 +170,8 @@ RUN set -eu; \
 ARG NOTARIZE_COMMAND=""
 ARG SIGNING_CERT_SHA1=""
 ARG GIT_COMMIT=unknown
+# Dossier de licences posé à la racine de l'archive .tar.gz (issue #257).
+RUN GIT_COMMIT="${GIT_COMMIT}" sh build/licences/assembler.sh /work-licences rmm-agent-macos build/agent-macos/Dockerfile /work-notices.txt
 RUN --mount=type=secret,id=macos_signing_p12 --mount=type=secret,id=macos_signing_password \
     --mount=type=secret,id=signing \
     set -eu; \
@@ -173,7 +189,7 @@ RUN --mount=type=secret,id=macos_signing_p12 --mount=type=secret,id=macos_signin
     SIGNING_CERT_SHA1="${SIGNING_CERT_SHA1}" \
     NOTARIZE_COMMAND="${NOTARIZE_COMMAND}" GIT_COMMIT="${GIT_COMMIT}" \
     DEPLOYMENT_TARGET="${DEPLOYMENT_TARGET}" \
-    sh build/agent-macos/finalize.sh /out Cargo.toml build/agent-macos/install.sh
+    sh build/agent-macos/finalize.sh /out Cargo.toml build/agent-macos/install.sh /work-licences
 
 # Étape finale : binaires, archive et manifeste, rien d'autre.
 FROM scratch

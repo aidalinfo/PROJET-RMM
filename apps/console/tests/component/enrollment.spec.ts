@@ -4,7 +4,7 @@
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 
-import { useNuxtApp } from '#imports'
+import { useNuxtApp, useRuntimeConfig } from '#imports'
 import EnrollmentCreateModal from '~/components/EnrollmentCreateModal.vue'
 import EnrollmentPage from '~/pages/devices/enrollment.vue'
 
@@ -63,6 +63,8 @@ beforeEach(async () => {
   h.capabilities.value = ['view_machines', 'manage_enrollment']
   h.me.value = { instance_admin: false }
   h.download = vi.fn(async () => ({ ok: true, blob: new Blob(['x']) }))
+  // Source correspondant (AGPL-3.0, #257) : posé par le test, aucun dépôt par défaut
+  Object.assign(useRuntimeConfig().public.source as object, { repository: 'https://git.example.test/org/rmm', commit: 'b'.repeat(40), ref: 'refs/tags/v0.2.0' })
   await resetApp()
 })
 afterEach(async () => {
@@ -194,6 +196,10 @@ describe('Ajouter un téléphone Android (lot 13)', () => {
     const w = await mount(EnrollmentCreateModal, { props: { open: false } })
     await createToken(w)
     await waitFor(() => text('install-file') === 'rmm-agent.exe')
+    // Code source correspondant (AGPL-3.0, #257) : le tag de la configuration
+    const source = document.body.querySelector<HTMLAnchorElement>('[data-test="source-code-tree"]')
+    expect(source?.getAttribute('href')).toMatch(/\/tree\/v0\.2\.0$/)
+    expect(document.body.querySelector('[data-test="source-code-build"]')?.getAttribute('href')).toMatch(/\/blob\/v0\.2\.0\/docs\/exploitation\/binaires-agent\.md$/)
     const options = [...document.body.querySelectorAll<HTMLOptionElement>('[data-test="install-target"] option')]
     expect(options.map((o) => o.value)).toEqual(['windows-x64', 'windows-arm64', 'debian-amd64', 'debian-arm64', 'rhel-x86_64', 'rhel-aarch64', 'macos-arm64', 'macos-x64', 'android'])
     expect(options.at(-1)?.textContent).toBe('Android (téléphone, tablette)')

@@ -9,6 +9,9 @@
 # Le jeton d'enrôlement se lit dans un fichier (ou sur l'entrée standard avec « - »), JAMAIS en
 # argument : la ligne de commande d'un processus est visible de tous les comptes du poste.
 #
+# L'archive contient aussi, à sa racine, LICENSE, NOTICE, COPYRIGHT.txt, SOURCE.txt (code source correspondant)
+# et THIRD-PARTY-NOTICES.txt (AGPL-3.0, issue #257) ; `rmm-agent install` les copie dans le dossier de l'agent.
+#
 # Ce script retire l'attribut de quarantaine du binaire de l'archive (posé si l'archive a été
 # téléchargée par un navigateur), puis passe la main à « rmm-agent install », qui copie le binaire
 # dans /Library/Application Support/rmm-agent/bin, écrit la configuration (0600, root) et charge le

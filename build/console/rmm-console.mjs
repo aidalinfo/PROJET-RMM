@@ -11,6 +11,7 @@
 // Le module choisi est chargé dans ce processus (signaux d'arrêt reçus directement). Les scripts
 // empaquetés ne s'exécutent que s'ils sont le script principal (import.meta.url comparé à
 // process.argv[1]) : argv[1] est donc réécrit avant leur chargement.
+import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
 const COMMANDS = {
@@ -25,6 +26,18 @@ const target = COMMANDS[command]
 if (!target) {
   console.error(`commande inconnue : ${command} (${Object.keys(COMMANDS).join(', ')})`)
   process.exit(2)
+}
+// Source exact de cette image (calculé à la construction, build/licences/assembler.sh) : posé comme configuration
+// publique SAUF si l'exploitant l'a déjà fixée (NUXT_PUBLIC_SOURCE_*), par exemple pour une image qu'il a reconstruite.
+if (command === 'serve') {
+  try {
+    const source = JSON.parse(readFileSync('/app/source.json', 'utf8'))
+    for (const [key, name] of [['repository', 'NUXT_PUBLIC_SOURCE_REPOSITORY'], ['commit', 'NUXT_PUBLIC_SOURCE_COMMIT'], ['ref', 'NUXT_PUBLIC_SOURCE_REF']]) {
+      if (!process.env[name]?.trim() && typeof source[key] === 'string') process.env[name] = source[key]
+    }
+  } catch (error) {
+    console.error(`[source] /app/source.json illisible (${error.message}) : le source exact n'est pas configuré`)
+  }
 }
 process.argv.splice(1, 2, target)
 await import(pathToFileURL(target).href)

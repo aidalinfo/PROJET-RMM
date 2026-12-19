@@ -1,0 +1,3 @@
+Fichier relevé : https://raw.githubusercontent.com/google/material-design-icons/10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7/LICENSE
+Référence : commit 10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7 (tête de master, google/material-design-icons) ; licence de la collection Material Symbols, déclarée par info.json du paquet ; aucun fichier NOTICE amont (404)
+Date du relevé : 2026-12-18

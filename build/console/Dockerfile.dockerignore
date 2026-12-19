@@ -1,6 +1,10 @@
 # Contexte de l'image de la console : le workspace pnpm (manifestes), la console et ses scripts.
 *
 !package.json
+!Cargo.toml
+!LICENSE
+!NOTICE
+!build/licences/
 !pnpm-lock.yaml
 !pnpm-workspace.yaml
 !apps/console/

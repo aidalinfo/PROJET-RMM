@@ -3208,5 +3208,15 @@
     "privacy": "Privacy",
     "terms": "Terms of use",
     "sales": "Terms of sale"
+  },
+  "sourceCode": {
+    "link": "Source code (AGPL-3.0)",
+    "version": "version {tag}",
+    "commit": "commit {commit}",
+    "label": "Source code (AGPL-3.0):",
+    "unidentified": "Version not identified: ask this instance's operator for the source code.",
+    "notConfigured": "The source code is not configured on this instance: ask its operator for it.",
+    "archive": "Archive",
+    "build": "Build instructions"
   }
 }

@@ -1,6 +1,10 @@
 # Contexte de l'image de la landing : ses fichiers et l'essai de fumée.
 *
 !apps/landing/
+!Cargo.toml
+!LICENSE
+!NOTICE
+!build/licences/
 !build/landing/
 apps/landing/tests
 apps/landing/README.md

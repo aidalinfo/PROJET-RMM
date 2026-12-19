@@ -111,6 +111,19 @@ RUN shellcheck android/build.sh build/agent-android/package.sh
 COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
 RUN cargo fetch --locked
+# Licence et notices (issue #257, AGPL-3.0) : la bibliothèque Rust de l'APK embarque le code AGPL du produit
+# (rmm-agent-android, rmm-agent, rmm-protocol) ; l'APK et l'AAB portent assets/licences/ (android/build.sh,
+# LICENSES_DIR) et l'application les affiche. Notices tierces d'après Cargo.lock, pour les deux ABI.
+COPY LICENSE NOTICE ./
+COPY build/licences ./build/licences
+RUN sh build/licences/inventaire-rust.sh rmm-agent-android /work-notices.txt aarch64-linux-android x86_64-linux-android
+ENV RMM_THIRD_PARTY_NOTICES=/work-notices.txt
+# Source exact embarqué dans le binaire (crates/agent/build.rs, AGPL §6 : `rmm-agent licences`) : commit, référence
+# construite et dépôt effectif. Avant la compilation (le binaire en dépend) ; vides = « non configuré ».
+ARG GIT_COMMIT=
+ARG SOURCE_REF=
+ARG SOURCE_REPOSITORY=
+ENV GIT_COMMIT=${GIT_COMMIT} SOURCE_REF=${SOURCE_REF} SOURCE_REPOSITORY=${SOURCE_REPOSITORY}
 
 # Segments ELF alignés sur 16 Ko (téléphones à pages de 16 Ko, exigé par Google Play depuis
 # Android 15) : défaut du NDK r28, redit ici pour ne pas en dépendre.
@@ -137,6 +150,8 @@ ARG GIT_COMMIT=unknown
 RUN --mount=type=secret,id=android_signing_keystore --mount=type=secret,id=android_signing_password \
     set -eu; \
     echo "construction demandée : ${SIGNING:-débogage}"; \
+    GIT_COMMIT="${GIT_COMMIT}" sh build/licences/assembler.sh /work/licences rmm-agent-android build/agent-android/Dockerfile /work-notices.txt; \
+    LICENSES_DIR=/work/licences LICENSE_REPO=/src/LICENSE \
     GIT_COMMIT="${GIT_COMMIT}" SIGNING_CERT_SHA256="${SIGNING_CERT_SHA256}" \
       sh build/agent-android/package.sh /out Cargo.toml /work/jniLibs; \
     if [ "${SIGNING}" = "release" ]; then \

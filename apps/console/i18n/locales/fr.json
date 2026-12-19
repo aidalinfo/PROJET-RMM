@@ -3208,5 +3208,15 @@
     "privacy": "Confidentialité",
     "terms": "CGU",
     "sales": "CGV"
+  },
+  "sourceCode": {
+    "link": "Code source (AGPL-3.0)",
+    "version": "version {tag}",
+    "commit": "commit {commit}",
+    "label": "Code source (AGPL-3.0) :",
+    "unidentified": "Version non identifiée : demandez le code source à l’exploitant de cette instance.",
+    "notConfigured": "Le code source n’est pas configuré sur cette instance : demandez-le à son exploitant.",
+    "archive": "Archive",
+    "build": "Instructions de construction"
   }
 }

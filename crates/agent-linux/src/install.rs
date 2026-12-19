@@ -6,6 +6,7 @@
 //! rmm-agent uninstall [--purge]
 //! rmm-agent run [--config <chemin>]
 //! rmm-agent inventory
+//! rmm-agent licences
 //! rmm-agent install-package --file <paquet.deb|paquet.rpm> --sha256 <empreinte>
 //! ```
 //!
@@ -18,9 +19,18 @@
 //! puis active et démarre le service (`systemctl enable --now`). Sans systemd (conteneur), ou avec
 //! `--no-start`, le service n'est pas démarré et la commande le dit.
 //!
+//! `licences` affiche (sortie standard, sans droits root ni connexion) la licence, les notices et la
+//! déclaration du code source embarquées dans le binaire (issue #257). `install` les écrit dans
+//! [`crate::LICENCES_DIR`] (`/usr/share/doc/rmm-agent/`, le dossier même où les paquets .deb et .rpm
+//! les posent) : fichiers déjà présents laissés tels quels, absents recréés (binaire nu). Une
+//! écriture impossible fait ÉCHOUER l'installation (une licence absente est un défaut de conformité).
+//! `uninstall` ne supprime pas ce dossier : il appartient au paquet quand il y en a un, et rien ne
+//! permet de savoir ici si `install` l'a créé ; il reste donc après la désinstallation d'un binaire nu.
+//!
 //! Ce module reprend la forme de la ligne de commande de `rmm-agent.exe` (`crates/agent-windows`,
 //! module `install`) ; les deux n'ont pas de code commun, chacun restant dans son crate système.
 
+use std::fs;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Command as Process, Stdio};
@@ -33,7 +43,7 @@ use crate::package::{
     ArtifactError, ArtifactFile, CancelFlag, InstallOutcome, Installer, InstallerError,
     PackageKind, run_installer,
 };
-use crate::{CONFIG_PATH, PACKAGE_CACHE_DIR, STATE_DIR, UNIT_NAME};
+use crate::{CONFIG_PATH, LICENCES_DIR, PACKAGE_CACHE_DIR, STATE_DIR, UNIT_NAME};
 
 /// Commande demandée.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -48,6 +58,8 @@ pub enum Command {
     },
     /// Affiche l'inventaire du poste en JSON (diagnostic).
     Inventory,
+    /// Affiche la licence, les notices et le code source correspondant embarqués (issue #257).
+    Licences,
     /// Installe un paquet local par le même chemin qu'un ordre du serveur (diagnostic).
     InstallPackage {
         file: PathBuf,
@@ -86,11 +98,13 @@ pub const USAGE: &str = "usage :
   rmm-agent uninstall [--purge]
   rmm-agent run [--config <chemin>]
   rmm-agent inventory
+  rmm-agent licences
   rmm-agent install-package --file <paquet.deb|paquet.rpm> --sha256 <empreinte>
 
 Le jeton d'enrôlement se lit dans un fichier ou sur l'entrée standard (-), jamais en argument.
 Il est obligatoire, sauf pour réinstaller un agent dont l'identité a été gardée (uninstall sans --purge).
-install, uninstall et install-package demandent les droits de root.";
+install, uninstall et install-package demandent les droits de root.
+licences affiche la licence (AGPL-3.0-only), les notices et le code source correspondant, sans droits ni connexion.";
 
 /// Erreur de ligne de commande, affichée telle quelle avec l'aide.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -216,6 +230,17 @@ impl Options {
                 } else {
                     Ok(Command::TrayHelper)
                 }
+            }
+            "licences" => {
+                if install_options
+                    || package_options
+                    || self.config.is_some()
+                    || self.purge
+                    || self.no_start
+                {
+                    return Err(unexpected("option"));
+                }
+                Ok(Command::Licences)
             }
             "run" | "uninstall" | "inventory" => {
                 if install_options || package_options || self.no_start {
@@ -369,6 +394,8 @@ pub fn render_agent_config(
 pub struct Layout {
     pub config_path: PathBuf,
     pub state_dir: PathBuf,
+    /// Dossier de la licence et des notices ([`crate::LICENCES_DIR`]).
+    pub licences_dir: PathBuf,
 }
 
 impl Layout {
@@ -376,6 +403,7 @@ impl Layout {
         Self {
             config_path: PathBuf::from(CONFIG_PATH),
             state_dir: PathBuf::from(STATE_DIR),
+            licences_dir: PathBuf::from(LICENCES_DIR),
         }
     }
 
@@ -479,11 +507,47 @@ pub enum ServiceState {
     NoSystemd,
 }
 
-/// Écrit la configuration, crée le répertoire d'état et démarre le service.
+/// Fichier de licence et de notices à poser sur le poste : `(nom, contenu)`.
+pub type LicenceFile = (&'static str, String);
+
+/// Nom du fichier marqueur (même valeur que `rmm_agent::licences::MARKER_NAME`, que ce crate ne
+/// peut pas importer : le cœur dépend de lui).
+const LICENCES_MARKER: &str = "VERSION";
+
+/// Écrit dans `dir` (0755) les fichiers de `files` (0644, écriture atomique).
+///
+/// - Dossier posé par `install` (le marqueur existe), ou vide de nos fichiers (binaire nu) : tout est
+///   (ré)écrit, marqueur compris, pour que le service puisse le rafraîchir après une mise à jour.
+/// - Dossier d'un paquet .deb/.rpm (un de nos fichiers existe, sans marqueur) : les fichiers présents
+///   ne sont pas réécrits, les absents sont créés, et AUCUN marqueur n'est posé (le dossier reste au
+///   gestionnaire de paquets).
+pub fn write_licences(dir: &Path, files: &[LicenceFile]) -> Result<(), FsError> {
+    fs::create_dir_all(dir).map_err(|source| FsError::Io {
+        what: "création du dossier des licences",
+        path: dir.to_owned(),
+        source,
+    })?;
+    let ours = dir.join(LICENCES_MARKER).is_file()
+        || !files
+            .iter()
+            .any(|(name, _)| *name != LICENCES_MARKER && dir.join(name).is_file());
+    for (name, content) in files {
+        let path = dir.join(name);
+        if !ours && (*name == LICENCES_MARKER || path.is_file()) {
+            continue;
+        }
+        fsutil::write_atomic(&path, content.as_bytes(), 0o644)?;
+    }
+    Ok(())
+}
+
+/// Écrit la configuration, crée le répertoire d'état, pose la licence et les notices
+/// ([`write_licences`], échec = installation refusée) et démarre le service.
 pub fn install(
     options: &InstallOptions,
     layout: &Layout,
     services: &dyn ServiceManager,
+    licences: &[LicenceFile],
 ) -> Result<ServiceState, InstallError> {
     let kept = identity_kept(&layout.state_dir, IDENTITY_KEY_FILE);
     let token = match require_token(options.token_source.as_ref(), kept)? {
@@ -507,6 +571,7 @@ pub fn install(
     fsutil::ensure_owned_dir(layout.config_dir(), 0o700)?;
     fsutil::write_atomic(&layout.config_path, config.as_bytes(), 0o600)?;
     fsutil::ensure_owned_dir(&layout.state_dir, 0o700)?;
+    write_licences(&layout.licences_dir, licences)?;
 
     if !options.start {
         return Ok(ServiceState::NotStarted);
@@ -641,6 +706,20 @@ mod tests {
 
     const PIN: &str = "AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01";
 
+    /// Fichiers de licence de test (contenu court, noms réels).
+    fn licences() -> Vec<LicenceFile> {
+        [
+            "LICENSE",
+            "NOTICE",
+            "COPYRIGHT",
+            "SOURCE.txt",
+            "THIRD-PARTY-NOTICES.txt",
+        ]
+        .into_iter()
+        .map(|name| (name, format!("contenu de {name}\n")))
+        .collect()
+    }
+
     fn args(list: &[&str]) -> Vec<String> {
         list.iter().map(|s| (*s).to_owned()).collect()
     }
@@ -653,6 +732,94 @@ mod tests {
         );
         assert_eq!(parse_args(args(&["tray-helper"])), Ok(Command::TrayHelper));
         assert!(parse_args(args(&["tray-helper", "--purge"])).is_err());
+    }
+
+    #[test]
+    fn la_sous_commande_licences_se_lance_sans_option_et_figure_dans_l_aide() {
+        assert_eq!(parse_args(args(&["licences"])), Ok(Command::Licences));
+        assert!(USAGE.contains("rmm-agent licences"));
+        assert_eq!(parse_args(args(&["licences", "--help"])), Ok(Command::Help));
+    }
+
+    #[test]
+    fn l_installation_pose_la_licence_sans_ecraser_celle_du_paquet() {
+        let dir = tempfile::tempdir().expect("répertoire");
+        let target = dir.path().join("usr/share/doc/rmm-agent");
+        std::fs::create_dir_all(&target).expect("dossier du paquet");
+        std::fs::write(target.join("LICENSE"), "texte du paquet").expect("licence du paquet");
+        write_licences(&target, &licences()).expect("écriture");
+        assert_eq!(
+            std::fs::read_to_string(target.join("LICENSE")).expect("lecture"),
+            "texte du paquet",
+            "un fichier du paquet n'est pas réécrit"
+        );
+        for (name, content) in licences() {
+            if name == "LICENSE" {
+                continue;
+            }
+            assert_eq!(
+                std::fs::read_to_string(target.join(name)).expect("lecture"),
+                content
+            );
+            assert_eq!(mode(&target.join(name)), 0o644);
+        }
+        write_licences(&target, &licences()).expect("idempotent");
+    }
+
+    #[test]
+    fn un_dossier_pose_par_install_est_reecrit_avec_son_marqueur_et_pas_celui_d_un_paquet() {
+        let dir = tempfile::tempdir().expect("répertoire");
+        let mut files = licences();
+        files.push(("VERSION", "marqueur v2\n".to_owned()));
+        // Binaire nu : dossier vide, tout est écrit, marqueur compris.
+        let bare = dir.path().join("nu");
+        write_licences(&bare, &files).expect("écriture");
+        assert_eq!(
+            std::fs::read_to_string(bare.join("VERSION")).expect("marqueur"),
+            "marqueur v2\n"
+        );
+        // Réinstallation sur un dossier portant le marqueur : fichiers réécrits.
+        std::fs::write(bare.join("LICENSE"), "ancienne").expect("ancienne");
+        write_licences(&bare, &files).expect("réécriture");
+        assert_eq!(
+            std::fs::read_to_string(bare.join("LICENSE")).expect("lecture"),
+            "contenu de LICENSE\n"
+        );
+        // Dossier de paquet (fichier présent, pas de marqueur) : aucun marqueur posé.
+        let package = dir.path().join("paquet");
+        std::fs::create_dir_all(&package).expect("dossier");
+        std::fs::write(package.join("NOTICE"), "paquet").expect("notice");
+        write_licences(&package, &files).expect("écriture");
+        assert!(!package.join("VERSION").exists());
+        assert_eq!(
+            std::fs::read_to_string(package.join("NOTICE")).expect("lecture"),
+            "paquet"
+        );
+    }
+
+    #[test]
+    fn une_ecriture_de_licence_impossible_fait_echouer_l_installation() {
+        let dir = tempfile::tempdir().expect("répertoire");
+        let token_file = dir.path().join("jeton");
+        std::fs::write(&token_file, "j").expect("jeton");
+        // Un fichier à la place du dossier : la création du dossier échoue.
+        let blocker = dir.path().join("doc");
+        std::fs::write(&blocker, "x").expect("obstacle");
+        let layout = Layout {
+            config_path: dir.path().join("etc/agent.toml"),
+            state_dir: dir.path().join("etat"),
+            licences_dir: blocker,
+        };
+        let options = InstallOptions {
+            server_url: "wss://rmm/agent".into(),
+            pin: PIN.into(),
+            token_source: Some(TokenSource::File(token_file)),
+            start: false,
+        };
+        assert!(matches!(
+            install(&options, &layout, &FakeSystemd::default(), &licences()),
+            Err(InstallError::Fs(_))
+        ));
     }
 
     #[test]
@@ -736,6 +903,8 @@ mod tests {
         assert!(parse_args(args(&["install", "--pin", PIN])).is_err());
         assert!(parse_args(args(&["install", "--server-url"])).is_err());
         assert!(parse_args(args(&["run", "--pin", PIN])).is_err());
+        assert!(parse_args(args(&["licences", "--purge"])).is_err());
+        assert!(parse_args(args(&["licences", "--pin", PIN])).is_err());
         assert!(parse_args(args(&["run", "--purge"])).is_err());
         assert!(parse_args(args(&["run", "--jeton", "x"])).is_err());
         assert!(parse_args(args(&["inventory", "--config", "/x"])).is_err());
@@ -853,6 +1022,7 @@ mod tests {
         let layout = Layout {
             config_path: dir.path().join("etc/rmm-agent/agent.toml"),
             state_dir: dir.path().join("var/lib/rmm-agent"),
+            licences_dir: dir.path().join("usr/share/doc/rmm-agent"),
         };
         let token_file = dir.path().join("jeton");
         std::fs::write(&token_file, "jeton-secret-42\n").expect("jeton");
@@ -867,19 +1037,24 @@ mod tests {
             ..FakeSystemd::default()
         };
         assert_eq!(
-            install(&options, &layout, &systemd).expect("installation"),
+            install(&options, &layout, &systemd, &licences()).expect("installation"),
             ServiceState::Started
         );
         assert_eq!(*systemd.calls.borrow(), ["enable --now"]);
         assert_eq!(mode(&layout.config_path), 0o600);
         assert_eq!(mode(layout.config_path.parent().expect("parent")), 0o700);
         assert_eq!(mode(&layout.state_dir), 0o700);
+        for (name, content) in licences() {
+            let path = layout.licences_dir.join(name);
+            assert_eq!(std::fs::read_to_string(&path).expect("licence"), content);
+            assert_eq!(mode(&path), 0o644);
+        }
         let text = std::fs::read_to_string(&layout.config_path).expect("lecture");
         assert!(text.contains("jeton-secret-42"));
 
         // Une seconde installation est refusée, sans toucher au fichier.
         assert!(matches!(
-            install(&options, &layout, &systemd),
+            install(&options, &layout, &systemd, &licences()),
             Err(InstallError::AlreadyInstalled(_))
         ));
 
@@ -890,8 +1065,12 @@ mod tests {
         assert!(!layout.config_path.exists());
         assert!(layout.state_dir.join("agent.key").exists());
 
+        // Le dossier des licences n'est jamais supprimé (il appartient au paquet).
+        assert!(layout.licences_dir.join("LICENSE").exists());
+
         // Purge : plus rien.
         uninstall(true, &layout, &systemd).expect("purge");
+        assert!(layout.licences_dir.join("LICENSE").exists());
         assert!(!layout.state_dir.exists());
         assert!(!layout.config_path.parent().expect("parent").exists());
     }
@@ -902,6 +1081,7 @@ mod tests {
         let layout = Layout {
             config_path: dir.path().join("etc/agent.toml"),
             state_dir: dir.path().join("etat"),
+            licences_dir: dir.path().join("doc"),
         };
         let mut options = InstallOptions {
             server_url: "wss://rmm/agent".into(),
@@ -911,7 +1091,7 @@ mod tests {
         };
         // Première installation : le jeton est exigé, rien n'est écrit.
         assert!(matches!(
-            install(&options, &layout, &FakeSystemd::default()),
+            install(&options, &layout, &FakeSystemd::default(), &licences()),
             Err(InstallError::Config(ConfigError::TokenRequired))
         ));
         assert!(!layout.config_path.exists());
@@ -920,7 +1100,7 @@ mod tests {
         std::fs::create_dir_all(&layout.state_dir).expect("état");
         std::fs::write(layout.state_dir.join("agent.key"), [7u8; 32]).expect("clé");
         std::fs::write(layout.state_dir.join("server.pub"), [8u8; 32]).expect("clé du serveur");
-        install(&options, &layout, &FakeSystemd::default()).expect("réinstallation");
+        install(&options, &layout, &FakeSystemd::default(), &licences()).expect("réinstallation");
         let text = std::fs::read_to_string(&layout.config_path).expect("lecture");
         assert!(!text.contains("enrollment_token"), "{text}");
 
@@ -929,7 +1109,7 @@ mod tests {
         let token_file = dir.path().join("jeton");
         std::fs::write(&token_file, "jeton-42\n").expect("jeton");
         options.token_source = Some(TokenSource::File(token_file));
-        install(&options, &layout, &FakeSystemd::default()).expect("réinstallation");
+        install(&options, &layout, &FakeSystemd::default(), &licences()).expect("réinstallation");
         let text = std::fs::read_to_string(&layout.config_path).expect("lecture");
         assert!(text.contains("jeton-42"), "{text}");
     }
@@ -942,6 +1122,7 @@ mod tests {
         let layout = |name: &str| Layout {
             config_path: dir.path().join(name).join("agent.toml"),
             state_dir: dir.path().join(name).join("etat"),
+            licences_dir: dir.path().join(name).join("doc"),
         };
         let mut options = InstallOptions {
             server_url: "wss://rmm/agent".into(),
@@ -951,7 +1132,7 @@ mod tests {
         };
         let no_systemd = FakeSystemd::default();
         assert_eq!(
-            install(&options, &layout("a"), &no_systemd).expect("installation"),
+            install(&options, &layout("a"), &no_systemd, &licences()).expect("installation"),
             ServiceState::NoSystemd
         );
         options.start = false;
@@ -960,7 +1141,7 @@ mod tests {
             ..FakeSystemd::default()
         };
         assert_eq!(
-            install(&options, &layout("b"), &systemd).expect("installation"),
+            install(&options, &layout("b"), &systemd, &licences()).expect("installation"),
             ServiceState::NotStarted
         );
         assert!(systemd.calls.borrow().is_empty());
@@ -975,6 +1156,7 @@ mod tests {
         let layout = Layout {
             config_path: dir.path().join("etc/agent.toml"),
             state_dir: dir.path().join("etat"),
+            licences_dir: dir.path().join("doc"),
         };
         let options = InstallOptions {
             server_url: "ws://rmm/agent".into(),
@@ -983,7 +1165,7 @@ mod tests {
             start: true,
         };
         assert!(matches!(
-            install(&options, &layout, &FakeSystemd::default()),
+            install(&options, &layout, &FakeSystemd::default(), &licences()),
             Err(InstallError::Config(ConfigError::InsecureUrl))
         ));
         assert!(!dir.path().join("etc").exists());
