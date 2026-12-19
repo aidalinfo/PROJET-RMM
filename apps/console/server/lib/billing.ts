@@ -2,7 +2,7 @@
 //
 // - Activée seulement si la configuration Stripe est présente (`loadBillingConfig`) : sans elle, aucune
 //   route de facturation n'est montée et la console ne montre aucun écran de facturation (O3, O6).
-// - On ne vend que l'hébergement : aucune fonction du produit ne dépend d'un abonnement (N6). Ce module
+// - Logiciel libre auto-hébergé ; hébergement et prestations de support éventuels selon l'offre et la commande (décision mise à jour par Killian le 19/12/2026, canal Palmi) : aucune fonction du produit ne dépend d'un abonnement (N6). Ce module
 //   ne fournit aucune vérification « abonné ? » aux autres modules, et ne doit jamais en fournir.
 // - Abonnement PAR ORGANISATION (`referenceId` = organisation). Les abonnements « utilisateur » du
 //   plugin sont refusés : sans `customerType: 'organization'`, le plugin ne consulterait pas le

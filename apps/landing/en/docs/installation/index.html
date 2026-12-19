@@ -80,7 +80,16 @@
 </section>
 <div class="wrap"><div class="bref"><span class="kick">In brief</span><p class="lede">The install.sh script pulls the public v0.17.0 images of PALMI, starts PostgreSQL, the server, the console and the Caddy proxy, then creates the first administrator. Four command-line steps, no graphical interface and no secret passed as an argument.</p></div></div>
 
-<section class="s" id="procedure">
+<section class="s" id="before-you-deploy">
+  <div class="wrap">
+<div class="head"><div><h2>Before you deploy</h2></div></div>
+<div class="prose">
+<p>Before any deployment, assess the risks associated with PALMI’s administration privileges. Limit access to the console and to authorised accounts, protect credentials, plan for backups and test their restoration. Consult the <a href="https://github.com/aidalinfo/PROJET-RMM/blob/main/SECURITY.md" rel="noopener">security policy</a> for the supported versions and for alerts; test updates in your own environment before applying them, according to your procedures.</p>
+</div>
+  </div>
+</section>
+
+<section class="s alt" id="procedure">
   <div class="wrap">
 <div class="head"><div><h2>How do I install the stack?</h2></div><p class="sub">On a new Linux amd64 server (Debian or Ubuntu), once the requirements are met: two DNS names already point to the server.</p></div>
 <ol class="pas" start="1">
@@ -101,7 +110,7 @@ less install.sh   # read it before running it as root</code></pre></li>
   </div>
 </section>
 
-<section class="s alt" id="options">
+<section class="s" id="options">
   <div class="wrap">
 <div class="head"><div><h2>Which options does the script accept?</h2></div></div>
 <table class="tbl"><caption class="sr">install.sh options</caption>
@@ -124,7 +133,7 @@ less install.sh   # read it before running it as root</code></pre></li>
   </div>
 </section>
 
-<section class="s" id="a-la-main">
+<section class="s alt" id="a-la-main">
   <div class="wrap">
 <div class="head"><div><h2>Can I install by hand?</h2></div></div>
 <div class="prose">
@@ -150,7 +159,7 @@ docker compose exec rmm-server /usr/local/bin/rmm-server cert-fingerprint</code>
   </div>
 </section>
 
-<section class="s alt">
+<section class="s">
   <div class="wrap">
 <div class="head"><div><h2>Which services run afterwards?</h2></div></div>
 <table class="tbl"><caption class="sr">Stack services</caption>

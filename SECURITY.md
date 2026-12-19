@@ -34,3 +34,9 @@ jour le serveur d'abord, puis les agents (voir
 
 Sont concernés le code de ce dépôt et les images et binaires publiés depuis lui. Les instances
 hébergées par des tiers relèvent de leur exploitant.
+
+Les versions prises en charge et le canal privé de signalement figurent ci-dessus. L'exploitant reste responsable de surveiller les avis publiés et d'évaluer puis déployer les mesures adaptées à son instance. Les modalités de support annoncées ici ne modifient pas les obligations légales applicables.
+
+> **English**
+>
+> The supported versions and the private reporting channel are given above. The operator remains responsible for monitoring published advisories and for assessing, then deploying, the measures suited to their instance. The support arrangements announced here do not change the applicable legal obligations.

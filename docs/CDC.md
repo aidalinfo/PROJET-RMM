@@ -76,7 +76,7 @@ Cette section est la plus importante du document pour la maîtrise du projet. To
 | N3 | **Pas de support Intel AMT / vPro.** | ~10 400 lignes y sont consacrées dans MeshCentral (§4.3) pour un besoin nul sur le parc cible. |
 | N4 | **Pas d'architecture pour 10 000 agents.** Pas de sharding, pas de file de messages distribuée, pas de multi-région, pas de fédération inter-serveurs. | La cible est ~100 agents. On conçoit pour tenir 1 000 sans réécriture ; au-delà, c'est un autre projet. Une instance unique + PostgreSQL est le point de départ. |
 | N5 | **Pas d'application de bureau pour le technicien.** La console est une application web. | Cohérence avec la pile maison. Voir §9.1 pour la levée d'ambiguïté sur « un build pour Windows/macOS/Linux ». |
-| N6 | **Pas d'open-core, pas d'édition entreprise, pas de fonction payante.** | Décision du commanditaire : on ne vend que l'hébergement (section 10). |
+| N6 | **Pas d'open-core, pas d'édition entreprise, pas de fonction payante.** | Décision du commanditaire, mise à jour par Killian le 19/12/2026 (canal Palmi) : « Logiciel libre auto-hébergé ; hébergement et prestations de support éventuels selon l'offre et la commande » (section 10). |
 | N7 | **Pas de dépendance obligatoire à Pulse myIT.** Le produit doit fonctionner seul. | Un produit libre dont l'installation suppose le SSO d'un éditeur n'est pas réellement auto-hébergeable (section 12). |
 | N8 | **Pas de support iOS côté agent.** *Rouvert pour Android le 01/12/2026 (ADR 0020, lot 13).* | iOS n'offre aucune API de contrôle à une application tierce (ADR 0020). Android : décision du commanditaire du 01/12/2026, assistance accompagnée. |
 | N9 | **Pas de moteur de script embarqué dans l'agent en v1.** | MeshCentral embarque un interpréteur JavaScript dans son agent (§4.3, mécanisme 9). C'est puissant et c'est une surface d'attaque majeure sur un processus `SYSTEM`. Nos fonctions sont compilées. À réexaminer après la v1, pas avant. |
@@ -870,7 +870,7 @@ Pas de signature au sens Authenticode, mais trois coûts bien réels :
 
 ## 10.1 Le modèle économique, qui commande le choix de licence
 
-**Décision du commanditaire : full open source. On ne vend que l'hébergement.**
+**Décision du commanditaire : full open source. « Logiciel libre auto-hébergé ; hébergement et prestations de support éventuels selon l'offre et la commande. »** Décision mise à jour par Killian le 19/12/2026 (canal Palmi).
 
 - Le produit est **entièrement libre et auto-hébergeable gratuitement**, sans aucune fonction réservée.
 - **Pas d'open-core. Pas de fonction payante. Pas d'édition entreprise.** (N6)
