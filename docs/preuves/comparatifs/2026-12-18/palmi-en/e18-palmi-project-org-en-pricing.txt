@@ -1,0 +1,276 @@
+                                                                          FR
+
+
+
+
+Home › Pricing
+
+
+   PRICING
+
+
+
+Free on your server now, as
+SaaS soon.
+Free self-hosted open source now; SaaS planned from €1.50 per device per month
+excluding VAT.
+
+
+  Self-host PALMI   Request to join the SaaS waitlist
+
+
+
+
+        IN BRIEF
+
+
+    Self-hosted PALMI, under the AGPL-3.0 license, is available right now: free,
+    unlimited, every feature included. The SaaS, whose hosting in France by
+    Pulse myIT is planned, is not open yet; its planned pricing starts at €1.50
+    per device per month excluding VAT. A waitlist is open.
+
+
+
+
+What is available now?
+
+  OFFER                        PRICE EXCL. VAT          TERMS
+  OFFER                          PRICE EXCL. VAT           TERMS
+                                                                                    FR
+
+
+  Open source (self-             Free                      Unlimited, on your server, AGPL-
+  hosted)                                                  3.0 license, every feature
+
+
+  Open-source support            €49 or €99 per            For a self-hosted instance
+                                 month per instance
+
+
+
+The open-source edition installs without us: see the installation guide (in French) and the
+Hosting page.
+
+
+
+
+Planned pricing at SaaS launch
+
+  OFFER                          PLANNED PRICE EXCL.         PLANNED TERMS
+                                 VAT
+
+
+
+  SaaS                           €1.50 per device per        From 1 device, no minimum
+                                 month
+
+
+  SaaS, annual payment           €1.25 per device per        2 months free
+                                 month
+
+
+  SaaS, 101 to 500 devices       €1.00 per device per        For each device beyond the
+                                 month; €0.85 with           100th (progressive); on
+                                 annual payment              quotation beyond 500
+
+
+  Founder price                  €1.00 per device per        For the first 50 organizations,
+                                 month                       guaranteed for 24 months
+The SaaS is not open yet: these are the prices planned at launch, excluding VAT. Migration,
+agent installation, training and specific assistance remain on quotation.          FR
+
+
+
+
+What is included?
+
+       Unlimited users                                  Every feature
+       As many technicians as you need, with            No reserved feature, self-hosted or as
+       no per-user cost.                                SaaS.
+
+
+       Unlimited AI agents, your AI over                Hosting in France planned
+       MCP                                              The provider and data scope will be
+       Your own AI connects over MCP, at no             confirmed before launch.
+       extra cost.
+
+
+
+
+How much for my fleet, as SaaS?
+
+  DEVICES                         MONTHLY PAYMENT, EXCL.          ANNUAL PAYMENT, EXCL.
+                                  VAT PER MONTH                   VAT PER MONTH
+
+
+
+  5                               €7.50                           €6.25
+
+
+  25                              €37.50                          €31.25
+
+
+  100                             €150                            €125
+
+
+  250                             €300                            €252.50
+Calculation: the first 100 devices at €1.50 (€1.25 annually), each further device at €1.00
+(€0.85 annually).                                                                           FR
+
+
+
+
+How do you hear when it opens?
+
+Join the waitlist: we will write to you when the SaaS opens.
+
+Email address
+
+
+
+
+Company
+
+
+
+
+Number of devices to manage
+
+
+
+
+    I agree that my email address may be used to reply to me. Privacy policy (in French).
+
+
+   Request to join the SaaS waitlist
+
+
+
+
+A question, a quotation?
+For open-source support or a service, write to us; orders are placed on quotation, with no
+online sign-up, under the terms of sale (in French).                                        FR
+
+
+Email address
+
+
+
+
+First name
+
+
+
+
+Last name
+
+
+
+
+Company
+
+
+
+
+Your message
+
+
+
+
+    I agree that my email address may be used to reply to me. Privacy policy (in French).
+
+
+   Send the message
+                                                                             FR
+
+
+
+
+                             Read the code before
+                                you install it.
+
+           Documentation, contribution guide and code of conduct are public.
+                              Vulnerabilities are reported privately.
+
+
+
+                              View the source code         Install PALMI
+
+
+
+
+                                                     Product
+
+                                                     Features
+
+                                                     IT providers and MSPs
+Open-source console to manage and
+remotely control your fleet, under the               Security
+AGPL-3.0 license.
+                                                     Hosting
+
+                                                     Pricing
+
+                                                     FAQ
+
+
+
+Features                                             Community
+
+Fleet inventory                                      Open source
+
+Agent and enrollment                                 Source code
+
+Remote desktop                                       Documentation
+
+Remote terminal                                      Contribute
+
+File transfer
+Scripts
+
+Scheduled tasks                                                                             FR
+
+Software deployment
+
+Windows updates
+
+Maintenance windows
+
+Windows event logs
+
+Audit log
+
+AI agents
+
+
+
+Legal (in French)
+
+Legal notice
+
+Privacy
+
+Terms of use
+
+Terms of sale
+
+GDPR appendix
+
+Site terms
+
+
+
+
+Get PALMI news
+
+Email address
+
+
+
+
+    I agree that my email address may be used to reply to me. Privacy policy (in French).
+
+
+   Subscribe
+A project backed by Pulse myIT   Site map   Français   Source codeFR· AGPL-3.0
+

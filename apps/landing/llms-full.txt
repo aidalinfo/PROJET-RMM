@@ -465,7 +465,7 @@ PALMI expose un serveur MCP qui permet à un assistant IA de lire le parc d’un
 
 - Proposer un script : Rien ne s’exécute sans validation humaine dans la console ; une proposition expire après 15 minutes ; valider demande une connexion récente ou un code à usage unique
 
-- Dépannage visuel : Session de 5 à 30 minutes, suivie en direct, arrêt immédiat ; sans Ctrl+Alt+Suppr ni presse-papiers
+- Dépannage visuel : Session de 5 à 30 minutes, suivie en direct, arrêt immédiat ; une personne doit l’accepter dans la console avant qu’elle démarre ; sans Ctrl+Alt+Suppr ni presse-papiers
 
 - Traçabilité : Les actions des agents IA sont filtrables dans le journal d’audit
 
@@ -1894,6 +1894,419 @@ Android bloque les services d’accessibilité des applications installées depu
 
 ---
 
+# PALMI face aux autres outils.
+URL: {{SITE_URL}}/comparatifs/
+
+Cinq comparatifs entre PALMI et Tactical RMM, TeamViewer, MeshCentral, RustDesk, et NinjaOne. Chaque page cite ses sources et la date de leur vérification.
+
+## Quel comparatif lire ?
+
+-
+
+- PALMI vs Tactical RMM : Licence, prix, supervision, multi-clients : ce qui distingue PALMI (AGPL-3.0) et Tactical RMM, avec sources datées et limites des deux.
+
+- PALMI vs TeamViewer : Prise en main à distance ou gestion de parc ? PALMI (AGPL-3.0, auto-hébergeable) face à TeamViewer : prix, fonctions, limites, sources datées.
+
+- PALMI vs MeshCentral : MeshCentral (Apache-2.0) et PALMI (AGPL-3.0) : prise en main, scripts, déploiement, correctifs, multi-clients. Ce que fait chacun, sources datées.
+
+- PALMI vs RustDesk : RustDesk (client et serveur libre) et PALMI sont sous AGPL-3.0. L'un est un logiciel de bureau à distance, l'autre un RMM multi-clients. Sources datées.
+
+- PALMI vs NinjaOne : Prix par appareil, code ouvert, hébergement : ce qui distingue PALMI (AGPL-3.0) de NinjaOne, et ce que NinjaOne fait de plus. Sources datées.
+
+---
+
+# PALMI ou Tactical RMM : lequel choisir pour gérer votre parc ?
+URL: {{SITE_URL}}/comparatifs/palmi-vs-tactical-rmm/
+
+PALMI et Tactical RMM sont deux RMM dont le serveur s'installe sur votre propre infrastructure. PALMI est publié sous AGPL-3.0, une licence open source, et une offre hébergée en France est prévue (liste d'attente SaaS) ; la licence de Tactical RMM indique qu'elle « n'est pas une licence de logiciel open source », et sa page de parrainage (sponsorship) indique le premier palier (55 $/mois) comme palier minimum requis pour les agents Windows signés, les agents Linux et macOS et le SSO. Tactical RMM fait de la supervision avec alertes ; PALMI ne propose pas de supervision ni d'alertes dans la version examinée.
+
+PALMI est en bêta (version 0.17).
+
+## En quoi PALMI et Tactical RMM diffèrent-ils ?
+
+- Prix : Offre hébergée PALMI (SaaS), pas encore ouverte ; tarifs prévus à l'ouverture : 1,50 € HT par appareil et par mois dès un appareil, sans minimum ; ou 1,25 € HT par appareil et par mois avec paiement annuel. De 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,00 € HT par mois, ou 0,85 € HT par mois avec paiement annuel ; les 100 premiers restent à 1,50 € HT (ou 1,25 € HT en annuel). Exemple pour 250 appareils : 300 € HT par mois en mensuel, 252,50 € HT par mois en annuel. Au-delà de 500 : sur devis. Liste d'attente SaaS. Auto-hébergé : disponible dès maintenant, sans frais de licence (AGPL-3.0). : Parrainage (« sponsorship ») en 7 paliers, de 55 $/mois (600 $/an, palier suggéré pour moins de 200 agents) à 850 $/mois. Le premier palier est le palier minimum requis pour les agents Windows signés, les agents Linux et macOS et le SSO : https://docs.tacticalrmm.com/sponsor/
+
+- Licence : AGPL-3.0 (open source) : Tactical RMM License Version 1.0 : « not an open-source software license » ; la licence autorise la gestion de réseaux internes ou clients et prévoit des restrictions pour certains services commerciaux, notamment SaaS ou hébergement géré ; vérifiez ses conditions directement auprès du concédant : https://docs.tacticalrmm.com/license/
+
+- Auto-hébergement : Disponible dès maintenant, sans frais de licence (AGPL-3.0) : serveur et agents PALMI 0.17.0 téléchargeables publiquement (Windows, Linux, macOS, Android ; l'agent macOS n'est pas notarisé par Apple). : Oui ; la licence autorise l'hébergement et l'usage pour gérer « in-house networks/systems and/or customer networks/systems » : https://docs.tacticalrmm.com/license/
+
+- Lieu d'hébergement annoncé pour l'offre examinée : Votre serveur (auto-hébergement disponible) ; offre hébergée par Pulse myIT en France prévue, pas encore ouverte (liste d'attente SaaS) : Votre serveur : la licence autorise l'hébergement par l'utilisateur ; aucune offre hébergée n'est mentionnée dans les pages consultées : https://docs.tacticalrmm.com/license/
+
+- Multi-clients : Organisation cloisonnée par client, 4 rôles : Clients et sites ; rôles limitables aux clients ou sites autorisés (« Allowed Clients », « Allowed Sites ») : https://docs.tacticalrmm.com/functions/permissions/
+
+- Bureau à distance : Navigateur, consentement réglable par groupe : « TeamViewer-like remote desktop control », intégration avec MeshCentral : https://docs.tacticalrmm.com/
+
+- Scripts : Bibliothèque par organisation, tâches planifiées avec rattrapage : Scripts bash, batch, PowerShell, Python, Nushell, Deno ; exécuteur de tâches automatisées : https://docs.tacticalrmm.com/
+
+- Déploiement de logiciels : MSI, EXE, winget, .deb, .rpm : Installation à distance via Chocolatey : https://docs.tacticalrmm.com/
+
+- Correctifs Windows : Oui, avec fenêtres de maintenance : Oui (« Windows patch management ») : https://docs.tacticalrmm.com/
+
+- Supervision et alertes : - : Oui : vérifications CPU, disque, mémoire, services, scripts, journaux d'événements ; alertes e-mail, SMS, webhooks : https://docs.tacticalrmm.com/
+
+- Systèmes : Windows, Linux, macOS, Android : Windows 7 à 11, Server 2008 R2 à 2025 ; Linux avec systemd ; macOS Intel et Apple Silicon (agents Linux et macOS : premier palier de parrainage requis) : https://docs.tacticalrmm.com/ et https://docs.tacticalrmm.com/sponsor/
+
+## Quand choisir Tactical RMM plutôt que PALMI ?
+
+- Vous avez besoin de supervision et d'alertes dans le même outil (vérifications CPU, disque, services, alertes par e-mail ou SMS). PALMI ne propose pas de supervision ni d'alertes dans la version examinée.
+- Vous souhaitez consulter la documentation de Tactical RMM avant de choisir.
+- Vous voulez des scripts en Python, Nushell ou Deno, ou l'installation de logiciels par Chocolatey.
+
+## Quand choisir PALMI ?
+
+- Vous voulez une licence open source (AGPL-3.0), sous réserve du respect de ses conditions.
+- Vous préférez un service hébergé en France plutôt que d'exploiter votre propre serveur : l'offre hébergée par Pulse myIT est prévue en France (le fournisseur et le périmètre des données seront confirmés avant l'ouverture) ; inscrivez-vous sur la liste d'attente SaaS.
+- Vous voulez brancher votre propre assistant IA par le connecteur MCP. Serveur MCP et agents IA inclus, sans supplément par utilisateur ni par connexion d’agent IA. L’abonnement au fournisseur d’IA reste à la charge du client.
+
+## Comment passer de Tactical RMM à PALMI ?
+
+- Installez le serveur PALMI auto-hébergé (Docker Compose), disponible dès maintenant sans frais de licence (AGPL-3.0) ; l'offre hébergée par Pulse myIT en France n'est pas encore ouverte (liste d'attente SaaS).
+- Créez une organisation PALMI par client, puis invitez vos techniciens avec le bon rôle.
+- Recréez vos scripts PowerShell et bash dans la bibliothèque PALMI, puis vos tâches planifiées et vos fenêtres de maintenance.
+- Gardez ou ajoutez un outil de supervision : PALMI ne remplace pas les vérifications et alertes de Tactical RMM.
+- Installez l'agent PALMI 0.17.0 (Windows, Linux, macOS ou Android, voir « Télécharger les agents PALMI ») sur les appareils de chaque organisation, faites tourner les deux outils en parallèle et ne retirez l'ancien agent qu'après avoir vérifié que PALMI couvre les besoins de chaque appareil.
+
+## Télécharger les agents PALMI
+
+Les agents PALMI 0.17.0 sont téléchargeables publiquement, sans compte, avec l'empreinte SHA-256 de chaque fichier. L'agent macOS n'est pas notarisé par Apple.
+
+- Windows x64 : https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.0
+- Windows arm64 : https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.0
+- Linux, paquets .deb et .rpm : https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.0
+- Linux x86_64, binaire : https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.0
+- Linux aarch64, binaire : https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.0
+- macOS (non notarisé) : https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.0
+- Android (APK) : https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.0
+
+## Questions fréquentes
+
+### PALMI fait-il des alertes comme Tactical RMM ?
+
+Non. PALMI ne propose pas de supervision ni d'alertes dans la version examinée. Il couvre l'inventaire, le bureau et le terminal à distance, les scripts, le déploiement et les correctifs Windows. Pour la supervision, gardez un outil dédié.
+
+### PALMI est-il vraiment gratuit ?
+
+Le logiciel est publié sous AGPL-3.0 et s'auto-héberge dès maintenant, sans frais de licence . L'offre hébergée (hébergement en France prévu), pas encore ouverte, sera payante ; tarifs prévus à l'ouverture : 1,50 € HT par appareil et par mois dès un appareil, sans minimum, ou 1,25 € HT avec paiement annuel ; de 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,00 € HT par mois, ou 0,85 € HT avec paiement annuel (exemple pour 250 appareils : 300 € HT par mois en mensuel, 252,50 € HT par mois en annuel). Inscrivez-vous sur la liste d'attente SaaS pour être prévenu de l'ouverture.
+
+### Puis-je proposer PALMI hébergé à mes propres clients ?
+
+PALMI est publié sous AGPL-3.0 ; consultez le texte de la licence pour ses conditions (notamment l'article 13 sur l'utilisation à distance par réseau). Pour Tactical RMM (https://docs.tacticalrmm.com/license/, vérifié le 18/12/2026) : la licence autorise la gestion de réseaux internes ou clients et prévoit des restrictions pour certains services commerciaux, notamment SaaS ou hébergement géré ; vérifiez ses conditions directement auprès du concédant.
+
+Comparaison réalisée par Pulse myIT. Versions, offres, périmètres et sources indiqués ci-dessus ; dernière vérification des sources : 18/12/2026. Les caractéristiques et tarifs peuvent évoluer. Les noms de produits cités servent à les identifier ; Pulse myIT n'est affilié à aucun des éditeurs cités. Signaler une erreur : hello@pulsemyit.fr.
+
+---
+
+# PALMI ou TeamViewer : quelle solution pour vos parcs gérés ?
+URL: {{SITE_URL}}/comparatifs/palmi-vs-teamviewer/
+
+TeamViewer est un logiciel propriétaire de prise en main à distance, vendu en licences facturées annuellement (par exemple Premium à 76,90 € HT par mois, 300 appareils gérés), avec la surveillance des appareils et la gestion des ressources en modules complémentaires. PALMI est un logiciel libre (AGPL-3.0) qui ajoute au bureau à distance dans le navigateur les scripts, le déploiement de logiciels et les correctifs Windows, inclus dans l'offre. PALMI fonctionne avec un agent installé sur chaque appareil administré ; aucun module sans installation n'est décrit ; PALMI ne prend pas en charge iOS et ne propose pas de supervision ni d'alertes dans la version examinée.
+
+PALMI est en bêta (version 0.17.0).
+
+## Assistance ponctuelle ou parc géré : quelle différence ?
+
+TeamViewer propose des solutions d'assistance à distance, dont les conditions dépendent de la licence, du système et du mode de connexion. Son module QuickSupport, par exemple, fonctionne sans installation ni droits d'administration sous Windows ou macOS (https://www.teamviewer.com/en/global/support/knowledge-base/teamviewer-classic/modules/quicksupport/, vérifié le 18/12/2026). PALMI prend la main sur les appareils où son agent est installé ; il est pensé pour administrer les postes de plusieurs clients depuis un seul endroit.
+
+## En quoi PALMI et TeamViewer diffèrent-ils ?
+
+- Prix : Offre hébergée PALMI (SaaS), pas encore ouverte ; tarifs prévus à l'ouverture : 1,50 € HT par appareil et par mois dès un appareil, sans minimum ; ou 1,25 € HT par appareil et par mois avec paiement annuel. De 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,00 € HT par mois, ou 0,85 € HT par mois avec paiement annuel ; les 100 premiers restent à 1,50 € HT (ou 1,25 € HT en annuel). Exemple pour 250 appareils : 300 € HT par mois en mensuel, 252,50 € HT par mois en annuel. Au-delà de 500 : sur devis. Liste d'attente SaaS. Auto-hébergé : disponible dès maintenant, sans frais de licence (AGPL-3.0). Serveur MCP et agents IA inclus, sans supplément par utilisateur ni par connexion d’agent IA. L’abonnement au fournisseur d’IA reste à la charge du client. : Prix mensuels HT facturés annuellement, renouvellement automatique tous les 12 mois : Remote Access 15,90 € (1 utilisateur, 3 appareils gérés), Business 35,90 € (1 utilisateur, 200 appareils gérés), Premium 76,90 € (15 utilisateurs, 1 canal, 300 appareils), Corporate 164,90 € (30 utilisateurs, 3 canaux, 500 appareils) ; Tensor : licence personnalisée, prix non affiché (contacter les ventes) : https://www.teamviewer.com/fr/pricing/overview/
+
+- Licence : AGPL-3.0 (open source) : Propriétaire (CLUF) : https://www.teamviewer.com/fr/legal/eula/ (lien « CLUF » de la page tarifs)
+
+- Bureau à distance : Navigateur, sur appareils avec agent, sans port à ouvrir chez le client : Oui ; module QuickSupport sans installation ; enregistrement des sessions (« Enregistrer et restituer des sessions » dans la liste des fonctions de la page tarifs) : https://www.teamviewer.com/fr/pricing/overview/ et https://www.teamviewer.com/en/global/support/knowledge-base/teamviewer-classic/modules/quicksupport/
+
+- Scripts : Inclus : bibliothèque, tâches planifiées : « Exécution de scripts à distance » dans le module complémentaire Surveillance des appareils : https://www.teamviewer.com/fr/pricing/overview/
+
+- Déploiement de logiciels : Inclus : MSI, EXE, winget, .deb, .rpm : « Déploiement en masse » (installer et configurer TeamViewer sur plusieurs appareils), listé pour les licences Premium et Corporate ; la page ne décrit pas de déploiement de logiciels tiers : https://www.teamviewer.com/fr/pricing/overview/
+
+- Supervision et alertes : - : Module complémentaire « Surveillance des appareils » (stratégies de surveillance, alertes instantanées), essai gratuit de 30 jours : https://www.teamviewer.com/fr/pricing/overview/
+
+- IA / MCP : Via le serveur MCP, un agent IA peut lire le parc et proposer des scripts, dont l'exécution nécessite une validation humaine dans la console. Il peut aussi demander une session de dépannage visuel de 5 à 30 minutes, suivie en direct, qu'une personne doit accepter dans la console avant qu'elle démarre. Serveur MCP et agents IA inclus, sans supplément par utilisateur ni par connexion d’agent IA. L’abonnement au fournisseur d’IA reste à la charge du client. : TeamViewer IA à crédits : 25 (Business), 50 (Premium), 100 (Corporate), 150 (Tensor) ; TeamViewer IA : crédits indiqués pour Business, Premium, Corporate et Tensor ; aucun crédit indiqué pour Remote Access. Intégration MCP annoncée le 24/09/2026 : https://www.teamviewer.com/fr/pricing/overview/ et https://www.teamviewer.com/en/insights/introducing-teamviewer-model-context-protocol-integration/
+
+- Systèmes : Windows, Linux, macOS, Android ; pas d'iOS : Assistance aux appareils mobiles en extension ; sur iPhone et iPad, partage d'écran (« iOS does not allow the remote controlling of any iOS device ») : https://www.teamviewer.com/fr/pricing/overview/ et https://www.teamviewer.com/en/global/support/knowledge-base/teamviewer-classic/mobile/ios/share-the-screen-on-your-ipad-iphone/
+
+## Quand choisir TeamViewer plutôt que PALMI ?
+
+- Vous dépannez des appareils où rien n'est installé, ou des particuliers : TeamViewer propose pour cela le module QuickSupport ; PALMI nécessite son agent.
+- Vous avez besoin d'assistance à distance sur iPhone ou iPad : vérifiez les fonctions disponibles pour votre version iOS et votre licence TeamViewer.
+- Vous voulez la surveillance des appareils, la gestion des ressources ou l'assistance mobile chez le même éditeur, en modules complémentaires.
+
+## Quand choisir PALMI ?
+
+- Vous gérez des parcs au quotidien et voulez scripts, déploiement et correctifs Windows inclus, sans module.
+- Vous voulez lire le code de l'agent et pouvoir auto-héberger le serveur, ou rejoindre la liste d'attente de l'offre hébergée en France.
+- Vous travaillez pour plusieurs clients et voulez une organisation cloisonnée par client avec journal d'audit.
+- Vous préférez un prix par appareil.
+
+## Comment passer de TeamViewer à PALMI ?
+
+- Installez le serveur auto-hébergé, disponible dès maintenant sans frais de licence (AGPL-3.0), ou inscrivez-vous sur la liste d'attente de l'offre hébergée en France.
+- Créez une organisation par client et invitez vos techniciens.
+- Réglez le consentement par groupe (demander, notifier ou aucun) pour retrouver le comportement attendu par vos utilisateurs.
+- Gardez TeamViewer pour le dépannage ponctuel sans agent si vous en avez besoin. Vérifiez la date de renouvellement et le préavis applicables à votre contrat TeamViewer.
+- Installez l'agent PALMI 0.17.0 (Windows, Linux, macOS ou Android, voir « Télécharger les agents PALMI ») sur les appareils de chaque organisation, faites tourner les deux outils en parallèle et ne retirez l'ancien agent qu'après avoir vérifié que PALMI couvre les besoins de chaque appareil.
+
+## Télécharger les agents PALMI
+
+Les agents PALMI 0.17.0 sont téléchargeables publiquement, sans compte, avec l'empreinte SHA-256 de chaque fichier. L'agent macOS n'est pas notarisé par Apple.
+
+- Windows x64 : https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.0
+- Windows arm64 : https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.0
+- Linux, paquets .deb et .rpm : https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.0
+- Linux x86_64, binaire : https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.0
+- Linux aarch64, binaire : https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.0
+- macOS (non notarisé) : https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.0
+- Android (APK) : https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.0
+
+## Questions fréquentes
+
+### PALMI peut-il dépanner un ordinateur sans rien installer ?
+
+PALMI fonctionne avec un agent installé sur chaque appareil. TeamViewer propose le module QuickSupport pour l'assistance ponctuelle sans installation.
+
+### PALMI fonctionne-t-il sur iPhone et iPad ?
+
+Non, il n'y a pas d'agent iOS. PALMI prend en charge Windows, Linux, macOS et Android (sur Android, avec l'accord de l'utilisateur à chaque session).
+
+### PALMI fait-il de la supervision comme le module TeamViewer ?
+
+Non. PALMI ne propose pas de supervision ni d'alertes dans la version examinée, ni de sauvegarde ou d'antivirus managés. Il couvre la prise en main, les scripts, le déploiement de logiciels et les correctifs Windows.
+
+Comparaison réalisée par Pulse myIT. Versions, offres, périmètres et sources indiqués ci-dessus ; dernière vérification des sources : 18/12/2026. Les caractéristiques et tarifs peuvent évoluer. Les noms de produits cités servent à les identifier ; Pulse myIT n'est affilié à aucun des éditeurs cités. Signaler une erreur : hello@pulsemyit.fr.
+
+---
+
+# PALMI ou MeshCentral : lequel choisir ?
+URL: {{SITE_URL}}/comparatifs/palmi-vs-meshcentral/
+
+MeshCentral et PALMI sont deux logiciels libres qu'on peut installer sur son serveur : MeshCentral sous Apache-2.0, PALMI sous AGPL-3.0. MeshCentral est une console web de prise en main et de gestion à distance, compatible Intel AMT ; PALMI propose, dans une même console, le bureau et le terminal à distance, le déploiement de logiciels (MSI, winget, .deb, .rpm), les correctifs Windows, les scripts planifiés et une organisation cloisonnée par client. PALMI ne propose pas de supervision ni d'alertes dans la version examinée. Pour MeshCentral, consultez la documentation de la version utilisée afin de vérifier les fonctions d'alerte.
+
+PALMI est en bêta (version 0.17).
+
+## En quoi PALMI et MeshCentral diffèrent-ils ?
+
+- Prix : Offre hébergée PALMI (SaaS), pas encore ouverte ; tarifs prévus à l'ouverture : 1,50 € HT par appareil et par mois dès un appareil, sans minimum ; ou 1,25 € HT par appareil et par mois avec paiement annuel. De 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,00 € HT par mois, ou 0,85 € HT par mois avec paiement annuel ; les 100 premiers restent à 1,50 € HT (ou 1,25 € HT en annuel). Exemple pour 250 appareils : 300 € HT par mois en mensuel, 252,50 € HT par mois en annuel. Au-delà de 500 : sur devis. Liste d'attente SaaS. Auto-hébergé : disponible dès maintenant, sans frais de licence (AGPL-3.0). : Logiciel libre sous Apache-2.0, sans frais de licence : https://github.com/Ylianst/MeshCentral
+
+- Licence : AGPL-3.0 : Apache-2.0 : https://github.com/Ylianst/MeshCentral
+
+- Auto-hébergement : Disponible dès maintenant, sans frais de licence (AGPL-3.0) : serveur et agents PALMI 0.17.0 téléchargeables publiquement (Windows, Linux, macOS, Android ; l'agent macOS n'est pas notarisé par Apple). : Oui (serveur notamment sous Windows ou Linux) : https://docs.meshcentral.com/meshcentral/
+
+- Lieu d'hébergement annoncé pour l'offre examinée : Votre serveur (auto-hébergement disponible) ; offre hébergée par Pulse myIT en France prévue, pas encore ouverte (liste d'attente SaaS) : Votre serveur : https://docs.meshcentral.com/meshcentral/
+
+- Multi-clients : Organisation cloisonnée par client, 4 rôles, audit par organisation : « Domaines (Domains) » : chaque domaine a ses propres comptes et administrateurs ; groupes d'appareils : https://docs.meshcentral.com/meshcentral/#domains
+
+- Bureau à distance : Navigateur, consentement par groupe, Linux X11 et Wayland (GNOME, KDE Plasma) : Navigateur, via l'agent Mesh, RDP ou Intel AMT ; terminal et fichiers : https://docs.meshcentral.com/meshcentral/
+
+- Scripts : Bibliothèque par organisation, sortie par appareil, tâches planifiées avec rattrapage : Terminal pour « scripting or quick tasks with CLI tools » : https://docs.meshcentral.com/meshcentral/
+
+- Supervision et alertes : - : Notifications par messageries (Telegram, Discord, XMPP, CallMeBot) ; interface avec vues d'événements et de statistiques du serveur : https://docs.meshcentral.com/messaging/ et https://docs.meshcentral.com/meshcentral/
+
+- Systèmes : Windows, Linux, macOS, Android : Agents Windows, Linux, macOS (11 et plus) et Android, Intel AMT sans agent ; le dépôt mentionne aussi un ajout de support de l'agent iOS (commit du 30/11/2026) : https://docs.meshcentral.com/meshcentral/agents/ et https://github.com/Ylianst/MeshCentral
+
+## Quand choisir MeshCentral plutôt que PALMI ?
+
+- Vous utilisez Intel AMT (gestion hors bande) : MeshCentral le prend en charge.
+- Le dépôt MeshCentral affiche environ 7 900 étoiles GitHub au 18/12/2026 ; cet indicateur ne mesure pas le nombre d'utilisateurs.
+- Vous préférez une licence permissive (Apache-2.0) plutôt qu'une licence à réciprocité (AGPL-3.0).
+- Votre besoin se limite à la prise en main, au terminal et aux fichiers.
+
+## Quand choisir PALMI ?
+
+- Vous voulez, dans la même console, le déploiement de logiciels, les correctifs Windows et des scripts planifiés avec résultat par appareil.
+- Vous gérez plusieurs clients et voulez une organisation cloisonnée par client, avec rôles et journal d'audit par organisation.
+- Vous préférez un service hébergé en France plutôt que d'exploiter votre serveur : l'offre hébergée de PALMI est prévue en France (l'hébergeur sera annoncé avant l'ouverture), inscrivez-vous sur la liste d'attente SaaS.
+- Vous voulez brancher votre propre assistant IA par le connecteur MCP. Serveur MCP et agents IA inclus, sans supplément par utilisateur ni par connexion d’agent IA. L’abonnement au fournisseur d’IA reste à la charge du client.
+
+## Comment passer de MeshCentral à PALMI ?
+
+- Installez le serveur auto-hébergé (Docker Compose), disponible dès maintenant sans frais de licence (AGPL-3.0), ou inscrivez-vous sur la liste d'attente de l'offre hébergée en France.
+- Créez une organisation par client (ou par domaine MeshCentral), puis invitez vos techniciens.
+- Recréez vos scripts habituels dans la bibliothèque PALMI et planifiez-les.
+- Gardez MeshCentral pour les machines gérées par Intel AMT si vous en avez.
+- Installez l'agent PALMI 0.17.0 (Windows, Linux, macOS ou Android, voir « Où télécharger la version 0.17.0 ? » dans la documentation PALMI) sur les appareils de chaque organisation ; faites tourner les deux outils en parallèle et ne retirez l'ancien agent qu'après avoir vérifié que PALMI couvre les besoins de chaque appareil.
+
+## Télécharger les agents PALMI
+
+Les agents PALMI 0.17.0 sont téléchargeables publiquement, sans compte, avec l'empreinte SHA-256 de chaque fichier. L'agent macOS n'est pas notarisé par Apple.
+
+- Windows x64 : https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.0
+- Windows arm64 : https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.0
+- Linux, paquets .deb et .rpm : https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.0
+- Linux x86_64, binaire : https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.0
+- Linux aarch64, binaire : https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.0
+- macOS (non notarisé) : https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.0
+- Android (APK) : https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.0
+
+## Questions fréquentes
+
+### Les deux sont-ils gratuits ?
+
+Les deux logiciels s'auto-hébergent sans frais de licence . PALMI prévoit en plus une offre hébergée payante en France, pas encore ouverte (liste d'attente SaaS) ; tarifs prévus à l'ouverture : à partir de 1,50 € HT par appareil et par mois (1,25 € HT avec paiement annuel ; de 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,00 € HT par mois, ou 0,85 € HT en annuel ; exemple pour 250 appareils : 300 € HT par mois en mensuel, 252,50 € HT par mois en annuel).
+
+Comparaison réalisée par Pulse myIT. Versions, offres, périmètres et sources indiqués ci-dessus ; dernière vérification des sources : 18/12/2026. Les caractéristiques et tarifs peuvent évoluer. Les noms de produits cités servent à les identifier ; Pulse myIT n'est affilié à aucun des éditeurs cités. Signaler une erreur : hello@pulsemyit.fr.
+
+---
+
+# PALMI ou RustDesk : lequel choisir ?
+URL: {{SITE_URL}}/comparatifs/palmi-vs-rustdesk/
+
+Le client et le serveur libre de RustDesk sont publiés sous AGPL-3.0, comme PALMI, et les deux s'auto-hébergent. RustDesk est d'abord un logiciel de bureau à distance, avec un serveur libre sans frais de licence et une offre Server Pro payante (à partir de 11,88 $/mois, facturée à l'année) ; PALMI est une console de gestion de parc multi-clients qui ajoute au bureau à distance les scripts, le déploiement de logiciels, les correctifs Windows et un journal d'audit par organisation. RustDesk propose une application iOS (App Store) ; sa documentation indique que l'iOS ne peut pas être contrôlé à distance. PALMI ne propose pas de supervision ni d'alertes dans la version examinée.
+
+PALMI est en bêta (version 0.17.0).
+
+## En quoi PALMI et RustDesk diffèrent-ils ?
+
+- Prix : Offre hébergée PALMI (SaaS), pas encore ouverte ; tarifs prévus à l'ouverture : 1,50 € HT par appareil et par mois dès un appareil, sans minimum ; ou 1,25 € HT par appareil et par mois avec paiement annuel. De 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,00 € HT par mois, ou 0,85 € HT par mois avec paiement annuel ; les 100 premiers restent à 1,50 € HT (ou 1,25 € HT en annuel). Exemple pour 250 appareils : 300 € HT par mois en mensuel, 252,50 € HT par mois en annuel. Au-delà de 500 : sur devis. Liste d'attente SaaS. Auto-hébergé : disponible dès maintenant, sans frais de licence (AGPL-3.0). : Serveur libre : 0 $. Server Pro (auto-hébergé, « NOT a SaaS subscription ») : Individual 11,88 $/mois (1 utilisateur, 20 appareils), Basic 23,88 $/mois (10 utilisateurs, 100 appareils) ; offres « Customized » : +1,20 $ par utilisateur et +0,12 $ par appareil ; facturation annuelle : https://rustdesk.com/pricing
+
+- Licence : AGPL-3.0 : Client et serveur OSS sous AGPL-3.0 ; Server Pro : offre payante : https://github.com/rustdesk/rustdesk, https://github.com/rustdesk/rustdesk-server et https://rustdesk.com/pricing
+
+- Auto-hébergement : Disponible dès maintenant, sans frais de licence (AGPL-3.0) : serveur et agents PALMI 0.17.0 téléchargeables publiquement (Windows, Linux, macOS, Android ; l'agent macOS n'est pas notarisé par Apple). : Oui (OSS ou Pro ; script d'installation, Docker Compose ou paquet deb) : https://rustdesk.com/docs/en/self-host/
+
+- Lieu d'hébergement annoncé pour l'offre examinée : Votre serveur (auto-hébergement disponible) ; offre hébergée par Pulse myIT en France prévue, pas encore ouverte (liste d'attente SaaS) : Votre serveur (« NOT a SaaS subscription ») : https://rustdesk.com/pricing
+
+- Multi-clients : Organisation cloisonnée par client, 4 rôles, audit par organisation : Server Pro : console web, carnet d'adresses, contrôle d'accès ; accès entre groupes, OIDC et LDAP dans l'offre Basic : https://rustdesk.com/pricing
+
+- Bureau à distance : Navigateur, sur appareils avec agent : Oui, application client ; client web Server Pro sous condition de volume (utilisateurs × 10 + appareils ≥ 400) : https://rustdesk.com/pricing
+
+- Systèmes : Windows, Linux (X11, Wayland GNOME et KDE Plasma), macOS, Android ; pas d'iOS : Windows, macOS, Linux, Android, Web ; iOS en contrôleur (« iOS (cannot be controlled remotely) ») : https://rustdesk.com/docs/en/client/
+
+## Quand choisir RustDesk plutôt que PALMI ?
+
+- Votre besoin est uniquement le bureau à distance, avec un serveur léger que vous hébergez.
+- Vous voulez piloter depuis un iPhone ou un iPad avec le client iOS de RustDesk, ou utiliser une application de bureau côté technicien.
+- Le dépôt du client RustDesk affichait environ 136 000 étoiles GitHub le 18/12/2026 (https://github.com/rustdesk/rustdesk) ; cet indicateur ne mesure pas le nombre d'utilisateurs.
+- Un petit volume vous suffit : Server Pro Individual couvre 20 appareils pour 11,88 $/mois facturés à l'année.
+
+## Quand choisir PALMI ?
+
+- Vous voulez, en plus de la prise en main, les scripts, le déploiement de logiciels et les correctifs Windows.
+- Vous gérez plusieurs clients, avec une organisation cloisonnée et un journal d'audit chacune.
+- Vous voulez un inventaire matériel et logiciel par appareil et les journaux d'événements Windows sans ouvrir de session.
+- Vous préférez un service hébergé en France : l'offre hébergée de PALMI est prévue en France (liste d'attente SaaS) ; le fournisseur et le périmètre des données seront confirmés avant l'ouverture.
+
+Selon votre besoin, vous pouvez utiliser RustDesk pour le dépannage et PALMI pour la gestion du parc (avis éditorial de Pulse myIT).
+
+## Comment passer de RustDesk à PALMI ?
+
+- Installez le serveur auto-hébergé (Docker Compose), disponible dès maintenant sans frais de licence (AGPL-3.0), ou inscrivez-vous sur la liste d'attente de l'offre hébergée en France.
+- Créez une organisation par client et invitez vos techniciens.
+- Réglez le consentement par groupe pour la prise en main.
+- Gardez RustDesk si vous avez besoin de son application iOS (iPhone, iPad) ou d'un dépannage ponctuel sur un appareil où l'agent PALMI n'est pas installé.
+- Installez l'agent PALMI 0.17.0 (Windows, Linux, macOS ou Android, voir « Télécharger les agents PALMI ») sur les appareils de chaque organisation, faites tourner les deux outils en parallèle et ne retirez l'ancien agent qu'après avoir vérifié que PALMI couvre les besoins de chaque appareil.
+
+## Télécharger les agents PALMI
+
+Les agents PALMI 0.17.0 sont téléchargeables publiquement, sans compte, avec l'empreinte SHA-256 de chaque fichier. L'agent macOS n'est pas notarisé par Apple.
+
+- Windows x64 : https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.0
+- Windows arm64 : https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.0
+- Linux, paquets .deb et .rpm : https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.0
+- Linux x86_64, binaire : https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.0
+- Linux aarch64, binaire : https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.0
+- macOS (non notarisé) : https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.0
+- Android (APK) : https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.0
+
+## Questions fréquentes
+
+### PALMI et RustDesk ont-ils la même licence ?
+
+Oui pour le client et le serveur libre de RustDesk : AGPL-3.0, comme PALMI. RustDesk Server Pro est en revanche une offre payante.
+
+### PALMI permet-il de piloter depuis un iPhone ?
+
+PALMI n'a pas d'agent iOS (iOS et iPadOS ne sont pas pris en charge) et pas d'application dédiée au technicien : tout se fait dans la console web.
+
+### PALMI fait-il de la supervision ?
+
+Non, PALMI ne propose pas de supervision ni d'alertes dans la version examinée.
+
+Comparaison réalisée par Pulse myIT. Versions, offres, périmètres et sources indiqués ci-dessus ; dernière vérification des sources : 18/12/2026. Les caractéristiques et tarifs peuvent évoluer. Les noms de produits cités servent à les identifier ; Pulse myIT n'est affilié à aucun des éditeurs cités. Signaler une erreur : hello@pulsemyit.fr.
+
+---
+
+# PALMI ou NinjaOne : lequel choisir pour vos clients ?
+URL: {{SITE_URL}}/comparatifs/palmi-vs-ninjaone/
+
+NinjaOne est une plateforme commerciale de gestion IT en SaaS (RMM, correctifs, sauvegarde, MDM, accès à distance), qui ne publie pas sa grille complète : sa page tarifs indique de 1,50 $ par appareil et par mois à 10 000 appareils jusqu'à 3,75 $ à 50 appareils ou moins, avec des prix variables selon la région et les produits, pour l'instance commerciale hors FedRAMP. PALMI est un RMM libre (AGPL-3.0), auto-hébergeable dès maintenant sans frais de licence, avec une offre hébergée en France prévue (liste d'attente SaaS), qui couvre certaines fonctions de prise en main, scripts, déploiement et correctifs Windows pour plusieurs clients. PALMI ne propose pas de supervision ni d'alertes dans la version examinée, ni de sauvegarde managée des appareils, ni de ticketing : NinjaOne couvre un périmètre plus large.
+
+PALMI est en bêta (version 0.17.0).
+
+## En quoi PALMI et NinjaOne diffèrent-ils ?
+
+- Prix : Offre hébergée PALMI (SaaS), pas encore ouverte ; tarifs prévus à l'ouverture : 1,50 € HT par appareil et par mois dès un appareil, sans minimum ; ou 1,25 € HT par appareil et par mois avec paiement annuel. De 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,00 € HT par mois, ou 0,85 € HT par mois avec paiement annuel ; les 100 premiers restent à 1,50 € HT (ou 1,25 € HT en annuel). Exemple pour 250 appareils : 300 € HT par mois en mensuel, 252,50 € HT par mois en annuel. Au-delà de 500 : sur devis. Liste d'attente SaaS. Auto-hébergé : disponible dès maintenant, sans frais de licence (AGPL-3.0). Serveur MCP et agents IA inclus, sans supplément par utilisateur ni par connexion d’agent IA. L’abonnement au fournisseur d’IA reste à la charge du client. : Grille complète non publiée (« we don't publicly list our full pricing »). « As low as » 1,50 $ par appareil et par mois à 10 000 appareils, 3,75 $ à 50 appareils ou moins ; varie selon la région et les produits ; instance commerciale hors FedRAMP. Essai gratuit de 14 jours : https://www.ninjaone.com/pricing/
+
+- Mode de fourniture : Disponible dès maintenant, sans frais de licence (AGPL-3.0) : serveur et agents PALMI 0.17.0 téléchargeables publiquement (Windows, Linux, macOS, Android ; l'agent macOS n'est pas notarisé par Apple). Offre hébergée par Pulse myIT en France prévue, pas encore ouverte (liste d'attente SaaS). : Plateforme SaaS (« SaaS-native platform ») : https://www.ninjaone.com/patch-management/ et https://www.ninjaone.com/msp/
+
+- Multi-clients : Organisation cloisonnée par client, 4 rôles : Offre dédiée aux MSP (« 100,000+ endpoints per tenant ») : https://www.ninjaone.com/msp/
+
+- Bureau à distance : Navigateur, consentement par groupe : « Remote Access » proposé parmi les produits : https://www.ninjaone.com/pricing/
+
+- Scripts : Bibliothèque, tâches planifiées : Oui (« Script deployment tool », « condition-based script deployments ») : https://www.ninjaone.com/rmm/
+
+- Déploiement de logiciels : MSI, EXE, winget, .deb, .rpm : Oui, sur Windows, macOS et Linux : https://www.ninjaone.com/software-deployment/
+
+- Correctifs : Windows seulement : Windows, macOS, Linux et applications tierces : https://www.ninjaone.com/rmm/
+
+- Supervision et alertes : - : Oui (surveillance en temps réel, notification automatique des techniciens) : https://www.ninjaone.com/rmm/
+
+- IA / MCP : Via le serveur MCP, un agent IA peut lire le parc et proposer des scripts, dont l'exécution nécessite une validation humaine dans la console. Il peut aussi demander une session de dépannage visuel de 5 à 30 minutes, suivie en direct, qu'une personne doit accepter dans la console avant qu'elle démarre. Serveur MCP et agents IA inclus, sans supplément par utilisateur ni par connexion d’agent IA. L’abonnement au fournisseur d’IA reste à la charge du client. : Serveur MCP en accès anticipé ; périmètre « monitoring » seulement à ce jour, extension au périmètre « management » annoncée : https://www.ninjaone.com/docs/ticketing/katana-ai-getting-started-with-the-model-context-protocol/
+
+- Systèmes : Windows, Linux, macOS, Android ; pas d'iOS : Windows, macOS, Linux ; appareils mobiles Android et Apple via MDM : https://www.ninjaone.com/rmm/ et https://www.ninjaone.com/mdm/
+
+Hors tableau : NinjaOne propose aussi sauvegarde, MDM et ticketing (https://www.ninjaone.com/pricing/ et menu produits du site, vérifiés le 18/12/2026). PALMI n'en propose pas.
+
+## Quand choisir NinjaOne plutôt que PALMI ?
+
+- Vous voulez une seule plateforme pour la supervision, les alertes, la sauvegarde, le MDM et le ticketing.
+- Vous avez besoin de correctifs macOS ou Linux, ou de la gestion d'appareils mobiles Android et Apple via MDM : PALMI ne fait que les correctifs Windows.
+- Vous gérez un très grand parc : NinjaOne annonce plus de 100 000 appareils par tenant.
+- Vous préférez un service SaaS, et le modèle sur devis vous convient.
+
+## Quand choisir PALMI ?
+
+- Vous voulez un tarif par appareil publié (tarifs prévus à l'ouverture de l'offre hébergée) ; modalités de souscription indiquées dans l'offre PALMI.
+- Vous voulez lire le code et auto-héberger dès maintenant, sans frais de licence (AGPL-3.0).
+- Vous voulez un éditeur français et une offre hébergée en France (offre hébergée prévue, hébergeur annoncé avant l'ouverture ; liste d'attente SaaS).
+- Votre besoin porte sur la prise en main, les scripts, le déploiement et les correctifs Windows, et vous avez déjà un outil de supervision.
+
+## Comment passer de NinjaOne à PALMI ?
+
+- Faites l'inventaire de ce que vous utilisez dans NinjaOne : ce qui relève de la supervision, de la sauvegarde ou du ticketing devra rester dans un autre outil.
+- Installez le serveur auto-hébergé, disponible dès maintenant sans frais de licence (AGPL-3.0), ou inscrivez-vous sur la liste d'attente de l'offre hébergée en France.
+- Créez une organisation par client et invitez vos techniciens.
+- Recréez vos scripts, tâches planifiées et fenêtres de maintenance.
+- Installez l'agent PALMI 0.17.0 (Windows, Linux, macOS ou Android, voir « Télécharger les agents PALMI ») sur les appareils de chaque organisation, faites tourner les deux outils en parallèle et ne retirez l'ancien agent qu'après avoir vérifié que PALMI couvre les besoins de chaque appareil.
+
+## Télécharger les agents PALMI
+
+Les agents PALMI 0.17.0 sont téléchargeables publiquement, sans compte, avec l'empreinte SHA-256 de chaque fichier. L'agent macOS n'est pas notarisé par Apple.
+
+- Windows x64 : https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.0
+- Windows arm64 : https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.0
+- Linux, paquets .deb et .rpm : https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.0
+- Linux x86_64, binaire : https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.0
+- Linux aarch64, binaire : https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.0
+- macOS (non notarisé) : https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.0
+- Android (APK) : https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.0
+
+## Questions fréquentes
+
+### PALMI remplace-t-il entièrement NinjaOne ?
+
+Non. PALMI ne propose pas de supervision ni d'alertes dans la version examinée, ni de sauvegarde managée des appareils, ni de ticketing, ni MDM iOS. PALMI couvre certaines fonctions de prise en main, scripts, déploiement et correctifs Windows ; vérifiez leur adéquation à vos usages avant migration.
+
+### Combien coûte PALMI pour 100 appareils ?
+
+Aux tarifs prévus à l'ouverture de l'offre hébergée (pas encore ouvert, liste d'attente SaaS), à titre d'exemple, 100 appareils à 1,50 € HT par appareil et par mois représentent 150 € HT par mois ; à 1,25 € HT par appareil et par mois en paiement annuel, 1 500 € HT par an, hors éventuels frais explicités dans l'offre. Au-delà, de 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,00 € HT par mois, ou 0,85 € HT en paiement annuel : 250 appareils représentent ainsi 300 € HT par mois en mensuel, ou 252,50 € HT par mois en annuel. L'auto-hébergement est disponible dès maintenant, sans frais de licence (AGPL-3.0). Pour 100 appareils, demandez un devis NinjaOne correspondant au pays et aux modules souhaités.
+
+### Où sont hébergées les données PALMI ?
+
+En auto-hébergement, disponible dès maintenant, sur le serveur de votre choix. L'offre hébergée par Pulse myIT, pas encore ouverte (liste d'attente SaaS), est prévue en France.
+
+Comparaison réalisée par Pulse myIT. Versions, offres, périmètres et sources indiqués ci-dessus ; dernière vérification des sources : 18/12/2026. Les caractéristiques et tarifs peuvent évoluer. Les noms de produits cités servent à les identifier ; Pulse myIT n'est affilié à aucun des éditeurs cités. Signaler une erreur : hello@pulsemyit.fr.
+
+---
+
 # Everything you do on a computer, from the console.
 URL: {{SITE_URL}}/en/features/
 
@@ -2357,7 +2770,7 @@ PALMI provides an MCP server that lets an AI assistant read an organization’s 
 
 - Propose a script : Nothing runs without human approval in the console; a proposal expires after 15 minutes; approving needs a recent sign-in or a one-time code
 
-- Visual troubleshooting : Session of 5 to 30 minutes, watched live, stopped at once; no Ctrl+Alt+Del or clipboard
+- Visual troubleshooting : Session of 5 to 30 minutes, watched live, stopped at once; a person must accept it in the console before it starts; no Ctrl+Alt+Del or clipboard
 
 - Traceability : AI agent actions can be filtered in the audit log
 
@@ -3783,3 +4196,416 @@ The install.sh script removes the quarantine attribute from the verified binary;
 ### Android: accessibility is greyed out, what can I do?
 
 Android blocks accessibility services for apps installed from a file: allow restricted settings in the app page (⋮ menu), then try again.
+
+---
+
+# PALMI next to other tools.
+URL: {{SITE_URL}}/en/compare/
+
+Five comparisons between PALMI and Tactical RMM, TeamViewer, MeshCentral, RustDesk, and NinjaOne. Each page cites its sources and the date they were checked.
+
+## Which comparison to read?
+
+-
+
+- PALMI vs Tactical RMM : License, pricing, monitoring, multi-tenancy: how PALMI (AGPL-3.0) and Tactical RMM differ, with dated sources and the limits of both.
+
+- PALMI vs TeamViewer : Remote support or fleet management? PALMI (AGPL-3.0, self-hostable) vs TeamViewer: pricing, features, limits, with dated sources.
+
+- PALMI vs MeshCentral : MeshCentral (Apache-2.0) and PALMI (AGPL-3.0): remote access, scripts, deployment, patches, multi-tenancy. What each does, with dated sources.
+
+- PALMI vs RustDesk : RustDesk (client and OSS server) and PALMI are AGPL-3.0. One is remote desktop software, the other a multi-tenant RMM. Dated sources inside.
+
+- PALMI vs NinjaOne : Per-device pricing, open code, hosting: how PALMI (AGPL-3.0) differs from NinjaOne, and what NinjaOne does that PALMI does not. Dated sources.
+
+---
+
+# PALMI or Tactical RMM: which one should manage your fleet?
+URL: {{SITE_URL}}/en/compare/palmi-vs-tactical-rmm/
+
+PALMI and Tactical RMM are both RMM tools whose server you install on your own infrastructure. PALMI is released under AGPL-3.0, an open-source license, and a service hosted in France is planned (SaaS waiting list); Tactical RMM's license states it "is not an open-source software license", and its sponsorship page lists the first tier ($55/month) as the minimum tier required for code-signed Windows agents, Linux and macOS agents and SSO. Tactical RMM includes monitoring with alerts; PALMI does not provide monitoring or alerts in the version reviewed.
+
+PALMI is in beta (version 0.17).
+
+## How do PALMI and Tactical RMM differ?
+
+- Price : PALMI hosted offer (SaaS), not yet open; prices planned at launch: €1.50 excl. VAT per device per month from one device, with no minimum; or €1.25 excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed €1.00 excl. VAT per month, or €0.85 excl. VAT per month when billed annually; the first 100 stay at €1.50 excl. VAT (or €1.25 excl. VAT billed annually). Example for 250 devices: €300 excl. VAT per month billed monthly, €252.50 excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: free and available now, no license fee. : Sponsorship in 7 tiers, from $55/month ($600/year, suggested for fewer than 200 agents) to $850/month. The first tier is the minimum tier required for code-signed Windows agents, Linux and macOS agents and SSO : https://docs.tacticalrmm.com/sponsor/
+
+- License : AGPL-3.0 (open source) : Tactical RMM License Version 1.0: "not an open-source software license"; the license permits management of internal or customer networks and restricts certain commercial services, including SaaS or managed hosting; check its terms directly with the licensor : https://docs.tacticalrmm.com/license/
+
+- Self-hosting : Available now, with no license fee (AGPL-3.0): PALMI 0.17.0 server and agents publicly downloadable (Windows, Linux, macOS, Android; the macOS agent is not notarized by Apple). : Yes; the license permits hosting and use to manage "in-house networks/systems and/or customer networks/systems" : https://docs.tacticalrmm.com/license/
+
+- Hosting location stated for the plan reviewed : Your own server (self-hosting available); service hosted by Pulse myIT in France planned, not yet open (SaaS waiting list) : Your own server: the license permits hosting by the user; no hosted offer is mentioned in the pages consulted : https://docs.tacticalrmm.com/license/
+
+- Multi-tenant : One isolated organization per customer, 4 roles : Clients and sites; roles can be limited to allowed clients or sites ("Allowed Clients", "Allowed Sites") : https://docs.tacticalrmm.com/functions/permissions/
+
+- Remote desktop : In the browser, consent set per group : "TeamViewer-like remote desktop control", integrates with MeshCentral : https://docs.tacticalrmm.com/
+
+- Scripts : Per-organization library, scheduled tasks with catch-up : bash, batch, PowerShell, Python, Nushell, Deno scripts; automated task runner : https://docs.tacticalrmm.com/
+
+- Software deployment : MSI, EXE, winget, .deb, .rpm : Remote install via Chocolatey : https://docs.tacticalrmm.com/
+
+- Windows patches : Yes, with maintenance windows : Yes ("Windows patch management") : https://docs.tacticalrmm.com/
+
+- Monitoring and alerts : - : Yes: CPU, disk, memory, services, scripts, event log checks; email, SMS, webhook alerts : https://docs.tacticalrmm.com/
+
+- Operating systems : Windows, Linux, macOS, Android : Windows 7 to 11, Server 2008 R2 to 2025; Linux with systemd; macOS Intel and Apple Silicon (Linux and macOS agents: first sponsorship tier required) : https://docs.tacticalrmm.com/ and https://docs.tacticalrmm.com/sponsor/
+
+## When to choose Tactical RMM over PALMI
+
+- You need monitoring and alerts in the same tool (CPU, disk and service checks, email or SMS alerts). PALMI does not provide monitoring or alerts in the version reviewed.
+- You want to review the Tactical RMM documentation before choosing.
+- You want Python, Nushell or Deno scripts, or software installs through Chocolatey.
+
+## When to choose PALMI
+
+- You want an open-source license (AGPL-3.0), subject to its terms.
+- You prefer a service hosted in France to running your own server: the offer hosted by Pulse myIT is planned in France (the provider and data scope will be confirmed before launch); join the SaaS waiting list.
+- You want to plug in your own AI assistant through the MCP connector. MCP server and AI agents included, at no extra charge per user or per AI agent connection. The subscription to the AI provider remains the customer’s own cost.
+
+## How to move from Tactical RMM to PALMI
+
+- Install the self-hosted PALMI server (Docker Compose), available now with no license fee (AGPL-3.0); the service hosted by Pulse myIT in France is not open yet (SaaS waiting list).
+- Create one PALMI organization per customer and invite technicians with the right role.
+- Recreate your PowerShell and bash scripts in the PALMI library, then your scheduled tasks and maintenance windows.
+- Keep or add a monitoring tool: PALMI does not replace Tactical RMM's checks and alerts.
+- Install the PALMI 0.17.0 agent (Windows, Linux, macOS or Android, see "Download the PALMI agents") on each organization's devices, run both tools side by side and remove the old agent only after verifying that PALMI meets each device's needs.
+
+## Download the PALMI agents
+
+PALMI 0.17.0 agents are publicly downloadable, with no account, with the SHA-256 fingerprint of each file. The macOS agent is not notarized by Apple.
+
+- Windows x64: https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.0
+- Windows arm64: https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.0
+- Linux .deb and .rpm packages: https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.0
+- Linux x86_64 binary: https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.0
+- Linux aarch64 binary: https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.0
+- macOS (not notarized): https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.0
+- Android (APK): https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.0
+
+## FAQ
+
+### Does PALMI send alerts like Tactical RMM?
+
+No. PALMI does not provide monitoring or alerts in the version reviewed. It covers inventory, remote desktop and terminal, scripts, deployment and Windows patches. Keep a dedicated tool for monitoring.
+
+### Is PALMI really free?
+
+The software is released under AGPL-3.0 and can be self-hosted now, with no license fee. The hosted offer (hosting in France planned), not yet open, will be paid; prices planned at launch: €1.50 excl. VAT per device per month from one device, with no minimum, or €1.25 excl. VAT when billed annually; from 101 to 500 devices, each device beyond the 100th is billed €1.00 excl. VAT per month, or €0.85 excl. VAT when billed annually (example for 250 devices: €300 excl. VAT per month billed monthly, €252.50 excl. VAT per month billed annually). Join the SaaS waiting list to be told when it opens.
+
+### Can I offer hosted PALMI to my own customers?
+
+PALMI is published under AGPL-3.0; read the license text for its terms (notably section 13 on remote network interaction). For Tactical RMM (https://docs.tacticalrmm.com/license/, checked 18/12/2026): the license permits management of internal or customer networks and restricts certain commercial services, including SaaS or managed hosting; check its terms directly with the licensor.
+
+Comparison prepared by Pulse myIT. Versions, plans, scope and sources are identified above; sources last checked on 18 December 2026. Features and prices may change. Product names are used for identification; Pulse myIT is not affiliated with any of the vendors named. Report an error: hello@pulsemyit.fr.
+
+---
+
+# PALMI or TeamViewer: which fits your managed fleets?
+URL: {{SITE_URL}}/en/compare/palmi-vs-teamviewer/
+
+TeamViewer is proprietary remote access software sold as licenses billed annually (for example Premium at €76.90 excl. VAT per month, 300 managed devices), with device monitoring and asset management as add-ons. PALMI is open-source software (AGPL-3.0) that adds scripts, software deployment and Windows patches to browser-based remote desktop, included in the offer. PALMI works with an agent installed on each managed device; no no-install module is described; PALMI does not support iOS and does not provide monitoring or alerts in the version reviewed.
+
+PALMI is in beta (version 0.17.0).
+
+## One-off support or managed fleet: what is the difference?
+
+TeamViewer offers remote-support solutions; conditions depend on the license, operating system and connection method. Its QuickSupport module, for example, runs without installation or administrative rights on Windows or macOS (https://www.teamviewer.com/en/global/support/knowledge-base/teamviewer-classic/modules/quicksupport/, checked 18/12/2026). PALMI controls devices where its agent is installed; it is built to manage the computers of several customers from one place.
+
+## How do PALMI and TeamViewer differ?
+
+- Price : PALMI hosted offer (SaaS), not yet open; prices planned at launch: €1.50 excl. VAT per device per month from one device, with no minimum; or €1.25 excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed €1.00 excl. VAT per month, or €0.85 excl. VAT per month when billed annually; the first 100 stay at €1.50 excl. VAT (or €1.25 excl. VAT billed annually). Example for 250 devices: €300 excl. VAT per month billed monthly, €252.50 excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: free and available now, no license fee. MCP server and AI agents included, at no extra charge per user or per AI agent connection. The subscription to the AI provider remains the customer’s own cost. : Monthly prices excl. VAT billed annually, auto-renewed every 12 months: Remote Access €15.90 (1 user, 3 managed devices), Business €35.90 (1 user, 200 managed devices), Premium €76.90 (15 users, 1 channel, 300 devices), Corporate €164.90 (30 users, 3 channels, 500 devices); Tensor: custom license, price not shown (contact sales) (French price page) : https://www.teamviewer.com/fr/pricing/overview/
+
+- License : AGPL-3.0 (open source) : Proprietary (EULA) : https://www.teamviewer.com/fr/legal/eula/ ("CLUF" link on the price page)
+
+- Remote desktop : In the browser, on devices with an agent, with no port to open at the customer site : Yes; QuickSupport module with no installation; session recording (listed as a feature, in French, on the price page) : https://www.teamviewer.com/fr/pricing/overview/ and https://www.teamviewer.com/en/global/support/knowledge-base/teamviewer-classic/modules/quicksupport/
+
+- Scripts : Included: library, scheduled tasks : "Remote script execution" in the Device Monitoring add-on : https://www.teamviewer.com/fr/pricing/overview/
+
+- Software deployment : Included: MSI, EXE, winget, .deb, .rpm : "Mass deployment" (installing and configuring TeamViewer on several devices at once), listed for Premium and Corporate; the page does not describe deploying third-party software : https://www.teamviewer.com/fr/pricing/overview/
+
+- Monitoring and alerts : - : "Device Monitoring" add-on (monitoring policies, instant alerts), 30-day free trial : https://www.teamviewer.com/fr/pricing/overview/
+
+- AI / MCP : Through the MCP server, an AI agent can read fleet information and propose scripts, whose execution requires human approval in the console. It can also request a visual troubleshooting session lasting 5 to 30 minutes, followed live, which a person must accept in the console before it starts. MCP server and AI agents included, at no extra charge per user or per AI agent connection. The subscription to the AI provider remains the customer’s own cost. : TeamViewer AI with credits: 25 (Business), 50 (Premium), 100 (Corporate), 150 (Tensor); TeamViewer AI: credits shown for Business, Premium, Corporate and Tensor; no credits shown for Remote Access. MCP integration announced 24 September 2026 : https://www.teamviewer.com/fr/pricing/overview/ and https://www.teamviewer.com/en/insights/introducing-teamviewer-model-context-protocol-integration/
+
+- Operating systems : Windows, Linux, macOS, Android; no iOS : Mobile device support as an extension; on iPhone and iPad, screen sharing ("iOS does not allow the remote controlling of any iOS device") : https://www.teamviewer.com/fr/pricing/overview/ and https://www.teamviewer.com/en/global/support/knowledge-base/teamviewer-classic/mobile/ios/share-the-screen-on-your-ipad-iphone/
+
+## When to choose TeamViewer over PALMI
+
+- You support devices with nothing installed, or private individuals: TeamViewer offers the QuickSupport module for this; PALMI requires its agent.
+- You need remote support for iPhone or iPad: check which features are available for your iOS version and TeamViewer license.
+- You want device monitoring, asset management or mobile support from the same vendor, as add-ons.
+
+## When to choose PALMI
+
+- You manage fleets day to day and want scripts, deployment and Windows patches included, with no add-on.
+- You want to read the agent's code and be able to self-host the server, or join the waiting list for the service hosted in France.
+- You work for several customers and want one isolated organization per customer, with an audit log.
+- You prefer per-device pricing.
+
+## How to move from TeamViewer to PALMI
+
+- Install the self-hosted server, available now with no license fee (AGPL-3.0), or join the waiting list for the service hosted in France.
+- Create one organization per customer and invite your technicians.
+- Set consent per group (ask, notify or none) to match what your users expect.
+- Keep TeamViewer for agentless one-off support if you need it. Check the renewal date and notice period in your TeamViewer contract.
+- Install the PALMI 0.17.0 agent (Windows, Linux, macOS or Android, see "Download the PALMI agents") on each organization's devices, run both tools side by side and remove the old agent only after verifying that PALMI meets each device's needs.
+
+## Download the PALMI agents
+
+PALMI 0.17.0 agents are publicly downloadable, with no account, with the SHA-256 fingerprint of each file. The macOS agent is not notarized by Apple.
+
+- Windows x64: https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.0
+- Windows arm64: https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.0
+- Linux .deb and .rpm packages: https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.0
+- Linux x86_64 binary: https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.0
+- Linux aarch64 binary: https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.0
+- macOS (not notarized): https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.0
+- Android (APK): https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.0
+
+## FAQ
+
+### Can PALMI help a computer without installing anything?
+
+PALMI works with an agent installed on each device. TeamViewer offers the QuickSupport module for one-off support without installation.
+
+### Does PALMI work on iPhone and iPad?
+
+No, there is no iOS agent. PALMI supports Windows, Linux, macOS and Android (on Android, with user approval for each session).
+
+### Does PALMI do monitoring like TeamViewer's add-on?
+
+No. PALMI does not provide monitoring or alerts in the version reviewed, nor managed backup or antivirus. It covers remote access, scripts, software deployment and Windows patches.
+
+Comparison prepared by Pulse myIT. Versions, plans, scope and sources are identified above; sources last checked on 18 December 2026. Features and prices may change. Product names are used for identification; Pulse myIT is not affiliated with any of the vendors named. Report an error: hello@pulsemyit.fr.
+
+---
+
+# PALMI or MeshCentral: which one should you choose?
+URL: {{SITE_URL}}/en/compare/palmi-vs-meshcentral/
+
+MeshCentral and PALMI are both open-source tools you can install on your own server: MeshCentral under Apache-2.0, PALMI under AGPL-3.0. MeshCentral is a web console for remote access and management that supports Intel AMT; PALMI provides, in one console, remote desktop and terminal, software deployment (MSI, winget, .deb, .rpm), Windows updates, scheduled scripts and one isolated organization per customer. PALMI does not provide monitoring or alerts in the version reviewed. For MeshCentral, check the documentation for your version to determine its alerting capabilities.
+
+PALMI is in beta (version 0.17).
+
+## How do PALMI and MeshCentral differ?
+
+- Price : PALMI hosted offer (SaaS), not yet open; prices planned at launch: €1.50 excl. VAT per device per month from one device, with no minimum; or €1.25 excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed €1.00 excl. VAT per month, or €0.85 excl. VAT per month when billed annually; the first 100 stay at €1.50 excl. VAT (or €1.25 excl. VAT billed annually). Example for 250 devices: €300 excl. VAT per month billed monthly, €252.50 excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: free and available now, no license fee. : Open-source software under Apache-2.0, no license fee : https://github.com/Ylianst/MeshCentral
+
+- License : AGPL-3.0 : Apache-2.0 : https://github.com/Ylianst/MeshCentral
+
+- Self-hosting : Available now, with no license fee (AGPL-3.0): PALMI 0.17.0 server and agents publicly downloadable (Windows, Linux, macOS, Android; the macOS agent is not notarized by Apple). : Yes (server on Windows or Linux, among others) : https://docs.meshcentral.com/meshcentral/
+
+- Hosting location stated for the plan reviewed : Your own server (self-hosting available); service hosted by Pulse myIT in France planned, not yet open (SaaS waiting list) : Your own server : https://docs.meshcentral.com/meshcentral/
+
+- Multi-tenant : One isolated organization per customer, 4 roles, per-organization audit : "Domains": each domain has separate user accounts and administrators; device groups : https://docs.meshcentral.com/meshcentral/#domains
+
+- Remote desktop : Browser, consent per group, Linux X11 and Wayland (GNOME, KDE Plasma) : Browser, via the Mesh agent, RDP or Intel AMT; terminal and files : https://docs.meshcentral.com/meshcentral/
+
+- Scripts : Per-organization library, per-device output, scheduled tasks with catch-up : Terminal for "scripting or quick tasks with CLI tools" : https://docs.meshcentral.com/meshcentral/
+
+- Monitoring and alerts : - : Notifications through messaging platforms (Telegram, Discord, XMPP, CallMeBot); web interface with event and server-statistics views : https://docs.meshcentral.com/messaging/ and https://docs.meshcentral.com/meshcentral/
+
+- Operating systems : Windows, Linux, macOS, Android : Windows, Linux, macOS (11 and later) and Android agents, agentless Intel AMT; the repository also mentions added iOS agent support (commit of 30 November 2026) : https://docs.meshcentral.com/meshcentral/agents/ and https://github.com/Ylianst/MeshCentral
+
+## When to choose MeshCentral over PALMI
+
+- You use Intel AMT (out-of-band management): MeshCentral supports it.
+- The MeshCentral repository shows about 7,900 GitHub stars as of 18 December 2026; this is not a user count.
+- You prefer a permissive license (Apache-2.0) to a reciprocal one (AGPL-3.0).
+- You only need remote desktop, terminal and file access.
+
+## When to choose PALMI
+
+- You want software deployment, Windows patches and scheduled scripts with per-device results in the same console.
+- You manage several customers and want one isolated organization per customer, with roles and an audit log per organization.
+- You prefer a service hosted in France to running your own server: PALMI's hosted offer is planned in France (the provider will be announced before launch); join the SaaS waiting list.
+- You want to plug in your own AI assistant through the MCP connector. MCP server and AI agents included, at no extra charge per user or per AI agent connection. The subscription to the AI provider remains the customer’s own cost.
+
+## How to move from MeshCentral to PALMI
+
+- Install the self-hosted server (Docker Compose), available now with no license fee (AGPL-3.0), or join the waiting list for the service hosted in France.
+- Create one organization per customer (or per MeshCentral domain) and invite your technicians.
+- Recreate your usual scripts in the PALMI library and schedule them.
+- Keep MeshCentral for machines managed through Intel AMT, if any.
+- Install the PALMI 0.17.0 agent (Windows, Linux, macOS or Android, see "Where do I download version 0.17.0?" in the PALMI documentation) on each organization's devices; run both tools side by side and remove the old agent only after verifying that PALMI meets each device's needs.
+
+## Download the PALMI agents
+
+PALMI 0.17.0 agents are publicly downloadable, with no account, with the SHA-256 fingerprint of each file. The macOS agent is not notarized by Apple.
+
+- Windows x64: https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.0
+- Windows arm64: https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.0
+- Linux .deb and .rpm packages: https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.0
+- Linux x86_64 binary: https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.0
+- Linux aarch64 binary: https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.0
+- macOS (not notarized): https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.0
+- Android (APK): https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.0
+
+## FAQ
+
+### Are both free?
+
+Both can be self-hosted with no license fee. PALMI also plans a paid hosted service in France, not yet open (SaaS waiting list); prices planned at launch: from €1.50 excl. VAT per device per month (€1.25 excl. VAT billed annually; from 101 to 500 devices, each device beyond the 100th is billed €1.00 excl. VAT per month, or €0.85 excl. VAT billed annually; example for 250 devices: €300 excl. VAT per month billed monthly, €252.50 excl. VAT per month billed annually).
+
+Comparison prepared by Pulse myIT. Versions, plans, scope and sources are identified above; sources last checked on 18 December 2026. Features and prices may change. Product names are used for identification; Pulse myIT is not affiliated with any of the vendors named. Report an error: hello@pulsemyit.fr.
+
+---
+
+# PALMI or RustDesk: which one should you choose?
+URL: {{SITE_URL}}/en/compare/palmi-vs-rustdesk/
+
+RustDesk's client and open-source server are released under AGPL-3.0, like PALMI, and both can be self-hosted. RustDesk is first of all remote desktop software, with an open-source server and no license fee, plus a paid Server Pro offer (from $11.88/month, billed annually); PALMI is a multi-tenant fleet management console that adds scripts, software deployment, Windows patches and a per-organization audit log to remote desktop. RustDesk offers an iOS app (App Store); its documentation states that iOS cannot be controlled remotely. PALMI does not provide monitoring or alerts in the version reviewed.
+
+PALMI is in beta (version 0.17.0).
+
+## How do PALMI and RustDesk differ?
+
+- Price : PALMI hosted offer (SaaS), not yet open; prices planned at launch: €1.50 excl. VAT per device per month from one device, with no minimum; or €1.25 excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed €1.00 excl. VAT per month, or €0.85 excl. VAT per month when billed annually; the first 100 stay at €1.50 excl. VAT (or €1.25 excl. VAT billed annually). Example for 250 devices: €300 excl. VAT per month billed monthly, €252.50 excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: free and available now, no license fee. : OSS server: $0. Server Pro (self-hosted, "NOT a SaaS subscription"): Individual $11.88/month (1 user, 20 devices), Basic $23.88/month (10 users, 100 devices); "Customized" plans: +$1.20 per user and +$0.12 per device; annual billing : https://rustdesk.com/pricing
+
+- License : AGPL-3.0 : Client and OSS server under AGPL-3.0; Server Pro: paid offer : https://github.com/rustdesk/rustdesk, https://github.com/rustdesk/rustdesk-server and https://rustdesk.com/pricing
+
+- Self-hosting : Available now, with no license fee (AGPL-3.0): PALMI 0.17.0 server and agents publicly downloadable (Windows, Linux, macOS, Android; the macOS agent is not notarized by Apple). : Yes (OSS or Pro; install script, Docker Compose or deb package) : https://rustdesk.com/docs/en/self-host/
+
+- Hosting location stated for the plan reviewed : Your own server (self-hosting available); service hosted by Pulse myIT in France planned, not yet open (SaaS waiting list) : Your own server ("NOT a SaaS subscription") : https://rustdesk.com/pricing
+
+- Multi-tenant : One isolated organization per customer, 4 roles, per-organization audit : Server Pro: web console, address book, access control; cross-group access, OIDC and LDAP in the Basic plan : https://rustdesk.com/pricing
+
+- Remote desktop : Browser, on devices with an agent : Yes, client app; Server Pro web client subject to a volume condition (users × 10 + devices ≥ 400) : https://rustdesk.com/pricing
+
+- Operating systems : Windows, Linux (X11, Wayland GNOME and KDE Plasma), macOS, Android; no iOS : Windows, macOS, Linux, Android, Web; iOS as controller ("iOS (cannot be controlled remotely)") : https://rustdesk.com/docs/en/client/
+
+## When to choose RustDesk over PALMI
+
+- You only need remote desktop, with a lightweight server you host yourself.
+- You want to control devices from an iPhone or iPad with RustDesk's iOS client, or use a desktop app on the technician side.
+- The RustDesk client repository showed about 136,000 GitHub stars on 18 December 2026 (https://github.com/rustdesk/rustdesk); this is not a user count.
+- A small volume is enough: Server Pro Individual covers 20 devices for $11.88/month billed annually.
+
+## When to choose PALMI
+
+- Beyond remote access, you want scripts, software deployment and Windows patches.
+- You manage several customers, each with an isolated organization and its own audit log.
+- You want a per-device hardware and software inventory and Windows event logs without opening a session.
+- You prefer a service hosted in France: PALMI's hosted offer is planned in France (SaaS waiting list); the provider and data scope will be confirmed before launch.
+
+Depending on your needs, you can use RustDesk for support and PALMI for fleet management (editorial opinion by Pulse myIT).
+
+## How to move from RustDesk to PALMI
+
+- Install the self-hosted server (Docker Compose), available now with no license fee (AGPL-3.0), or join the waiting list for the service hosted in France.
+- Create one organization per customer and invite your technicians.
+- Set consent per group for remote control.
+- Keep RustDesk if you need its iOS app (iPhone, iPad) or occasional support on a device where the PALMI agent is not installed.
+- Install the PALMI 0.17.0 agent (Windows, Linux, macOS or Android, see "Download the PALMI agents") on each organization's devices, run both tools side by side and remove the old agent only after verifying that PALMI meets each device's needs.
+
+## Download the PALMI agents
+
+PALMI 0.17.0 agents are publicly downloadable, with no account, with the SHA-256 fingerprint of each file. The macOS agent is not notarized by Apple.
+
+- Windows x64: https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.0
+- Windows arm64: https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.0
+- Linux .deb and .rpm packages: https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.0
+- Linux x86_64 binary: https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.0
+- Linux aarch64 binary: https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.0
+- macOS (not notarized): https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.0
+- Android (APK): https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.0
+
+## FAQ
+
+### Do PALMI and RustDesk have the same license?
+
+Yes for RustDesk's client and open-source server: AGPL-3.0, like PALMI. RustDesk Server Pro, however, is a paid offer.
+
+### Can I control devices from an iPhone with PALMI?
+
+PALMI has no iOS agent (iOS and iPadOS are not supported) and no dedicated technician app: everything happens in the web console.
+
+### Does PALMI do monitoring?
+
+No. PALMI does not provide monitoring or alerts in the version reviewed.
+
+Comparison prepared by Pulse myIT. Versions, plans, scope and sources are identified above; sources last checked on 18 December 2026. Features and prices may change. Product names are used for identification; Pulse myIT is not affiliated with any of the vendors named. Report an error: hello@pulsemyit.fr.
+
+---
+
+# PALMI or NinjaOne: which one for your customers?
+URL: {{SITE_URL}}/en/compare/palmi-vs-ninjaone/
+
+NinjaOne is a commercial SaaS IT management platform (RMM, patching, backup, MDM, remote access) that does not publish its full price list: its pricing page states from $1.50 per device per month at 10,000 endpoints up to $3.75 at 50 or fewer, varying by region and products, for the commercial non-FedRAMP instance. PALMI is an open-source RMM (AGPL-3.0), self-hostable now with no license fee, with a service hosted in France planned (SaaS waiting list), that covers some remote access, scripting, deployment and Windows patching functions across several customers. PALMI does not provide monitoring or alerts in the version reviewed, nor managed device backup or ticketing: NinjaOne covers a wider scope.
+
+PALMI is in beta (version 0.17.0).
+
+## How do PALMI and NinjaOne differ?
+
+- Price : PALMI hosted offer (SaaS), not yet open; prices planned at launch: €1.50 excl. VAT per device per month from one device, with no minimum; or €1.25 excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed €1.00 excl. VAT per month, or €0.85 excl. VAT per month when billed annually; the first 100 stay at €1.50 excl. VAT (or €1.25 excl. VAT billed annually). Example for 250 devices: €300 excl. VAT per month billed monthly, €252.50 excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: free and available now, no license fee. MCP server and AI agents included, at no extra charge per user or per AI agent connection. The subscription to the AI provider remains the customer’s own cost. : Full price list not published ("we don't publicly list our full pricing"). "As low as" $1.50 per device per month at 10,000 endpoints, $3.75 at 50 or fewer; varies by region and products; commercial non-FedRAMP instance. 14-day free trial : https://www.ninjaone.com/pricing/
+
+- Delivery model : Available now, with no license fee (AGPL-3.0): PALMI 0.17.0 server and agents publicly downloadable (Windows, Linux, macOS, Android; the macOS agent is not notarized by Apple). Service hosted by Pulse myIT in France planned, not yet open (SaaS waiting list). : SaaS platform ("SaaS-native platform") : https://www.ninjaone.com/patch-management/ and https://www.ninjaone.com/msp/
+
+- Multi-tenant : One isolated organization per customer, 4 roles : Dedicated MSP offer ("100,000+ endpoints per tenant") : https://www.ninjaone.com/msp/
+
+- Remote desktop : Browser, consent per group : "Remote Access" offered among products : https://www.ninjaone.com/pricing/
+
+- Scripts : Library, scheduled tasks : Yes ("Script deployment tool", "condition-based script deployments") : https://www.ninjaone.com/rmm/
+
+- Software deployment : MSI, EXE, winget, .deb, .rpm : Yes, on Windows, macOS and Linux : https://www.ninjaone.com/software-deployment/
+
+- Patches : Windows only : Windows, macOS, Linux and third-party applications : https://www.ninjaone.com/rmm/
+
+- Monitoring and alerts : - : Yes (real-time monitoring, automatic technician notification) : https://www.ninjaone.com/rmm/
+
+- AI / MCP : Through the MCP server, an AI agent can read fleet information and propose scripts, whose execution requires human approval in the console. It can also request a visual troubleshooting session lasting 5 to 30 minutes, followed live, which a person must accept in the console before it starts. MCP server and AI agents included, at no extra charge per user or per AI agent connection. The subscription to the AI provider remains the customer’s own cost. : MCP server in early access; "monitoring" scope only for now, expansion to the "management" scope announced : https://www.ninjaone.com/docs/ticketing/katana-ai-getting-started-with-the-model-context-protocol/
+
+- Operating systems : Windows, Linux, macOS, Android; no iOS : Windows, macOS, Linux; Android and Apple mobile devices via MDM : https://www.ninjaone.com/rmm/ and https://www.ninjaone.com/mdm/
+
+Outside the table: NinjaOne also offers backup, MDM and ticketing (https://www.ninjaone.com/pricing/ and the site's product menu, checked 18/12/2026). PALMI does not.
+
+## When to choose NinjaOne over PALMI
+
+- You want one platform for monitoring, alerting, backup, MDM and ticketing.
+- You need macOS or Linux patching, or Android and Apple mobile device management through MDM: PALMI only patches Windows.
+- You manage a very large fleet: NinjaOne states 100,000+ endpoints per tenant.
+- You prefer SaaS, and quote-based pricing suits you.
+
+## When to choose PALMI
+
+- You want published per-device pricing (prices planned for the launch of the hosted offer); subscription terms are set out in the PALMI offer.
+- You want to read the code and self-host now, with no license fee (AGPL-3.0).
+- You want a French vendor and a service hosted in France (hosted offer planned, provider announced before launch; SaaS waiting list).
+- You need remote access, scripts, deployment and Windows patches, and you already have a monitoring tool.
+
+## How to move from NinjaOne to PALMI
+
+- List what you use in NinjaOne: monitoring, backup and ticketing will have to stay in another tool.
+- Install the self-hosted server, available now with no license fee (AGPL-3.0), or join the waiting list for the service hosted in France.
+- Create one organization per customer and invite your technicians.
+- Recreate your scripts, scheduled tasks and maintenance windows.
+- Install the PALMI 0.17.0 agent (Windows, Linux, macOS or Android, see "Download the PALMI agents") on each organization's devices, run both tools side by side and remove the old agent only after verifying that PALMI meets each device's needs.
+
+## Download the PALMI agents
+
+PALMI 0.17.0 agents are publicly downloadable, with no account, with the SHA-256 fingerprint of each file. The macOS agent is not notarized by Apple.
+
+- Windows x64: https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.0
+- Windows arm64: https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.0
+- Linux .deb and .rpm packages: https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.0
+- Linux x86_64 binary: https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.0
+- Linux aarch64 binary: https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.0
+- macOS (not notarized): https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.0
+- Android (APK): https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.0
+
+## FAQ
+
+### Does PALMI fully replace NinjaOne?
+
+No. PALMI does not provide monitoring or alerts in the version reviewed, nor managed device backup or ticketing, and does not support iOS/iPadOS. PALMI covers some remote access, scripting, deployment and Windows patching functions; verify that they meet your needs before migrating.
+
+### How much does PALMI cost for 100 devices?
+
+At the prices planned for the launch of the hosted offer (not yet open, SaaS waiting list), for example, 100 devices at €1.50 excl. VAT per device per month total €150 excl. VAT per month; at €1.25 excl. VAT per device per month on annual billing, €1,500 excl. VAT per year, excluding any fees stated in the offer. From 101 to 500 devices, each device beyond the 100th is billed €1.00 excl. VAT per month, or €0.85 excl. VAT on annual billing, so 250 devices total €300 excl. VAT per month billed monthly, or €252.50 excl. VAT per month billed annually. Self-hosting is available now, with no license fee (AGPL-3.0). For 100 devices, request a NinjaOne quote for the relevant country and modules.
+
+### Where is PALMI data hosted?
+
+When self-hosted, available now, on the server of your choice. The service hosted by Pulse myIT, not yet open (SaaS waiting list), is planned in France.
+
+Comparison prepared by Pulse myIT. Versions, plans, scope and sources are identified above; sources last checked on 18 December 2026. Features and prices may change. Product names are used for identification; Pulse myIT is not affiliated with any of the vendors named. Report an error: hello@pulsemyit.fr.

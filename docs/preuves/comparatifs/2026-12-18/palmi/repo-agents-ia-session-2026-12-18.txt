@@ -1,0 +1,7 @@
+Passages de la règle d'acceptation de la session de dépannage visuel dans les pages Agents IA générées par la PR #215 (relevé du 18/12/2026) :
+
+## fonctionnalites/agents-ia/index.html
+Dépannage visuel Session de 5 à 30 minutes, suivie en direct, arrêt immédiat ; une personne doit l’accepter dans la console avant qu’elle démarre ; sans Ctrl+Alt+Suppr ni presse-papiers
+
+## en/features/ai-agents/index.html
+Visual troubleshooting Session of 5 to 30 minutes, watched live, stopped at once; a person must accept it in the console before it starts; no Ctrl+Alt+Del or clipboard

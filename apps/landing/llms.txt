@@ -24,6 +24,7 @@ PALMI est un RMM open source : une console web d'administration et de prise en 
 - [Hébergement]({{SITE_URL}}/hebergement/): Auto-hébergement sous Docker Compose dès maintenant ; offre hébergée par Pulse myIT bientôt.
 - [Tarifs]({{SITE_URL}}/tarifs/): Libre auto-hébergé gratuit dès maintenant ; SaaS prévu dès 1,50 € HT par appareil et par mois.
 - [Questions fréquentes]({{SITE_URL}}/faq/): Réponses courtes : prix, réseau, systèmes, consentement, sécurité.
+- [Comparatifs]({{SITE_URL}}/comparatifs/): Cinq comparatifs de PALMI (AGPL-3.0) avec d'autres outils de gestion de parc et de prise en main à distance, sources et date de vérification à l'appui.
 - [Plan du site]({{SITE_URL}}/plan-du-site/): Toutes les pages du site.
 
 ## Fonctionnalités
@@ -58,6 +59,14 @@ PALMI est un RMM open source : une console web d'administration et de prise en 
 - [Sauvegarde et restauration]({{SITE_URL}}/documentation/sauvegarde-restauration/): sauvegarder.sh, verifier.sh et restaurer.sh : chiffrés avec age, manifeste signé.
 - [Dépannage]({{SITE_URL}}/documentation/depannage/): Certificat ACME, empreinte, 403, liste d’IP, agent hors ligne, SmartScreen.
 
+## Comparatifs
+
+- [PALMI vs Tactical RMM]({{SITE_URL}}/comparatifs/palmi-vs-tactical-rmm/): Licence, prix, supervision, multi-clients : ce qui distingue PALMI (AGPL-3.0) et Tactical RMM, avec sources datées et limites des deux.
+- [PALMI vs TeamViewer]({{SITE_URL}}/comparatifs/palmi-vs-teamviewer/): Prise en main à distance ou gestion de parc ? PALMI (AGPL-3.0, auto-hébergeable) face à TeamViewer : prix, fonctions, limites, sources datées.
+- [PALMI vs MeshCentral]({{SITE_URL}}/comparatifs/palmi-vs-meshcentral/): MeshCentral (Apache-2.0) et PALMI (AGPL-3.0) : prise en main, scripts, déploiement, correctifs, multi-clients. Ce que fait chacun, sources datées.
+- [PALMI vs RustDesk]({{SITE_URL}}/comparatifs/palmi-vs-rustdesk/): RustDesk (client et serveur libre) et PALMI sont sous AGPL-3.0. L'un est un logiciel de bureau à distance, l'autre un RMM multi-clients. Sources datées.
+- [PALMI vs NinjaOne]({{SITE_URL}}/comparatifs/palmi-vs-ninjaone/): Prix par appareil, code ouvert, hébergement : ce qui distingue PALMI (AGPL-3.0) de NinjaOne, et ce que NinjaOne fait de plus. Sources datées.
+
 ## English
 
 - [Home]({{SITE_URL}}/en/): Open-source console to manage and remotely control your fleet.
@@ -68,6 +77,7 @@ PALMI est un RMM open source : une console web d'administration et de prise en 
 - [Hosting]({{SITE_URL}}/en/hosting/): Self-hosting with Docker Compose now; the offer hosted by Pulse myIT soon.
 - [Pricing]({{SITE_URL}}/en/pricing/): Free self-hosted open source now; SaaS planned from €1.50 per device per month excluding VAT.
 - [FAQ]({{SITE_URL}}/en/faq/): Short answers: price, network, systems, consent, security.
+- [Comparisons]({{SITE_URL}}/en/compare/): Five comparisons of PALMI (AGPL-3.0) with other fleet management and remote control tools, with sources and verification dates.
 - [Site map]({{SITE_URL}}/en/sitemap/): Every page of the site.
 - [Fleet inventory]({{SITE_URL}}/en/features/inventory/): Hardware, system and software of each device, search by version.
 - [Agent and enrollment]({{SITE_URL}}/en/features/agent/): Supported systems, token enrollment, staged updates.
@@ -95,6 +105,14 @@ PALMI est un RMM open source : une console web d'administration et de prise en 
 - [Updates]({{SITE_URL}}/en/docs/updates/): Backup, new tag, docker compose up, then agent update campaign.
 - [Backup and restore]({{SITE_URL}}/en/docs/backup-restore/): sauvegarder.sh, verifier.sh and restaurer.sh: age encryption, signed manifest.
 - [Troubleshooting]({{SITE_URL}}/en/docs/troubleshooting/): ACME certificate, fingerprint, 403, IP list, offline agent, SmartScreen.
+
+## Comparisons
+
+- [PALMI vs Tactical RMM]({{SITE_URL}}/en/compare/palmi-vs-tactical-rmm/): License, pricing, monitoring, multi-tenancy: how PALMI (AGPL-3.0) and Tactical RMM differ, with dated sources and the limits of both.
+- [PALMI vs TeamViewer]({{SITE_URL}}/en/compare/palmi-vs-teamviewer/): Remote support or fleet management? PALMI (AGPL-3.0, self-hostable) vs TeamViewer: pricing, features, limits, with dated sources.
+- [PALMI vs MeshCentral]({{SITE_URL}}/en/compare/palmi-vs-meshcentral/): MeshCentral (Apache-2.0) and PALMI (AGPL-3.0): remote access, scripts, deployment, patches, multi-tenancy. What each does, with dated sources.
+- [PALMI vs RustDesk]({{SITE_URL}}/en/compare/palmi-vs-rustdesk/): RustDesk (client and OSS server) and PALMI are AGPL-3.0. One is remote desktop software, the other a multi-tenant RMM. Dated sources inside.
+- [PALMI vs NinjaOne]({{SITE_URL}}/en/compare/palmi-vs-ninjaone/): Per-device pricing, open code, hosting: how PALMI (AGPL-3.0) differs from NinjaOne, and what NinjaOne does that PALMI does not. Dated sources.
 
 ## Code et documentation
 

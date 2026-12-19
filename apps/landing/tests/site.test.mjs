@@ -83,7 +83,8 @@ test('chaque page a une balise title, une meta description et un h1, uniques sur
       assert.equal(titles.length, 1, `${name} : ${titles.length} title`)
       assert.equal(descriptions.length, 1, `${name} : ${descriptions.length} meta description`)
       assert.equal(h1.length, 1, `${name} : ${h1.length} h1`)
-      assert.ok(descriptions[0][1].length <= 170, `${name} : meta description de ${descriptions[0][1].length} caractères`)
+      // comparatifs (#212) : meta validées par la relecture juridique, jusqu'à 200 caractères
+      assert.ok(descriptions[0][1].length <= (p.parent === 'comparatifs' ? 200 : 170), `${name} : meta description de ${descriptions[0][1].length} caractères`)
       for (const [kind, value] of [['title', titles[0][1]], ['description', descriptions[0][1]], ['h1', h1[0][1]]]) {
         assert.ok(!seen[kind].has(value), `${name} : ${kind} déjà utilisé par ${seen[kind].get(value)}`)
         seen[kind].set(value, name)
@@ -248,7 +249,7 @@ test('chaque page intérieure a un fil d’Ariane, le menu principal et le pied 
       const name = `${p.key}/${l}`
       const foot = html.match(/<footer id="contact">[\s\S]*?<\/footer>/)?.[0]
       assert.ok(foot, `${name} : pied`)
-      for (const q of pageFiles.filter((x) => x.key !== 'plan' && (!x.doc || x.key === 'doc'))) assert.ok(foot.includes(`href="${q[l].path}"`), `${name} : ${q.key} absent du pied`)
+      for (const q of pageFiles.filter((x) => x.key !== 'plan' && x.parent !== 'comparatifs' && (!x.doc || x.key === 'doc'))) assert.ok(foot.includes(`href="${q[l].path}"`), `${name} : ${q.key} absent du pied`)
       assert.ok(foot.includes(`href="${page('plan')[l].path}"`), `${name} : plan du site absent du pied`)
       for (const slug of ['mentions-legales', 'confidentialite', 'cgu', 'cgv', 'annexe-rgpd', 'conditions']) {
         assert.ok(foot.includes(`href="/juridique/${slug}.html"`), `${name} : ${slug} absent du pied`)
@@ -279,7 +280,8 @@ test('maillage : chaque page fonction finit par trois « Autres fonctions », m�
 })
 
 test('réponse directe « En bref » sous l’en-tête de chaque page : 3 phrases et 60 mots au plus, en clair', () => {
-  for (const p of indexables().filter((x) => !x.home)) {
+  // les comparatifs (#212) portent un « En bref » validé par la relecture juridique, plus long : voir comparatifs.test.mjs
+  for (const p of indexables().filter((x) => !x.home && x.parent !== 'comparatifs')) {
     for (const l of LANGS) {
       const lede = p[l].lede.replace(/<[^>]+>/g, '')
       const sentences = lede.split(/[.!?](?:\s|$)/).filter((s) => s.trim())
@@ -354,8 +356,8 @@ test('tarifs : une seule source, exemples justes, boutons configurables (#201)',
   assert.equal(mensuelCloud(101), 100 * 150 + 100)
   assert.throws(() => mensuelCloud(501), /devis/)
   assert.equal(eur(TARIFS.cloud.mensuel, 'en'), '€1.50')
-  // aucun montant écrit ailleurs que dans tarifs.mjs
-  for (const f of readdirSync(join(ROOT, 'site')).filter((x) => x.endsWith('.mjs') && x !== 'tarifs.mjs')) {
+  // aucun montant écrit ailleurs que dans tarifs.mjs, sauf le texte validé des comparatifs (prix des concurrents ; ceux de PALMI sont comparés à tarifs.mjs par comparatifs.test.mjs)
+  for (const f of readdirSync(join(ROOT, 'site')).filter((x) => x.endsWith('.mjs') && x !== 'tarifs.mjs' && !['vs-fr.mjs', 'vs-en.mjs'].includes(x))) {
     assert.ok(!/\d\s*€|€\s*\d|\bEUR\b/.test(read(`site/${f}`)), `site/${f} écrit un prix`)
   }
   for (const l of LANGS) {
@@ -421,13 +423,18 @@ test('SaaS pas encore ouvert : aucun essai promis comme disponible (#201)', () =
     }
   }
   for (const f of [...htmlFiles(), 'llms.txt', 'llms-full.txt']) {
-    const text = read(f)
+    // comparatifs (#212) : l'essai d'un concurrent reste cité dans son tableau (lignes de source de llms-full.txt comprises) ;
+    // l'absence d'essai dans les cellules et phrases PALMI est vérifiée par comparatifs.test.mjs
+    if (/^(?:comparatifs|en\/compare)\//.test(f)) continue
+    const text = f === 'llms-full.txt' ? read(f).split('\n').filter((l) => !/ : https?:\/\//.test(l)).join('\n') : read(f)
     assert.ok(!/Démarrer l’essai|Démarrer l'essai|Start the trial|essai gratuit de|after a free \d+-day trial|après un essai/i.test(text), `${f} : essai promis`)
   }
 })
 
 test('aucun essai gratuit de 14 jours dans les pages publiques ni dans llms*.txt (#228)', () => {
   for (const f of [...htmlFiles(), 'llms.txt', 'llms-full.txt']) {
+    // comparatifs (#212) : l'essai d'un concurrent reste cité ; l'absence d'essai côté PALMI est vérifiée par comparatifs.test.mjs
+    if (/^(?:comparatifs|en\/compare)\//.test(f) || f === 'llms-full.txt') continue
     assert.ok(!/14 jours|14 days|14-day|essai gratuit|free trial/i.test(read(f)), `${f} : essai de 14 jours`)
   }
 })

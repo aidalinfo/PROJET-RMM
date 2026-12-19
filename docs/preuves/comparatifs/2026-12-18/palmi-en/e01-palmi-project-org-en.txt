@@ -1,0 +1,155 @@
+                                                                                       FR
+
+
+
+
+                              Beta · Open source RMM · AGPL-3.0
+
+
+
+
+PALMI is an open source RMM: remote control, scripts, deployments and Windows
+ event logs together in one console, so you can manage every client’s machines
+                                   from a single place.
+
+
+                   Install PALMI                Read the documentation
+
+
+
+            Nothing to configure on the client side       The agent’s code is public
+
+                       Every action is logged         Used at Pulse myIT
+
+
+
+
+                                                                        Connected to your console
+                                                                    Encrypted connection
+
+                                                                                    FR
+
+
+
+
+   41 online                                                          Package · Atelier
+   out of 48 devices                                                  18 of 18 devices · exit code 0
+
+
+
+
+Nothing to configure                         1 organization
+on the client side: just install the agent   per client, isolated and tested
+
+
+
+
+Every feature                                AGPL-3.0
+included, none held back                     agent included, read it before you install
+FR
+FR
+FR
+               FR
+
+
+
+
+All features
+                                  FR
+
+
+
+
+PALMI for IT providers and MSPs
+FR
+FR
+                                                                            FR
+
+
+
+
+        The documentation, contribution guide and code of conduct are public.
+                              Vulnerabilities are reported privately.
+
+
+
+                        View the source code       Read the documentation
+
+
+
+
+                                                    Product
+
+                                                    Features
+
+                                                    IT providers and MSPs
+Open-source console to manage and
+remotely control your fleet, under the              Security
+AGPL-3.0 license.
+                                                    Hosting
+
+                                                    Pricing
+
+                                                    FAQ
+
+
+
+Features                                            Community
+
+Fleet inventory                                     Open source
+
+Agent and enrollment                                Source code
+Remote desktop                                              Documentation
+
+Remote terminal                                             Contribute                      FR
+
+File transfer
+
+Scripts
+
+Scheduled tasks
+
+Software deployment
+
+Windows updates
+
+Maintenance windows
+
+Windows event logs
+
+Audit log
+
+AI agents
+
+
+
+Legal (in French)
+
+Legal notice
+
+Privacy
+
+Terms of use
+
+Terms of sale
+
+GDPR appendix
+
+Site terms
+
+
+
+
+Get PALMI news
+
+Email address
+
+
+
+
+    I agree that my email address may be used to reply to me. Privacy policy (in French).
+
+
+   Subscribe
+A project backed by Pulse myIT   Site map   Français   Source codeFR· AGPL-3.0
+

@@ -536,7 +536,7 @@ export const EN = {
         body: table(['Action', 'Control'], [
           ['Read the fleet', 'Devices, inventory, software, updates, logs, scripts, runs, deployments, windows, packages, audit'],
           ['Propose a script', 'Nothing runs without human approval in the console; a proposal expires after 15 minutes; approving needs a recent sign-in or a one-time code'],
-          ['Visual troubleshooting', 'Session of 5 to 30 minutes, watched live, stopped at once; no Ctrl+Alt+Del or clipboard'],
+          ['Visual troubleshooting', 'Session of 5 to 30 minutes, watched live, stopped at once; a person must accept it in the console before it starts; no Ctrl+Alt+Del or clipboard'],
           ['Traceability', 'AI agent actions can be filtered in the audit log']
         ], 'What an AI agent can do')
       },

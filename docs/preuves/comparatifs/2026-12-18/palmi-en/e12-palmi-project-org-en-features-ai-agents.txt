@@ -1,0 +1,185 @@
+                                                                              FR
+
+
+
+
+Home › Features › AI agents
+
+
+   AUTOMATE
+
+
+
+AI agents: the assistant
+proposes, a person approves.
+An AI assistant reads the fleet and proposes; a person approves.
+
+
+
+
+        IN BRIEF
+
+
+    PALMI provides an MCP server that lets an AI assistant read an
+    organization’s fleet: devices, inventory, logs, runs, deployments, audit. An AI
+    agent can propose a script, but nothing runs until a person approves it in
+    the console. The feature is off by default.
+
+
+
+
+How is access opened?
+
+     Off by default, twice                         OAuth sign-in with consent
+     The MCP server is off by default on the       The MCP client (for example Claude
+     operator side, and AI access is off by        Code, claude.ai or ChatGPT) connects
+     default in each organization.                 with OAuth 2.1 after a consent screen.
+
+
+     Limited to the active organization
+    The AI agent’s requests only cover the
+    chosen organization.                                                                FR
+
+
+
+
+What can an AI agent do?
+
+ ACTION                           CONTROL
+
+
+
+ Read the fleet                   Devices, inventory, software, updates, logs, scripts, runs,
+                                  deployments, windows, packages, audit
+
+
+ Propose a script                 Nothing runs without human approval in the console; a
+                                  proposal expires after 15 minutes; approving needs a recent
+                                  sign-in or a one-time code
+
+
+ Visual troubleshooting           Session of 5 to 30 minutes, watched live, stopped at once; no
+                                  Ctrl+Alt+Del or clipboard
+
+
+ Traceability                     AI agent actions can be filtered in the audit log
+
+
+
+
+  GO FURTHER
+
+
+Other features
+
+
+
+  Scripts                                              Audit log
+  Script library, output and exit code per             Each action, success or failure, with
+  device.                                              author, target and date.
+   Discover                                        Discover
+                                                                       FR
+
+
+
+
+   Fleet inventory
+   Hardware, system and software of each
+   device, search by version.
+
+   Discover
+
+
+
+
+See also: Security
+
+
+
+
+                           Read the code before
+                              you install it.
+
+         Documentation, contribution guide and code of conduct are public.
+                           Vulnerabilities are reported privately.
+
+
+                           View the source code       Install PALMI
+                                                                 FR
+
+                                         Product
+
+                                         Features
+
+                                         IT providers and MSPs
+Open-source console to manage and
+remotely control your fleet, under the   Security
+AGPL-3.0 license.
+                                         Hosting
+
+                                         Pricing
+
+                                         FAQ
+
+
+
+Features                                 Community
+
+Fleet inventory                          Open source
+
+Agent and enrollment                     Source code
+
+Remote desktop                           Documentation
+
+Remote terminal                          Contribute
+
+File transfer
+
+Scripts
+
+Scheduled tasks
+
+Software deployment
+
+Windows updates
+
+Maintenance windows
+
+Windows event logs
+
+Audit log
+
+AI agents
+
+
+
+Legal (in French)
+
+Legal notice
+
+Privacy
+
+Terms of use
+
+Terms of sale
+
+GDPR appendix
+
+Site terms
+Get PALMI news                                                                                  FR
+
+Email address
+
+
+
+
+    I agree that my email address may be used to reply to me. Privacy policy (in French).
+
+
+   Subscribe
+
+
+
+
+A project backed by Pulse myIT             Site map              Français             Source code · AGPL-3.0
+

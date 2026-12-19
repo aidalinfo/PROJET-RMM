@@ -107,7 +107,7 @@ export function markdown (html) {
     .replace(/<span class="go"[^>]*>[\s\S]*?<\/span>/g, '')
     .replace(/<svg[\s\S]*?<\/svg>/g, '')
     .replace(/<[^>]+>/g, '')
-    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
+    .replace(/&mdash;|&ndash;/g, '-').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
     .split('\n').map((l) => l.replace(/[ \t]+/g, ' ').trim()).filter((l, i, all) => l || (all[i - 1] ?? '') !== '')
     .join('\n').trim()
     .replace(/@@BLOC(\d+)@@/g, (_, i) => `\`\`\`\n${blocs[Number(i)]}\n\`\`\``)
@@ -124,6 +124,7 @@ function llmsBrut () {
   const group = (l, filter) => indexables().filter(filter).map((p) => line(p, l)).join('\n')
   const isFeature = (p) => p.parent === 'fonctionnalites'
   const isDoc = (p) => Boolean(p.doc)
+  const isVs = (p) => p.parent === 'comparatifs'
   return `# PALMI
 
 > ${TEXTES.fr.logiciel.description} ${TEXTES.en.logiciel.description}
@@ -142,7 +143,7 @@ PALMI est un RMM open source : une console web d'administration et de prise en m
 
 ## Pages
 
-${group('fr', (p) => !isFeature(p) && !isDoc(p))}
+${group('fr', (p) => !isFeature(p) && !isDoc(p) && !isVs(p))}
 
 ## Fonctionnalités
 
@@ -152,11 +153,19 @@ ${group('fr', isFeature)}
 
 ${group('fr', isDoc)}
 
+## Comparatifs
+
+${group('fr', isVs)}
+
 ## English
 
-${group('en', (p) => !isFeature(p) && !isDoc(p))}
+${group('en', (p) => !isFeature(p) && !isDoc(p) && !isVs(p))}
 ${group('en', isFeature)}
 ${group('en', isDoc)}
+
+## Comparisons
+
+${group('en', isVs)}
 
 ## Code et documentation
 
@@ -176,12 +185,13 @@ ${group('en', isDoc)}
 function llmsFull () {
   const pageText = (p, l) => {
     const c = p[l]
-    const parts = [`# ${markdown(c.h1 ?? c.title)}`, `URL: ${url(c.path)}`, '', markdown(c.lede ?? c.description)]
+    const parts = [`# ${markdown(c.h1 ?? c.title)}`, `URL: ${url(c.path)}`, '', markdown(c.lede ?? c.description), ...(c.ledeNote ? ['', markdown(c.ledeNote)] : [])]
     for (const s of c.body ?? []) parts.push('', ...(s.title ? [`## ${markdown(s.title)}`, ''] : []), markdown(s.body))
     for (const g of c.faq ?? []) {
       parts.push('', `## ${g.titre}`)
       for (const q of g.questions) parts.push('', `### ${q.q}`, '', markdown(sansLienFinal(q.a)))
     }
+    if (c.note) parts.push('', markdown(c.note))
     return l === 'fr' ? typographieMarkdown(parts.join('\n')) : parts.join('\n')
   }
   const docs = LANGS.flatMap((l) => indexables().filter((p) => !p.home && p.key !== 'plan').map((p) => pageText(p, l)))

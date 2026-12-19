@@ -182,6 +182,15 @@ code{font-family:var(--mono);font-size:.9em}
 .tbl tbody th{font-weight:600;color:var(--t1);width:32%}
 .tbl td{color:var(--t2)}
 .tbl+.prose{margin-top:20px}
+.tbl-scroll+.prose{margin-top:20px}
+
+/* Comparatifs (#212) : tableau à quatre colonnes, défilant sur tablette ; au téléphone, chaque cellule porte l'étiquette de sa colonne. */
+.tbl-scroll{overflow-x:auto;max-width:100%;border-radius:14px}
+.tbl.vs{max-width:none;word-break:break-word}
+.tbl.vs td a{overflow-wrap:anywhere}
+.vsnote{max-width:72ch;margin:16px 0 0;font-size:14px;line-height:1.55;color:var(--t3)}
+.bref+.vsnote{margin-top:12px}
+@media (min-width:641px){.tbl.vs{min-width:46rem}.tbl.vs tbody th{width:16%}}
 
 /* Boutons dans un texte (page Tarifs, #201). */
 .prose .ctas{display:flex;gap:12px;flex-wrap:wrap;margin-top:20px}
@@ -250,6 +259,9 @@ body.verrou{overflow:hidden}
   .tbl tbody th{width:auto;border-top:1px solid var(--bord);padding-bottom:0}
   .tbl tbody tr:first-child th{border-top:0}
   .tbl tbody td{border-top:0}
+  .tbl.vs{min-width:0}
+  .tbl.vs td[data-label]::before{content:attr(data-label);display:block;margin-bottom:2px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--t3)}
+  .tbl.vs tbody td{padding-top:6px}
   .fgrid{grid-template-columns:1fr}
 }
 

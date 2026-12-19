@@ -1,0 +1,177 @@
+                                                                      FR
+
+
+
+
+Home › FAQ
+
+
+   FAQ
+
+
+
+Frequently asked questions
+about PALMI.
+Short answers: price, network, systems, consent, security.
+
+
+
+
+         IN BRIEF
+
+
+   PALMI is an open-source (AGPL-3.0) console for device management and
+   remote control, built to manage the computers of several customers from
+   one place. Here are short answers to the most frequent questions, with a
+   link to the details.
+
+
+
+
+The product
+
+  What is PALMI?                                                              +
+
+
+  Is PALMI an RMM?                                                            +
+
+
+  How do you install PALMI?                                                   +
+                                                     FR
+  Is PALMI free?                                          +
+
+
+  What does PALMI not do?                                 +
+
+
+  How many devices?                                       +
+
+
+
+
+Network and systems
+
+  Do you need to open a port at the customer site?        +
+
+
+  Which systems are supported?                            +
+
+
+  Does remote desktop work on Linux?                      +
+
+
+
+
+Security and traceability
+
+  Is the user told about remote control?                  +
+
+
+  Are actions tracked?                                    +
+Is traffic encrypted?                                                       +
+                                                                       FR
+
+
+Does the console have two-factor authentication?                            +
+
+
+Can you restrict console access by IP address?                              +
+
+
+Can you connect an AI assistant?                                            +
+
+
+
+
+                        Read the code before
+                           you install it.
+
+     Documentation, contribution guide and code of conduct are public.
+                        Vulnerabilities are reported privately.
+
+
+                        View the source code        Install PALMI
+
+
+
+
+                                               Product
+
+                                               Features
+
+                                               IT providers and MSPs
+Open-source console to manage and        Security
+remotely control your fleet, under the                   FR
+                                         Hosting
+AGPL-3.0 license.
+                                         Pricing
+
+                                         FAQ
+
+
+
+Features                                 Community
+
+Fleet inventory                          Open source
+
+Agent and enrollment                     Source code
+
+Remote desktop                           Documentation
+
+Remote terminal                          Contribute
+
+File transfer
+
+Scripts
+
+Scheduled tasks
+
+Software deployment
+
+Windows updates
+
+Maintenance windows
+
+Windows event logs
+
+Audit log
+
+AI agents
+
+
+
+Legal (in French)
+
+Legal notice
+
+Privacy
+
+Terms of use
+
+Terms of sale
+
+GDPR appendix
+
+Site terms
+
+
+
+
+Get PALMI news
+
+Email address
+                                                                                                FR
+
+
+
+
+    I agree that my email address may be used to reply to me. Privacy policy (in French).
+
+
+   Subscribe
+
+
+
+
+A project backed by Pulse myIT             Site map              Français             Source code · AGPL-3.0
+

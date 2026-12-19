@@ -171,3 +171,12 @@ le manifeste dans `site/pages.mjs` ; on ne retouche jamais le HTML.
   contacter » mène à la section offre hébergée et à hello@pulsemyit.fr (#178).
 - Les pages juridiques nomment encore le service « Pulse RMM » : leur texte attend le nom arrêté.
 - Pages juridiques en français seulement, liées depuis la version anglaise avec `hreflang="fr"`.
+
+## Comparatifs « PALMI vs X » (issue #212)
+
+Cinq pages par langue (`/comparatifs/palmi-vs-<x>/`, `/en/compare/palmi-vs-<x>/`) et un index (`/comparatifs/`,
+`/en/compare/`). Le texte validé après relecture juridique est dans `site/vs-fr.mjs` et `site/vs-en.mjs` : ne pas
+le reformuler, le signaler en cas de doute. `site/vs.mjs` le met en forme et ajoute les deux appels à l'action
+(liste d'attente SaaS : section de la page Tarifs si elle existe, sinon offre hébergée de la page Hébergement ;
+installation : auto-hébergement). `site/agents.mjs` est le seul endroit où sont écrits la version et les liens
+des agents publics Sève. Atera est reporté (décision du 18/12/2026) : son texte reste dans `VS_REPORTES`, non publié. Les tests sont dans `tests/comparatifs.test.mjs`.

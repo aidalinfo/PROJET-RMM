@@ -1,0 +1,200 @@
+                                                                             EN
+
+
+
+
+Accueil › Fonctionnalités › Agents IA
+
+
+    AUTOMATISER
+
+
+
+Agents IA : l’assistant propose,
+un humain valide.
+Un assistant IA lit le parc et propose ; un humain valide.
+
+
+
+
+        EN BREF
+
+
+    PALMI expose un serveur MCP qui permet à un assistant IA de lire le parc
+    d’une organisation : appareils, inventaire, journaux, exécutions,
+    déploiements, audit. Un agent IA peut proposer un script, mais rien ne
+    s’exécute sans la validation d’un humain dans la console. La fonction est
+    désactivée par défaut.
+
+
+
+
+Comment l’accès est-il ouvert ?
+
+      Coupé par défaut, deux fois                  Connexion OAuth avec
+      Le serveur MCP est coupé par défaut          consentement
+      côté exploitant, et l’accès IA est           Le client MCP (par exemple Claude
+      désactivé par défaut dans chaque             Code, claude.ai ou ChatGPT) se
+      organisation.                                connecte par OAuth 2.1 après un écran
+                                                   de consentement.
+    Limité à l’organisation active
+    Les requêtes de l’agent IA ne portent                                                  EN
+
+    que sur l’organisation choisie.
+
+
+
+
+Que peut faire un agent IA ?
+
+ ACTION                           CONTRÔLE
+
+
+
+ Lire le parc                     Appareils, inventaire, logiciels, correctifs, journaux, scripts,
+                                  exécutions, déploiements, fenêtres, paquets, audit
+
+
+ Proposer un script               Rien ne s’exécute sans validation humaine dans la console ;
+                                  une proposition expire après 15 minutes ; valider demande
+                                  une connexion récente ou un code à usage unique
+
+
+ Dépannage visuel                 Session de 5 à 30 minutes, suivie en direct, arrêt immédiat ;
+                                  sans Ctrl+Alt+Suppr ni presse-papiers
+
+
+ Traçabilité                      Les actions des agents IA sont filtrables dans le journal
+                                  d’audit
+
+
+
+
+Est-ce payant ?
+Serveur MCP et agents IA inclus, sans supplément par utilisateur ni par connexion
+d’agent IA. L’abonnement au fournisseur d’IA reste à la charge du client. Voir les tarifs.
+                                                                                   EN
+
+
+
+
+    ALLER PLUS LOIN
+
+
+Autres fonctions
+
+
+
+    Scripts                                          Journal d’audit
+    Bibliothèque de scripts, sortie et code de       Chaque action, réussite ou échec, avec
+    retour par appareil.                             auteur, cible et date.
+
+    Découvrir                                        Découvrir
+
+
+
+
+    Inventaire du parc
+    Matériel, système et logiciels de chaque
+    appareil, recherche par version.
+
+    Découvrir
+
+
+
+
+À lire aussi : Sécurité
+                                                                           EN
+
+
+
+
+                             Lisez le code avant de
+                                    l’installer.
+
+       Documentation, guide de contribution et code de conduite sont publics.
+                            Les vulnérabilités se signalent en privé.
+
+
+
+                              Voir le code source      Installer PALMI
+
+
+
+
+                                                    Produit
+
+                                                    Fonctionnalités
+
+                                                    Prestataires et MSP
+Console libre d’administration et de prise
+                                                    Sécurité
+en main à distance du parc, sous licence
+AGPL-3.0.                                           Hébergement
+
+                                                    Tarifs
+
+                                                    Questions fréquentes
+
+
+
+Fonctions                                           Communauté
+
+Inventaire du parc                                  Code ouvert
+
+Agent et enrôlement                                 Code source
+
+Bureau à distance                                   Documentation
+
+Terminal à distance                                 Contribuer
+
+Transfert de fichiers
+Scripts
+
+Tâches planifiées                                                                   EN
+
+Déploiement de logiciels
+
+Correctifs Windows
+
+Fenêtres de maintenance
+
+Journaux Windows
+
+Journal d’audit
+
+Agents IA
+
+
+
+Informations légales
+
+Mentions légales
+
+Confidentialité
+
+CGU
+
+CGV
+
+Annexe RGPD
+
+Conditions du site
+
+
+
+
+Recevoir les nouvelles de PALMI
+
+Adresse e-mail
+
+
+
+
+    J’accepte que mon adresse e-mail soit utilisée pour me répondre. Politique de
+    confidentialité.
+
+
+   S’inscrire
+Un projet porté par Pulse myIT   Plan du site   English   Code sourceEN· AGPL-3.0
+

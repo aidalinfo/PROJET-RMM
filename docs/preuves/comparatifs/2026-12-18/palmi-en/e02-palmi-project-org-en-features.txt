@@ -1,0 +1,281 @@
+                                                                           FR
+
+
+
+
+Home › Features
+
+
+   FEATURES
+
+
+
+Everything you do on a
+computer, from the console.
+Every console feature, on one device or on a group.
+
+
+
+
+       IN BRIEF
+
+
+    PALMI is an open-source web console that brings together fleet inventory,
+    remote control, scripts, software deployment, Windows updates and
+    Windows event logs. Every action goes through the agent installed on the
+    device and leaves a trace in the organization’s audit log. Every feature is
+    included; none is held back.
+
+
+
+
+   KNOW YOUR FLEET
+
+
+What does the console know about
+each device?
+
+
+
+   Fleet inventory                             Agent and enrollment
+  Hardware, system, disks, network and      One enrollment token, one install
+  installed software of each device,        command, and the device shows
+                                                                        FRup in
+  organized by group.                       the console.
+
+  Discover                                  Discover
+
+
+
+
+  TAKE ACTION
+
+
+How do you work on a device
+remotely?
+
+
+
+  Remote desktop                            Remote terminal
+  Take control of the screen from the       PowerShell, cmd, sh or Bash, as SYSTEM
+  browser, with consent set per group.      or as the signed-in user, with the
+                                            session recorded.
+
+  Discover                                  Discover
+
+
+
+
+  File transfer
+  Browse, upload and download files, with
+  a hash checked end to end.
+
+  Discover
+
+
+
+
+  AUTOMATE
+
+
+How do you act on many devices at
+once?
+                                                                                 FR
+
+
+  Scripts                                       Scheduled tasks
+  A script library per organization, run on a   A library script run again on a cron
+  selection or a group, with results per        schedule, with catch-up for offline
+  device.                                       devices.
+
+  Discover                                      Discover
+
+
+
+
+  AI agents
+  Connect an AI assistant with read
+  access; it proposes, a person approves
+  in the console.
+
+  Discover
+
+
+
+
+  DEPLOY AND PATCH
+
+
+How do you install software and
+updates?
+
+
+
+  Software deployment                           Windows updates
+  MSI, silent EXE, winget, .deb and .rpm,       The pending updates of each computer,
+  tracked device by device.                     installed now or at the time you choose.
+
+  Discover                                      Discover
+  Maintenance windows
+                                                                           FR
+  The time slots in which deployments and
+  tasks are allowed to start.
+
+  Discover
+
+
+
+
+  KEEP A TRAIL
+
+
+How do you know what happened?
+
+
+
+  Windows event logs                         Audit log
+  The Event Viewer of your computers,        Who did what, on which device, and
+  read from the console without opening a    when: successes and failures, append-
+  session.                                   only.
+
+  Discover                                   Discover
+
+
+
+
+  BY SYSTEM
+
+
+Which features on which system?
+
+ FEATURE                        WINDOWS     LINUX           MACOS       ANDROID
+
+
+
+ Remote desktop                 Yes         Yes (X11, or    Yes         Yes, with
+                                            Wayland on                  the user’s
+                                            GNOME or                    consent at
+                                            KDE                         each
+                                            Plasma)                     session
+  FEATURE                      WINDOWS          LINUX           MACOS      ANDROID
+                                                                             FR
+
+
+  Remote terminal              Yes              Yes (sh,        Yes (sh,   No
+                               (PowerShell,     Bash)           Bash)
+                               cmd)
+
+
+  File transfer                Yes              Yes             Yes        No
+
+
+  Scripts and scheduled        Yes              Yes (sh,        Yes (sh,   No
+  tasks                        (PowerShell,     Bash)           Bash)
+                               cmd)
+
+
+  Software deployment          Yes (MSI,        Yes (.deb,      No         No
+                               EXE, winget)     .rpm)
+
+
+  Updates                      Yes              No              No         No
+
+
+  Event logs                   Yes              No              No         No
+
+
+Agent systems and versions: see the PALMI agent.
+
+
+
+
+                          Read the code before
+                             you install it.
+
+          Documentation, contribution guide and code of conduct are public.
+                          Vulnerabilities are reported privately.
+                              View the source code         Install PALMI
+                                                                             FR
+
+
+
+
+                                                     Product
+
+                                                     Features
+
+                                                     IT providers and MSPs
+Open-source console to manage and
+remotely control your fleet, under the               Security
+AGPL-3.0 license.
+                                                     Hosting
+
+                                                     Pricing
+
+                                                     FAQ
+
+
+
+Features                                             Community
+
+Fleet inventory                                      Open source
+
+Agent and enrollment                                 Source code
+
+Remote desktop                                       Documentation
+
+Remote terminal                                      Contribute
+
+File transfer
+
+Scripts
+
+Scheduled tasks
+
+Software deployment
+
+Windows updates
+
+Maintenance windows
+
+Windows event logs
+
+Audit log
+
+AI agents
+
+
+
+Legal (in French)
+
+Legal notice
+Privacy
+
+Terms of use                                                                                    FR
+
+Terms of sale
+
+GDPR appendix
+
+Site terms
+
+
+
+
+Get PALMI news
+
+Email address
+
+
+
+
+    I agree that my email address may be used to reply to me. Privacy policy (in French).
+
+
+   Subscribe
+
+
+
+
+A project backed by Pulse myIT             Site map              Français             Source code · AGPL-3.0
+
