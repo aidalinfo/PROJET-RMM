@@ -11,7 +11,7 @@ const BRUT_EN = [
     "title": "PALMI vs Tactical RMM: two self-hosted RMMs compared",
     "description": "License, pricing, monitoring, multi-tenancy: how PALMI (AGPL-3.0) and Tactical RMM differ, with dated sources and the limits of both.",
     "h1": "PALMI or Tactical RMM: which one should manage your fleet?",
-    "enBref": "PALMI and Tactical RMM are both RMM tools whose server you install on your own infrastructure. PALMI is released under AGPL-3.0, an open-source license, and a service hosted in France is planned (SaaS waiting list); Tactical RMM's license states it \"is not an open-source software license\", and its sponsorship page lists the first tier ($55/month) as the minimum tier required for code-signed Windows agents, Linux and macOS agents and SSO. Tactical RMM includes monitoring with alerts; PALMI does not provide monitoring or alerts in the version reviewed.",
+    "enBref": "PALMI and Tactical RMM are both RMM tools whose server you can install on your own infrastructure; Tactical RMM's publisher also sells hosted instances (\"Hosted\" plans). PALMI is released under AGPL-3.0, an open-source license, and a service hosted in France is planned (SaaS waiting list); Tactical RMM's license states it \"is not an open-source software license\", and its sponsorship page lists the first tier ($55/month) as the minimum tier required for code-signed Windows agents, Linux and macOS agents and SSO. Tactical RMM includes monitoring with alerts; PALMI does not provide monitoring or alerts in the version reviewed.",
     "statut": "PALMI is in beta (version 0.16).",
     "sections": [
       {
@@ -28,14 +28,14 @@ const BRUT_EN = [
             "rows": [
               [
                 "Price",
-                "PALMI hosted offer (SaaS), not yet open; prices planned at launch: €1.50 excl. VAT per device per month from one device, with no minimum; or €1.25 excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed €1.00 excl. VAT per month, or €0.85 excl. VAT per month when billed annually; the first 100 stay at €1.50 excl. VAT (or €1.25 excl. VAT billed annually). Example for 250 devices: €300 excl. VAT per month billed monthly, €252.50 excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: free and available now, no license fee.",
-                "Sponsorship in 7 tiers, from $55/month ($600/year, suggested for fewer than 200 agents) to $850/month. The first tier is the minimum tier required for code-signed Windows agents, Linux and macOS agents and SSO",
-                "https://docs.tacticalrmm.com/sponsor/"
+                "PALMI hosted offer (SaaS), not yet open; prices planned at launch: €1.50 excl. VAT per device per month from one device, with no minimum; or €1.25 excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed €1.00 excl. VAT per month, or €0.85 excl. VAT per month when billed annually; the first 100 stay at €1.50 excl. VAT (or €1.25 excl. VAT billed annually). Example for 250 devices: €300 excl. VAT per month billed monthly, €252.50 excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: available now, with no license fee (AGPL-3.0).",
+                "Self-hosted: sponsorship in 7 tiers, from $55/month ($600/year, suggested for fewer than 200 agents) to $850/month; the first tier is the minimum tier required for code-signed Windows agents, Linux and macOS agents and SSO. Hosted (\"Hosted\" plans): Starter $65/month or $715/year (0 to 100 endpoints), Essentials $80/month or $880/year (101 to 250), Professional $150/month or $1650/year (251 to 600), Business $280/month or $3080/year (number of endpoints on request). The pages consulted do not state whether taxes are included",
+                "https://docs.tacticalrmm.com/sponsor/ and https://tacticalrmm.com/pricing/ (checked 19/12/2026)"
               ],
               [
                 "License",
                 "AGPL-3.0 (open source)",
-                "Tactical RMM License Version 1.0: \"not an open-source software license\"; the license permits management of internal or customer networks and restricts certain commercial services, including SaaS or managed hosting; check its terms directly with the licensor",
+                "Tactical RMM License Version 1.0: \"not an open-source software license\"; the license permits hosting and use to manage in-house or customer networks, but requires AmidaWare's prior written approval for \"all commercial use and/or for-profit service use\" and does not allow its use as part of any other commercial or for-profit service, including SaaS, managed hosting, installation or configuration services and the sale of services or products; check its terms directly with the licensor",
                 "https://docs.tacticalrmm.com/license/"
               ],
               [
@@ -47,8 +47,8 @@ const BRUT_EN = [
               [
                 "Hosting location stated for the plan reviewed",
                 "Your own server (self-hosting available); service hosted by Pulse myIT in France planned, not yet open (SaaS waiting list)",
-                "Your own server: the license permits hosting by the user; no hosted offer is mentioned in the pages consulted",
-                "https://docs.tacticalrmm.com/license/"
+                "Your own server: the license permits hosting by the user; or an instance hosted by the publisher (\"Hosted\" plans), whose hosting location is not stated in the pages consulted",
+                "https://docs.tacticalrmm.com/license/ and https://tacticalrmm.com/pricing/ (checked 19/12/2026)"
               ],
               [
                 "Multi-tenant",
@@ -89,7 +89,7 @@ const BRUT_EN = [
               [
                 "Operating systems",
                 "Windows, Linux, macOS, Android",
-                "Windows 7 to 11, Server 2008 R2 to 2025; Linux with systemd; macOS Intel and Apple Silicon (Linux and macOS agents: first sponsorship tier required)",
+                "Windows 7, 8.1, 10 and 11, Server 2008 R2, 2012 R2, 2016, 2019, 2022 and 2025; Linux with systemd; macOS Intel and Apple Silicon (Linux and macOS agents: first sponsorship tier required)",
                 "https://docs.tacticalrmm.com/ and https://docs.tacticalrmm.com/sponsor/"
               ]
             ]
@@ -155,7 +155,7 @@ const BRUT_EN = [
       {
         "q": "Can I offer hosted PALMI to my own customers?",
         "a": [
-          "PALMI is published under AGPL-3.0; read the license text for its terms (notably section 13 on remote network interaction). For Tactical RMM (https://docs.tacticalrmm.com/license/, checked 18/12/2026): the license permits management of internal or customer networks and restricts certain commercial services, including SaaS or managed hosting; check its terms directly with the licensor."
+          "PALMI is published under AGPL-3.0; read the license text for its terms (notably section 13 on remote network interaction). For Tactical RMM (https://docs.tacticalrmm.com/license/, checked 18/12/2026): the license permits hosting and use to manage in-house or customer networks, but requires AmidaWare's prior written approval for \"all commercial use and/or for-profit service use\" and does not allow its use as part of any other commercial or for-profit service, including SaaS, managed hosting, installation or configuration services and the sale of services or products; check its terms directly with the licensor."
         ]
       }
     ],

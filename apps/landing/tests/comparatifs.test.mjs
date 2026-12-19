@@ -182,24 +182,26 @@ test('liens internes : accueil, MSP, fonctionnalités concernées et pied mènen
   }
 })
 
-test('relecture juridique du 17/12 soir : licence Tactical RMM, carte et meta Atera, sources datées', () => {
+test('licence Tactical RMM (revue du 19/12, #267), carte et meta Atera, sources datées', () => {
   const files = ['llms.txt', 'llms-full.txt', 'sitemap.xml']
   const all = []
   for (const l of ['fr', 'en']) for (const k of ['comparatifs', ...SLUGS.map((x) => `palmi-vs-${x}`)]) all.push(read(fileOf(k, l)))
   const text = [...all, ...files.map(read), read('site/vs-fr.mjs'), read('site/vs-en.mjs')].join('\n')
   assert.ok(!/>(?:Join the SaaS waiting list|Rejoindre la liste d'attente SaaS)</.test(all.join('\n')), 'ancien libellé du bouton')
-  for (const bad of ['prior written approval', 'accord écrit préalable', 'AmidaWare', 'PALMI par appareil', 'PALMI per device', 'Rejoindre la liste d\'attente SaaS']) {
+  // La revue du 19/12 (#267) rétablit l'accord écrit préalable de la licence Tactical RMM, que la relecture du
+  // 17/12 soir avait retiré : décision à confirmer par la relecture juridique avant l'intégration.
+  for (const bad of ['PALMI par appareil', 'PALMI per device', 'Rejoindre la liste d\'attente SaaS']) {
     assert.ok(!text.includes(bad), `« ${bad} » ne doit plus figurer`)
   }
-  const fr = { faq: 'Pour Tactical RMM (https://docs.tacticalrmm.com/license/, vérifié le 18/12/2026) : la licence autorise la gestion de réseaux internes ou clients et prévoit des restrictions pour certains services commerciaux, notamment SaaS ou hébergement géré ; vérifiez ses conditions directement auprès du concédant.' }
-  const en = { faq: 'For Tactical RMM (https://docs.tacticalrmm.com/license/, checked 18/12/2026): the license permits management of internal or customer networks and restricts certain commercial services, including SaaS or managed hosting; check its terms directly with the licensor.' }
+  const fr = { faq: `Pour Tactical RMM (https://docs.tacticalrmm.com/license/, vérifié le 18/12/2026) : la licence autorise l'hébergement et l'usage pour gérer des réseaux internes ou clients, mais exige l'accord écrit préalable d'AmidaWare pour tout usage commercial ou à but lucratif (« all commercial use and/or for-profit service use ») et n'autorise pas son usage dans un autre service commercial ou à but lucratif, notamment le SaaS, l'hébergement géré, les services d'installation ou de configuration et la vente de services ou de produits ; vérifiez ses conditions directement auprès du concédant.` }
+  const en = { faq: `For Tactical RMM (https://docs.tacticalrmm.com/license/, checked 18/12/2026): the license permits hosting and use to manage in-house or customer networks, but requires AmidaWare's prior written approval for "all commercial use and/or for-profit service use" and does not allow its use as part of any other commercial or for-profit service, including SaaS, managed hosting, installation or configuration services and the sale of services or products; check its terms directly with the licensor.` }
   const frT = VS_FR.find((d) => d.key === 'palmi-vs-tactical-rmm')
   const enT = VS_EN.find((d) => d.key === 'palmi-vs-tactical-rmm')
   assert.ok(frT.faq.some((q) => q.a.join(' ').includes(fr.faq)))
   assert.ok(enT.faq.some((q) => q.a.join(' ').includes(en.faq)))
   const licence = (d) => d.sections.flatMap((x) => x.blocks).filter((b) => b.t === 'table').flatMap((b) => b.rows).find((r) => /^(Licence|License)$/.test(r[0]))[2]
-  assert.equal(licence(frT), 'Tactical RMM License Version 1.0 : « not an open-source software license » ; la licence autorise la gestion de réseaux internes ou clients et prévoit des restrictions pour certains services commerciaux, notamment SaaS ou hébergement géré ; vérifiez ses conditions directement auprès du concédant')
-  assert.equal(licence(enT), 'Tactical RMM License Version 1.0: "not an open-source software license"; the license permits management of internal or customer networks and restricts certain commercial services, including SaaS or managed hosting; check its terms directly with the licensor')
+  assert.equal(licence(frT), `Tactical RMM License Version 1.0 : « not an open-source software license » ; la licence autorise l'hébergement et l'usage pour gérer des réseaux internes ou clients, mais exige l'accord écrit préalable d'AmidaWare pour tout usage commercial ou à but lucratif (« all commercial use and/or for-profit service use ») et n'autorise pas son usage dans un autre service commercial ou à but lucratif, notamment le SaaS, l'hébergement géré, les services d'installation ou de configuration et la vente de services ou de produits ; vérifiez ses conditions directement auprès du concédant`)
+  assert.equal(licence(enT), `Tactical RMM License Version 1.0: "not an open-source software license"; the license permits hosting and use to manage in-house or customer networks, but requires AmidaWare's prior written approval for "all commercial use and/or for-profit service use" and does not allow its use as part of any other commercial or for-profit service, including SaaS, managed hosting, installation or configuration services and the sale of services or products; check its terms directly with the licensor`)
   assert.ok(VS_FR_REPORTES.find((d) => d.key === 'palmi-vs-atera').description.startsWith('Atera facture par technicien ; une tarification PALMI Cloud par appareil est prévue à l\'ouverture. '))
   assert.ok(VS_EN_REPORTES.find((d) => d.key === 'palmi-vs-atera').description.startsWith('Atera charges per technician; per-device pricing is planned when PALMI Cloud opens. '))
   // « sources datées » : chaque page affiche une colonne de sources portant la date de vérification

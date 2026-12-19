@@ -11,7 +11,7 @@ const BRUT_FR = [
     "title": "PALMI vs Tactical RMM : deux RMM auto-hébergés comparés",
     "description": "Licence, prix, supervision, multi-clients : ce qui distingue PALMI (AGPL-3.0) et Tactical RMM, avec sources datées et limites des deux.",
     "h1": "PALMI ou Tactical RMM : lequel choisir pour gérer votre parc ?",
-    "enBref": "PALMI et Tactical RMM sont deux RMM dont le serveur s'installe sur votre propre infrastructure. PALMI est publié sous AGPL-3.0, une licence open source, et une offre hébergée en France est prévue (liste d'attente SaaS) ; la licence de Tactical RMM indique qu'elle « n'est pas une licence de logiciel open source », et sa page de parrainage (sponsorship) indique le premier palier (55 $/mois) comme palier minimum requis pour les agents Windows signés, les agents Linux et macOS et le SSO. Tactical RMM fait de la supervision avec alertes ; PALMI ne propose pas de supervision ni d'alertes dans la version examinée.",
+    "enBref": "PALMI et Tactical RMM sont deux RMM dont le serveur peut s'installer sur votre propre infrastructure ; l'éditeur de Tactical RMM propose aussi des instances hébergées payantes (offre « Hosted »). PALMI est publié sous AGPL-3.0, une licence open source, et une offre hébergée en France est prévue (liste d'attente SaaS) ; la licence de Tactical RMM indique qu'elle « n'est pas une licence de logiciel open source », et sa page de parrainage (sponsorship) indique le premier palier (55 $/mois) comme palier minimum requis pour les agents Windows signés, les agents Linux et macOS et le SSO. Tactical RMM fait de la supervision avec alertes ; PALMI ne propose pas de supervision ni d'alertes dans la version examinée.",
     "statut": "PALMI est en bêta (version 0.16).",
     "sections": [
       {
@@ -29,13 +29,13 @@ const BRUT_FR = [
               [
                 "Prix",
                 "Offre hébergée PALMI (SaaS), pas encore ouverte ; tarifs prévus à l'ouverture : 1,50 € HT par appareil et par mois dès un appareil, sans minimum ; ou 1,25 € HT par appareil et par mois avec paiement annuel. De 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,00 € HT par mois, ou 0,85 € HT par mois avec paiement annuel ; les 100 premiers restent à 1,50 € HT (ou 1,25 € HT en annuel). Exemple pour 250 appareils : 300 € HT par mois en mensuel, 252,50 € HT par mois en annuel. Au-delà de 500 : sur devis. Liste d'attente SaaS. Auto-hébergé : disponible dès maintenant, sans frais de licence (AGPL-3.0).",
-                "Parrainage (« sponsorship ») en 7 paliers, de 55 $/mois (600 $/an, palier suggéré pour moins de 200 agents) à 850 $/mois. Le premier palier est le palier minimum requis pour les agents Windows signés, les agents Linux et macOS et le SSO",
-                "https://docs.tacticalrmm.com/sponsor/"
+                "Auto-hébergé : parrainage (« sponsorship ») en 7 paliers, de 55 $/mois (600 $/an, palier suggéré pour moins de 200 agents) à 850 $/mois ; le premier palier est le palier minimum requis pour les agents Windows signés, les agents Linux et macOS et le SSO. Hébergé (offre « Hosted ») : Starter 65 $/mois ou 715 $/an (0 à 100 appareils), Essentials 80 $/mois ou 880 $/an (101 à 250), Professional 150 $/mois ou 1650 $/an (251 à 600), Business 280 $/mois ou 3080 $/an (nombre d'appareils sur demande). Les pages consultées ne précisent pas si les taxes sont incluses",
+                "https://docs.tacticalrmm.com/sponsor/ et https://tacticalrmm.com/pricing/ (vérifiée le 19/12/2026)"
               ],
               [
                 "Licence",
                 "AGPL-3.0 (open source)",
-                "Tactical RMM License Version 1.0 : « not an open-source software license » ; la licence autorise la gestion de réseaux internes ou clients et prévoit des restrictions pour certains services commerciaux, notamment SaaS ou hébergement géré ; vérifiez ses conditions directement auprès du concédant",
+                "Tactical RMM License Version 1.0 : « not an open-source software license » ; la licence autorise l'hébergement et l'usage pour gérer des réseaux internes ou clients, mais exige l'accord écrit préalable d'AmidaWare pour tout usage commercial ou à but lucratif (« all commercial use and/or for-profit service use ») et n'autorise pas son usage dans un autre service commercial ou à but lucratif, notamment le SaaS, l'hébergement géré, les services d'installation ou de configuration et la vente de services ou de produits ; vérifiez ses conditions directement auprès du concédant",
                 "https://docs.tacticalrmm.com/license/"
               ],
               [
@@ -47,8 +47,8 @@ const BRUT_FR = [
               [
                 "Lieu d'hébergement annoncé pour l'offre examinée",
                 "Votre serveur (auto-hébergement disponible) ; offre hébergée par Pulse myIT en France prévue, pas encore ouverte (liste d'attente SaaS)",
-                "Votre serveur : la licence autorise l'hébergement par l'utilisateur ; aucune offre hébergée n'est mentionnée dans les pages consultées",
-                "https://docs.tacticalrmm.com/license/"
+                "Votre serveur : la licence autorise l'hébergement par l'utilisateur ; ou instance hébergée par l'éditeur (offre « Hosted »), dont le lieu d'hébergement n'est pas indiqué dans les pages consultées",
+                "https://docs.tacticalrmm.com/license/ et https://tacticalrmm.com/pricing/ (vérifiée le 19/12/2026)"
               ],
               [
                 "Multi-clients",
@@ -89,7 +89,7 @@ const BRUT_FR = [
               [
                 "Systèmes",
                 "Windows, Linux, macOS, Android",
-                "Windows 7 à 11, Server 2008 R2 à 2025 ; Linux avec systemd ; macOS Intel et Apple Silicon (agents Linux et macOS : premier palier de parrainage requis)",
+                "Windows 7, 8.1, 10 et 11, Server 2008 R2, 2012 R2, 2016, 2019, 2022 et 2025 ; Linux avec systemd ; macOS Intel et Apple Silicon (agents Linux et macOS : premier palier de parrainage requis)",
                 "https://docs.tacticalrmm.com/ et https://docs.tacticalrmm.com/sponsor/"
               ]
             ]
@@ -155,7 +155,7 @@ const BRUT_FR = [
       {
         "q": "Puis-je proposer PALMI hébergé à mes propres clients ?",
         "a": [
-          "PALMI est publié sous AGPL-3.0 ; consultez le texte de la licence pour ses conditions (notamment l'article 13 sur l'utilisation à distance par réseau). Pour Tactical RMM (https://docs.tacticalrmm.com/license/, vérifié le 18/12/2026) : la licence autorise la gestion de réseaux internes ou clients et prévoit des restrictions pour certains services commerciaux, notamment SaaS ou hébergement géré ; vérifiez ses conditions directement auprès du concédant."
+          "PALMI est publié sous AGPL-3.0 ; consultez le texte de la licence pour ses conditions (notamment l'article 13 sur l'utilisation à distance par réseau). Pour Tactical RMM (https://docs.tacticalrmm.com/license/, vérifié le 18/12/2026) : la licence autorise l'hébergement et l'usage pour gérer des réseaux internes ou clients, mais exige l'accord écrit préalable d'AmidaWare pour tout usage commercial ou à but lucratif (« all commercial use and/or for-profit service use ») et n'autorise pas son usage dans un autre service commercial ou à but lucratif, notamment le SaaS, l'hébergement géré, les services d'installation ou de configuration et la vente de services ou de produits ; vérifiez ses conditions directement auprès du concédant."
         ]
       }
     ],
