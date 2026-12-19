@@ -20,6 +20,14 @@ export const LIENS = {
   licence: 'https://github.com/aidalinfo/PROJET-RMM/blob/main/LICENSE',
   notice: 'https://github.com/aidalinfo/PROJET-RMM/blob/main/NOTICE',
   courriel: 'hello@pulsemyit.fr',
+  /** Contact données personnelles (projet de pages juridiques, issue #221). */
+  donneesPersonnelles: 'donnees.personnelles@pulsemyit.fr',
+  /** Contact de l'hébergeur (Scaleway), mentions légales, par langue. */
+  scalewayContact: { fr: 'https://www.scaleway.com/fr/contact/', en: 'https://www.scaleway.com/en/contact/' },
+  /** Avenant de protection des données de Microsoft (politique de confidentialité). */
+  microsoftDpa: 'https://www.microsoft.com/licensing/docs/view/Microsoft-Products-and-Services-Data-Protection-Addendum-DPA',
+  /** Réclamation auprès de l'autorité de contrôle (CNIL), politique de confidentialité. */
+  cnil: 'https://www.cnil.fr/fr/plaintes',
   /** Site de l'éditeur et son organisation GitHub (« Pulse myIT - aidalinfo »), pour le JSON-LD Organization. */
   editeur: 'https://www.pulsemyit.fr',
   editeurGithub: 'https://github.com/aidalinfo',

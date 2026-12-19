@@ -44,6 +44,8 @@ export const LEAD_PATH = '/api/public/lead'
 /** Défi de preuve de travail ALTCHA (apps/console/server/api/public/altcha-challenge.ts). */
 export const CHALLENGE_PATH = '/api/public/altcha-challenge'
 export const SITE_URL_TOKEN = '{{SITE_URL}}'
+/** Nom d'hôte du site (sans schéma), pour un sous-domaine écrit `app.{{SITE_HOST}}` dans un texte (issue #221). */
+export const SITE_HOST_TOKEN = '{{SITE_HOST}}'
 
 /** Valide une adresse de site (https, sans chemin ni requête) et retire la barre finale. */
 export function siteUrl (value = SITE_URL) {
@@ -65,7 +67,8 @@ export const VERSION_TOKEN = '{{VERSION}}'
 
 /** Page HTML (ou `sitemap.xml`, `robots.txt`, `llms.txt`) servie : jetons `{{SITE_URL}}` et `{{VERSION}}` remplacés. */
 export function renderPage (html, site = SITE_URL, version = VERSION) {
-  return html.split(SITE_URL_TOKEN).join(siteUrl(site)).split(VERSION_TOKEN).join(version)
+  const origin = siteUrl(site)
+  return html.split(SITE_URL_TOKEN).join(origin).split(SITE_HOST_TOKEN).join(new URL(origin).host).split(VERSION_TOKEN).join(version)
 }
 
 /**
