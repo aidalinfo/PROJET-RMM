@@ -142,6 +142,11 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>Dans le fichier ${c('.e
     resume: 'Télécharger install.sh, le lancer avec votre domaine, noter l’empreinte, vérifier la santé.',
     body: construire([
       {
+        title: 'Avant de déployer',
+        id: 'avant-de-deployer',
+        html: prose(`<p>Avant tout déploiement, évaluez les risques liés aux privilèges d’administration de PALMI. Limitez l’accès à la console et aux comptes autorisés, protégez les identifiants, prévoyez des sauvegardes et testez leur restauration. Consultez la ${ext(LIENS.securite, 'politique de sécurité')} pour les versions prises en charge et les alertes ; testez les mises à jour dans votre environnement avant de les appliquer selon vos procédures.</p>`)
+      },
+      {
         title: 'Comment installer la pile ?',
         id: 'procedure',
         intro: 'Sur un serveur Linux amd64 neuf (Debian ou Ubuntu), une fois les prérequis remplis : deux noms DNS pointent déjà sur le serveur.',
@@ -547,6 +552,11 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>Dans le fichier ${c('.e
     lede: 'On met à jour le serveur d’abord, puis les agents : la passerelle refuse un agent plus récent qu’elle. Sauvegardez, changez le tag des images, relancez la pile, puis publiez la nouvelle version des agents et lancez une campagne depuis la console.',
     resume: 'Sauvegarde, nouveau tag, docker compose up, puis campagne de mise à jour des agents.',
     body: construire([
+      {
+        title: 'Avant de déployer',
+        id: 'avant-de-deployer',
+        html: prose(`<p>Avant tout déploiement, évaluez les risques liés aux privilèges d’administration de PALMI. Limitez l’accès à la console et aux comptes autorisés, protégez les identifiants, prévoyez des sauvegardes et testez leur restauration. Consultez la ${ext(LIENS.securite, 'politique de sécurité')} pour les versions prises en charge et les alertes ; testez les mises à jour dans votre environnement avant de les appliquer selon vos procédures.</p>`)
+      },
       {
         title: 'Comment mettre à jour l’instance ?',
         id: 'instance',

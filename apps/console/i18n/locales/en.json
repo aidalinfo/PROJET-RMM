@@ -216,6 +216,13 @@
     }
   },
   "help": {
+    "about": {
+      "text": "PALMI, free software under the GNU AGPL v3. Licence and warranty information:",
+      "license": "LICENSE (local copy)",
+      "repository": "repository",
+      "securityIntro": "Security policy and supported versions:",
+      "security": "SECURITY.md"
+    },
     "title": "Help",
     "subtitle": "Install agents, update and uninstall them, and solve common problems.",
     "pages": "Help pages",
@@ -1938,7 +1945,7 @@
   },
   "billing": {
     "title": "Billing",
-    "description": "Only hosting is billed: every feature is included, whatever the plan.",
+    "description": "Free self-hosted software; hosting and any support services depending on the offer and the order. Every feature is included, whatever the plan.",
     "loadError": "Billing could not be loaded.",
     "changed": "Plan “{plan}” applied to the subscription",
     "restored": "Cancellation withdrawn: the subscription continues",

@@ -10,7 +10,7 @@
 //   portail client) est visible au retour.
 // - Un seul abonnement par organisation : choisir une autre offre MODIFIE l'abonnement en cours.
 // - Le paiement, les moyens de paiement et les factures sont chez Stripe (paiement et portail client).
-// - Aucune fonction n'est réservée à une offre (N6) : seul l'hébergement est facturé.
+// - Aucune fonction n'est réservée à une offre (N6). Formule : « Logiciel libre auto-hébergé ; hébergement et prestations de support éventuels selon l'offre et la commande » (décision mise à jour par Killian le 19/12/2026, canal Palmi).
 import type { BillingPlanView, BillingSubscriptionView } from '~/composables/useBilling'
 import { authClient } from '~/utils/auth-client'
 import { billingErrorKey, externalRedirect, isLive, nextMilestone, statusKey, statusTone } from '~/utils/billing'

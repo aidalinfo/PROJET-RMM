@@ -8,6 +8,7 @@ import { searchUserDocs, userDoc, userDocIndex, userDocPath, userDocSections } f
 
 const { t, locale } = useI18n()
 const version = useRuntimeConfig().public.appVersion
+const about = computed(() => aboutLinks(useRuntimeConfig().public.repositoryUrl as string | undefined))
 
 useBreadcrumbs(['nav.help'])
 useHead({ title: () => t('help.title') })
@@ -157,5 +158,17 @@ const icon = (slug: UserDocSlug) => USER_DOC_META[slug].icon
         </div>
       </section>
     </template>
+
+    <!-- Mention du logiciel libre (issue #254) : licence et garanties, politique de sécurité. -->
+    <p class="m-0 text-ui text-(--text-2)" data-test="help-about">
+      {{ $t('help.about.text') }}
+      <a href="/LICENSE.txt" target="_blank" rel="noopener" data-test="help-about-license-local">{{ $t('help.about.license') }}</a>
+      <template v-if="about">
+        (<a :href="about.license" target="_blank" rel="noopener noreferrer" data-test="help-about-license">{{ $t('help.about.repository') }}</a>)
+      </template>.
+      {{ $t('help.about.securityIntro') }}
+      <a v-if="about" :href="about.security" target="_blank" rel="noopener noreferrer" data-test="help-about-security">{{ $t('help.about.security') }}</a>
+      <span v-else>{{ $t('help.about.security') }}</span>.
+    </p>
   </div>
 </template>

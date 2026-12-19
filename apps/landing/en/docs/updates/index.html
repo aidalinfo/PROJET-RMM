@@ -80,7 +80,16 @@
 </section>
 <div class="wrap"><div class="bref"><span class="kick">In brief</span><p class="lede">Update the server first, then the agents: the gateway refuses an agent newer than itself. Back up, change the image tag, restart the stack, then publish the new agent version and start a campaign from the console.</p></div></div>
 
-<section class="s" id="instance">
+<section class="s" id="before-you-deploy">
+  <div class="wrap">
+<div class="head"><div><h2>Before you deploy</h2></div></div>
+<div class="prose">
+<p>Before any deployment, assess the risks associated with PALMI’s administration privileges. Limit access to the console and to authorised accounts, protect credentials, plan for backups and test their restoration. Consult the <a href="https://github.com/aidalinfo/PROJET-RMM/blob/main/SECURITY.md" rel="noopener">security policy</a> for the supported versions and for alerts; test updates in your own environment before applying them, according to your procedures.</p>
+</div>
+  </div>
+</section>
+
+<section class="s alt" id="instance">
   <div class="wrap">
 <div class="head"><div><h2>How do I update the instance?</h2></div><p class="sub">Agents lose their session while the server restarts and reconnect on their own.</p></div>
 <ol class="pas" start="1">
@@ -114,7 +123,7 @@ docker compose logs console-migrate rmm-server</code></pre></li>
   </div>
 </section>
 
-<section class="s alt" id="agents">
+<section class="s" id="agents">
   <div class="wrap">
 <div class="head"><div><h2>How do I update the agents?</h2></div><p class="sub">Updates run by campaign, batch by batch; an agent that fails to reconnect falls back to the old version on its own.</p></div>
 <ol class="pas" start="3">

@@ -125,7 +125,7 @@ n'a aucune route vers l'écouteur agents. Le détail est dans
 | **Langage** | **Rust** pour l'agent et les services serveur |
 | **Console** | Nuxt 4 + Nuxt UI 4 (Better Auth vit dans Nitro) |
 | **Dépôt** | Monorepo mixte : espace de travail pnpm + espace de travail Cargo |
-| **Licence** | **AGPL-3.0** (`LICENSE`, `NOTICE`) — libre en auto-hébergé, on ne vend que l'hébergement |
+| **Licence** | **AGPL-3.0** (`LICENSE`, `NOTICE`) — Logiciel libre auto-hébergé ; hébergement et prestations de support éventuels selon l'offre et la commande |
 | **Références étudiées** | MeshCentral (Apache-2.0) pour l'administration de parc, RustDesk (AGPL-3.0) pour le bureau distant. **Études, pas des bases dont on dérive.** |
 | **Agents** | Windows, Linux, macOS et Android (`crates/agent-*`, `android/`) |
 
@@ -192,3 +192,9 @@ Ce programme est un logiciel libre : vous pouvez le redistribuer et le modifier 
 en réseau doit en fournir le code source correspondant, modifications comprises, à ses utilisateurs.
 Les ressources tierces et les implémentations de référence étudiées sont listées dans
 [`NOTICE`](NOTICE).
+
+PALMI est distribué sous la licence GNU AGPL version 3 ; consultez le fichier LICENSE, notamment ses dispositions relatives aux garanties et à la responsabilité, sous réserve du droit applicable. L'auto-hébergement ne comprend pas, à lui seul, de prestation de support ou d'exploitation par Pulse myIT. L'organisation qui exploite l'instance doit évaluer ses risques et organiser notamment les accès, les mises à jour et les sauvegardes. Une prestation éventuellement commandée fait l'objet de conditions distinctes. Pour signaler une vulnérabilité, consultez SECURITY.md.
+
+> **English**
+>
+> PALMI is distributed under the GNU AGPL version 3; see the LICENSE file, in particular its provisions on warranties and liability, subject to applicable law. Self-hosting does not, by itself, include any support or operating service from Pulse myIT. The organisation that operates the instance must assess its risks and arrange, in particular, access control, updates and backups. Any service that may be ordered is subject to separate terms. To report a vulnerability, see SECURITY.md.

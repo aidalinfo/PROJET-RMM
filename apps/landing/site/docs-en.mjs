@@ -140,6 +140,11 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>In the ${c('.env')} fil
     resume: 'Download install.sh, run it with your domain, note the fingerprint, check the health.',
     body: construire([
       {
+        title: 'Before you deploy',
+        id: 'before-you-deploy',
+        html: prose(`<p>Before any deployment, assess the risks associated with PALMI’s administration privileges. Limit access to the console and to authorised accounts, protect credentials, plan for backups and test their restoration. Consult the ${ext(LIENS.securite, 'security policy')} for the supported versions and for alerts; test updates in your own environment before applying them, according to your procedures.</p>`)
+      },
+      {
         title: 'How do I install the stack?',
         id: 'procedure',
         intro: 'On a new Linux amd64 server (Debian or Ubuntu), once the requirements are met: two DNS names already point to the server.',
@@ -545,6 +550,11 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>In the ${c('.env')} fil
     lede: 'Update the server first, then the agents: the gateway refuses an agent newer than itself. Back up, change the image tag, restart the stack, then publish the new agent version and start a campaign from the console.',
     resume: 'Backup, new tag, docker compose up, then agent update campaign.',
     body: construire([
+      {
+        title: 'Before you deploy',
+        id: 'before-you-deploy',
+        html: prose(`<p>Before any deployment, assess the risks associated with PALMI’s administration privileges. Limit access to the console and to authorised accounts, protect credentials, plan for backups and test their restoration. Consult the ${ext(LIENS.securite, 'security policy')} for the supported versions and for alerts; test updates in your own environment before applying them, according to your procedures.</p>`)
+      },
       {
         title: 'How do I update the instance?',
         id: 'instance',

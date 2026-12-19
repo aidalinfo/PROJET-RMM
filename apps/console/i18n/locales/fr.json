@@ -216,6 +216,13 @@
     }
   },
   "help": {
+    "about": {
+      "text": "PALMI, logiciel libre sous GNU AGPL v3. Licence et informations de garantie :",
+      "license": "LICENSE (copie locale)",
+      "repository": "dépôt",
+      "securityIntro": "Politique de sécurité et versions prises en charge :",
+      "security": "SECURITY.md"
+    },
     "title": "Aide",
     "subtitle": "Installer les agents, les mettre à jour, les désinstaller et résoudre les problèmes courants.",
     "pages": "Pages de l’aide",
@@ -1938,7 +1945,7 @@
   },
   "billing": {
     "title": "Facturation",
-    "description": "Seul l’hébergement est facturé : toutes les fonctions sont incluses, quelle que soit l’offre.",
+    "description": "Logiciel libre auto-hébergé ; hébergement et prestations de support éventuels selon l’offre et la commande. Toutes les fonctions sont incluses, quelle que soit l’offre.",
     "loadError": "Impossible de charger la facturation.",
     "changed": "Offre « {plan} » appliquée à l’abonnement",
     "restored": "Résiliation annulée : l’abonnement continue",
