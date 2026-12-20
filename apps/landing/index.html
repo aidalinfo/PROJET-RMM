@@ -609,9 +609,6 @@ Status   Name          DisplayName
 /* Écran d'un onglet : préchargé, puis affiché en fondu. */
 var C={};function scr(k){if(!C[k])C[k]=new Promise(function(ok){var i=new Image();i.onload=i.onerror=function(){ok('ecrans/'+k+'-clair.webp')};i.src='ecrans/'+k+'-clair.webp'});return C[k]}
 var nav=document.getElementById('nav');function sc(){nav.classList.toggle('solid',scrollY>24)}addEventListener('scroll',sc,{passive:true});sc();
-var bg=document.getElementById('burger'),dr=document.getElementById('drawer');
-bg.addEventListener('click',function(){var o=dr.classList.toggle('open');bg.setAttribute('aria-expanded',o);bg.setAttribute('aria-label',o?'Fermer le menu':'Ouvrir le menu');bg.querySelector('use').setAttribute('href',o?'#i-close':'#i-menu');nav.classList.add('solid')});
-dr.querySelectorAll('a').forEach(function(a){a.addEventListener('click',function(){dr.classList.remove('open');bg.setAttribute('aria-expanded','false');bg.querySelector('use').setAttribute('href','#i-menu')})});
 var img=document.getElementById('featImg'),tabs=[].slice.call(document.querySelectorAll('.tab'));
 var ALT={'02-parc':'parc de l’organisation Atelier Nord, tableau des appareils','03-fiche-machine':'fiche de l’appareil SRV-FICHIERS-01, système, disques et réseau','04-deploiements':'déploiements de paquets et de correctifs, suivis appareil par appareil','05-confirmation':'confirmation « Exécuter un script sur 2 appareils ? » avec le compte SYSTEM annoncé'};
 function sel(t,focus){tabs.forEach(function(x){x.setAttribute('aria-selected',x===t);x.tabIndex=x===t?0:-1});if(focus)t.focus();

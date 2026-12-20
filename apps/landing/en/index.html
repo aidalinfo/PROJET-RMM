@@ -609,9 +609,6 @@ Status   Name          DisplayName
 /* Écran d'un onglet : préchargé, puis affiché en fondu (page anglaise). */
 var C={};function scr(k){if(!C[k])C[k]=new Promise(function(ok){var i=new Image();i.onload=i.onerror=function(){ok('../ecrans/'+k+'-clair.webp')};i.src='../ecrans/'+k+'-clair.webp'});return C[k]}
 var nav=document.getElementById('nav');function sc(){nav.classList.toggle('solid',scrollY>24)}addEventListener('scroll',sc,{passive:true});sc();
-var bg=document.getElementById('burger'),dr=document.getElementById('drawer');
-bg.addEventListener('click',function(){var o=dr.classList.toggle('open');bg.setAttribute('aria-expanded',o);bg.setAttribute('aria-label',o?'Close the menu':'Open the menu');bg.querySelector('use').setAttribute('href',o?'#i-close':'#i-menu');nav.classList.add('solid')});
-dr.querySelectorAll('a').forEach(function(a){a.addEventListener('click',function(){dr.classList.remove('open');bg.setAttribute('aria-expanded','false');bg.querySelector('use').setAttribute('href','#i-menu')})});
 var img=document.getElementById('featImg'),tabs=[].slice.call(document.querySelectorAll('.tab'));
 var ALT={'02-parc':'fleet of the Atelier Nord organization, table of devices','03-fiche-machine':'device page of SRV-FICHIERS-01, system, disks and network','04-deploiements':'package and update deployments, tracked device by device','05-confirmation':'confirmation “Run a script on 2 devices?” with the SYSTEM account shown'};
 function sel(t,focus){tabs.forEach(function(x){x.setAttribute('aria-selected',x===t);x.tabIndex=x===t?0:-1});if(focus)t.focus();
