@@ -4,7 +4,7 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 
-import { useRouter } from '#imports'
+import { useBreadcrumbs, useRouter } from '#imports'
 import { DEVICE_CONTEXT } from '~/composables/useDeviceContext'
 import DevicePage from '~/pages/devices/[id].vue'
 import DesktopTab from '~/pages/devices/[id]/desktop.vue'
@@ -114,6 +114,24 @@ describe('Détail d’un appareil', () => {
     // Raison complète au survol et pour les lecteurs d'écran ; atteignable au clavier.
     expect(remote.attributes('aria-label')).toBe('Prendre la main · Votre rôle ne permet pas de prendre la main sur cet appareil.')
     expect(remote.attributes('tabindex')).toBe('0')
+  })
+
+  it('onglets dans l’ordre d’usage, onglet courant marqué, fil d’Ariane jusqu’à l’appareil, sans « Retour » (#202)', async () => {
+    h.capabilities.value = ['view_machines', 'remote_control', 'open_terminal', 'run_commands', 'read_event_logs', 'transfer_files']
+    h.client = api().client
+    const w = await mount(DevicePage, { route: `/devices/${M.id}` })
+    await waitFor(() => w.find('[data-test="hostname"]').exists())
+    const bar = w.get('[data-test="scroll-tabs"]')
+    const order = bar.findAll('nav > [data-test^="tab-"]').map((t) => t.attributes('data-test'))
+    expect(order).toEqual(['tab-general', 'tab-desktop', 'tab-terminal', 'tab-files', 'tab-scripts', 'tab-software', 'tab-updates', 'tab-events'])
+    expect(w.get('[data-test="tab-events"]').text()).toBe('Journaux')
+    // Barre défilante avec chevrons (ScrollTabs), onglet courant repéré pour être amené dans la vue.
+    expect(w.find('[data-test="scroll-tabs"]').exists()).toBe(true)
+    expect(w.get('[data-test="tab-general"]').attributes('aria-current')).toBe('page')
+    expect(w.get('[data-test="tab-software"]').attributes('aria-current')).toBeUndefined()
+    // Plus de lien « Retour » : le fil d'Ariane ramène à la liste.
+    expect(w.text()).not.toContain('Retour')
+    expect(useBreadcrumbs().value).toEqual([{ key: 'nav.devices', to: '/devices' }, { text: M.hostname }])
   })
 
   it('onglets Terminal, Scripts et Événements actifs avec leur capacité ; Événements réservé à Windows', async () => {
@@ -443,6 +461,8 @@ describe('Détail d’un appareil', () => {
     h.client = api().client
     const w = await mount(DevicePage, { route: '/devices/0b6f2a52-6a0e-4c43-9a83-1f1a4d0cffff' })
     await waitFor(() => w.find('[data-test="not-found"]').exists())
+    // Sans lien « Retour » (#202) : « Appareils » reste un maillon cliquable du fil d'Ariane.
+    expect(useBreadcrumbs().value).toEqual([{ key: 'nav.devices', to: '/devices' }, { key: 'devices.detail.title' }])
   })
 
   it('onglet Général : système, disques, réseau, utilisateurs connectés, agent', async () => {

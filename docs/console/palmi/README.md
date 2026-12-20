@@ -131,3 +131,18 @@ Les menus « ⋯ » du terminal et du bureau n'ont pas de capture « avant » (`
 Les listes étaient déjà en fiches sous 640 px (`list.css`, recettes du 8 et du 9/12) : le lot ne change pas
 leur mise en page. Entre 640 et 959 px, elles restent en grille dans une carte qui défile horizontalement ; ce
 rendu est mesuré, pas capturé. La connexion n'est pas reprise : elle ne change pas.
+
+## Captures avant/après de #202 (`captures-avant-202/`, `captures-apres-202/`)
+
+Quatre frictions ergonomiques relevées avant la communication du 21/12 (#202) : prises le 17/12/2026 sur les
+runners Sève par `tools/console-captures/` (écrans `appareils`, `appareil`, `correctifs`, `audit`), dans les
+mêmes conditions que le lot 3. Le « avant » est `main` à `d06912ac`. À 390 et 800 px, `rapport.txt` ne relève
+ni défilement horizontal, ni commande rognée, ni commande de moins de 44 px.
+
+| Capture | Route | Ce qui change |
+|---|---|---|
+| appareil, correctifs | `/devices/<id>`, `/devices/<id>/updates` | Onglets dans l'ordre d'usage (Général, Bureau, Terminal, Fichiers, Scripts, Logiciels, Correctifs, Journaux) : les huit tiennent à 1 280 px (« Correctifs » était coupé, les suivants invisibles). Quand ils ne tiennent pas (téléphone), fondu et chevron du côté caché, et l'onglet courant est amené dans la vue. |
+| appareil, correctifs | idem | Fil d'Ariane « Cabinet Morel › Appareils › PC-COMPTA-02 » ; plus de lien « Retour ». Au téléphone, seul le nom reste, précédé d'un retour vers Appareils. |
+| correctifs | `/devices/<id>/updates` | Classification et gravité traduites, en pastilles (« Mises à jour de sécurité », « Définitions », « Mises à jour » ; « Critique », « Important »), au lieu des valeurs Windows en anglais. Bouton « Installer (0) » grisé expliqué : « Cochez des correctifs à installer. », avec le raccourci « Tout cocher : sécurité ». |
+| toutes | barre latérale | Pastille d'« Appareils » en couleur « attention » avec l'icône d'aide, infobulle « 11 demandes d'aide en attente » : elle ne se lit plus comme un nombre d'appareils. |
+| audit | `/audit` | Nom de l'organisation en tête du fil d'Ariane sur toutes les rubriques d'une organisation (pas sur Serveur, Paramètres ni Aide). |
