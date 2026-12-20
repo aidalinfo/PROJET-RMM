@@ -9,6 +9,7 @@ import { useDeviceContext } from '~/composables/useDeviceContext'
 import { apiErrorKey } from '~/utils/api-errors'
 import { formatBytes, formatDateTime } from '~/utils/parc-format'
 import { deploymentLink, refreshErrorKey } from '~/utils/packages'
+import { classificationKey, isSecurityUpdate, SEVERITY_PILL, severityKey } from '~/utils/windows-updates'
 
 const { t, locale } = useI18n()
 const api = useRmmClient()
@@ -101,6 +102,27 @@ function toggle(id: string) {
 function toggleAll() {
   selected.value = allSelected.value ? new Set() : new Set(updates.value.map((u) => u.update_id))
 }
+// « Tout cocher : sécurité » (#202) : les correctifs de sécurité, quelle que soit la langue de Windows.
+const securityIds = computed(() => updates.value.filter((u) => isSecurityUpdate(u.classification)).map((u) => u.update_id))
+function selectSecurity() {
+  selected.value = new Set(securityIds.value)
+}
+// Bouton « Installer » grisé faute de sélection : la raison se lit sous l'en-tête, avec le raccourci.
+const installHint = computed(() => canInstall.value && updates.value.length > 0 && selected.value.size === 0 && !refreshing.value)
+
+// Libellés traduits (#202) ; une valeur que la console ne connaît pas reste affichée telle quelle.
+type Update = Schemas['PendingUpdatesDto']['updates'][number]
+function classificationText(u: Update): string {
+  const key = classificationKey(u.classification)
+  return key ? t(`updates.classification.${key}`) : (u.classification ?? '—')
+}
+function severityPill(u: Update): { text: string; class: string } | null {
+  const key = severityKey(u.severity)
+  if (key) return { text: t(`updates.severity.${key}`), class: SEVERITY_PILL[key] }
+  if (!u.severity || u.severity.trim().toLowerCase() === 'unspecified') return null
+  return { text: u.severity, class: 'bg-(--neutral-soft) text-(--neutral)' }
+}
+
 const rebootSelected = computed(() => updates.value.some((u) => selected.value.has(u.update_id) && u.reboot_required))
 
 const installOpen = ref(false)
@@ -129,7 +151,8 @@ async function install() {
   }
 }
 
-const cols = 'grid-cols-[28px_minmax(260px,2fr)_120px_minmax(120px,1fr)_90px_minmax(140px,1fr)]'
+// Classification : « Mises à jour de sécurité » tient entière dans sa pastille (#202).
+const cols = 'grid-cols-[28px_minmax(260px,2fr)_120px_minmax(190px,1fr)_90px_minmax(140px,1fr)]'
 </script>
 
 <template>
@@ -149,10 +172,26 @@ const cols = 'grid-cols-[28px_minmax(260px,2fr)_120px_minmax(120px,1fr)_90px_min
           <button type="button" class="rmm-btn" :disabled="refreshing" data-test="refresh" @click="refresh">
             <RmmIcon name="restart-alt" :size="18" :class="refreshing ? 'animate-spin' : ''" />{{ $t('updates.refresh') }}
           </button>
-          <button type="button" class="rmm-btn rmm-btn--primary" :disabled="!selected.size || refreshing" data-test="install" @click="installOpen = true; installError = null">
+          <button
+            type="button"
+            class="rmm-btn rmm-btn--primary"
+            :disabled="!selected.size || refreshing"
+            :title="installHint ? $t('updates.installHint') : undefined"
+            :aria-describedby="installHint ? 'updates-install-hint' : undefined"
+            data-test="install"
+            @click="installOpen = true; installError = null"
+          >
             <RmmIcon name="download" :size="18" />{{ $t('updates.install', { n: selected.size }) }}
           </button>
         </template>
+      </div>
+
+      <div v-if="installHint" class="flex items-center gap-x-3 gap-y-2 flex-wrap px-3.5 py-2.5 rounded-(--radius-sm) bg-(--surface-2) text-ui text-(--text-2)" data-test="install-hint">
+        <RmmIcon name="info" :size="18" class="shrink-0" />
+        <span id="updates-install-hint" class="flex-1 min-w-[180px]">{{ $t('updates.installHint') }}</span>
+        <button v-if="securityIds.length" type="button" class="rmm-btn h-8!" data-test="select-security" @click="selectSecurity">
+          <RmmIcon name="shield" :size="18" />{{ $t('updates.selectSecurity', { n: securityIds.length }) }}
+        </button>
       </div>
 
       <div v-if="refreshing" class="flex items-center gap-3 px-4 py-3.5 rounded-(--radius) bg-(--accent-soft) text-ui" role="status" aria-live="polite" data-test="refreshing">
@@ -168,7 +207,7 @@ const cols = 'grid-cols-[28px_minmax(260px,2fr)_120px_minmax(120px,1fr)_90px_min
 
       <div v-if="meStatus === 'success' && !can('view_machines')" class="rmm-card px-5 py-16 text-center text-(--text-2)">{{ $t('parc.forbidden') }}</div>
       <div v-else class="rmm-card overflow-x-auto">
-        <div class="min-w-[860px] rmm-list">
+        <div class="min-w-[920px] rmm-list">
           <div class="rmm-list__head grid gap-4 items-center px-5 py-3 border-b border-(--border) text-small font-medium text-(--text-2)" :class="[cols, canInstall && updates.length ? 'rmm-list__head--tools' : '']">
             <span class="rmm-list__keep"><RmmCheckbox v-if="canInstall && updates.length" :checked="allSelected" :indeterminate="selected.size > 0 && !allSelected" :label="$t('updates.selectAll')" @toggle="toggleAll" /></span>
             <span>{{ $t('updates.columns.title') }}</span><span>{{ $t('updates.columns.kb') }}</span><span>{{ $t('updates.columns.classification') }}</span><span>{{ $t('updates.columns.size') }}</span><span>{{ $t('updates.columns.flags') }}</span>
@@ -180,10 +219,13 @@ const cols = 'grid-cols-[28px_minmax(260px,2fr)_120px_minmax(120px,1fr)_90px_min
             <span class="rmm-list__inline"><RmmCheckbox v-if="canInstall" :checked="selected.has(u.update_id)" :label="$t('updates.selectOne', { title: u.title })" @toggle="toggle(u.update_id)" /></span>
             <span class="min-w-0 flex flex-col">
               <span class="font-medium">{{ u.title }}</span>
-              <span v-if="u.severity" class="text-small text-(--text-2)">{{ u.severity }}</span>
+              <span v-if="severityPill(u)" class="rmm-pill self-start mt-1 h-[22px]!" :class="severityPill(u)?.class" :title="$t('updates.severity.label')" data-test="severity">{{ severityPill(u)?.text }}</span>
             </span>
             <span class="font-mono text-(--text-2)" :data-label="$t('updates.columns.kb')">{{ u.kb_article_ids.map((kb) => `KB${kb}`).join(', ') || '—' }}</span>
-            <span class="text-(--text-2) truncate" :data-label="$t('updates.columns.classification')">{{ u.classification ?? '—' }}</span>
+            <span class="min-w-0" :data-label="$t('updates.columns.classification')">
+              <span v-if="u.classification" class="rmm-pill max-w-full bg-(--surface-2) text-(--text-2)" :title="classificationText(u)" data-test="classification"><span class="truncate">{{ classificationText(u) }}</span></span>
+              <span v-else class="text-(--text-2)">—</span>
+            </span>
             <span class="font-mono text-(--text-2)" :data-label="$t('updates.columns.size')">{{ u.size_bytes != null ? formatBytes(u.size_bytes, locale) : '—' }}</span>
             <span class="flex gap-1.5 flex-wrap" :data-label="$t('updates.columns.flags')">
               <span v-if="u.reboot_required" class="rmm-pill bg-(--warn-soft) text-(--warn)">{{ $t('updates.reboot') }}</span>
