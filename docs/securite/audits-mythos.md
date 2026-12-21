@@ -1,43 +1,115 @@
-# Audits de sécurité Mythos : coût et reste à faire
+# Audits de sécurité Mythos : coût, issues et reste à faire
 
-Ce fichier répond à deux questions : combien ont coûté les campagnes d'audit de sécurité menées avec le
-modèle Mythos (temps et tokens), et ce qu'il reste à auditer. Le détail zone par zone, qui fait foi, est dans
-le [registre de couverture](registre-couverture.md).
+Ce fichier répond à trois questions : combien ont coûté les audits de sécurité menés avec le modèle Mythos et
+les corrections qui ont suivi (temps et tokens), combien d'issues ces audits ont ouvertes, et ce qu'il reste à
+auditer. Le détail zone par zone, qui fait foi, est dans le [registre de couverture](registre-couverture.md).
 
-## Coût par campagne
+## Coût et issues
 
-Les mesures ci-dessous sont produites par `node tools/securite/cout-audits.mjs --write`, à lancer sur le poste
-qui a lancé les sessions (les historiques de Claude Code n'existent que là), à la fin de chaque campagne.
+Les mesures ci-dessous sont produites par `node tools/securite/cout-audits.mjs --write`, à lancer à la fin de
+chaque campagne sur le poste qui a lancé les sessions : les historiques de Claude Code n'existent que là. Le
+script lit aussi l'historique git et les issues GitHub (`gh`).
+
+Ce qui est compté :
+
+- **Mythos, tout le projet** : toutes les réponses Mythos des sessions du projet, audits ou non.
+- **Audits** : sessions Mythos rattachées à une campagne par leur consigne. Seules leurs réponses Mythos
+  comptent.
+- **Corrections (Opus)** : sessions dont la tâche Sève a intégré un commit qui traite une issue de sécurité
+  (issue citée dans le titre du commit, ou « prend l'issue GitHub #n »).
+- **Pilotage (Opus)** : sessions dont la tâche a ouvert les sessions d'audit ou de correction.
+- **Issues** : issues GitHub portant un label de campagne (`JJMMAA`). Une issue relevée par plusieurs
+  campagnes compte dans la première.
 
 Lecture des colonnes :
 
 - **Temps actif** : somme des écarts de moins de 10 minutes entre deux réponses du modèle, sous-agents
-  parallèles confondus. C'est le temps où l'audit avançait, sans les attentes. **Durée écoulée** (détail) :
+  parallèles confondus ; c'est le temps où le travail avançait, sans les attentes. **Cumulé** additionne les
+  sessions ; **au mur** compte une seule fois les sessions menées en parallèle. **Durée écoulée** (détail) :
   de la première à la dernière réponse, attentes comprises.
 - **Sorties** : tokens écrits par le modèle. **Entrées neuves et cache écrit** : tokens lus pour la première
   fois. **Cache lu** : contexte relu depuis le cache à chaque requête, facturé bien moins cher ; c'est la
   plus grosse masse mais pas le coût principal.
-- Seules les réponses d'un modèle Mythos sont comptées. Les sessions qui orchestrent les campagnes sur un
-  autre modèle (pilote, Opus) ne le sont pas.
-- La campagne `291126` (premier audit) n'a pas d'historique Mythos sur le poste : elle n'est pas mesurée.
-  `041226` a été interrompue par le quota, puis reprise le 07/12 sous le même label.
+
+Limites :
+
+- La campagne `291126` (premier audit) n'a pas d'historique Mythos sur le poste : ses issues sont comptées,
+  pas son coût. `041226` a été interrompue par le quota, puis reprise le 07/12 sous le même label.
+- `111226` n'a ouvert aucune issue : elle a produit les relevés de lecture du registre.
+- Les corrections faites depuis un autre poste (sessions d'autres développeurs) ne sont pas mesurées. Elles
+  expliquent l'écart entre les issues fermées et les issues traitées par une session de ce poste.
 
 <!-- debut:mesures (généré par tools/securite/cout-audits.mjs, ne pas éditer à la main) -->
 
 Mesuré le 2026-12-21 sur les historiques de session Claude Code du poste de pilotage.
 
-| Campagne | Jours | Sessions | Requêtes (dont sous-agents) | Temps actif | Sorties | Entrées neuves et cache écrit | Cache lu |
-|---|---|---|---|---|---|---|---|
-| `041226` | 2026-12-04 → 2026-12-07 | 6 | 818 (513) | 1 h 32 | 0,89 M | 7,38 M | 127,54 M |
-| `071226` | 2026-12-07 | 8 | 311 (0) | 0 h 47 | 0,24 M | 1,93 M | 55,70 M |
-| `081226` | 2026-12-08 | 1 | 241 (202) | 0 h 20 | 0,29 M | 2,33 M | 41,37 M |
-| `101226` | 2026-12-10 | 2 | 269 (230) | 0 h 42 | 0,31 M | 2,33 M | 52,06 M |
-| `111226` | 2026-12-11 | 1 | 560 (476) | 0 h 47 | 0,79 M | 6,14 M | 107,67 M |
-| **Total** | | 18 | 2 199 (1 421) | 4 h 08 | 2,52 M | 20,12 M | 384,34 M |
+### Synthèse
 
-Hors cache lu, les audits ont consommé **22,64 M de tokens** ; avec le cache lu, 406,98 M.
+| | Sessions | Temps actif cumulé | Temps actif au mur | Tokens hors cache lu | Cache lu |
+|---|---|---|---|---|---|
+| **Mythos, tout le projet** (2026-12-04 → 2026-12-11) | 21 | 4 h 48 | 4 h 02 | 23,14 M | 391,50 M |
+| dont audits de sécurité | 18 | 4 h 08 | 3 h 34 | 22,64 M | 384,34 M |
+| Corrections des issues (Opus) | 22 | 10 h 26 | 6 h 15 | 6,93 M | 334,24 M |
+| Pilotage des audits et corrections (Opus) | 3 | 0 h 53 | 0 h 53 | 1,52 M | 22,79 M |
 
-### Détail par session
+Issues de sécurité ouvertes par les campagnes : **81**, dont 12 encore ouvertes ; 58 traitées par une session de correction de ce poste.
+Hors campagne (titre « sécurité(… » sans label de campagne) : 3 issues, non comptées.
+
+### Audits par campagne
+
+| Campagne | Jours | Sessions | Requêtes (dont sous-agents) | Temps actif | Issues ouvertes (encore ouvertes) | Sorties | Entrées neuves et cache écrit | Cache lu |
+|---|---|---|---|---|---|---|---|---|
+| `291126` | non mesurée | | | | 40 (4) | | | |
+| `041226` | 2026-12-04 → 2026-12-07 | 6 | 818 (513) | 1 h 32 | 25 (4) | 0,89 M | 7,38 M | 127,54 M |
+| `071226` | 2026-12-07 | 8 | 311 (0) | 0 h 47 | 3 (0) | 0,24 M | 1,93 M | 55,70 M |
+| `081226` | 2026-12-08 | 1 | 241 (202) | 0 h 20 | 5 (1) | 0,29 M | 2,33 M | 41,37 M |
+| `101226` | 2026-12-10 | 2 | 269 (230) | 0 h 42 | 8 (3) | 0,31 M | 2,33 M | 52,06 M |
+| `111226` | 2026-12-11 | 1 | 560 (476) | 0 h 47 | 0 (0) | 0,79 M | 6,14 M | 107,67 M |
+| **Total** | | 18 | 2 199 (1 421) | 4 h 08 | 81 (12) | 2,52 M | 20,12 M | 384,34 M |
+
+### Issues par campagne et gravité
+
+Une issue relevée par plusieurs campagnes compte dans la première. Entre parenthèses : encore ouvertes.
+
+| Campagne | critique | haute | moyenne | basse | sans gravité | Total |
+|---|---|---|---|---|---|---|
+| `291126` | 0 (0) | 1 (0) | 8 (0) | 31 (4) | 0 (0) | 40 (4) |
+| `041226` | 0 (0) | 0 (0) | 7 (1) | 18 (3) | 0 (0) | 25 (4) |
+| `071226` | 0 (0) | 0 (0) | 1 (0) | 2 (0) | 0 (0) | 3 (0) |
+| `081226` | 0 (0) | 0 (0) | 4 (0) | 1 (1) | 0 (0) | 5 (1) |
+| `101226` | 0 (0) | 0 (0) | 5 (0) | 3 (3) | 0 (0) | 8 (3) |
+| `111226` | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 (0) |
+
+### Corrections (Opus)
+
+Sessions dont la tâche Sève a intégré un commit qui traite une issue de sécurité.
+
+| Session | Début | Commit | Issues | Temps actif | Requêtes | Sorties | Entrées neuves et cache écrit | Cache lu |
+|---|---|---|---|---|---|---|---|---|
+| `770eb178` | 2026-12-07 10:47 | fix(server-core): clôt les cibles au transfert de machine, audite les paquets, purge les exécutions et étend C3 | #2, #19, #58, #92 | 0 h 42 | 136 | 0,08 M | 0,26 M | 26,35 M |
+| `a4533338` | 2026-12-07 10:47 | fix(server-gateway): borne l'admission, l'audit, le débit et l'inventaire des agents | #3, #4, #5, #17, #94 | 0 h 50 | 83 | 0,10 M | 0,26 M | 15,85 M |
+| `3fde4dec` | 2026-12-07 10:55 | fix(server-relay): plafonne les saisies enregistrées, audite le plafond et les spectateurs, borne les tuiles JPEG | #28, #51, #54, #55 | 0 h 20 | 69 | 0,05 M | 0,22 M | 12,24 M |
+| `7c7f88ab` | 2026-12-07 10:55 | fix(server-api): borne le suivi des exécutions, audite les fichiers et les refus, garde l'arrêt après coupure | #7, #29, #31, #57, #59, #93 | 0 h 39 | 135 | 0,09 M | 0,33 M | 32,36 M |
+| `5697b96d` | 2026-12-07 10:56 | fix(mcp): bloque la console pendant le dépannage visuel, borne les demandes d'action et audite les saisies de l'IA | #49, #89, #91 | 0 h 21 | 114 | 0,06 M | 0,24 M | 21,00 M |
+| `7ee175e6` | 2026-12-07 10:56 | fix(console): coupe MCP et OAuth à la révocation et sous usurpation, durcit audit et suppression d'organisation | #6, #8, #21, #24, #32, #56, #85, #90, #95 | 0 h 31 | 100 | 0,09 M | 0,31 M | 22,83 M |
+| `8002336b` | 2026-12-07 12:59 | fix(server-relay): revérifie le technicien pendant les sessions du relais et coupe les téléchargements des machines désactivées | #18, #99 | 0 h 18 | 103 | 0,07 M | 0,31 M | 18,52 M |
+| `e176022a` | 2026-12-07 13:00 | fix(console): durcit la facturation Stripe, les en-têtes HTTP et le marqueur d'organisation interne | #23, #25, #26, #27, #100 | 0 h 14 | 52 | 0,05 M | 0,18 M | 7,27 M |
+| `5b269866` | 2026-12-07 13:00 | fix(agent): durcit le terminal, l'arrêt des scripts, l'assistant de bureau et l'installation Windows | #13, #14, #15, #16 | 0 h 25 | 97 | 0,07 M | 0,23 M | 17,98 M |
+| `75ab6b8d` | 2026-12-07 13:33 | fix(deploy): masque les secrets des journaux de Caddy, durcit Compose et la restauration | #20, #34, #35, #36, #37, #102 | 0 h 46 | 173 | 0,16 M | 0,64 M | 32,79 M |
+| `fbe3b196` | 2026-12-07 13:33 | fix(ci): analyse de secrets, signature vérifiée, outils figés par empreinte et audit planifié | #38, #39, #40, #41 | 0 h 51 | 104 | 0,10 M | 0,29 M | 22,92 M |
+| `1e532746` | 2026-12-07 13:34 | fix(agent-android): coupe la session au verrouillage et signale la session sans accessibilité | #86, #87 | 0 h 30 | 56 | 0,04 M | 0,17 M | 8,43 M |
+| `1159a5df` | 2026-12-07 14:50 | fix(landing): three.js servi par l'image et politique de contenu | #23, #25, #26, #27, #100, #103 | 0 h 05 | 34 | 0,02 M | 0,12 M | 3,76 M |
+| `5da9c26f` | 2026-12-07 14:51 | fix(server-api): garde par défaut pendant le dépannage visuel IA et audit des fichiers détaché de la connexion | #7, #49 | 0 h 35 | 67 | 0,04 M | 0,16 M | 10,17 M |
+| `443ee107` | 2026-12-07 14:59 | fix(landing): polices servies par l'image, plus de Google Fonts | #103 | 0 h 06 | 49 | 0,04 M | 0,14 M | 6,30 M |
+| `fb04010a` | 2026-12-07 16:07 | fix(console): audite chaque refus de la garde des sessions IA et permet la reconnexion | #49 | 0 h 24 | 70 | 0,07 M | 0,37 M | 13,78 M |
+| `a0736482` | 2026-12-08 09:36 | fix(console): garde la console pendant le dépannage visuel d'un agent IA | #105 | 0 h 32 | 138 | 0,10 M | 0,43 M | 20,23 M |
+| `49701da9` | 2026-12-08 09:53 | fix(ci): Trivy bloquant sur CRITICAL avant la publication des images et contrôle structurel de la configuration gitleaks | #38, #41 | 0 h 06 | 22 | 0,03 M | 0,10 M | 2,15 M |
+| `952f54b3` | 2026-12-08 09:53 | fix(deploy): rôle PostgreSQL rmm_console_data pour les tables du parc, rmm sans accès au schéma rmm | #22 | 1 h 04 | 83 | 0,07 M | 0,22 M | 15,74 M |
+| `05c51511` | 2026-12-08 10:29 | fix(agent-windows): un événement illisible ne rend plus toute la page du journal illisible | #41, #104 | 0 h 14 | 30 | 0,02 M | 0,11 M | 3,08 M |
+| `23d07836` | 2026-12-08 10:41 | feat(server-api): audite chaque refus 409 ai_session_open de la console pendant une session d'agent IA | #49 | 0 h 12 | 65 | 0,05 M | 0,19 M | 10,44 M |
+| `9cf50ca9` | 2026-12-08 10:44 | feat(journaux): signale l'événement réduit et sa date illisible, de l'agent Windows à la console | #104 | 0 h 39 | 66 | 0,05 M | 0,18 M | 10,07 M |
+
+### Détail des sessions d'audit
 
 | Session | Campagne | Début | Durée écoulée | Temps actif | Requêtes (dont sous-agents) | Sorties | Entrées neuves et cache écrit | Cache lu |
 |---|---|---|---|---|---|---|---|---|
@@ -60,7 +132,7 @@ Hors cache lu, les audits ont consommé **22,64 M de tokens** ; avec le cache lu
 | `3065e440` | `101226` | 2026-12-10 15:39 | 0 h 12 | 0 h 12 | 138 (122) | 0,15 M | 1,39 M | 30,28 M |
 | `216c174c` | `111226` | 2026-12-11 09:24 | 5 h 12 | 0 h 47 | 560 (476) | 0,79 M | 6,14 M | 107,67 M |
 
-Hors campagne (pilote, CI, autres sujets passés sur Mythos), non comptées ci-dessus : 3 sessions, 97 requêtes, 0,50 M hors cache lu.
+Pilotage : `2fe0c51f`, `3a7c8dc6`, `071088eb`.
 
 <!-- fin:mesures -->
 

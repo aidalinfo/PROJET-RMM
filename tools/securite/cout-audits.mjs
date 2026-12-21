@@ -1,25 +1,36 @@
 #!/usr/bin/env node
-// Coût des campagnes d'audit de sécurité menées avec Mythos : durée et tokens, par campagne et par session.
+// Coût des audits de sécurité Mythos et de leurs corrections : temps, tokens et issues, par campagne et par
+// session.
 //
-//   node tools/securite/cout-audits.mjs            # affiche le tableau Markdown
-//   node tools/securite/cout-audits.mjs --write    # le réécrit dans docs/securite/audits-mythos.md
+//   node tools/securite/cout-audits.mjs            # affiche les tableaux Markdown
+//   node tools/securite/cout-audits.mjs --write    # les réécrit dans docs/securite/audits-mythos.md
 //   node tools/securite/cout-audits.mjs --dir <dossier>   # autre dossier d'historiques (défaut ~/.claude/projects)
 //
-// SOURCE : les historiques de session de Claude Code (`~/.claude/projects/<projet>/<session>.jsonl`, et
-// `<session>/subagents/*.jsonl` pour les sous-agents). Chaque réponse du modèle y porte `message.model`,
-// `message.usage` et un horodatage. Seules les réponses d'un modèle Mythos sont comptées ; les sessions qui
-// orchestrent les audits sur un autre modèle (pilote, Opus) ne le sont pas. Une même réponse peut figurer
-// sur plusieurs lignes (blocs successifs) : elle est comptée une fois, par `message.id`.
+// SOURCES, toutes lues sur le poste qui a lancé les sessions :
+//   - les historiques de session de Claude Code (`~/.claude/projects/<projet>/<session>.jsonl`, et
+//     `<session>/subagents/*.jsonl` pour les sous-agents). Chaque réponse du modèle y porte `message.model`,
+//     `message.usage`, un horodatage et la branche (`gitBranch`, `seve/<tâche>`). Une même réponse peut
+//     figurer sur plusieurs lignes (blocs successifs) : elle est comptée une fois, par `message.id` ;
+//   - l'historique git de HEAD : chaque commit intégré par Sève porte `Seve-Task: <tâche>`, son titre les
+//     issues traitées (`(#2, #58)`) et son corps « prend l'issue GitHub #n » ;
+//   - les issues GitHub du dépôt (`gh issue list`), avec leurs labels de campagne (`JJMMAA`) et de gravité.
 //
-// Ces historiques n'existent que sur le poste qui a lancé les sessions : le script se lance à la main sur ce
-// poste, à la fin d'une campagne, puis le fichier réécrit s'engage comme une documentation.
+// Le script se lance donc à la main sur ce poste, à la fin d'une campagne ; le fichier réécrit s'engage comme
+// une documentation.
 //
-// Rattachement à une campagne (label `JJMMAA`) : le label que la consigne de la session donne comme sa
-// propre campagne (« campagne `081226` : », « Campagne d'audit de sécurité `111226` de PROJET-RMM »).
-// À défaut, si la consigne parle d'audit et que la date de début de la session est le label d'une campagne
-// du registre de couverture (docs/securite/registre-couverture.md), cette campagne. Sinon la session est
-// « hors campagne » (pilote, CI, autre sujet) et n'entre pas dans les totaux.
+// Classement d'une session :
+//   - **audit** : elle a des réponses Mythos et se rattache à une campagne. Le label que sa consigne donne
+//     comme sa propre campagne (« campagne `081226` : », « Campagne d'audit de sécurité `111226` de
+//     PROJET-RMM ») ; à défaut, si la consigne parle d'audit et que sa date de début est le label d'une
+//     campagne du registre de couverture, cette campagne. Seules ses réponses Mythos sont comptées ;
+//   - **correction** : sinon, si sa tâche Sève a intégré un commit qui traite une issue de sécurité. Toutes
+//     ses réponses sont comptées (Opus en pratique) ;
+//   - **pilotage** : sinon, si sa tâche Sève a ouvert une session d'audit ou de correction (consigne
+//     « (Session ouverte par l'agent de la tâche `t_…` ») ;
+//   - le reste n'est pas un travail de sécurité. Ses réponses Mythos entrent seulement dans le temps total
+//     d'utilisation de Mythos sur le projet.
 import { readFileSync, writeFileSync, readdirSync, existsSync, statSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
@@ -32,6 +43,11 @@ const DOC = fileURLToPath(new URL('../../docs/securite/audits-mythos.md', import
 const REGISTRY = fileURLToPath(new URL('../../docs/securite/registre-couverture.md', import.meta.url))
 const BEGIN = '<!-- debut:mesures (généré par tools/securite/cout-audits.mjs, ne pas éditer à la main) -->'
 const END = '<!-- fin:mesures -->'
+const SEVERITIES = ['critique', 'haute', 'moyenne', 'basse']
+
+const isMythos = (model) => String(model ?? '').includes('mythos')
+// Réponses fabriquées par Claude Code lui-même (erreurs, interruptions) : pas un appel au modèle.
+const isRealModel = (model) => Boolean(model) && model !== '<synthetic>'
 
 // Label de campagne que la consigne donne comme le sien. « suite de la campagne `291126`. » ou « première
 // campagne `291126` (session C… » parlent d'une autre campagne et ne comptent pas.
@@ -50,6 +66,9 @@ export function labelFromDate(date) {
   const m = String(date.getUTCMonth() + 1).padStart(2, '0')
   return `${d}${m}${String(date.getUTCFullYear()).slice(2)}`
 }
+
+// `JJMMAA` → clé triable `AAMMJJ`.
+const labelKey = (label) => label.slice(4) + label.slice(2, 4) + label.slice(0, 2)
 
 function textOf(content) {
   if (typeof content === 'string') return content
@@ -82,17 +101,33 @@ function firstPrompt(file) {
   return ''
 }
 
-// Agrège les réponses Mythos d'une session (fichier principal et sous-agents).
+const emptyStats = () => ({ requests: 0, subagentRequests: 0, input: 0, cacheWrite: 0, cacheRead: 0, output: 0, times: [] })
+
+function finish(s) {
+  s.times.sort((a, b) => a - b)
+  s.start = s.times[0]
+  s.end = s.times.at(-1)
+  s.activeMs = activeMs(s.times)
+  return s
+}
+
+// Agrège les réponses d'une session (fichier principal et sous-agents), à part pour Mythos et pour les
+// autres modèles. Rend aussi les tâches Sève de la session (branches `seve/<tâche>`).
 export function measureSession(files) {
   const seen = new Set()
-  const s = { requests: 0, subagentRequests: 0, input: 0, cacheWrite: 0, cacheRead: 0, output: 0, times: [] }
+  const mythos = emptyStats()
+  const other = emptyStats()
+  const tasks = new Set()
   for (const { file, subagent } of files) {
     for (const e of entries(file)) {
+      const branch = /^seve\/(t_\w+)$/.exec(e.gitBranch ?? '')
+      if (branch) tasks.add(branch[1])
       const m = e.message
-      if (!m || typeof m !== 'object' || !String(m.model ?? '').includes('mythos')) continue
+      if (!m || typeof m !== 'object' || !isRealModel(m.model)) continue
       const key = m.id ?? `${file}:${e.uuid}`
       if (seen.has(key)) continue
       seen.add(key)
+      const s = isMythos(m.model) ? mythos : other
       const u = m.usage ?? {}
       s.requests += 1
       if (subagent) s.subagentRequests += 1
@@ -103,11 +138,7 @@ export function measureSession(files) {
       if (e.timestamp) s.times.push(Date.parse(e.timestamp))
     }
   }
-  s.times.sort((a, b) => a - b)
-  s.start = s.times[0]
-  s.end = s.times.at(-1)
-  s.activeMs = activeMs(s.times)
-  return s
+  return { mythos: finish(mythos), other: finish(other), tasks: [...tasks] }
 }
 
 // Temps actif : somme des écarts entre réponses successives (sous-agents parallèles confondus) qui restent
@@ -121,7 +152,42 @@ export function activeMs(times) {
   return total
 }
 
-export function collect(root, campaigns) {
+// Issues de sécurité : label de campagne ou de gravité, ou titre « sécurité(… ».
+export function securityIssues(issues) {
+  return issues
+    .filter((i) => i.labels.some((l) => /^\d{6}$/.test(l.name) || l.name.startsWith('securite:')) || /^sécurité/i.test(i.title))
+    .map((i) => {
+      const names = i.labels.map((l) => l.name)
+      const campaigns = names.filter((n) => /^\d{6}$/.test(n)).sort((a, b) => labelKey(a).localeCompare(labelKey(b)))
+      const sev = names.find((n) => n.startsWith('securite:'))
+      return { number: i.number, open: i.state === 'OPEN', campaign: campaigns[0] ?? null, severity: sev ? sev.slice('securite:'.length) : null }
+    })
+}
+
+// Tâche Sève → issues de sécurité traitées par ses commits intégrés. `log` : sortie de
+// `git log --format=%x1e%s%x1f%b`.
+export function tasksFixingIssues(log, securityNumbers) {
+  const byTask = new Map()
+  for (const chunk of log.split('\x1e').slice(1)) {
+    const sep = chunk.indexOf('\x1f')
+    const subject = chunk.slice(0, sep)
+    const body = chunk.slice(sep + 1)
+    const task = /Seve-Task: (t_\w+)/.exec(body)
+    if (!task) continue
+    const refs = new Set()
+    const tail = /\(([^()]*#\d+[^()]*)\)\s*$/.exec(subject)
+    if (tail) for (const n of tail[1].matchAll(/#(\d+)/g)) refs.add(Number(n[1]))
+    for (const n of body.matchAll(/prend l(?:'|’)issue GitHub #(\d+)/g)) refs.add(Number(n[1]))
+    const fixed = [...refs].filter((n) => securityNumbers.has(n))
+    if (!fixed.length) continue
+    const entry = byTask.get(task[1]) ?? { issues: new Set(), subject }
+    for (const n of fixed) entry.issues.add(n)
+    byTask.set(task[1], entry)
+  }
+  return byTask
+}
+
+export function collect(root, campaigns, fixingTasks = new Map()) {
   const sessions = []
   for (const project of readdirSync(root)) {
     if (!project.includes('projet-rmm')) continue
@@ -138,15 +204,37 @@ export function collect(root, campaigns) {
         }
       }
       const m = measureSession(files)
-      if (m.requests === 0) continue
+      if (m.mythos.requests + m.other.requests === 0) continue
       const prompt = firstPrompt(main)
-      const own = campaignFromPrompt(prompt)
-      const byDate = labelFromDate(new Date(m.start))
-      const campaign = own ?? (/audit/i.test(prompt) && campaigns.has(byDate) ? byDate : null)
-      sessions.push({ id: id.slice(0, 8), campaign, prompt, ...m })
+      const session = { id: id.slice(0, 8), prompt, mythos: m.mythos, other: m.other, tasks: m.tasks, kind: null, campaign: null, fixes: [], subject: null }
+      if (m.mythos.requests) {
+        const start = labelFromDate(new Date(m.mythos.start))
+        session.campaign = campaignFromPrompt(prompt) ?? (/audit/i.test(prompt) && campaigns.has(start) ? start : null)
+      }
+      const fixing = m.tasks.map((t) => fixingTasks.get(t)).filter(Boolean)
+      if (session.campaign) {
+        session.kind = 'audit'
+      } else if (fixing.length) {
+        session.kind = 'correction'
+        session.fixes = [...new Set(fixing.flatMap((f) => [...f.issues]))].sort((a, b) => a - b)
+        session.subject = fixing[0].subject
+      }
+      session.start = Math.min(...[m.mythos.start, m.other.start].filter((t) => t !== undefined))
+      sessions.push(session)
     }
   }
+  // Pilotage : les sessions dont la tâche a ouvert une session d'audit ou de correction.
+  const parents = new Set(sessions.filter((s) => s.kind).map((s) => parentTask(s.prompt)).filter(Boolean))
+  for (const s of sessions) {
+    if (!s.kind && s.tasks.some((t) => parents.has(t))) s.kind = 'pilotage'
+  }
   return sessions.sort((a, b) => a.start - b.start)
+}
+
+// Tâche qui a ouvert la session : « (Session ouverte par l'agent de la tâche `t_…` du projet … ».
+export function parentTask(prompt) {
+  const m = /^\(Session ouverte par l(?:'|’)agent de la tâche `(t_\w+)`/.exec(prompt)
+  return m ? m[1] : null
 }
 
 const fmtInt = (n) => n.toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ')
@@ -156,50 +244,106 @@ const fmtHours = (ms) => {
   return `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}`
 }
 const fmtDay = (t) => new Date(t).toISOString().slice(0, 10)
-// « Sur le compte » : ce qui n'est pas une lecture de cache (entrées neuves, écritures de cache, sorties).
+const fmtTime = (t) => new Date(t).toISOString().slice(0, 16).replace('T', ' ')
+// Hors cache lu : entrées neuves, écritures de cache et sorties.
 const fresh = (s) => s.input + s.cacheWrite + s.output
 
+// Somme de statistiques de sessions. `wallMs` : temps actif au mur, les sessions parallèles comptées une fois.
 function sumOf(list) {
   const t = { sessions: list.length, requests: 0, subagentRequests: 0, input: 0, cacheWrite: 0, cacheRead: 0, output: 0, activeMs: 0 }
   for (const s of list) {
     for (const k of ['requests', 'subagentRequests', 'input', 'cacheWrite', 'cacheRead', 'output', 'activeMs']) t[k] += s[k]
   }
-  t.start = Math.min(...list.map((s) => s.start))
-  t.end = Math.max(...list.map((s) => s.end))
+  const all = list.flatMap((s) => s.times).sort((a, b) => a - b)
+  t.wallMs = activeMs(all)
+  t.start = all[0]
+  t.end = all.at(-1)
   return t
 }
 
-// Tableau Markdown : par campagne, puis le détail par session. `now` date la mesure.
-export function render(sessions, now = new Date()) {
-  const audits = sessions.filter((s) => s.campaign)
-  const others = sessions.filter((s) => !s.campaign)
+const days = (t) => (fmtDay(t.start) === fmtDay(t.end) ? fmtDay(t.start) : `${fmtDay(t.start)} → ${fmtDay(t.end)}`)
+const tokCols = (s) => `${fmtMtok(s.output)} | ${fmtMtok(s.input + s.cacheWrite)} | ${fmtMtok(s.cacheRead)}`
+const TOK_HEAD = 'Sorties | Entrées neuves et cache écrit | Cache lu'
+
+// Tableaux Markdown. `issues` : sortie de securityIssues ; `now` date la mesure.
+export function render(sessions, issues = [], now = new Date()) {
+  const audits = sessions.filter((s) => s.kind === 'audit')
+  const fixes = sessions.filter((s) => s.kind === 'correction')
+  const pilots = sessions.filter((s) => s.kind === 'pilotage')
   const byCampaign = new Map()
   for (const s of audits) byCampaign.set(s.campaign, [...(byCampaign.get(s.campaign) ?? []), s])
-  const order = [...byCampaign.keys()].sort((a, b) => byCampaign.get(a)[0].start - byCampaign.get(b)[0].start)
+  const issuesBy = new Map()
+  for (const i of issues) if (i.campaign) issuesBy.set(i.campaign, [...(issuesBy.get(i.campaign) ?? []), i])
+  const campaigns = [...new Set([...byCampaign.keys(), ...issuesBy.keys()])].sort((a, b) => labelKey(a).localeCompare(labelKey(b)))
+  const countIssues = (list = []) => `${list.length} (${list.filter((i) => i.open).length})`
+
+  const mythosAll = sumOf(sessions.filter((s) => s.mythos.requests).map((s) => s.mythos))
+  const auditT = audits.length ? sumOf(audits.map((s) => s.mythos)) : null
+  const fixT = fixes.length ? sumOf(fixes.map((s) => s.other)) : null
+  const pilotT = pilots.length ? sumOf(pilots.map((s) => s.other)) : null
+  const fixedIssues = new Set(fixes.flatMap((s) => s.fixes))
+  const campaignIssues = issues.filter((i) => i.campaign)
 
   const out = []
   out.push(`Mesuré le ${fmtDay(now)} sur les historiques de session Claude Code du poste de pilotage.`, '')
-  out.push('| Campagne | Jours | Sessions | Requêtes (dont sous-agents) | Temps actif | Sorties | Entrées neuves et cache écrit | Cache lu |')
-  out.push('|---|---|---|---|---|---|---|---|')
-  for (const c of order) {
-    const t = sumOf(byCampaign.get(c))
-    const days = fmtDay(t.start) === fmtDay(t.end) ? fmtDay(t.start) : `${fmtDay(t.start)} → ${fmtDay(t.end)}`
-    out.push(`| \`${c}\` | ${days} | ${t.sessions} | ${fmtInt(t.requests)} (${fmtInt(t.subagentRequests)}) | ${fmtHours(t.activeMs)} | ${fmtMtok(t.output)} | ${fmtMtok(t.input + t.cacheWrite)} | ${fmtMtok(t.cacheRead)} |`)
+  out.push('### Synthèse', '')
+  out.push('| | Sessions | Temps actif cumulé | Temps actif au mur | Tokens hors cache lu | Cache lu |')
+  out.push('|---|---|---|---|---|---|')
+  if (mythosAll.requests) out.push(`| **Mythos, tout le projet** (${days(mythosAll)}) | ${sessions.filter((s) => s.mythos.requests).length} | ${fmtHours(mythosAll.activeMs)} | ${fmtHours(mythosAll.wallMs)} | ${fmtMtok(fresh(mythosAll))} | ${fmtMtok(mythosAll.cacheRead)} |`)
+  if (auditT) out.push(`| dont audits de sécurité | ${auditT.sessions} | ${fmtHours(auditT.activeMs)} | ${fmtHours(auditT.wallMs)} | ${fmtMtok(fresh(auditT))} | ${fmtMtok(auditT.cacheRead)} |`)
+  if (fixT) out.push(`| Corrections des issues (Opus) | ${fixT.sessions} | ${fmtHours(fixT.activeMs)} | ${fmtHours(fixT.wallMs)} | ${fmtMtok(fresh(fixT))} | ${fmtMtok(fixT.cacheRead)} |`)
+  if (pilotT) out.push(`| Pilotage des audits et corrections (Opus) | ${pilotT.sessions} | ${fmtHours(pilotT.activeMs)} | ${fmtHours(pilotT.wallMs)} | ${fmtMtok(fresh(pilotT))} | ${fmtMtok(pilotT.cacheRead)} |`)
+  out.push('')
+  if (campaignIssues.length) {
+    out.push(`Issues de sécurité ouvertes par les campagnes : **${campaignIssues.length}**, dont ${campaignIssues.filter((i) => i.open).length} encore ouvertes ; ${fixedIssues.size} traitées par une session de correction de ce poste.`)
+    const others = issues.filter((i) => !i.campaign)
+    if (others.length) out.push(`Hors campagne (titre « sécurité(… » sans label de campagne) : ${others.length} issues, non comptées.`)
+    out.push('')
   }
-  if (audits.length) {
-    const t = sumOf(audits)
-    out.push(`| **Total** | | ${t.sessions} | ${fmtInt(t.requests)} (${fmtInt(t.subagentRequests)}) | ${fmtHours(t.activeMs)} | ${fmtMtok(t.output)} | ${fmtMtok(t.input + t.cacheWrite)} | ${fmtMtok(t.cacheRead)} |`)
-    out.push('', `Hors cache lu, les audits ont consommé **${fmtMtok(fresh(t))} de tokens** ; avec le cache lu, ${fmtMtok(fresh(t) + t.cacheRead)}.`)
+
+  out.push('### Audits par campagne', '')
+  out.push(`| Campagne | Jours | Sessions | Requêtes (dont sous-agents) | Temps actif | Issues ouvertes (encore ouvertes) | ${TOK_HEAD} |`)
+  out.push('|---|---|---|---|---|---|---|---|---|')
+  for (const c of campaigns) {
+    const list = byCampaign.get(c)
+    if (!list) {
+      out.push(`| \`${c}\` | non mesurée | | | | ${countIssues(issuesBy.get(c))} | | | |`)
+      continue
+    }
+    const t = sumOf(list.map((s) => s.mythos))
+    out.push(`| \`${c}\` | ${days(t)} | ${t.sessions} | ${fmtInt(t.requests)} (${fmtInt(t.subagentRequests)}) | ${fmtHours(t.activeMs)} | ${countIssues(issuesBy.get(c))} | ${tokCols(t)} |`)
   }
-  out.push('', '### Détail par session', '')
-  out.push('| Session | Campagne | Début | Durée écoulée | Temps actif | Requêtes (dont sous-agents) | Sorties | Entrées neuves et cache écrit | Cache lu |')
+  if (auditT) out.push(`| **Total** | | ${auditT.sessions} | ${fmtInt(auditT.requests)} (${fmtInt(auditT.subagentRequests)}) | ${fmtHours(auditT.activeMs)} | ${countIssues(campaignIssues)} | ${tokCols(auditT)} |`)
+
+  if (campaignIssues.length) {
+    out.push('', '### Issues par campagne et gravité', '', 'Une issue relevée par plusieurs campagnes compte dans la première. Entre parenthèses : encore ouvertes.', '')
+    out.push(`| Campagne | ${SEVERITIES.join(' | ')} | sans gravité | Total |`)
+    out.push(`|---|${SEVERITIES.map(() => '---').join('|')}|---|---|`)
+    for (const c of campaigns) {
+      const list = issuesBy.get(c) ?? []
+      out.push(`| \`${c}\` | ${SEVERITIES.map((s) => countIssues(list.filter((i) => i.severity === s))).join(' | ')} | ${countIssues(list.filter((i) => !i.severity))} | ${countIssues(list)} |`)
+    }
+  }
+
+  if (fixes.length) {
+    out.push('', '### Corrections (Opus)', '', 'Sessions dont la tâche Sève a intégré un commit qui traite une issue de sécurité.', '')
+    out.push(`| Session | Début | Commit | Issues | Temps actif | Requêtes | ${TOK_HEAD} |`)
+    out.push('|---|---|---|---|---|---|---|---|---|')
+    for (const s of fixes) {
+      const subject = s.subject.replace(/\|/g, '\\|').replace(/\s*\([^()]*#\d+[^()]*\)\s*$/, '')
+      out.push(`| \`${s.id}\` | ${fmtTime(s.start)} | ${subject} | ${s.fixes.map((n) => `#${n}`).join(', ')} | ${fmtHours(s.other.activeMs)} | ${fmtInt(s.other.requests)} | ${tokCols(s.other)} |`)
+    }
+  }
+
+  out.push('', '### Détail des sessions d\'audit', '')
+  out.push(`| Session | Campagne | Début | Durée écoulée | Temps actif | Requêtes (dont sous-agents) | ${TOK_HEAD} |`)
   out.push('|---|---|---|---|---|---|---|---|---|')
   for (const s of audits) {
-    out.push(`| \`${s.id}\` | \`${s.campaign}\` | ${new Date(s.start).toISOString().slice(0, 16).replace('T', ' ')} | ${fmtHours(s.end - s.start)} | ${fmtHours(s.activeMs)} | ${fmtInt(s.requests)} (${fmtInt(s.subagentRequests)}) | ${fmtMtok(s.output)} | ${fmtMtok(s.input + s.cacheWrite)} | ${fmtMtok(s.cacheRead)} |`)
+    const m = s.mythos
+    out.push(`| \`${s.id}\` | \`${s.campaign}\` | ${fmtTime(m.start)} | ${fmtHours(m.end - m.start)} | ${fmtHours(m.activeMs)} | ${fmtInt(m.requests)} (${fmtInt(m.subagentRequests)}) | ${tokCols(m)} |`)
   }
-  if (others.length) {
-    const t = sumOf(others)
-    out.push('', `Hors campagne (pilote, CI, autres sujets passés sur Mythos), non comptées ci-dessus : ${t.sessions} sessions, ${fmtInt(t.requests)} requêtes, ${fmtMtok(fresh(t))} hors cache lu.`)
+  if (pilots.length) {
+    out.push('', `Pilotage : ${pilots.map((s) => `\`${s.id}\``).join(', ')}.`)
   }
   return out.join('\n')
 }
@@ -219,7 +363,12 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     console.error(`Dossier d'historiques introuvable : ${root}`)
     process.exit(1)
   }
-  const block = render(collect(root, knownCampaigns(readFileSync(REGISTRY, 'utf8'))))
+  const raw = JSON.parse(execFileSync('gh', ['issue', 'list', '--state', 'all', '--limit', '2000', '--json', 'number,state,labels,title'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }))
+  const issues = securityIssues(raw)
+  const log = execFileSync('git', ['log', 'HEAD', '--format=%x1e%s%x1f%b'], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })
+  const fixing = tasksFixingIssues(log, new Set(issues.map((i) => i.number)))
+  const sessions = collect(root, knownCampaigns(readFileSync(REGISTRY, 'utf8')), fixing)
+  const block = render(sessions, issues)
   if (args.includes('--write')) {
     writeFileSync(DOC, replaceBlock(readFileSync(DOC, 'utf8'), block))
     console.log(`Mesures réécrites dans ${DOC}`)
