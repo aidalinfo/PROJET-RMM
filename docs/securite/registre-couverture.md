@@ -1,7 +1,8 @@
 # Registre de couverture des audits de sécurité
 
 Ce registre dit, zone par zone, ce que les campagnes d'audit statique ont réellement lu. Il sert à choisir
-les domaines de la campagne suivante et à ne jamais présenter un audit comme exhaustif.
+les domaines de la campagne suivante et à ne jamais présenter un audit comme exhaustif. Le temps et les tokens
+de chaque campagne, et le résumé de ce qu'il reste à faire, sont dans [`audits-mythos.md`](audits-mythos.md).
 
 ## Règles de tenue
 

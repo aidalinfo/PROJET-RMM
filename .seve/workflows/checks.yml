@@ -337,6 +337,10 @@ jobs:
       - name: Échéances des exceptions (tests)
         inputs: ['tools/exceptions.mjs', 'tools/exceptions.test.mjs', '.cargo/audit.toml', '.gitleaks.toml']
         run: node --test tools/exceptions.test.mjs
+      # Mesure du coût des audits Mythos (docs/securite/audits-mythos.md) : tests sur des historiques témoins.
+      - name: Coût des audits de sécurité (tests)
+        inputs: ['tools/securite/**', 'docs/securite/audits-mythos.md', 'docs/securite/registre-couverture.md']
+        run: node --test tools/securite/cout-audits.test.mjs
       # Entrées de la chaîne de construction figées par empreinte (issue #40) : contrôle statique.
       - name: Entrées de construction figées
         inputs: ['tools/**', 'build/**', 'deploy/**', 'package.json']
