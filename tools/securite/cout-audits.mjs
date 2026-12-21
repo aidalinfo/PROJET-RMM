@@ -5,6 +5,7 @@
 //   node tools/securite/cout-audits.mjs            # affiche les tableaux Markdown
 //   node tools/securite/cout-audits.mjs --write    # les réécrit dans docs/securite/audits-mythos.md
 //   node tools/securite/cout-audits.mjs --dir <dossier>   # autre dossier d'historiques (défaut ~/.claude/projects)
+//   node tools/securite/cout-audits.mjs --rapports <dossier>   # autre dossier de rapports (défaut ~/audits-securite/projet-rmm)
 //
 // SOURCES, toutes lues sur le poste qui a lancé les sessions :
 //   - les historiques de session de Claude Code (`~/.claude/projects/<projet>/<session>.jsonl`, et
@@ -13,7 +14,11 @@
 //     figurer sur plusieurs lignes (blocs successifs) : elle est comptée une fois, par `message.id` ;
 //   - l'historique git de HEAD : chaque commit intégré par Sève porte `Seve-Task: <tâche>`, son titre les
 //     issues traitées (`(#2, #58)`) et son corps « prend l'issue GitHub #n » ;
-//   - les issues GitHub du dépôt (`gh issue list`), avec leurs labels de campagne (`JJMMAA`) et de gravité.
+//   - les issues GitHub du dépôt (`gh issue list`), avec leurs labels de campagne (`JJMMAA`) et de gravité ;
+//   - les rapports d'audit, hors dépôt (`~/audits-securite/projet-rmm/<date>-<n>/`) : `RAPPORT.md` et
+//     `constats.json`, pour le nombre de constats relevés. Seuls comptent les rapports au format à tableaux
+//     (sections « ## Confirmés » et « ## À valider »), dont `constats.json` liste tous les constats de la
+//     campagne ; les rapports plus anciens, rédigés au fil des reprises, n'en donnent pas de compte fiable.
 //
 // Le script se lance donc à la main sur ce poste, à la fin d'une campagne ; le fichier réécrit s'engage comme
 // une documentation.
@@ -187,6 +192,34 @@ export function tasksFixingIssues(log, securityNumbers) {
   return byTask
 }
 
+// Constats relevés par campagne, lus dans les rapports au format à tableaux. Un constat rejeté ne compte
+// pas ; un constat « à valider » compte, à part. Rend Map(campagne → { total, toValidate }).
+export function readFindings(dir) {
+  const out = new Map()
+  if (!dir || !existsSync(dir)) return out
+  for (const name of readdirSync(dir).sort()) {
+    const report = join(dir, name, 'RAPPORT.md')
+    const file = join(dir, name, 'constats.json')
+    if (!existsSync(report) || !existsSync(file)) continue
+    const text = readFileSync(report, 'utf8')
+    const campaign = /^# .*?`?(\d{6})`?/m.exec(text)
+    if (!campaign || !/^## Confirmés/m.test(text)) continue
+    let data
+    try {
+      data = JSON.parse(readFileSync(file, 'utf8'))
+    } catch {
+      continue
+    }
+    const list = Array.isArray(data) ? data : Object.values(data).find(Array.isArray) ?? Object.values(data)
+    const kept = list.filter((c) => c && !/rejet/i.test(String(c.statut ?? '')))
+    const prev = out.get(campaign[1]) ?? { total: 0, toValidate: 0 }
+    prev.total += kept.length
+    prev.toValidate += kept.filter((c) => /valider/i.test(String(c.statut ?? ''))).length
+    out.set(campaign[1], prev)
+  }
+  return out
+}
+
 export function collect(root, campaigns, fixingTasks = new Map()) {
   const sessions = []
   for (const project of readdirSync(root)) {
@@ -265,8 +298,9 @@ const days = (t) => (fmtDay(t.start) === fmtDay(t.end) ? fmtDay(t.start) : `${fm
 const tokCols = (s) => `${fmtMtok(s.output)} | ${fmtMtok(s.input + s.cacheWrite)} | ${fmtMtok(s.cacheRead)}`
 const TOK_HEAD = 'Sorties | Entrées neuves et cache écrit | Cache lu'
 
-// Tableaux Markdown. `issues` : sortie de securityIssues ; `now` date la mesure.
-export function render(sessions, issues = [], now = new Date()) {
+// Tableaux Markdown. `issues` : sortie de securityIssues ; `now` date la mesure ; `findings` : sortie de
+// readFindings.
+export function render(sessions, issues = [], now = new Date(), findings = new Map()) {
   const audits = sessions.filter((s) => s.kind === 'audit')
   const fixes = sessions.filter((s) => s.kind === 'correction')
   const pilots = sessions.filter((s) => s.kind === 'pilotage')
@@ -276,6 +310,7 @@ export function render(sessions, issues = [], now = new Date()) {
   for (const i of issues) if (i.campaign) issuesBy.set(i.campaign, [...(issuesBy.get(i.campaign) ?? []), i])
   const campaigns = [...new Set([...byCampaign.keys(), ...issuesBy.keys()])].sort((a, b) => labelKey(a).localeCompare(labelKey(b)))
   const countIssues = (list = []) => `${list.length} (${list.filter((i) => i.open).length})`
+  const countFindings = (c) => (findings.has(c) ? `${findings.get(c).total} (${findings.get(c).toValidate})` : 'non relevé')
 
   const mythosAll = sumOf(sessions.filter((s) => s.mythos.requests).map((s) => s.mythos))
   const auditT = audits.length ? sumOf(audits.map((s) => s.mythos)) : null
@@ -298,22 +333,28 @@ export function render(sessions, issues = [], now = new Date()) {
     out.push(`Issues de sécurité ouvertes par les campagnes : **${campaignIssues.length}**, dont ${campaignIssues.filter((i) => i.open).length} encore ouvertes ; ${fixedIssues.size} traitées par une session de correction de ce poste.`)
     const others = issues.filter((i) => !i.campaign)
     if (others.length) out.push(`Hors campagne (titre « sécurité(… » sans label de campagne) : ${others.length} issues, non comptées.`)
+    if (findings.size) {
+      const labels = [...findings.keys()].sort((a, b) => labelKey(a).localeCompare(labelKey(b)))
+      const total = labels.reduce((n, c) => n + findings.get(c).total, 0)
+      const opened = labels.reduce((n, c) => n + (issuesBy.get(c) ?? []).length, 0)
+      out.push(`Constats relevés par ${labels.map((c) => `\`${c}\``).join(', ')} (seules campagnes dont le rapport les compte) : **${total}**, pour ${opened} issues ouvertes par ces campagnes. Les autres sont devenus des commentaires sur des issues existantes, ou n'ont pas encore été publiés.`)
+    }
     out.push('')
   }
 
   out.push('### Audits par campagne', '')
-  out.push(`| Campagne | Jours | Sessions | Requêtes (dont sous-agents) | Temps actif | Issues ouvertes (encore ouvertes) | ${TOK_HEAD} |`)
-  out.push('|---|---|---|---|---|---|---|---|---|')
+  out.push(`| Campagne | Jours | Sessions | Requêtes (dont sous-agents) | Temps actif | Constats relevés (à valider) | Issues ouvertes (encore ouvertes) | ${TOK_HEAD} |`)
+  out.push('|---|---|---|---|---|---|---|---|---|---|')
   for (const c of campaigns) {
     const list = byCampaign.get(c)
     if (!list) {
-      out.push(`| \`${c}\` | non mesurée | | | | ${countIssues(issuesBy.get(c))} | | | |`)
+      out.push(`| \`${c}\` | non mesurée | | | | ${countFindings(c)} | ${countIssues(issuesBy.get(c))} | | | |`)
       continue
     }
     const t = sumOf(list.map((s) => s.mythos))
-    out.push(`| \`${c}\` | ${days(t)} | ${t.sessions} | ${fmtInt(t.requests)} (${fmtInt(t.subagentRequests)}) | ${fmtHours(t.activeMs)} | ${countIssues(issuesBy.get(c))} | ${tokCols(t)} |`)
+    out.push(`| \`${c}\` | ${days(t)} | ${t.sessions} | ${fmtInt(t.requests)} (${fmtInt(t.subagentRequests)}) | ${fmtHours(t.activeMs)} | ${countFindings(c)} | ${countIssues(issuesBy.get(c))} | ${tokCols(t)} |`)
   }
-  if (auditT) out.push(`| **Total** | | ${auditT.sessions} | ${fmtInt(auditT.requests)} (${fmtInt(auditT.subagentRequests)}) | ${fmtHours(auditT.activeMs)} | ${countIssues(campaignIssues)} | ${tokCols(auditT)} |`)
+  if (auditT) out.push(`| **Total** | | ${auditT.sessions} | ${fmtInt(auditT.requests)} (${fmtInt(auditT.subagentRequests)}) | ${fmtHours(auditT.activeMs)} | | ${countIssues(campaignIssues)} | ${tokCols(auditT)} |`)
 
   if (campaignIssues.length) {
     out.push('', '### Issues par campagne et gravité', '', 'Une issue relevée par plusieurs campagnes compte dans la première. Entre parenthèses : encore ouvertes.', '')
@@ -368,7 +409,9 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const log = execFileSync('git', ['log', 'HEAD', '--format=%x1e%s%x1f%b'], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })
   const fixing = tasksFixingIssues(log, new Set(issues.map((i) => i.number)))
   const sessions = collect(root, knownCampaigns(readFileSync(REGISTRY, 'utf8')), fixing)
-  const block = render(sessions, issues)
+  const reportsArg = args.indexOf('--rapports')
+  const reports = reportsArg >= 0 ? args[reportsArg + 1] : join(homedir(), 'audits-securite', 'projet-rmm')
+  const block = render(sessions, issues, new Date(), readFindings(reports))
   if (args.includes('--write')) {
     writeFileSync(DOC, replaceBlock(readFileSync(DOC, 'utf8'), block))
     console.log(`Mesures réécrites dans ${DOC}`)

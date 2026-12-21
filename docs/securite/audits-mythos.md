@@ -20,6 +20,11 @@ Ce qui est compté :
 - **Pilotage (Opus)** : sessions dont la tâche a ouvert les sessions d'audit ou de correction.
 - **Issues** : issues GitHub portant un label de campagne (`JJMMAA`). Une issue relevée par plusieurs
   campagnes compte dans la première.
+- **Constats relevés** : constats du `constats.json` du rapport de la campagne (hors dépôt,
+  `~/audits-securite/projet-rmm/`), rejetés exclus ; entre parenthèses, ceux « à valider ». Seuls les rapports
+  au format à tableaux (« Confirmés », « À valider »), à partir de `081226`, en donnent un compte complet ;
+  les autres campagnes sont « non relevé ». Un constat ne devient pas toujours une issue : il peut compléter
+  une issue existante par un commentaire, ou attendre sa publication.
 
 Lecture des colonnes :
 
@@ -35,7 +40,8 @@ Limites :
 
 - La campagne `291126` (premier audit) n'a pas d'historique Mythos sur le poste : ses issues sont comptées,
   pas son coût. `041226` a été interrompue par le quota, puis reprise le 07/12 sous le même label.
-- `111226` n'a ouvert aucune issue : elle a produit les relevés de lecture du registre.
+- `111226` : ses constats sont restés sans issue jusqu'au 21/12 (la session s'était arrêtée sur une question
+  sans réponse), puis ont été publiés par une session Mythos dédiée, comptée dans le coût de la campagne.
 - Les corrections faites depuis un autre poste (sessions d'autres développeurs) ne sont pas mesurées. Elles
   expliquent l'écart entre les issues fermées et les issues traitées par une session de ce poste.
 
@@ -47,25 +53,26 @@ Mesuré le 2026-12-21 sur les historiques de session Claude Code du poste de pil
 
 | | Sessions | Temps actif cumulé | Temps actif au mur | Tokens hors cache lu | Cache lu |
 |---|---|---|---|---|---|
-| **Mythos, tout le projet** (2026-12-04 → 2026-12-11) | 21 | 4 h 48 | 4 h 02 | 23,14 M | 391,50 M |
-| dont audits de sécurité | 18 | 4 h 08 | 3 h 34 | 22,64 M | 384,34 M |
+| **Mythos, tout le projet** (2026-12-04 → 2026-12-21) | 22 | 4 h 56 | 4 h 11 | 23,99 M | 406,53 M |
+| dont audits de sécurité | 19 | 4 h 16 | 3 h 43 | 23,48 M | 399,37 M |
 | Corrections des issues (Opus) | 22 | 10 h 26 | 6 h 15 | 6,93 M | 334,24 M |
-| Pilotage des audits et corrections (Opus) | 3 | 0 h 53 | 0 h 53 | 1,52 M | 22,79 M |
+| Pilotage des audits et corrections (Opus) | 4 | 1 h 21 | 1 h 21 | 1,83 M | 35,55 M |
 
-Issues de sécurité ouvertes par les campagnes : **81**, dont 12 encore ouvertes ; 58 traitées par une session de correction de ce poste.
+Issues de sécurité ouvertes par les campagnes : **94**, dont 25 encore ouvertes ; 58 traitées par une session de correction de ce poste.
 Hors campagne (titre « sécurité(… » sans label de campagne) : 3 issues, non comptées.
+Constats relevés par `081226`, `111226` (seules campagnes dont le rapport les compte) : **28**, pour 18 issues ouvertes par ces campagnes. Les autres sont devenus des commentaires sur des issues existantes, ou n'ont pas encore été publiés.
 
 ### Audits par campagne
 
-| Campagne | Jours | Sessions | Requêtes (dont sous-agents) | Temps actif | Issues ouvertes (encore ouvertes) | Sorties | Entrées neuves et cache écrit | Cache lu |
-|---|---|---|---|---|---|---|---|---|
-| `291126` | non mesurée | | | | 40 (4) | | | |
-| `041226` | 2026-12-04 → 2026-12-07 | 6 | 818 (513) | 1 h 32 | 25 (4) | 0,89 M | 7,38 M | 127,54 M |
-| `071226` | 2026-12-07 | 8 | 311 (0) | 0 h 47 | 3 (0) | 0,24 M | 1,93 M | 55,70 M |
-| `081226` | 2026-12-08 | 1 | 241 (202) | 0 h 20 | 5 (1) | 0,29 M | 2,33 M | 41,37 M |
-| `101226` | 2026-12-10 | 2 | 269 (230) | 0 h 42 | 8 (3) | 0,31 M | 2,33 M | 52,06 M |
-| `111226` | 2026-12-11 | 1 | 560 (476) | 0 h 47 | 0 (0) | 0,79 M | 6,14 M | 107,67 M |
-| **Total** | | 18 | 2 199 (1 421) | 4 h 08 | 81 (12) | 2,52 M | 20,12 M | 384,34 M |
+| Campagne | Jours | Sessions | Requêtes (dont sous-agents) | Temps actif | Constats relevés (à valider) | Issues ouvertes (encore ouvertes) | Sorties | Entrées neuves et cache écrit | Cache lu |
+|---|---|---|---|---|---|---|---|---|---|
+| `291126` | non mesurée | | | | non relevé | 40 (4) | | | |
+| `041226` | 2026-12-04 → 2026-12-07 | 6 | 818 (513) | 1 h 32 | non relevé | 25 (4) | 0,89 M | 7,38 M | 127,54 M |
+| `071226` | 2026-12-07 | 8 | 311 (0) | 0 h 47 | non relevé | 3 (0) | 0,24 M | 1,93 M | 55,70 M |
+| `081226` | 2026-12-08 | 1 | 241 (202) | 0 h 20 | 9 (2) | 5 (1) | 0,29 M | 2,33 M | 41,37 M |
+| `101226` | 2026-12-10 | 2 | 269 (230) | 0 h 42 | non relevé | 8 (3) | 0,31 M | 2,33 M | 52,06 M |
+| `111226` | 2026-12-11 → 2026-12-21 | 2 | 678 (566) | 0 h 56 | 19 (5) | 13 (13) | 0,91 M | 6,87 M | 122,69 M |
+| **Total** | | 19 | 2 317 (1 511) | 4 h 16 | | 94 (25) | 2,64 M | 20,85 M | 399,37 M |
 
 ### Issues par campagne et gravité
 
@@ -78,7 +85,7 @@ Une issue relevée par plusieurs campagnes compte dans la première. Entre paren
 | `071226` | 0 (0) | 0 (0) | 1 (0) | 2 (0) | 0 (0) | 3 (0) |
 | `081226` | 0 (0) | 0 (0) | 4 (0) | 1 (1) | 0 (0) | 5 (1) |
 | `101226` | 0 (0) | 0 (0) | 5 (0) | 3 (3) | 0 (0) | 8 (3) |
-| `111226` | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 (0) |
+| `111226` | 0 (0) | 1 (1) | 6 (6) | 6 (6) | 0 (0) | 13 (13) |
 
 ### Corrections (Opus)
 
@@ -131,8 +138,9 @@ Sessions dont la tâche Sève a intégré un commit qui traite une issue de séc
 | `1a77eeb4` | `101226` | 2026-12-10 11:47 | 1 h 25 | 0 h 29 | 131 (108) | 0,16 M | 0,94 M | 21,78 M |
 | `3065e440` | `101226` | 2026-12-10 15:39 | 0 h 12 | 0 h 12 | 138 (122) | 0,15 M | 1,39 M | 30,28 M |
 | `216c174c` | `111226` | 2026-12-11 09:24 | 5 h 12 | 0 h 47 | 560 (476) | 0,79 M | 6,14 M | 107,67 M |
+| `53333810` | `111226` | 2026-12-21 10:17 | 0 h 09 | 0 h 09 | 118 (90) | 0,12 M | 0,73 M | 15,03 M |
 
-Pilotage : `2fe0c51f`, `3a7c8dc6`, `071088eb`.
+Pilotage : `2fe0c51f`, `3a7c8dc6`, `071088eb`, `3d7297f9`.
 
 <!-- fin:mesures -->
 

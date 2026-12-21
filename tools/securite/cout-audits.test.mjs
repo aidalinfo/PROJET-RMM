@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import {
   campaignFromPrompt, knownCampaigns, labelFromDate, activeMs, collect, render, replaceBlock, IDLE_GAP_MS,
-  securityIssues, tasksFixingIssues, parentTask,
+  securityIssues, tasksFixingIssues, parentTask, readFindings,
 } from './cout-audits.mjs'
 
 const line = (o) => JSON.stringify(o)
@@ -132,9 +132,33 @@ test('collecte : audit, correction, pilotage, sessions sans rapport', () => {
   assert.match(md, /\| Corrections des issues \(Opus\) \| 1 \| 0 h 02 \|/)
   assert.match(md, /\| Pilotage des audits et corrections \(Opus\) \| 1 \|/)
   assert.match(md, /ouvertes par les campagnes : \*\*2\*\*, dont 1 encore ouvertes ; 1 traitées/)
-  assert.match(md, /\| `291126` \| non mesurée \| \| \| \| 1 \(1\) \|/)
-  assert.match(md, /\| `081226` \| 2026-12-08 \| 1 \| 2 \(1\) \| 0 h 02 \| 1 \(0\) \|/)
+  assert.match(md, /\| `291126` \| non mesurée \| \| \| \| non relevé \| 1 \(1\) \|/)
+  assert.match(md, /\| `081226` \| 2026-12-08 \| 1 \| 2 \(1\) \| 0 h 02 \| non relevé \| 1 \(0\) \|/)
   assert.match(md, /\| `cccc3333` \| 2026-12-07 10:01 \| fix\(core\): clôt les cibles \| #2 \|/)
+})
+
+test('constats : rapports au format à tableaux seulement, rejetés écartés', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'rapports-'))
+  const report = (name, title, json, tables = true) => {
+    mkdirSync(join(dir, name))
+    writeFileSync(join(dir, name, 'RAPPORT.md'), `# ${title}\n\n${tables ? '## Confirmés\n\n| 1 | moyenne |\n\n## À valider\n' : '## Reprise\n'}`)
+    writeFileSync(join(dir, name, 'constats.json'), JSON.stringify(json))
+  }
+  report('2026-12-08-2', 'Audit de sécurité : PROJET-RMM, campagne 081226, zones jamais lues', [
+    { id: '1', statut: 'confirmé' }, { id: '2', statut: 'à valider' }, { id: '3', statut: 'rejeté' },
+  ])
+  report('2026-12-11-1', 'Audit de sécurité de PROJET-RMM (PALMI), campagne `111226`', {
+    a: { id: '1', statut: 'confirme' }, b: { id: 'V1', statut: 'a-valider' },
+  })
+  // Ancien format, sans tableaux : constats.json partiel, non compté.
+  report('2026-12-04-1', 'Audit de sécurité PROJET-RMM, campagne 041226', [{ id: 'T1', statut: 'confirmé' }], false)
+  const f = readFindings(dir)
+  assert.deepEqual(Object.fromEntries(f), { '081226': { total: 2, toValidate: 1 }, '111226': { total: 2, toValidate: 1 } })
+  assert.equal(readFindings(join(dir, 'absent')).size, 0)
+
+  const md = render([], [{ number: 1, open: true, campaign: '081226', severity: 'moyenne' }], new Date('2026-12-21T00:00:00Z'), f)
+  assert.match(md, /\| `081226` \| non mesurée \| \| \| \| 2 \(1\) \| 1 \(1\) \|/)
+  assert.match(md, /Constats relevés par `081226`, `111226` .*: \*\*4\*\*, pour 1 issues/)
 })
 
 test('réécriture : seul le bloc entre les marqueurs change', () => {
