@@ -61,14 +61,14 @@ Mesuré le 2026-12-21 sur les historiques de session Claude Code du poste de pil
 
 | | Sessions | Temps actif cumulé | Temps actif au mur | Tokens hors cache lu | Cache lu |
 |---|---|---|---|---|---|
-| **Mythos, tout le projet** (2026-12-04 → 2026-12-21) | 22 | 4 h 57 | 4 h 12 | 24,01 M | 407,44 M |
-| dont audits de sécurité | 19 | 4 h 17 | 3 h 44 | 23,50 M | 400,29 M |
+| **Mythos, tout le projet** (2026-12-04 → 2026-12-21) | 23 | 5 h 31 | 4 h 46 | 26,81 M | 465,96 M |
+| dont audits de sécurité | 20 | 4 h 51 | 4 h 18 | 26,30 M | 458,80 M |
 | Corrections des issues (Opus) | 22 | 10 h 26 | 6 h 15 | 6,93 M | 334,24 M |
-| Pilotage des audits et corrections (Opus) | 4 | 1 h 36 | 1 h 36 | 1,87 M | 39,89 M |
+| Pilotage des audits et corrections (Opus) | 4 | 1 h 40 | 1 h 40 | 1,89 M | 42,19 M |
 
-Issues de sécurité ouvertes par les audits : **97**. Traitées (fermées) : **69**. Encore ouvertes : **28**. Parmi les traitées, 55 l'ont été par une session de correction de ce poste.
+Issues de sécurité ouvertes par les audits : **111**. Traitées (fermées) : **69**. Encore ouvertes : **42**. Parmi les traitées, 55 l'ont été par une session de correction de ce poste.
 Hors campagne (titre « sécurité(… » sans label de campagne) : 3 issues, non comptées.
-Constats relevés par `081226`, `111226` (seules campagnes dont le rapport les compte) : **28**, pour 21 issues ouvertes par ces campagnes. Les autres sont devenus des commentaires sur des issues existantes, ou n'ont pas encore été publiés.
+Constats relevés par `081226`, `111226`, `211226` (seules campagnes dont le rapport les compte) : **47**, pour 35 issues ouvertes par ces campagnes. Les autres sont devenus des commentaires sur des issues existantes, ou n'ont pas encore été publiés.
 
 ### Temps humain
 
@@ -76,10 +76,10 @@ Questions posées par les agents sur la marche à suivre (choix d'un correctif, 
 
 | | Sessions | Messages tapés | Questions de l'agent | Temps de décision cumulé | Médiane | Plus longue | Absences (> 4 h) |
 |---|---|---|---|---|---|---|---|
-| Audits (Mythos) | 19 | 28 | 6 | 1 h 08 | 0 min | 63 min | 0 |
+| Audits (Mythos) | 20 | 29 | 6 | 1 h 08 | 0 min | 63 min | 0 |
 | Corrections (Opus) | 22 | 12 | 14 | 2 h 41 | 7 min | 39 min | 0 |
-| Pilotage (Opus) | 4 | 40 | 5 | 0 h 03 | 1 min | 2 min | 1 |
-| **Total** | 45 | 80 | 25 | 3 h 53 | 2 min | 63 min | 1 |
+| Pilotage (Opus) | 4 | 42 | 5 | 0 h 03 | 1 min | 2 min | 1 |
+| **Total** | 46 | 83 | 25 | 3 h 53 | 2 min | 63 min | 1 |
 
 ### Audits par campagne
 
@@ -91,7 +91,8 @@ Questions posées par les agents sur la marche à suivre (choix d'un correctif, 
 | `081226` | 2026-12-08 | 1 | 241 (202) | 0 h 20 | 9 (2) | 5 | 4 | 1 | 0,29 M | 2,33 M | 41,37 M |
 | `101226` | 2026-12-10 | 2 | 269 (230) | 0 h 42 | non relevé | 8 | 5 | 3 | 0,31 M | 2,33 M | 52,06 M |
 | `111226` | 2026-12-11 → 2026-12-21 | 2 | 682 (566) | 0 h 57 | 19 (5) | 16 | 0 | 16 | 0,91 M | 6,88 M | 123,61 M |
-| **Total** | | 19 | 2 321 (1 511) | 4 h 17 | | 97 | 69 | 28 | 2,64 M | 20,86 M | 400,29 M |
+| `211226` | 2026-12-21 | 1 | 330 (293) | 0 h 34 | 19 (3) | 14 | 0 | 14 | 0,43 M | 2,37 M | 58,52 M |
+| **Total** | | 20 | 2 651 (1 804) | 4 h 51 | | 111 | 69 | 42 | 3,08 M | 23,22 M | 458,80 M |
 
 ### Issues par campagne et gravité
 
@@ -105,6 +106,7 @@ Une issue relevée par plusieurs campagnes compte dans la première. Entre paren
 | `081226` | 0 (0) | 0 (0) | 4 (0) | 1 (1) | 0 (0) | 5 (1) |
 | `101226` | 0 (0) | 0 (0) | 5 (0) | 3 (3) | 0 (0) | 8 (3) |
 | `111226` | 0 (0) | 1 (1) | 7 (7) | 8 (8) | 0 (0) | 16 (16) |
+| `211226` | 0 (0) | 0 (0) | 8 (8) | 6 (6) | 0 (0) | 14 (14) |
 
 ### Corrections (Opus)
 
@@ -158,6 +160,7 @@ Sessions dont la tâche Sève a intégré un commit qui traite une issue de séc
 | `3065e440` | `101226` | 2026-12-10 15:39 | 0 h 12 | 0 h 12 | 138 (122) | 0,15 M | 1,39 M | 30,28 M |
 | `216c174c` | `111226` | 2026-12-11 09:24 | 5 h 12 | 0 h 47 | 560 (476) | 0,79 M | 6,14 M | 107,67 M |
 | `53333810` | `111226` | 2026-12-21 10:17 | 0 h 10 | 0 h 10 | 122 (90) | 0,13 M | 0,74 M | 15,94 M |
+| `8e4d096d` | `211226` | 2026-12-21 11:16 | 0 h 34 | 0 h 34 | 330 (293) | 0,43 M | 2,37 M | 58,52 M |
 
 Pilotage : `2fe0c51f`, `3a7c8dc6`, `071088eb`, `3d7297f9`.
 
@@ -165,33 +168,44 @@ Pilotage : `2fe0c51f`, `3a7c8dc6`, `071088eb`, `3d7297f9`.
 
 ## Reste à faire
 
-Résumé du registre de couverture à `31a52a7` (après `111226`). Environ 70 à 80 % du code a été lu de façon
+Résumé du registre de couverture à `fa4068c` (après `211226`). Environ 80 à 85 % du code a été lu de façon
 suivie, 10 % de plus balayé ; rien n'a été exécuté. Par ordre de priorité :
 
-0. **Corriger les issues de `111226`** (#280 à #295), en commençant par #280 : une date proche de l'an 9999
-   dans `POST /deployments` arrête le serveur de toutes les organisations. Faire établir sur machine réelle
-   les quatre `a-valider` (#285 macOS `scutil`, haute si confirmée ; #286, #292, #293).
-1. **Interface Vue de la console** : composants de formulaire (paquets, scripts, tâches planifiées, fenêtres,
-   exécutions) et utilitaires restants, liste dans [`111226-c`](releves/111226-c.md) ; recouper les
-   validations côté client avec celles du serveur.
-2. **Test d'étanchéité C3** : confronter `c3_etancheite.rs` appel par appel aux fonctions de `repo/` (fait
-   par nom seulement).
-3. **Dépendances jamais lues** : Better Auth 1.7.28 et ses plugins (comportements dont dépendent #150, les
-   invitations, `list-invitations`, la session entre onglets), `sqlx`, `rmcp`, `hyper`, `x11rb`, `zbus`.
-4. **Restes du serveur** : `server-core` (`features.rs`, `ids.rs`, `config.rs`, `metrics.rs`, `db.rs` hors
-   100-196, migrations 0005, 0008, 0014, 0018, 0019, 0022, 0026) ; `server-api` (`mcp/skills.rs` après 190,
-   `dto.rs` hors plages, `dto_files.rs`, `dto_instance.rs`) ; `server-relay` (`ai_viewer/input.rs` après
-   620) ; console Nitro (`lib/billing.ts`, `lib/audit.ts`, `lib/cli/secrets.ts`, delta de
-   `lib/cli/bootstrap-config.ts`).
-5. **Restes des agents** : `agent/activity.rs` après 152 ; Windows `desktop/keymap.rs`, `desktop/h264.rs`,
-   `tray/layout.rs` ; mise à jour de l'agent sous macOS ; `strings.xml` d'Android ; modules de tests.
-6. **Livraison** : `caddy/test-proxy.sh`, `caddy/build/go.mod`, `deploy/backup/tests/`,
-   `build/agent-windows/tests/ci.sh`, `extract-oci.mjs`, `tools/recette/*.mjs`, `tools/landing-captures/*.mjs`,
-   `tools/release/version.mjs`.
-7. **Code modifié depuis `31a52a7`** : `git diff 31a52a7..HEAD --stat -- crates apps packages deploy build`
+0. **Corriger les issues de `211226`** (#296 à #309, et les compléments déposés sur #12, #52 et #295), en
+   commençant par #296 (un anonyme fait tomber la console par un corps sans `Content-Length` sur
+   `/api/public/lead`) et #302 (la purge de fin de contrat d'une organisation efface par cascade l'historique
+   d'une autre après un transfert de machine). Puis les issues de `111226` encore ouvertes (#280 à #295).
+   Faits à faire établir : le volet « binaire » de #299 sur une VM Windows et par MDM ; l'étape `Sockets` de
+   la recette Mac de #52 ; la question au mainteneur de Sève sur `seve/release` pour un run `untrusted`
+   (#12) ; le test d'intégration qui tranche #309 ; et les quatre `a-valider` de `111226` (#285, #286, #292,
+   #293).
+1. **Dépendances jamais lues** : Better Auth 1.7.28 et ses plugins (`accept-invitation`,
+   `organization/update`, `list-invitations`, lecture des corps sur les routes exemptées des listes d'IP,
+   comportements dont dépendent #150 et la session entre onglets), `h3` (`readRawBody`), `sqlx`, `rmcp`,
+   `hyper`, `x11rb`, `zbus`.
+2. **Console** : pages de formulaire Vue hors delta (`deployments/new`, `packages/new`,
+   `scheduled-tasks/new` et `[id]`, `agent-updates/**`, `settings/policies`) et sept composants, liste dans
+   [`211226-a`](releves/211226-a.md) ; `shared/access.ts` contre `authz.rs` ligne à ligne ; côté Nitro,
+   `lib/ip-filter.ts`, `lib/billing.ts`, `lib/cli/main.ts` et `cli/operations.ts` hors plages, `mcp-oauth.ts`,
+   `mcp-tokens.ts`, `rmm-schema.ts`, `console-handlers.ts`, `console-queries.ts`.
+3. **Site public** (`apps/landing/`) : `serve.mjs` (CSP, service des fichiers), `vendor/altcha/`, les pages ;
+   seuls les scripts de formulaire ont été lus.
+4. **Test d'étanchéité C3** : recouper `c3_http.rs` avec les écarts relevés dans #295 ; quatorze fichiers de
+   `repo/` n'ont été recontrôlés que par balayage de leurs requêtes.
+5. **Restes du serveur** : `server-core` (`config.rs` et `metrics.rs` hors delta, `features.rs` 150-214,
+   migration 0005 hors 118-124) ; `server-api` (`dto.rs` hors plages, fins de `dto_files.rs` et
+   `dto_instance.rs`) ; `server-relay` (`ai_viewer/input.rs` après 620) ; `server-tasks` (`scheduler.rs` hors
+   delta).
+6. **Restes des agents** : mise à jour de l'agent sous macOS (pas de code propre, comportement à éprouver sur
+   un Mac) ; modules de tests.
+7. **Livraison** : `caddy/build/go.mod`, `deploy/backup/tests/{ci.sh,run.sh}`,
+   `build/agent-windows/tests/ci.sh`, `tools/recette/*.mjs`, `tools/landing-captures/*.mjs`,
+   `tools/console-captures/capture.mjs`, `tools/comparatifs/`, tests de `tools/` ; workflows hors delta.
+8. **Code modifié depuis `fa4068c`** : `git diff fa4068c..HEAD --stat -- crates apps packages deploy build`
    donne les zones lues qui ont changé et sont à relire.
-8. **Faits à établir sur machine réelle** (hors lecture statique) : ce qui demande un Mac, une VM Windows, un
-   téléphone ou la configuration de production, listé dans les relevés.
+9. **Faits à établir sur machine réelle** (hors lecture statique) : ce qui demande un Mac, une VM Windows, un
+   téléphone ou la configuration de production (entrée du cluster, `RMM_TRUSTED_PROXIES`, scénarios Brevo),
+   listé dans les relevés.
 
 À la fin d'une campagne : mettre à jour le registre à partir des relevés, réécrire ce résumé, puis relancer
 le script de mesure.
