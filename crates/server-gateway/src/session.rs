@@ -585,19 +585,25 @@ impl Session<'_> {
         }
     }
 
-    async fn set_status(&self, status: MachineStatus, agent_version: Option<&str>) {
-        if let Err(error) = self
+    /// Rend `true` si la machine n'existe plus pour cet agent (supprimée, ou purgée à la fin de
+    /// contrat de son organisation).
+    async fn set_status(&self, status: MachineStatus, agent_version: Option<&str>) -> bool {
+        match self
             .ctx
             .db
             .set_machine_status(&self.scope, self.machine, status, agent_version)
             .await
         {
-            tracing::warn!(
-                agent_id = %self.agent,
-                status = status.as_str(),
-                %error,
-                "état de la machine non enregistré"
-            );
+            Ok(()) => false,
+            Err(error) => {
+                tracing::warn!(
+                    agent_id = %self.agent,
+                    status = status.as_str(),
+                    %error,
+                    "état de la machine non enregistré"
+                );
+                matches!(error, rmm_server_core::Error::NotFound)
+            }
         }
     }
 
@@ -632,7 +638,20 @@ impl Session<'_> {
                     agent_version,
                     capabilities,
                 } => self.set_connected(&agent_version, &capabilities).await,
-                Write::Status(status, version) => self.set_status(status, version.as_deref()).await,
+                Write::Status(status, version) => {
+                    // Machine disparue pendant la session (fin de contrat purgée par une autre
+                    // instance, issue #308) : la session se coupe au plus tard à la mise à jour de
+                    // présence suivante, et n'écrit plus rien pour l'organisation.
+                    if self.set_status(status, version.as_deref()).await
+                        && status == MachineStatus::Online
+                        && self.ctx.hub.disconnect(&self.agent)
+                    {
+                        tracing::warn!(
+                            agent_id = %self.agent,
+                            "machine absente de la base : session coupée"
+                        );
+                    }
+                }
                 Write::Message(message, size) => self.on_message(message, size, pending).await,
             }
         }

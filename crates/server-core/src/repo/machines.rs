@@ -465,6 +465,19 @@ impl Database {
             ));
         }
         let mut tx = self.begin_write(from).await?;
+        // Une organisation résiliée ne reçoit plus de machine : ses données du parc vont être
+        // supprimées à l'échéance (issue #302).
+        let closed: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM rmm.organization_contracts WHERE organization_id = $1)",
+        )
+        .bind(to.org_id().as_str())
+        .fetch_one(tx.conn())
+        .await?;
+        if closed {
+            return Err(Error::Conflict(
+                "l'organisation cible est résiliée : elle ne reçoit plus de machine",
+            ));
+        }
         let done = sqlx::query(
             "UPDATE rmm.machines SET organization_id = $3, group_id = $4 \
              WHERE organization_id = $1 AND id = $2 AND deleted_at IS NULL \

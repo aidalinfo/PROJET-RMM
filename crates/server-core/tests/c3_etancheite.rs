@@ -55,7 +55,7 @@ use rmm_server_core::repo::terminal_recordings::{
 };
 use rmm_server_core::store::StoredFile;
 use rmm_server_core::{
-    AuditEvent, AuditFilter, Database, GroupId, MachineId, MaintenanceWindowId, OrgFeatures,
+    AuditEvent, AuditFilter, Database, GroupId, MachineId, MaintenanceWindowId, OrgFeatures, OrgId,
     OrgRole, OrgScope, PackageId, PackageVersionId, PageRequest, UpdateCampaignId,
 };
 use time::{Duration, OffsetDateTime};
@@ -1804,6 +1804,133 @@ async fn c3_une_machine_transferee_ne_recoit_plus_rien_de_son_ancienne_organisat
         db.get_command_result(&b, job.id, machine).await,
         "résultat de A vu par B",
     );
+
+    // Fin de contrat de B, échue (issue #302) : la purge de B supprime la machine, pas
+    // l'historique que A garde sur elle.
+    use rmm_server_core::repo::retention::PurgeMode;
+    let pool = {
+        let url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
+        sqlx::PgPool::connect(&url).await.expect("connexion")
+    };
+    let before = history_on_machine(&pool, a.org_id(), machine).await;
+    assert_eq!(
+        before,
+        vec![
+            ("command_results", 1),
+            ("deployment_targets", 3),
+            ("agent_update_targets", 1),
+        ]
+    );
+    sqlx::query(
+        "INSERT INTO rmm.organization_contracts (organization_id, ended_at, ended_by, purge_due_at) \
+         VALUES ($1, now() - interval '31 days', 'system:test', now() - interval '1 day')",
+    )
+    .bind(b.org_id().as_str())
+    .execute(&pool)
+    .await
+    .expect("fin de contrat de B");
+
+    // Une organisation résiliée ne reçoit plus de machine.
+    let second = enrolled_machine(&db, &a, &group_a, "PC-TRANSFERT-2")
+        .await
+        .machine
+        .id;
+    assert!(
+        matches!(
+            db.transfer_machine(&a, &b, second, group_b.id).await,
+            Err(rmm_server_core::Error::Conflict(_))
+        ),
+        "transfert vers une organisation résiliée"
+    );
+    db.get_machine(&a, second)
+        .await
+        .expect("la machine refusée reste à A");
+
+    // Le mode test annonce exactement ce que la purge supprime, et rien de A.
+    let rows_of_a = organization_rows(&pool, a.org_id()).await;
+    let announced = db
+        .purge_ended_organization(b.org_id(), now, PurgeMode::DryRun)
+        .await
+        .expect("mode test")
+        .expect("B échue")
+        .total();
+    assert_eq!(announced, organization_rows(&pool, b.org_id()).await);
+    let purged = db
+        .purge_ended_organization(b.org_id(), now, PurgeMode::Apply)
+        .await
+        .expect("purge de B")
+        .expect("B échue");
+    assert_eq!(purged.total(), announced);
+    assert_eq!(organization_rows(&pool, b.org_id()).await, 0);
+    assert_not_found(db.get_machine(&b, machine).await, "machine de B supprimée");
+
+    // A garde tout son historique sur la machine partie puis supprimée.
+    assert_eq!(history_on_machine(&pool, a.org_id(), machine).await, before);
+    assert_eq!(
+        organization_rows(&pool, a.org_id()).await,
+        rows_of_a,
+        "rien de A n'est supprimé"
+    );
+    let result = db
+        .get_command_result(&a, job.id, machine)
+        .await
+        .expect("résultat de A après la purge de B");
+    assert_eq!(result.status, ResultStatus::Cancelled);
+    let targets = db
+        .list_deployment_targets(&a, failed.id, page())
+        .await
+        .expect("cibles de A après la purge de B");
+    assert_eq!(targets.items.len(), 1);
+    assert_eq!(targets.items[0].status, TargetStatus::Failed);
+    assert_eq!(
+        db.list_agent_update_targets(&a, campaign.id)
+            .await
+            .expect("cibles de campagne de A après la purge de B")
+            .len(),
+        1
+    );
+}
+
+/// Lignes de toutes les tables d'organisation de `org` (`ORGANIZATION_TABLES`).
+async fn organization_rows(pool: &sqlx::PgPool, org: &OrgId) -> u64 {
+    let mut total = 0;
+    for (table, column, _) in &rmm_server_core::repo::retention::ORGANIZATION_TABLES {
+        let n: i64 = sqlx::query_scalar(&format!(
+            "SELECT count(*) FROM rmm.{table} WHERE {column} = $1"
+        ))
+        .bind(org.as_str())
+        .fetch_one(pool)
+        .await
+        .expect("compte");
+        total += u64::try_from(n).expect("compte positif");
+    }
+    total
+}
+
+/// Historique de `org` sur une machine : résultats d'exécution, cibles de déploiement et de
+/// campagne.
+async fn history_on_machine(
+    pool: &sqlx::PgPool,
+    org: &OrgId,
+    machine: MachineId,
+) -> Vec<(&'static str, i64)> {
+    let mut rows = Vec::new();
+    for table in [
+        "command_results",
+        "deployment_targets",
+        "agent_update_targets",
+    ] {
+        let n: i64 = sqlx::query_scalar(&format!(
+            "SELECT count(*) FROM rmm.{table} WHERE organization_id = $1 AND machine_id = $2"
+        ))
+        .bind(org.as_str())
+        .bind(machine.0)
+        .fetch_one(pool)
+        .await
+        .expect("historique");
+        rows.push((table, n));
+    }
+    rows
 }
 
 /// Secret d'un jeton d'enrôlement à usage unique.

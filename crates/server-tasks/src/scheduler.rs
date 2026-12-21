@@ -370,6 +370,7 @@ impl Scheduler {
             retention_days: days,
             mode: self.retention_mode,
             store: self.package_store.clone(),
+            hub: Some(Arc::clone(&self.hub)),
         }
         .run(&self.db, self.clock.now())
         .await
@@ -536,6 +537,19 @@ impl Scheduler {
         if deployment.counts.pending == 0 {
             return self.db.refresh_deployment_status(scope, id, now).await;
         }
+        if now < deployment.expires_at {
+            // Pas encore commencé, ou hors de sa fenêtre : rien à lire de plus (issue #282, un
+            // déploiement en attente ne coûte pas ses candidats à chaque passage).
+            if now < deployment.start_at {
+                return Ok(());
+            }
+            if let Some(window) = deployment.maintenance_window_id {
+                let window = self.db.get_maintenance_window(scope, window).await?;
+                if window.rule.open_at(now)?.is_none() {
+                    return Ok(());
+                }
+            }
+        }
         let candidates = self.db.deployment_candidates(scope, id).await?;
         if now >= deployment.expires_at {
             let offline: Vec<MachineId> = candidates
@@ -548,15 +562,6 @@ impl Scheduler {
                 .expire_pending_targets(scope, id, &offline, now)
                 .await?;
             return Ok(());
-        }
-        if now < deployment.start_at {
-            return Ok(());
-        }
-        if let Some(window) = deployment.maintenance_window_id {
-            let window = self.db.get_maintenance_window(scope, window).await?;
-            if window.rule.open_at(now)?.is_none() {
-                return Ok(());
-            }
         }
         let global_room = u64::from(self.config.max_running).saturating_sub(*running.total);
         // Part de l'organisation (#161) : tous ses déploiements confondus, même seule.

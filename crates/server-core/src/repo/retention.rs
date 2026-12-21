@@ -20,6 +20,7 @@
 
 use std::collections::BTreeMap;
 
+use rmm_protocol::ids::AgentId;
 use serde_json::{Value, json};
 use time::OffsetDateTime;
 
@@ -224,6 +225,9 @@ pub struct OrganizationPurge {
     /// Fichiers de paquets cités par l'organisation : supprimés du dépôt par l'appelant s'ils ne
     /// sont plus cités ailleurs (`Database::remove_package_file_if_unused`).
     pub package_files: Vec<[u8; 32]>,
+    /// Agents des machines supprimées : l'appelant coupe leurs sessions encore ouvertes
+    /// (`AgentHub::disconnect`, issue #308). Vide en mode test.
+    pub agents: Vec<AgentId>,
 }
 
 impl OrganizationPurge {
@@ -438,6 +442,16 @@ impl Database {
             return Ok(Some(purge));
         }
 
+        purge.agents = sqlx::query_scalar::<_, Vec<u8>>(
+            "SELECT public_key FROM rmm.machines WHERE organization_id = $1",
+        )
+        .bind(org.as_str())
+        .fetch_all(&mut *tx)
+        .await?
+        .into_iter()
+        .filter_map(|bytes| <[u8; 32]>::try_from(bytes.as_slice()).ok())
+        .map(|key| AgentId::from_public_key(&key))
+        .collect();
         for (table, column, direct) in &ORGANIZATION_TABLES {
             if *direct {
                 sqlx::query(&format!("DELETE FROM rmm.{table} WHERE {column} = $1"))

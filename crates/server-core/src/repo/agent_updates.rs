@@ -61,6 +61,9 @@ pub const DEFAULT_DEADLINE_HOURS: u32 = 7 * 24;
 /// Bornes de l'échéance d'une campagne, en heures (1 heure à 90 jours).
 pub const MIN_DEADLINE_HOURS: u32 = 1;
 pub const MAX_DEADLINE_HOURS: u32 = 90 * 24;
+/// Campagnes en cours au plus par organisation (issue #282) : le planificateur les parcourt à
+/// chaque passage, le travail imputable à une organisation reste borné.
+pub const MAX_RUNNING_CAMPAIGNS_PER_ORG: i64 = 20;
 /// Longueur maximale d'une version (celle de l'agent).
 const MAX_VERSION_LEN: usize = 64;
 /// Longueur maximale d'une cause enregistrée.
@@ -979,6 +982,24 @@ impl Database {
         )?;
         let org = scope.org_id().as_str();
         let mut tx = self.begin_write(scope).await?;
+        // Sérialise les créations d'une organisation : le plafond tient sous la concurrence.
+        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
+            .bind(format!("rmm.agent_update_campaigns.running:{org}"))
+            .execute(tx.conn())
+            .await?;
+        let running: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM rmm.agent_update_campaigns \
+             WHERE organization_id = $1 AND status = 'running'",
+        )
+        .bind(org)
+        .fetch_one(tx.conn())
+        .await?;
+        if running >= MAX_RUNNING_CAMPAIGNS_PER_ORG {
+            return Err(Error::Conflict(
+                "trop de campagnes de mise à jour en cours dans l'organisation : en terminer ou \
+                 en annuler avant d'en créer une autre",
+            ));
+        }
         let published: Option<i32> = sqlx::query_scalar(
             "SELECT 1 FROM rmm.agent_releases WHERE version = $1 AND kind = 'binary' \
              AND retired_at IS NULL LIMIT 1",

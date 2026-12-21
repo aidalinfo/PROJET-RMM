@@ -232,6 +232,7 @@ pub async fn purge_retention_dry_run(
         retention_days: core.audit_retention_days,
         mode: PurgeMode::DryRun,
         store: None,
+        hub: None,
     }
     .run_now(db)
     .await?;

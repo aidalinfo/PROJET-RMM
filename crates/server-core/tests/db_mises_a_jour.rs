@@ -12,7 +12,7 @@ use rmm_protocol::handshake::{Arch, OsFamily};
 use rmm_protocol::update::{UpdateState, UpdateStatus};
 use rmm_server_core::repo::agent_updates::{
     AgentRelease, Campaign, CampaignStatus, CampaignTargets, DEFAULT_DEADLINE_HOURS,
-    NewAgentRelease, NewCampaign, ReleaseKind, UpdateTargetStatus,
+    MAX_RUNNING_CAMPAIGNS_PER_ORG, NewAgentRelease, NewCampaign, ReleaseKind, UpdateTargetStatus,
 };
 use rmm_server_core::repo::machines::MachineStatus;
 use rmm_server_core::store::StoredFile;
@@ -914,4 +914,49 @@ async fn un_agent_sans_auto_mise_a_jour_est_ecarte_de_la_campagne() {
             );
         }
     }
+}
+
+/// Issue #282 : au-delà de [`MAX_RUNNING_CAMPAIGNS_PER_ORG`] campagnes en cours, une organisation
+/// ne peut plus en créer ; une autre organisation n'en est pas gênée, et une campagne annulée
+/// libère une place.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn les_campagnes_en_cours_sont_plafonnees_par_organisation() {
+    let db = database().await;
+    let (org_a, org_b) = (random_org(), random_org());
+    let (a, b) = (owner(&org_a), owner(&org_b));
+    let group_a = group(&db, &a, "Postes").await;
+    let group_b = group(&db, &b, "Postes").await;
+    let machine_a = enrolled_machine(&db, &a, &group_a, "PC-A").await.machine.id;
+    let machine_b = enrolled_machine(&db, &b, &group_b, "PC-B").await.machine.id;
+    let version = unique_version("9.4.0-plafond");
+    publish(&db, &a, &version, [0xc2; 32]).await;
+
+    let mut first = None;
+    for _ in 0..MAX_RUNNING_CAMPAIGNS_PER_ORG {
+        let campaign = db
+            .create_agent_update_campaign(&a, campaign_for(&version, machine_a, None))
+            .await
+            .expect("campagne sous le plafond");
+        assert_eq!(campaign.status, CampaignStatus::Running);
+        first.get_or_insert(campaign.id);
+    }
+    assert!(
+        matches!(
+            db.create_agent_update_campaign(&a, campaign_for(&version, machine_a, None))
+                .await,
+            Err(Error::Conflict(_))
+        ),
+        "la campagne de trop est refusée"
+    );
+    db.create_agent_update_campaign(&b, campaign_for(&version, machine_b, None))
+        .await
+        .expect("l'autre organisation n'est pas gênée");
+
+    db.cancel_agent_update_campaign(&a, first.expect("une campagne"))
+        .await
+        .expect("annulation");
+    db.create_agent_update_campaign(&a, campaign_for(&version, machine_a, None))
+        .await
+        .expect("une place libérée");
 }

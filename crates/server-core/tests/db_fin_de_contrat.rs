@@ -8,6 +8,7 @@
 mod common;
 
 use common::*;
+use rmm_protocol::ids::AgentId;
 use rmm_server_core::repo::retention::{
     AUDIT_LOG, KEPT_ORGANIZATION_TABLES, ORGANIZATION_DATA_PURGED_ACTION, ORGANIZATION_TABLES,
     PurgeMode,
@@ -136,7 +137,19 @@ async fn les_donnees_sont_supprimees_a_l_echeance_et_pas_avant() {
         "rien n'est supprimé avant l'échéance"
     );
 
-    // J+30 : tout.
+    // J+30 : tout. La purge rend les agents des machines supprimées, dont le planificateur coupe
+    // les sessions encore ouvertes (issue #308).
+    let agents: Vec<AgentId> = sqlx::query_scalar::<_, Vec<u8>>(
+        "SELECT public_key FROM rmm.machines WHERE organization_id = $1",
+    )
+    .bind(org.as_str())
+    .fetch_all(&pool)
+    .await
+    .expect("clés")
+    .iter()
+    .map(|key| AgentId::from_public_key(&key.as_slice().try_into().expect("32 octets")))
+    .collect();
+    assert_eq!(agents.len(), 1);
     let due = now + Duration::days(30);
     assert!(
         db.ended_organizations_due(due)
@@ -153,6 +166,7 @@ async fn les_donnees_sont_supprimees_a_l_echeance_et_pas_avant() {
         purge.counts.get("machines").copied().unwrap_or(0) == 1,
         "{purge:?}"
     );
+    assert_eq!(purge.agents, agents, "agents dont la session est à couper");
     assert!(
         purge.counts.get("audit_log").copied().unwrap_or(0) >= 1,
         "{purge:?}"

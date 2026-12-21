@@ -71,14 +71,21 @@ fonctions de suppression restent valables ; seul l'appel de la partie console mi
 
 - `crates/server-core/tests/db_fin_de_contrat.rs` (PostgreSQL réel) : rien à J+29, tout à J+30, idempotence
   (une seule entrée d'audit), mode test sans suppression, annulation.
-- `crates/server-core/tests/c3_etancheite.rs` : la suppression de B laisse A intacte.
+- `crates/server-core/tests/c3_etancheite.rs` : la suppression de B laisse A intacte, y compris
+  l'historique que A garde sur une machine transférée vers B (issue #302) ; une organisation résiliée ne
+  reçoit plus de machine.
 - `apps/console/tests/integration/conservation.spec.ts` : résiliation, fermeture, suppression de
   l'organisation et des comptes, comptes gardés, facturation intacte, mode test, idempotence.
 
 ## Conséquences
 
 - Pendant les 30 jours, le parc d'une organisation résiliée continue de tourner (agents connectés, tâches
-  planifiées), ce qui garde la résiliation annulable ; les agents sont refusés une fois leur machine
-  supprimée.
+  planifiées), ce qui garde la résiliation annulable. À la suppression, le planificateur coupe les
+  sessions encore ouvertes des agents de l'organisation ; une session dont la machine a disparu (purge
+  par une autre instance) se coupe d'elle-même à sa mise à jour de présence suivante (au plus 60 s) ; la
+  reconnexion est refusée (issue #308).
+- L'historique d'une machine transférée (résultats d'exécution, cibles de déploiement et de campagne)
+  reste à l'organisation d'origine sans clé vers la machine (migration 0030, issue #302) : la suppression
+  de l'organisation d'arrivée ne l'emporte plus par cascade ; il part avec la rétention de l'historique.
 - Les sauvegardes gardent les données supprimées 14 jours de plus (`RMM_BACKUP_KEEP`, une par jour).
 - Procédure d'exploitation : `docs/exploitation/conservation.md`.

@@ -55,6 +55,12 @@ pub const DEFAULT_MAX_CONCURRENCY: u32 = 10;
 pub const DEFAULT_VALIDITY: time::Duration = time::Duration::days(7);
 /// Durée de validité maximale.
 pub const MAX_VALIDITY: time::Duration = time::Duration::days(90);
+/// Début programmé au plus tard, après la création (issue #280) : une date venue du client n'entre
+/// dans aucun calcul avant d'être bornée.
+pub const MAX_START_DELAY: time::Duration = time::Duration::days(365);
+/// Déploiements actifs (programmés ou en cours) au plus par organisation (issue #282) : le travail
+/// d'un passage du planificateur imputable à une organisation reste borné.
+pub const MAX_ACTIVE_DEPLOYMENTS_PER_ORG: i64 = 200;
 /// Délai d'installation par défaut des correctifs Windows.
 pub const DEFAULT_UPDATES_TIMEOUT_SECS: u32 = 4 * 3600;
 /// Nombre maximal de correctifs nommés dans un déploiement.
@@ -1024,6 +1030,37 @@ type TargetMachineRow = (Uuid, String, Option<String>, Option<String>);
 /// Machines désignées citées dans le refus : au plus ce nombre, puis « et N autre(s) ».
 const MAX_NAMED_INCOMPATIBLE: usize = 10;
 
+/// Début et échéance d'un déploiement, vérifiés avant tout calcul (issue #280). Le début est
+/// borné autour de `now` (au plus [`MAX_VALIDITY`] dans le passé, [`MAX_START_DELAY`] dans le
+/// futur) ; l'échéance, au plus [`MAX_VALIDITY`] après lui. Les deux sont rendus en UTC : aucune
+/// date reçue, quel que soit son décalage, ne peut faire déborder un calcul ou un encodage.
+fn deployment_dates(
+    start_at: Option<OffsetDateTime>,
+    expires_at: Option<OffsetDateTime>,
+    now: OffsetDateTime,
+) -> Result<(OffsetDateTime, OffsetDateTime)> {
+    let start_at = start_at.unwrap_or(now);
+    if start_at < now - MAX_VALIDITY || start_at - now > MAX_START_DELAY {
+        return Err(Error::Invalid(
+            "début programmé : au plus 365 jours après maintenant, et pas plus de 90 jours avant"
+                .into(),
+        ));
+    }
+    let start_at = start_at.to_offset(time::UtcOffset::UTC);
+    let expires_at = match expires_at {
+        Some(expires_at) => expires_at,
+        None => start_at
+            .checked_add(DEFAULT_VALIDITY)
+            .ok_or_else(|| Error::Invalid("échéance hors des dates admises".into()))?,
+    };
+    if expires_at <= start_at || expires_at - start_at > MAX_VALIDITY {
+        return Err(Error::Invalid(
+            "échéance : après le début, et au plus 90 jours après".into(),
+        ));
+    }
+    Ok((start_at, expires_at.to_offset(time::UtcOffset::UTC)))
+}
+
 impl Database {
     /// Crée un déploiement et fige ses machines. Toutes doivent appartenir à l'organisation
     /// (sinon [`Error::NotFound`], rien n'est créé). Système qui ne convient pas
@@ -1046,15 +1083,27 @@ impl Database {
         if max_attempts == 0 || max_attempts > 10 {
             return Err(Error::Invalid("tentatives : de 1 à 10".into()));
         }
-        let start_at = request.start_at.unwrap_or(now);
-        let expires_at = request.expires_at.unwrap_or(start_at + DEFAULT_VALIDITY);
-        if expires_at <= start_at || expires_at - start_at > MAX_VALIDITY {
-            return Err(Error::Invalid(
-                "échéance : après le début, et au plus 90 jours après".into(),
-            ));
-        }
+        let (start_at, expires_at) = deployment_dates(request.start_at, request.expires_at, now)?;
         let mut tx = self.begin_write(scope).await?;
         let org = scope.org_id().as_str();
+        // Sérialise les créations d'une organisation : le plafond tient sous la concurrence.
+        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
+            .bind(format!("rmm.deployments.active:{org}"))
+            .execute(tx.conn())
+            .await?;
+        let active: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM rmm.deployments \
+             WHERE organization_id = $1 AND status IN ('scheduled', 'running')",
+        )
+        .bind(org)
+        .fetch_one(tx.conn())
+        .await?;
+        if active >= MAX_ACTIVE_DEPLOYMENTS_PER_ORG {
+            return Err(Error::Conflict(
+                "trop de déploiements programmés ou en cours dans l'organisation : en terminer ou \
+                 en annuler avant d'en créer un autre",
+            ));
+        }
 
         let (kind, version, update_ids, default_timeout) = match &request.payload {
             DeploymentPayload::Package(id) => {
@@ -2219,6 +2268,63 @@ mod tests {
         assert_eq!(suffix_within("abcdef", 3), "def");
         assert_eq!(suffix_within("aé", 1), "");
         assert_eq!(suffix_within("éé", 3), "é");
+    }
+
+    /// Issue #280 : `start_at + 7 jours` paniquait au-delà de l'an 9999 (`panic = "abort"`).
+    #[test]
+    fn une_date_de_debut_hors_bornes_est_refusee_sans_panique() {
+        use time::macros::datetime;
+        let now = datetime!(2026-12-21 10:00 UTC);
+        for start in [
+            datetime!(9999-12-31 23:59:59 UTC),
+            datetime!(9999-12-31 23:59:59 -23:59),
+            datetime!(9999-12-25 00:00 +23:59),
+            datetime!(-9999-01-01 00:00 +23:59),
+            datetime!(2027-12-22 10:00 UTC),
+            datetime!(2026-09-01 10:00 UTC),
+        ] {
+            for expires in [None, Some(datetime!(9999-12-31 23:59:59 UTC))] {
+                assert!(
+                    matches!(
+                        deployment_dates(Some(start), expires, now),
+                        Err(Error::Invalid(_))
+                    ),
+                    "{start} {expires:?}"
+                );
+            }
+        }
+        // Échéance aberrante avec un début admis : refusée, sans débordement.
+        for expires in [
+            datetime!(9999-12-31 23:59:59 -23:59),
+            datetime!(-9999-01-01 00:00 +23:59),
+        ] {
+            assert!(matches!(
+                deployment_dates(None, Some(expires), now),
+                Err(Error::Invalid(_))
+            ));
+        }
+    }
+
+    #[test]
+    fn les_dates_admises_sont_rendues_en_utc() {
+        use time::macros::datetime;
+        let now = datetime!(2026-12-21 10:00 UTC);
+        assert_eq!(
+            deployment_dates(None, None, now).expect("par défaut"),
+            (now, now + DEFAULT_VALIDITY)
+        );
+        let (start, expires) = deployment_dates(
+            Some(datetime!(2027-12-20 23:00 -02:00)),
+            Some(datetime!(2028-01-10 12:00 +01:00)),
+            now,
+        )
+        .expect("dans un an");
+        assert_eq!(start, datetime!(2027-12-21 01:00 UTC));
+        assert_eq!(start.offset(), time::UtcOffset::UTC);
+        assert_eq!(expires, datetime!(2028-01-10 11:00 UTC));
+        assert_eq!(expires.offset(), time::UtcOffset::UTC);
+        // Début passé de moins de 90 jours : admis (il part au premier passage).
+        deployment_dates(Some(datetime!(2026-10-01 10:00 UTC)), None, now).expect("passé proche");
     }
 
     #[test]
