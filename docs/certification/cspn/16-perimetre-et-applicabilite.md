@@ -7,7 +7,7 @@
 | État | **Proposition partiellement arbitrée.** Choix retenus par délégation, réponses marquées « réponse de l'agent local, pas un accord humain » (§6) : D-01 option A, D-03 Windows x86_64 seul, D-05 auto-hébergement seul, D-06 accès dédié au dépôt privé. D-02 traité par #65. Réserve ouverte : D-04 (nom commercial et parties). Aucun avis du CESTI ni du CCN n'est obtenu |
 | Actualisation | L'inventaire décrit le commit de base. `main` a évolué depuis (par exemple signature de l'agent Windows, ADR 0032) : l'inventaire sera revu sur le tag candidat |
 | Base de lecture | Version déclarée 0.9.0, commit `1bdb78cfc7ba27d708d3f8c014b803f89af57077` |
-| Chantier | [#62 — DOS-01](https://github.com/aidalinfo/PROJET-RMM/issues/62), épopée [#61](https://github.com/aidalinfo/PROJET-RMM/issues/61) |
+| Chantier | [#62 — DOS-01](https://github.com/pulsemyit/Palmi/issues/62), épopée [#61](https://github.com/pulsemyit/Palmi/issues/61) |
 | Méthode | Lecture statique du dépôt ; aucun binaire construit, aucun test exécuté pour ce document |
 
 Ce document complète la [cible](02-cible-de-securite.md), l'[architecture](03-architecture-et-flux.md) et la
@@ -54,20 +54,20 @@ agents **et** dans le serveur, sans binaire propre), `packages/api-client` (emba
 
 ## 2. Variantes et options, et ce qui reste exposé quand elles sont coupées
 
-Cette section prépare la décision D-02 et le chantier [#65](https://github.com/aidalinfo/PROJET-RMM/issues/65). Le détail des interfaces et des commandes d'activation de chaque variante candidate à l'exclusion est tenu par le document 17 de #65, à relier ici dès son intégration.
+Cette section prépare la décision D-02 et le chantier [#65](https://github.com/pulsemyit/Palmi/issues/65). Le détail des interfaces et des commandes d'activation de chaque variante candidate à l'exclusion est tenu par le document 17 de #65, à relier ici dès son intégration.
 
 | ID | Option | Interrupteur et défaut | Ce qui **reste monté** quand l'option est coupée | Suivi |
 | --- | --- | --- | --- | --- |
-| V-01 | Serveur MCP (`/mcp`, outils de lecture) | `RMM_MCP_RESOURCE` absent par défaut → `/mcp` non monté (`crates/server/src/lib.rs:111-114`) | **Serveur d'autorisation OAuth de la console, toujours monté** : `oauthProvider` est déclaré sans condition (`apps/console/server/lib/auth.ts:590-619`), avec inscription dynamique **non authentifiée** (`:599-600`) ; routes `/.well-known/oauth-*` et `openid-configuration*` (fichiers Nitro sans condition) ; `/api/console/mcp-consent`, `/api/console/mcp-clients`. Seules les exemptions de liste d'IP disparaissent (`mcp-oauth.ts:441-443`). Avec la liste d'IP par défaut `0.0.0.0/0 ::/0`, ces routes restent joignables d'Internet. | [#56](https://github.com/aidalinfo/PROJET-RMM/issues/56) |
-| V-02 | Actions IA (`rmm:actions`, `execution_propose`…) | Réglage par organisation `actions_enabled`, désactivé par défaut (migration `0016`) | `/mcp` et les routes `/api/v1/ai-actions*` restent montés quand le MCP est actif ; refus par appel d'outil, audité | [#49](https://github.com/aidalinfo/PROJET-RMM/issues/49), [#66](https://github.com/aidalinfo/PROJET-RMM/issues/66) |
-| V-03 | Dépannage visuel IA (`desktop_*`) | Réglage par organisation `desktop_enabled`, désactivé par défaut | Idem V-02 ; un décodeur OpenH264 (C++) tourne dans le serveur pour le spectateur IA (`crates/server-relay/src/lib.rs:32-35`, `Cargo.toml:16-21`) **que l'option soit utilisée ou non** | [#49](https://github.com/aidalinfo/PROJET-RMM/issues/49) |
+| V-01 | Serveur MCP (`/mcp`, outils de lecture) | `RMM_MCP_RESOURCE` absent par défaut → `/mcp` non monté (`crates/server/src/lib.rs:111-114`) | **Serveur d'autorisation OAuth de la console, toujours monté** : `oauthProvider` est déclaré sans condition (`apps/console/server/lib/auth.ts:590-619`), avec inscription dynamique **non authentifiée** (`:599-600`) ; routes `/.well-known/oauth-*` et `openid-configuration*` (fichiers Nitro sans condition) ; `/api/console/mcp-consent`, `/api/console/mcp-clients`. Seules les exemptions de liste d'IP disparaissent (`mcp-oauth.ts:441-443`). Avec la liste d'IP par défaut `0.0.0.0/0 ::/0`, ces routes restent joignables d'Internet. | [#56](https://github.com/pulsemyit/Palmi/issues/56) |
+| V-02 | Actions IA (`rmm:actions`, `execution_propose`…) | Réglage par organisation `actions_enabled`, désactivé par défaut (migration `0016`) | `/mcp` et les routes `/api/v1/ai-actions*` restent montés quand le MCP est actif ; refus par appel d'outil, audité | [#49](https://github.com/pulsemyit/Palmi/issues/49), [#66](https://github.com/pulsemyit/Palmi/issues/66) |
+| V-03 | Dépannage visuel IA (`desktop_*`) | Réglage par organisation `desktop_enabled`, désactivé par défaut | Idem V-02 ; un décodeur OpenH264 (C++) tourne dans le serveur pour le spectateur IA (`crates/server-relay/src/lib.rs:32-35`, `Cargo.toml:16-21`) **que l'option soit utilisée ou non** | [#49](https://github.com/pulsemyit/Palmi/issues/49) |
 | V-04 | Facturation Stripe | Trois variables, toutes ou aucune ; partielles = refus de démarrer (`apps/console/server/lib/config.ts:142,204-214`) | Sans Stripe, les routes répondent 404 (`tests/integration/billing.spec.ts:615-630`) mais le chemin `/api/auth/stripe/webhook` reste **exempté des listes d'IP** dans Caddy (`Caddyfile:65`) et dans la console (`00.ip-filter.ts:21-23`) | — |
 | V-05 | Feedback Hub (script tiers) | Variables `NUXT_PUBLIC_FEEDBACK_*` vides par défaut → aucun script (`app/utils/feedback.ts:88-113`) | Rien côté serveur. Configuré, le script est chargé sur **toutes** les pages, publiques comprises (`app/plugins/feedback.client.ts:24-43`) | — |
 | V-06 | Page publique de téléchargement Android (ADR 0027) | Réglage par organisation, désactivé par défaut (migration `0021:14`) | Routes publiques `/api/v1/download-pages/{slug}[/link]`, `/api/v1/agent-downloads/{token}` et page `/d/{slug}` **toujours montées et exemptées des listes d'IP** (`Caddyfile:68`, `download-page-exemptions.ts:210-214`) ; 404 si la page est désactivée | #65 |
 | V-07 | Agents Linux, macOS, Android | Aucun interrupteur serveur : le serveur accepte toute `OsFamily` (`crates/protocol/src/handshake.rs:134-141`) | Messages de bureau propres à Android (`MobileAction`, `TypeText`, `RequestAccessibility`) acceptés par le protocole ; publication de versions `Deb`, `Rpm`, APK possible | D-01 |
-| V-08 | Fonctionnalités par organisation (ADR 0026) : bureau, terminal, scripts, fichiers, paquets, journaux | Toutes **activées** par défaut | Routes montées, refus `403 feature_disabled` audité ; sessions de relais fermées à la coupure. Effet sur un déploiement **déjà planifié** après coupure de `packages` : non déterminé | [#57](https://github.com/aidalinfo/PROJET-RMM/issues/57) |
+| V-08 | Fonctionnalités par organisation (ADR 0026) : bureau, terminal, scripts, fichiers, paquets, journaux | Toutes **activées** par défaut | Routes montées, refus `403 feature_disabled` audité ; sessions de relais fermées à la coupure. Effet sur un déploiement **déjà planifié** après coupure de `packages` : non déterminé | [#57](https://github.com/pulsemyit/Palmi/issues/57) |
 | V-09 | Métriques Prometheus | `RMM_METRICS_LISTEN` : vide dans le binaire, **posé** par le Compose (`docker-compose.yml:83`) | Écouteur HTTP en clair sur le réseau interne | — |
-| V-10 | Enregistrement des sessions terminal | Activé par défaut (migration `0017:10`) | Sans effet sur les routes ; données sensibles en base | [#51](https://github.com/aidalinfo/PROJET-RMM/issues/51) |
+| V-10 | Enregistrement des sessions terminal | Activé par défaut (migration `0017:10`) | Sans effet sur les routes ; données sensibles en base | [#51](https://github.com/pulsemyit/Palmi/issues/51) |
 | V-11 | SMTP | Facultatif ; sans lui, invitations et réinitialisations ne partent pas (`mailer.ts:66-71`) | — | — |
 | V-12 | Surcharge Compose locale et données de démonstration | `docker-compose.local.yml` (« JAMAIS en production »), profil `seed` | Publie 8443 et ajoute des noms de certificat locaux ; `db:seed` refusé en production (`scripts/seed.ts:85`) | Exclu, à vérifier sur la livraison |
 | V-13 | Relais `/relay` et dépôt `/packages/` | Aucun interrupteur (`crates/server/src/lib.rs:147-157`) | Toujours montés sur l'écouteur agents | Inclus de fait |
@@ -154,8 +154,8 @@ ziglang.org) ; **CRT et SDK Microsoft téléchargés par `xwin` sans empreinte d
 (`build/agent-windows/Dockerfile:33-44`) ; outils vérifiés par SHA-256 pour Zig, nfpm, rcodesign, JDK, NDK et
 bundletool. Images publiées en artefacts Sève (archives OCI) et, pour l'instance de l'éditeur, dans un
 registre privé. Agents publiés dans le catalogue de chaque instance par `publish-agents.mjs`. AAB sur
-Google Play. Le détail relève de [#74](https://github.com/aidalinfo/PROJET-RMM/issues/74) et
-[#75](https://github.com/aidalinfo/PROJET-RMM/issues/75).
+Google Play. Le détail relève de [#74](https://github.com/pulsemyit/Palmi/issues/74) et
+[#75](https://github.com/pulsemyit/Palmi/issues/75).
 
 ### 4.3 Services externes
 
@@ -190,7 +190,7 @@ chantiers indiqués ; aucun n'est corrigé par ce document.
 ## 6. Décisions de l'éditeur
 
 D-01, D-03, D-05 et D-06 ont reçu un choix par délégation, consigné avec son origine sous chaque décision.
-D-02 (mécanisme d'exclusion) est traité par [#65](https://github.com/aidalinfo/PROJET-RMM/issues/65). D-04
+D-02 (mécanisme d'exclusion) est traité par [#65](https://github.com/pulsemyit/Palmi/issues/65). D-04
 (nom et parties) reste **ouverte**. Les options sont conservées avec leurs conséquences pour la relecture. La décision écrite (auteur habilité, date, motif) est à reporter dans le
 [suivi](15-suivi-evaluation.md), registre DEC-01.
 
@@ -221,7 +221,7 @@ montées V-08 à V-13. Le statut de Caddy et de PostgreSQL (produit évalué ou 
 préciser par le laboratoire (Q-04). L'agent Windows aarch64 est exclu (D-03).
 
 **Éléments exclus et preuves d'exclusion attendues.** Le mécanisme d'exclusion (D-02) et les essais
-relèvent de [#65](https://github.com/aidalinfo/PROJET-RMM/issues/65), document 17 du dossier (à relier dès
+relèvent de [#65](https://github.com/pulsemyit/Palmi/issues/65), document 17 du dossier (à relier dès
 son intégration). Une option exclue n'est pas réputée absente tant que la preuve n'est pas produite.
 
 | Élément exclu | Ce qui reste exposé au commit de base (§2) | Preuve d'exclusion attendue |

@@ -6,19 +6,19 @@ export const lienInstallation = (lang) => (lang === 'en' ? LIENS.installationEn 
 
 /** Liens sortants : dépôt public, documentation, contribution, contact (SECURITY.md, mentions légales). */
 export const LIENS = {
-  code: 'https://github.com/aidalinfo/PROJET-RMM',
-  docs: 'https://github.com/aidalinfo/PROJET-RMM/tree/main/docs',
-  aide: 'https://github.com/aidalinfo/PROJET-RMM/tree/main/packages/user-docs/content',
+  code: 'https://github.com/pulsemyit/Palmi',
+  docs: 'https://github.com/pulsemyit/Palmi/tree/main/docs',
+  aide: 'https://github.com/pulsemyit/Palmi/tree/main/packages/user-docs/content',
   /** Documentation d'auto-hébergement du site (issue #211) : page d'installation, en français puis en anglais. */
   installation: '/documentation/installation/',
   installationEn: '/en/docs/installation/',
   /** Guide d'installation du dépôt : la référence détaillée. */
-  installationDepot: 'https://github.com/aidalinfo/PROJET-RMM/blob/main/docs/exploitation/installation.md',
-  contribuer: 'https://github.com/aidalinfo/PROJET-RMM/blob/main/CONTRIBUTING.md',
-  securite: 'https://github.com/aidalinfo/PROJET-RMM/blob/main/SECURITY.md',
-  signalement: 'https://github.com/aidalinfo/PROJET-RMM/security/advisories/new',
-  licence: 'https://github.com/aidalinfo/PROJET-RMM/blob/main/LICENSE',
-  notice: 'https://github.com/aidalinfo/PROJET-RMM/blob/main/NOTICE',
+  installationDepot: 'https://github.com/pulsemyit/Palmi/blob/main/docs/exploitation/installation.md',
+  contribuer: 'https://github.com/pulsemyit/Palmi/blob/main/CONTRIBUTING.md',
+  securite: 'https://github.com/pulsemyit/Palmi/blob/main/SECURITY.md',
+  signalement: 'https://github.com/pulsemyit/Palmi/security/advisories/new',
+  licence: 'https://github.com/pulsemyit/Palmi/blob/main/LICENSE',
+  notice: 'https://github.com/pulsemyit/Palmi/blob/main/NOTICE',
   courriel: 'hello@pulsemyit.fr',
   /** Contact données personnelles (projet de pages juridiques, issue #221). */
   donneesPersonnelles: 'donnees.personnelles@pulsemyit.fr',
@@ -28,9 +28,9 @@ export const LIENS = {
   microsoftDpa: 'https://www.microsoft.com/licensing/docs/view/Microsoft-Products-and-Services-Data-Protection-Addendum-DPA',
   /** Réclamation auprès de l'autorité de contrôle (CNIL), politique de confidentialité. */
   cnil: 'https://www.cnil.fr/fr/plaintes',
-  /** Site de l'éditeur et son organisation GitHub (« Pulse myIT - aidalinfo »), pour le JSON-LD Organization. */
+  /** Site de l'éditeur et son organisation GitHub (« pulsemyit »), pour le JSON-LD Organization. */
   editeur: 'https://www.pulsemyit.fr',
-  editeurGithub: 'https://github.com/aidalinfo',
+  editeurGithub: 'https://github.com/pulsemyit',
   licenceAgpl: 'https://www.gnu.org/licenses/agpl-3.0.html',
   /** Pages du menu principal, dans l'ordre. */
   menu: ['fonctionnalites', 'msp', 'securite', 'open-source', 'hebergement', 'tarifs', 'comparatifs', 'faq'],
@@ -56,6 +56,7 @@ export const TEXTES = {
     menuFermer: 'Fermer le menu',
     autreLangue: { court: 'EN', long: 'English', aria: 'EN, English version' },
     voirCode: 'Voir le code',
+    github: 'GitHub',
     installer: 'Installer PALMI',
     codeSource: 'Code source',
     documentation: 'Documentation',
@@ -91,7 +92,7 @@ export const TEXTES = {
     final: {
       titre: 'Lisez le code avant de l’installer.',
       texte: 'Documentation, guide de contribution et code de conduite sont publics. Les vulnérabilités se signalent en privé.',
-      code: 'Voir le code source'
+      code: 'Voir le code source sur GitHub'
     },
     ogAlt: 'PALMI, Vos infrastructures, en main. Logiciel libre sous AGPL-3.0.',
     logiciel: {
@@ -111,6 +112,7 @@ export const TEXTES = {
     menuFermer: 'Close the menu',
     autreLangue: { court: 'FR', long: 'Français', aria: 'FR, version française' },
     voirCode: 'View the code',
+    github: 'GitHub',
     installer: 'Install PALMI',
     codeSource: 'Source code',
     documentation: 'Documentation',
@@ -149,7 +151,7 @@ export const TEXTES = {
     final: {
       titre: 'Read the code before you install it.',
       texte: 'Documentation, contribution guide and code of conduct are public. Vulnerabilities are reported privately.',
-      code: 'View the source code'
+      code: 'View the source code on GitHub'
     },
     ogAlt: 'PALMI, Your infrastructure, in hand. Open-source software under AGPL-3.0.',
     logiciel: {

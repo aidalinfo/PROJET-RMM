@@ -176,7 +176,7 @@ authenticité d'éditeur est retenue, il faut préciser la politique d'anti-reje
 autorisée : versions révoquées, manifeste lié au produit/OS/architecture/version/empreinte, expiration
 éventuelle, rotation de la racine de publication et preuves d'échec fermé.
 
-La correction est à coordonner avec [l'issue existante #39](https://github.com/aidalinfo/PROJET-RMM/issues/39),
+La correction est à coordonner avec [l'issue existante #39](https://github.com/pulsemyit/Palmi/issues/39),
 qui traite la préparation de la signature, et avec les décisions de périmètre. Ni la signature TLS
 ni une empreinte de téléchargement n'apportent à elles seules la signature d'un artefact de publication.
 

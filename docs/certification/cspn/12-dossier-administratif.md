@@ -35,7 +35,7 @@ Les coordonnées légales, les effectifs, le chiffre d'affaires, le nombre de cl
 | Champ | Proposition issue du dépôt et de la revue |
 | --- | --- |
 | Nom de code | PROJET-RMM ; nom commercial définitif à confirmer |
-| Dépôt | <https://github.com/aidalinfo/PROJET-RMM> |
+| Dépôt | <https://github.com/pulsemyit/Palmi> |
 | Accès au code pour l'évaluation | Accès au commit et à ses dépendances à organiser ; visibilité publique effective à vérifier avant candidature open source |
 | Licence déclarée | AGPL-3.0-only ; vérifier inventaire des licences et droits sur les éléments de la livraison |
 | Catégorie | Administration et maintenance à distance des parcs informatiques |
@@ -196,7 +196,7 @@ Nous souhaiterions un échange pour préciser :
 - la continuité d'assurance à prévoir pour les versions suivantes.
 
 Le dépôt du projet est accessible à l'adresse suivante ; les modalités d'accès aux sources et documents peuvent être convenues avec vous :
-https://github.com/aidalinfo/PROJET-RMM
+https://github.com/pulsemyit/Palmi
 
 Merci de nous indiquer les informations complémentaires utiles à cette première analyse et le canal adapté pour transmettre le dossier technique.
 

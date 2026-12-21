@@ -6,7 +6,7 @@
   "date_context_timezone": "Europe/Paris",
   "status": "preparatory_not_approved_not_an_evaluation_result",
   "project": {
-    "repository": "https://github.com/aidalinfo/PROJET-RMM",
+    "repository": "https://github.com/pulsemyit/Palmi",
     "provisional_name": "PROJET-RMM",
     "declared_license": "AGPL-3.0-only",
     "legal_developer_identity": "to_confirm",
@@ -54,8 +54,8 @@
   "documents": [
     {
       "path": "docs/certification/cspn/00-synthese-audit.md",
-      "sha256": "eb13a529cd0f416b23451269484b8d62ea9bb81fab064dcda0abad3546890541",
-      "bytes": 14613,
+      "sha256": "5f389a59a4fb1e94435b4531ce43dbdca8032194a89ee2aa4d77ea914cb8c392",
+      "bytes": 14488,
       "status": "draft_not_approved"
     },
     {
@@ -78,8 +78,8 @@
     },
     {
       "path": "docs/certification/cspn/04-mecanismes-cryptographiques.md",
-      "sha256": "4fa63f511ab68e9af3ae0c5558109341a9596b1a9ed517d97dbafdcfe730628a",
-      "bytes": 25849,
+      "sha256": "d5c7e248737c0821bd60278ad2c70f0f0cc6f58e5c142b9c1a26f61585c68d72",
+      "bytes": 25844,
       "status": "draft_not_approved"
     },
     {
@@ -108,8 +108,8 @@
     },
     {
       "path": "docs/certification/cspn/09-matrice-exigences-preuves.md",
-      "sha256": "cb38b2180c4277b0af13fde4c30bdbca72de3eb53936971d41ec4fb17b7ddaf5",
-      "bytes": 32168,
+      "sha256": "cf680b5883ef8dff31925b062885a6c78c8785bfe2f07c7a7d449bc1784a3399",
+      "bytes": 31768,
       "status": "draft_not_approved"
     },
     {
@@ -126,32 +126,32 @@
     },
     {
       "path": "docs/certification/cspn/12-dossier-administratif.md",
-      "sha256": "7b336e5a55a633b9978ea9bb21d5c58ac1f1d5186c18ffec49870b8ddeb5baf2",
-      "bytes": 20324,
+      "sha256": "f160abb403fcb1fd4a2bf6ae9a9e6b75d74f9bbbc3186e261b301695dd7e7dce",
+      "bytes": 20314,
       "status": "draft_not_approved"
     },
     {
       "path": "docs/certification/cspn/14-registre-issues.md",
-      "sha256": "c66490c5c04b33f3d2727cb16a9b49ad1321cc0060ea6ce7ec90ff8514b1506c",
-      "bytes": 31874,
+      "sha256": "fd059790038cd9acdb8ff4d0cec9a223bf789bc56720f8f5fa79f829389f67d2",
+      "bytes": 31464,
       "status": "draft_not_approved"
     },
     {
       "path": "docs/certification/cspn/15-suivi-evaluation.md",
-      "sha256": "2c2acc041084ee61a5b86f6e5cb698c19afefeae9df8c460dd13ddb9fc4e01c5",
-      "bytes": 10854,
+      "sha256": "1aa9626e8197dc73eb004a0ea3c8ec00ae53e247f3c0c2df7879f4224ba7ae79",
+      "bytes": 10719,
       "status": "draft_not_approved"
     },
     {
       "path": "docs/certification/cspn/16-perimetre-et-applicabilite.md",
-      "sha256": "611d7aa14c61305406c6befdb70cb448e64e2d49bde972a837c720df113315e2",
-      "bytes": 41029,
+      "sha256": "cd345ffb7b0de3a805699a04fb7b869562d43ad99061a9f1290fe94a1df11cbc",
+      "bytes": 40964,
       "status": "draft_not_approved"
     },
     {
       "path": "docs/certification/cspn/README.md",
-      "sha256": "d3219dcc0be25fd00e7f9bf6c1a8d9738afe4fe4fc6444e0b057feee5cd722b4",
-      "bytes": 8457,
+      "sha256": "e09907e55bd3a0b34b6f331ce7e6e0251f3846d4c3e1948ccd2843481484a178",
+      "bytes": 8367,
       "status": "draft_not_approved"
     }
   ],
@@ -861,7 +861,7 @@
   },
   "observed_external_ci_status": {
     "source": "GitHub_combined_commit_status",
-    "source_url": "https://api.github.com/repos/aidalinfo/PROJET-RMM/commits/1bdb78cfc7ba27d708d3f8c014b803f89af57077/status",
+    "source_url": "https://api.github.com/repos/pulsemyit/Palmi/commits/1bdb78cfc7ba27d708d3f8c014b803f89af57077/status",
     "context": "seve/gate",
     "state": "success",
     "reported_at_utc": "2026-12-04T10:59:32Z",
@@ -1114,133 +1114,133 @@
       {
         "key": "DOS-01",
         "number": 62,
-        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/62",
+        "url": "https://github.com/pulsemyit/Palmi/issues/62",
         "priority": "P0"
       },
       {
         "key": "DOS-02",
         "number": 63,
-        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/63",
+        "url": "https://github.com/pulsemyit/Palmi/issues/63",
         "priority": "P0"
       },
       {
         "key": "DOS-03",
         "number": 64,
-        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/64",
+        "url": "https://github.com/pulsemyit/Palmi/issues/64",
         "priority": "P1"
       },
       {
         "key": "DOS-17",
         "number": 65,
-        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/65",
+        "url": "https://github.com/pulsemyit/Palmi/issues/65",
         "priority": "P0"
       },
       {
         "key": "CS-01",
         "number": 66,
-        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/66",
+        "url": "https://github.com/pulsemyit/Palmi/issues/66",
         "priority": "P1"
       },
       {
         "key": "CS-02",
         "number": 67,
-        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/67",
+        "url": "https://github.com/pulsemyit/Palmi/issues/67",
         "priority": "P1"
       },
       {
         "key": "CS-03",
         "number": 68,
-        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/68",
+        "url": "https://github.com/pulsemyit/Palmi/issues/68",
         "priority": "P1"
       },
       {
         "key": "CS-04",
         "number": 69,
-        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/69",
+        "url": "https://github.com/pulsemyit/Palmi/issues/69",
         "priority": "P2"
       },
       {
         "key": "AG-CRYPTO-01",
         "number": 70,
-        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/70",
+        "url": "https://github.com/pulsemyit/Palmi/issues/70",
         "priority": "P1"
       },
       {
         "key": "DOS-04",
         "number": 71,
-        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/71",
+        "url": "https://github.com/pulsemyit/Palmi/issues/71",
         "priority": "P1"
       },
       {
         "key": "DOS-05",
         "number": 72,
-        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/72",
+        "url": "https://github.com/pulsemyit/Palmi/issues/72",
         "priority": "P1"
       },
       {
         "key": "DOS-07",
         "number": 73,
-        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/73",
+        "url": "https://github.com/pulsemyit/Palmi/issues/73",
         "priority": "P1"
       },
       {
         "key": "DOS-09",
         "number": 74,
-        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/74",
+        "url": "https://github.com/pulsemyit/Palmi/issues/74",
         "priority": "P1"
       },
       {
         "key": "DOS-10",
         "number": 75,
-        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/75",
+        "url": "https://github.com/pulsemyit/Palmi/issues/75",
         "priority": "P0"
       },
       {
         "key": "DOS-13",
         "number": 76,
-        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/76",
+        "url": "https://github.com/pulsemyit/Palmi/issues/76",
         "priority": "P1"
       },
       {
         "key": "DOS-15",
         "number": 77,
-        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/77",
+        "url": "https://github.com/pulsemyit/Palmi/issues/77",
         "priority": "P1"
       },
       {
         "key": "DOS-06",
         "number": 78,
-        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/78",
+        "url": "https://github.com/pulsemyit/Palmi/issues/78",
         "priority": "P0"
       },
       {
         "key": "DOS-08",
         "number": 79,
-        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/79",
+        "url": "https://github.com/pulsemyit/Palmi/issues/79",
         "priority": "P1"
       },
       {
         "key": "DOS-11",
         "number": 80,
-        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/80",
+        "url": "https://github.com/pulsemyit/Palmi/issues/80",
         "priority": "P1"
       },
       {
         "key": "DOS-12",
         "number": 81,
-        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/81",
+        "url": "https://github.com/pulsemyit/Palmi/issues/81",
         "priority": "P1"
       },
       {
         "key": "DOS-14",
         "number": 82,
-        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/82",
+        "url": "https://github.com/pulsemyit/Palmi/issues/82",
         "priority": "P0"
       },
       {
         "key": "DOS-16",
         "number": 83,
-        "url": "https://github.com/aidalinfo/PROJET-RMM/issues/83",
+        "url": "https://github.com/pulsemyit/Palmi/issues/83",
         "priority": "P1"
       }
     ],

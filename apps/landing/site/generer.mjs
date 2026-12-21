@@ -59,7 +59,7 @@ function home (lang, root) {
   let html = readFileSync(join(root, file), 'utf8')
   html = replaceZone(html, 'donnees', jsonLd('accueil', lang))
   html = replaceZone(html, 'en-tete', header('accueil', lang, { sprite: '', logos: '' }))
-  html = replaceZone(html, 'pied', footer('accueil', lang, { logos: '' }))
+  html = replaceZone(html, 'pied', footer('accueil', lang, { logos: '', sprite: '' }))
   // boutons de l'offre hébergée : adresses tirées de tarifs.mjs (liste d'attente SaaS, contact)
   html = replaceZone(html, 'attente', `        ${boutonsAttente(lang)}`)
   return [file, lang === 'fr' ? typographieHtml(html) : html]

@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="Licence AGPL-3.0" src="https://img.shields.io/badge/licence-AGPL--3.0-2B0E34?style=flat-square"></a>
-  <a href="docs/exploitation/release.md"><img alt="Version" src="https://img.shields.io/github/package-json/v/aidalinfo/PROJET-RMM?filename=apps%2Fconsole%2Fpackage.json&label=version&color=3B4FE0&style=flat-square"></a>
+  <a href="docs/exploitation/release.md"><img alt="Version" src="https://img.shields.io/github/package-json/v/pulsemyit/Palmi?filename=apps%2Fconsole%2Fpackage.json&label=version&color=3B4FE0&style=flat-square"></a>
   <a href="docs/exploitation/installation.md#4-récupérer-le-code-et-les-images"><img alt="Images sur le registre public pulsemyit-public" src="https://img.shields.io/badge/images-rg.fr--par.scw.cloud%2Fpulsemyit--public-ECEBFF?style=flat-square&labelColor=2B0E34"></a>
   <img alt="Agents Windows, Linux, macOS, Android" src="https://img.shields.io/badge/agents-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android-2B0E34?style=flat-square">
 </p>
@@ -71,7 +71,7 @@ Sur un serveur Linux amd64 avec Docker et deux noms DNS (`console.<domaine>` et 
 à partir des images publiques de la release (téléchargement anonyme, sans `docker login`) :
 
 ```bash
-git clone --branch v<version> https://github.com/aidalinfo/PROJET-RMM.git && cd PROJET-RMM/deploy/compose
+git clone --branch v<version> https://github.com/pulsemyit/Palmi.git && cd Palmi/deploy/compose
 cp .env.example .env && ./generate-secrets.sh   # puis RMM_DOMAIN et RMM_*_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-*:v<version> dans .env
 docker compose pull rmm-server console caddy && docker compose up -d --no-build
 ```

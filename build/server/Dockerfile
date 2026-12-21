@@ -82,7 +82,7 @@ ARG GIT_COMMIT=unknown
 LABEL org.opencontainers.image.title="rmm-server" \
       org.opencontainers.image.description="Serveur de la plateforme RMM : écouteur agents et écouteur opérateur" \
       org.opencontainers.image.licenses="AGPL-3.0-only" \
-      org.opencontainers.image.source="https://github.com/aidalinfo/PROJET-RMM" \
+      org.opencontainers.image.source="https://github.com/pulsemyit/Palmi" \
       org.opencontainers.image.revision="${GIT_COMMIT}"
 
 # COPY --from garde les propriétaires du builder : binaire à root, données au service.

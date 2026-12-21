@@ -962,7 +962,7 @@ Télécharger et lire le script
 Le script install.sh est dans le dépôt public. Lisez-le avant de le lancer avec les droits root.
 
 ```
-curl -fsSLO https://raw.githubusercontent.com/aidalinfo/PROJET-RMM/main/deploy/install.sh
+curl -fsSLO https://raw.githubusercontent.com/pulsemyit/Palmi/main/deploy/install.sh
 less install.sh   # le lire avant de le lancer en root
 ```
 
@@ -1015,7 +1015,7 @@ Oui : le script automatise ces commandes, qui restent la référence pour un ca
 
 ```
 sudo install -d -o "$(id -u)" -g "$(id -g)" /opt/rmm
-git clone https://github.com/aidalinfo/PROJET-RMM.git /opt/rmm
+git clone https://github.com/pulsemyit/Palmi.git /opt/rmm
 cd /opt/rmm
 git checkout v0.17.0
 cd deploy/compose
@@ -1673,7 +1673,7 @@ Depuis la version v0.16.0, les agents sont publics sur le serveur de releases :
 
 ```
 # Sur le poste de l’administrateur de l’instance, PAS dans /opt/rmm (il n’a pas le dossier tools/)
-git clone https://github.com/aidalinfo/PROJET-RMM.git palmi
+git clone https://github.com/pulsemyit/Palmi.git palmi
 cd palmi
 ```
 
@@ -4312,7 +4312,7 @@ Download and read the script
 The install.sh script is in the public repository. Read it before running it with root rights.
 
 ```
-curl -fsSLO https://raw.githubusercontent.com/aidalinfo/PROJET-RMM/main/deploy/install.sh
+curl -fsSLO https://raw.githubusercontent.com/pulsemyit/Palmi/main/deploy/install.sh
 less install.sh   # read it before running it as root
 ```
 
@@ -4365,7 +4365,7 @@ Yes: the script automates these commands, which remain the reference for a speci
 
 ```
 sudo install -d -o "$(id -u)" -g "$(id -g)" /opt/rmm
-git clone https://github.com/aidalinfo/PROJET-RMM.git /opt/rmm
+git clone https://github.com/pulsemyit/Palmi.git /opt/rmm
 cd /opt/rmm
 git checkout v0.17.0
 cd deploy/compose
@@ -5023,7 +5023,7 @@ Since version v0.16.0, the agents are public on the release server: one command 
 
 ```
 # On the instance administrator workstation, NOT in /opt/rmm (it has no tools/ folder)
-git clone https://github.com/aidalinfo/PROJET-RMM.git palmi
+git clone https://github.com/pulsemyit/Palmi.git palmi
 cd palmi
 ```
 

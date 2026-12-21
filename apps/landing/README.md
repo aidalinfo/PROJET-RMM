@@ -116,7 +116,7 @@ offre hébergée sur devis, aucun prix chiffré), `/faq/`, `/plan-du-site/` et u
 - **Gabarit** (designeuse, 13/12/2026) : bandeau aubergine avec fil d'Ariane (lien retour seul au
   téléphone), sur-titre, h1 et sous-titre ; bloc « En bref » (réponse directe, 60 mots au plus) ; cartes
   entièrement cliquables par le lien du titre ; « Autres fonctions » (trois cartes) en fin de page fonction ;
-  barre toujours foncée, « Fonctionnalités » en sous-menu, tiroir mobile pleine hauteur dès 1100 px ; pied
+  barre toujours foncée, « Fonctionnalités » en sous-menu, tiroir mobile pleine hauteur dès 1240 px ; pied
   à quatre colonnes (Produit, Fonctions, Communauté, Informations légales), plan du site en bas ; 404 à
   trois liens. L'accueil garde son en-tête validé (#167) et partage le pied.
 - **Pages intérieures** : `site.css` (partie « Commun » identique aux styles de l'accueil, vérifiée par les

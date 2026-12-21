@@ -13,7 +13,7 @@ import { LIENS } from './textes.mjs'
 /**
  * Durées de conservation publiées, SEULE source (les pages les lisent ici). Décision de Killian du 17/12/2026 :
  * les durées légales. Source de chaque valeur :
- * - journauxNavigation : configuration déclarée (pas une lecture du cluster) : dépôt aidalinfo/INFRA-k8s-aidalinfo-ecoprod,
+ * - journauxNavigation : configuration déclarée (pas une lecture du cluster) : dépôt pulsemyit/INFRA-k8s-aidalinfo-ecoprod,
  *   branche main appliquée par Flux : clusters/INFRA-k8s-aidalinfo-ecoprod/loki/values.yaml:38 (`retention_period: 4320h`,
  *   soit 180 jours) avec `compactor.retention_enabled: true` (ligne 44) ; même valeur dans helm/loki/values.yaml:35 ;
  * - sauvegardesBase : DURÉE CIBLE, non vérifiable dans le code ni la configuration de ce dépôt : base PostgreSQL managée

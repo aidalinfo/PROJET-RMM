@@ -42,7 +42,7 @@ EXIT_USAGE=2
 EXIT_PREREQ=3
 EXIT_REFUSED=5
 
-REPO_URL=${RMM_REPO_URL:-https://github.com/aidalinfo/PROJET-RMM.git}
+REPO_URL=${RMM_REPO_URL:-https://github.com/pulsemyit/Palmi.git}
 REGISTRY=${RMM_REGISTRY:-rg.fr-par.scw.cloud/pulsemyit-public}
 DOCKER=${RMM_DOCKER:-docker}
 READY_TIMEOUT=${RMM_INSTALL_TIMEOUT:-600}

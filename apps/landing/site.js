@@ -148,9 +148,8 @@
   }
   bg.addEventListener('click', function () { set(!isOpen()) })
   dr.querySelectorAll('a').forEach(function (a) { a.addEventListener('click', function () { set(false) }) })
-  // le tiroir n'existe qu'en dessous de 1100px (pages intérieures) ou de 1240px (accueil) : il se referme si la fenêtre s'élargit
-  var seuil = document.body.classList.contains('inner') ? 1101 : 1241
-  matchMedia('(min-width:' + seuil + 'px)').addEventListener('change', function (m) { if (m.matches && isOpen()) set(false) })
+  // le tiroir n'existe qu'en dessous de 1240px : il se referme si la fenêtre s'élargit
+  matchMedia('(min-width:1241px)').addEventListener('change', function (m) { if (m.matches && isOpen()) set(false) })
 
   /** Éléments atteignables au clavier quand le tiroir est ouvert : le bouton, puis le tiroir. */
   function focusables () {

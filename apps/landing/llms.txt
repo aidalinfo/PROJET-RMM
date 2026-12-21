@@ -6,7 +6,7 @@ PALMI est un RMM open source : une console web d'administration et de prise en 
 
 ## Faits clés
 
-- Licence : AGPL-3.0, agent compris, édité par Pulse myIT ; code public : https://github.com/aidalinfo/PROJET-RMM
+- Licence : AGPL-3.0, agent compris, édité par Pulse myIT ; code public : https://github.com/pulsemyit/Palmi
 - État : bêta (accès anticipé, versions 0.x)
 - Prix (HT) : libre auto-hébergé gratuit et illimité, disponible dès maintenant ; SaaS pas encore ouvert (liste d'attente), tarifs prévus de 1,50 € par appareil et par mois dès 1 appareil (1,25 € en paiement annuel, puis 1,00 € (0,85 € en annuel) pour chaque appareil du 101e au 500e, devis au-delà) ; toutes les fonctions incluses, utilisateurs et agents IA illimités ; Serveur MCP et agents IA inclus, sans supplément par utilisateur ni par connexion d’agent IA. L’abonnement au fournisseur d’IA reste à la charge du client. ({{SITE_URL}}/tarifs/)
 - Hébergement : sur votre propre serveur Linux (Docker Compose), sans compte tiers, disponible dès maintenant ; offre hébergée par Pulse myIT, hébergement en France prévu, pas encore ouverte, liste d'attente
@@ -164,11 +164,11 @@ PALMI is open-source software (AGPL-3.0) published by Pulse myIT, a company base
 
 ## Code et documentation
 
-- [Code source](https://github.com/aidalinfo/PROJET-RMM): dépôt public, licence AGPL-3.0
-- [Documentation](https://github.com/aidalinfo/PROJET-RMM/tree/main/docs): cahier des charges, exploitation, sécurité, décisions d'architecture
+- [Code source](https://github.com/pulsemyit/Palmi): dépôt public, licence AGPL-3.0
+- [Documentation](https://github.com/pulsemyit/Palmi/tree/main/docs): cahier des charges, exploitation, sécurité, décisions d'architecture
 - [Installation pas à pas]({{SITE_URL}}/documentation/installation/): installer PALMI sur votre serveur avec Docker Compose
-- [Guide d'installation du dépôt](https://github.com/aidalinfo/PROJET-RMM/blob/main/docs/exploitation/installation.md): référence détaillée de l'installation et de l'exploitation
-- [Politique de sécurité](https://github.com/aidalinfo/PROJET-RMM/blob/main/SECURITY.md): signaler une vulnérabilité
+- [Guide d'installation du dépôt](https://github.com/pulsemyit/Palmi/blob/main/docs/exploitation/installation.md): référence détaillée de l'installation et de l'exploitation
+- [Politique de sécurité](https://github.com/pulsemyit/Palmi/blob/main/SECURITY.md): signaler une vulnérabilité
 
 ## Optional
 
