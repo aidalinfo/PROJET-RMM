@@ -426,6 +426,31 @@ describe('jeton d’accès : contrat avec rmm-server', () => {
     }
   })
 
+  it('compte à sécuriser (mot de passe ou 2FA exigés) : jeton sans organisation ni rôle, rendus une fois l’exigence levée', async () => {
+    const clientId = await registerClient()
+    const tokens = await authorizeAndExchange(await signedIn('alice'), clientId)
+    let refreshToken = tokens.refresh_token as string
+    const claims = async () => {
+      const res = await refresh(clientId, refreshToken)
+      expect(res.status, JSON.stringify(res.json)).toBe(200)
+      refreshToken = res.json.refresh_token ?? refreshToken
+      const { orgs: list, role } = decodeJwt(res.json.access_token).payload
+      return { orgs: list, role }
+    }
+    const open = { orgs: [{ id: orgs.a, role: 'owner' }], role: 'user' }
+    expect(await claims()).toEqual(open)
+    try {
+      for (const column of ['passwordChangeRequired', 'twoFactorRequired']) {
+        await pool.query(`update "user" set "${column}" = true where "id" = $1`, [users.alice])
+        expect(await claims(), column).toEqual({ orgs: [], role: null })
+        await pool.query(`update "user" set "${column}" = false where "id" = $1`, [users.alice])
+        expect(await claims(), column).toEqual(open)
+      }
+    } finally {
+      await pool.query(`update "user" set "passwordChangeRequired" = false, "twoFactorRequired" = false where "id" = $1`, [users.alice])
+    }
+  })
+
   it('portée rmm:actions : décrite à l’écran, portée par le jeton ; un consentement en lecture seule ne la couvre pas', async () => {
     const clientId = await registerClient('Claude (actions)')
     const alice = await signedIn('alice')

@@ -35,6 +35,21 @@ export const KNOWN_ERROR_CODES = [
   'AUDIT_WRITE_FAILED',
   'AI_SESSION_OPEN',
   'AI_SESSION_STATE_UNAVAILABLE',
+  // Actions d'administration sur les membres (issue #315).
+  'ACCOUNT_DISABLED',
+  'ACCOUNT_SETUP_REQUIRED',
+  'TWO_FACTOR_REQUIRED',
+  'MEMBERSHIP_DISABLED',
+  'REAUTH_REQUIRED',
+  'CANNOT_ACT_ON_SELF',
+  'LAST_OWNER',
+  'MEMBER_ALREADY_DISABLED',
+  'MEMBER_NOT_DISABLED',
+  'TWO_FACTOR_NOT_ENABLED',
+  'ACCOUNT_MANAGED_ELSEWHERE',
+  'RESET_LINK_NOT_SENT',
+  'PASSWORD_UNCHANGED',
+  'MEMBER_ACTION_FAILED',
 ] as const
 
 /** Clé de traduction du message d'une erreur Better Auth (`errors.<CODE>`, sinon `errors.generic`). */

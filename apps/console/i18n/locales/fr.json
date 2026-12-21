@@ -55,6 +55,51 @@
       "organization": "Organisation",
       "action": "Accepter l’invitation",
       "validity": "Cette invitation est valable 7 jours."
+    },
+    "account": {
+      "by": "{actor}, administrateur de {organization}",
+      "action": "Ouvrir la console",
+      "unexpected": "Vous ne reconnaissez pas cette action ? Contactez un administrateur de {organization}.",
+      "disabled": {
+        "subject": "Votre accès à {organization} est désactivé",
+        "preheader": "Un administrateur a désactivé votre accès.",
+        "eyebrow": "Sécurité du compte",
+        "title": "Accès désactivé",
+        "intro": "{by} a désactivé votre accès à l’organisation {organization}.",
+        "next": "Vous ne pouvez plus vous connecter à cette organisation tant qu’un administrateur ne l’a pas réactivé. Vos autres organisations ne sont pas concernées."
+      },
+      "enabled": {
+        "subject": "Votre accès à {organization} est rétabli",
+        "preheader": "Vous pouvez de nouveau vous connecter.",
+        "eyebrow": "Sécurité du compte",
+        "title": "Accès rétabli",
+        "intro": "{by} a réactivé votre accès à l’organisation {organization}.",
+        "next": "Vous pouvez de nouveau vous connecter à la console."
+      },
+      "twoFactorRequired": {
+        "subject": "Double authentification exigée",
+        "preheader": "Activez une application d’authentification à votre prochaine connexion.",
+        "eyebrow": "Sécurité du compte",
+        "title": "Activez la double authentification",
+        "intro": "{by} exige la double authentification sur votre compte.",
+        "next": "À votre prochaine connexion, la console vous demandera d’activer une application d’authentification avant toute autre action."
+      },
+      "twoFactorReset": {
+        "subject": "Votre double authentification a été réinitialisée",
+        "preheader": "Enrôlez une nouvelle application d’authentification.",
+        "eyebrow": "Sécurité du compte",
+        "title": "Double authentification réinitialisée",
+        "intro": "{by} a réinitialisé la double authentification de votre compte : l’ancienne application et les codes de secours ne fonctionnent plus, et vos sessions ont été fermées.",
+        "next": "Reconnectez-vous avec votre mot de passe : la console vous demandera d’enrôler une nouvelle application d’authentification."
+      },
+      "passwordChangeRequired": {
+        "subject": "Changement de mot de passe exigé",
+        "preheader": "Choisissez un nouveau mot de passe à votre prochaine connexion.",
+        "eyebrow": "Sécurité du compte",
+        "title": "Changez votre mot de passe",
+        "intro": "{by} exige que vous changiez votre mot de passe.",
+        "next": "À votre prochaine connexion, la console vous demandera de choisir un nouveau mot de passe avant toute autre action."
+      }
     }
   },
   "languages": {
@@ -411,7 +456,71 @@
       "remove": "Retirer de l’organisation",
       "removeTitle": "Retirer {name} ?",
       "removeDescription": "Cette personne perd immédiatement l’accès à {organization}. Son compte n’est pas supprimé.",
-      "removed": "{name} a été retiré de l’organisation"
+      "removed": "{name} a été retiré de l’organisation",
+      "actions": {
+        "title": "Actions d’administration",
+        "disable": "Désactiver l’accès",
+        "enable": "Réactiver l’accès",
+        "requireTwoFactor": "Exiger la double authentification",
+        "resetTwoFactor": "Réinitialiser la double authentification",
+        "requirePasswordChange": "Exiger un nouveau mot de passe",
+        "sendPasswordReset": "Envoyer un lien de réinitialisation",
+        "revokeSessions": "Déconnecter toutes les sessions",
+        "hint": "Chaque action est inscrite au journal d’audit. La personne est prévenue par e-mail, sauf pour la déconnexion des sessions.",
+        "selfLocked": "Ces actions ne s’appliquent pas à votre propre compte.",
+        "ownerLocked": "Seul un propriétaire peut agir sur un propriétaire.",
+        "confirm": {
+          "disable": {
+            "title": "Désactiver l’accès de {name} ?",
+            "description": "Cette personne ne peut plus utiliser {organization} : ses sessions ouvertes sur l’organisation sont fermées immédiatement, et ses accès en cours aux services se terminent au plus tard dans 5 minutes. Ses autres organisations ne sont pas concernées. Vous pourrez réactiver son accès."
+          },
+          "enable": {
+            "title": "Réactiver l’accès de {name} ?",
+            "description": "Cette personne retrouve son rôle dans {organization} et peut de nouveau se connecter."
+          },
+          "require-two-factor": {
+            "title": "Exiger la double authentification pour {name} ?",
+            "description": "À sa prochaine connexion, cette personne devra activer une application d’authentification avant toute autre action, et ne pourra plus la désactiver."
+          },
+          "reset-two-factor": {
+            "title": "Réinitialiser la double authentification de {name} ?",
+            "description": "À utiliser en cas de téléphone perdu. L’application et les codes de secours actuels ne fonctionneront plus, toutes les sessions de la personne sont fermées, et elle devra enrôler une nouvelle application à sa prochaine connexion."
+          },
+          "require-password-change": {
+            "title": "Exiger un nouveau mot de passe pour {name} ?",
+            "description": "À sa prochaine connexion, cette personne devra choisir un nouveau mot de passe avant toute autre action. Vous ne voyez ni ne choisissez jamais ce mot de passe."
+          },
+          "send-password-reset": {
+            "title": "Envoyer un lien de réinitialisation à {name} ?",
+            "description": "La personne reçoit par e-mail un lien valable 30 minutes pour choisir un nouveau mot de passe. Vous ne voyez jamais ce lien."
+          },
+          "revoke-sessions": {
+            "title": "Déconnecter toutes les sessions de {name} ?",
+            "description": "Toutes ses sessions de la console sont fermées et ses connexions d’agents IA sont coupées. Elle pourra se reconnecter."
+          }
+        },
+        "done": {
+          "disable": "Accès de {name} désactivé",
+          "enable": "Accès de {name} réactivé",
+          "require-two-factor": "Double authentification exigée pour {name}",
+          "reset-two-factor": "Double authentification de {name} réinitialisée",
+          "require-password-change": "Nouveau mot de passe exigé pour {name}",
+          "send-password-reset": "Lien de réinitialisation envoyé à {name}",
+          "revoke-sessions": "Sessions de {name} fermées"
+        },
+        "notNotified": "La personne n’a pas pu être prévenue par e-mail.",
+        "stepUp": {
+          "title": "Confirmez votre identité",
+          "description": "Cette action est sensible : saisissez le code de votre application d’authentification.",
+          "confirm": "Confirmer",
+          "reconnect": "Me reconnecter à la place"
+        },
+        "reauth": "Pour cette action, reconnectez-vous : votre connexion date de plus de 15 minutes.",
+        "reauthButton": "Me reconnecter",
+        "twoFactorRequired": "Exigée",
+        "passwordChangeRequired": "Nouveau mot de passe exigé",
+        "requirements": "Exigences"
+      }
     },
     "account": {
       "active": "Actif",
@@ -536,6 +645,7 @@
     "INVALID_PASSWORD": "Mot de passe incorrect.",
     "PASSWORD_TOO_SHORT": "Le mot de passe doit compter au moins 12 caractères.",
     "PASSWORD_TOO_LONG": "Le mot de passe est trop long.",
+    "PASSWORD_UNCHANGED": "Choisissez un mot de passe différent de l’actuel.",
     "INVALID_TOKEN": "Ce lien n’est plus valable.",
     "USER_ALREADY_EXISTS": "Un compte existe déjà pour cette adresse.",
     "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL": "Un compte existe déjà pour cette adresse.",
@@ -563,7 +673,20 @@
     "IMPERSONATION_FORBIDDEN": "Indisponible pendant que vous agissez sous l’identité d’un autre compte.",
     "AUDIT_WRITE_FAILED": "L’action a été appliquée mais n’a pas pu être inscrite au journal d’audit. Prévenez l’exploitant.",
     "AI_SESSION_OPEN": "Une session de dépannage visuel d’un agent IA est ouverte pour vous : arrêtez-la avant de modifier quoi que ce soit depuis la console. L’agent tient le clavier et la souris d’un appareil, peut-être celui-ci.",
-    "AI_SESSION_STATE_UNAVAILABLE": "Impossible de vérifier si un agent IA tient un de vos appareils : l’action est refusée par prudence. Réessayez dans un instant."
+    "AI_SESSION_STATE_UNAVAILABLE": "Impossible de vérifier si un agent IA tient un de vos appareils : l’action est refusée par prudence. Réessayez dans un instant.",
+    "ACCOUNT_DISABLED": "Votre accès a été désactivé par un administrateur de votre organisation.",
+    "ACCOUNT_SETUP_REQUIRED": "Sécurisez d’abord votre compte : changez votre mot de passe ou activez la double authentification.",
+    "TWO_FACTOR_REQUIRED": "Un administrateur de votre organisation exige la double authentification : elle ne peut pas être désactivée.",
+    "MEMBERSHIP_DISABLED": "Votre accès à cette organisation a été désactivé par l’un de ses administrateurs.",
+    "REAUTH_REQUIRED": "Confirmez votre identité pour cette action : saisissez un code de double authentification ou reconnectez-vous.",
+    "CANNOT_ACT_ON_SELF": "Vous ne pouvez pas faire cette action sur votre propre compte.",
+    "LAST_OWNER": "C’est le dernier propriétaire actif de l’organisation : nommez d’abord un autre propriétaire.",
+    "MEMBER_ALREADY_DISABLED": "L’accès de ce membre est déjà désactivé.",
+    "MEMBER_NOT_DISABLED": "L’accès de ce membre n’est pas désactivé.",
+    "TWO_FACTOR_NOT_ENABLED": "Ce membre n’a pas de double authentification à réinitialiser.",
+    "ACCOUNT_MANAGED_ELSEWHERE": "Ce compte sert aussi hors de cette organisation : cette action toucherait ses autres accès. Seul l’administrateur de l’instance peut la faire.",
+    "RESET_LINK_NOT_SENT": "Le lien de réinitialisation n’a pas pu être envoyé. Réessayez plus tard.",
+    "MEMBER_ACTION_FAILED": "L’action n’a pas abouti. Réessayez."
   },
   "executions": {
     "title": "Exécutions de scripts",
@@ -1558,6 +1681,25 @@
       },
       "org_features": {
         "update": "Fonctionnalités de l’organisation modifiées"
+      },
+      "member": {
+        "disable": "Accès d’un membre désactivé",
+        "enable": "Accès d’un membre réactivé",
+        "remove": "Membre retiré",
+        "role": {
+          "update": "Rôle d’un membre modifié"
+        },
+        "two_factor": {
+          "require": "Double authentification exigée",
+          "reset": "Double authentification réinitialisée"
+        },
+        "password": {
+          "require_change": "Nouveau mot de passe exigé",
+          "send_reset": "Lien de réinitialisation envoyé"
+        },
+        "sessions": {
+          "revoke": "Sessions d’un membre fermées"
+        }
       }
     },
     "via": {
@@ -3415,5 +3557,29 @@
         "NOT_FOUND": "Cette déclaration a déjà été traitée : la liste est rechargée."
       }
     }
+  },
+  "accountSetup": {
+    "title": "Sécurisez votre compte",
+    "description": "Un administrateur de votre organisation demande les réglages suivants avant que vous puissiez utiliser la console.",
+    "password": {
+      "title": "Choisissez un nouveau mot de passe",
+      "description": "Votre mot de passe actuel doit être remplacé.",
+      "submit": "Changer le mot de passe",
+      "done": "Mot de passe changé"
+    },
+    "twoFactor": {
+      "title": "Activez la double authentification",
+      "description": "Ajoutez une application d’authentification (Google Authenticator, Microsoft Authenticator, Bitwarden…).",
+      "password": "Confirmez votre mot de passe pour commencer.",
+      "scan": "Scannez ce QR code avec votre application, ou saisissez la clé, puis entrez le code à 6 chiffres affiché.",
+      "key": "Clé",
+      "codes": "Codes de secours : gardez-les en lieu sûr, chacun sert une fois si vous perdez votre téléphone.",
+      "download": "Télécharger les codes",
+      "done": "Double authentification activée",
+      "activate": "Activer",
+      "afterPassword": "Changez d’abord votre mot de passe ci-dessus : l’activation le demande."
+    },
+    "continue": "Accéder à la console",
+    "signOut": "Me déconnecter"
   }
 }

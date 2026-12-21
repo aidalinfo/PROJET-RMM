@@ -8,7 +8,7 @@ import { createAuth, type Auth } from '../lib/auth'
 import { createBillingRuntime } from '../lib/billing'
 import { loadConfig, type ConsoleConfig } from '../lib/config'
 import { createDataPool, createPool } from '../lib/db'
-import { createMailer } from '../lib/mailer'
+import { createMailer, type Mailer } from '../lib/mailer'
 import { createAiAccessReader, createAiSessionReader, createRmmAuditSink, createRmmOrgIpAllowlist, type AiAccessReader, type AiSessionReader } from '../lib/rmm-schema'
 
 let config: ConsoleConfig | undefined
@@ -61,6 +61,17 @@ export function serverAiSessions(): AiSessionReader {
   return aiSessions
 }
 
+let mailer: Mailer | undefined
+
+/** Envoi des courriels de la console (SMTP, ou journal en développement). */
+export function serverMailer(): Mailer {
+  if (!mailer) {
+    const config = serverConfig()
+    mailer = createMailer({ from: config.mailFrom, smtp: config.smtp, production: config.production })
+  }
+  return mailer
+}
+
 export function serverAuth(): Auth {
   if (!auth) {
     const config = serverConfig()
@@ -70,7 +81,7 @@ export function serverAuth(): Auth {
       billing: createBillingRuntime(config.billing),
       pool: serverPool(),
       dataPool: serverDataPool(),
-      mailer: createMailer({ from: config.mailFrom, smtp: config.smtp, production: config.production }),
+      mailer: serverMailer(),
       audit: serverAudit(),
       aiAccess: serverAiAccess(),
       aiSessions: serverAiSessions(),

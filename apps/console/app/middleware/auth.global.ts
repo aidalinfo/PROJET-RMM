@@ -1,6 +1,8 @@
 // Garde de navigation : les pages publiques (connexion, mot de passe, invitation, page de téléchargement de
 // l'agent Android `/d/<identifiant>`, ADR 0027) sont accessibles sans session ; toutes les autres l'exigent.
 
+import { ACCOUNT_SETUP_PATH, pendingAccountRequirements, type RequirementFields } from '#shared/account-requirements'
+
 import { authClient } from '~/utils/auth-client'
 
 const PUBLIC_PREFIXES = ['/login', '/forgot-password', '/reset-password', '/invitation/', '/d/']
@@ -19,5 +21,13 @@ export default defineNuxtRouteMiddleware(async (to) => {
   // affichée même avec une session : elle reprend l'autorisation après la connexion.
   if (data && (to.path === '/login' || to.path === '/forgot-password') && !('sig' in to.query)) {
     return navigateTo('/')
+  }
+  // Compte à sécuriser (issue #315) : un administrateur exige un nouveau mot de passe ou la 2FA. Le serveur
+  // refuse tout le reste (garde de Better Auth, des routes de la console, jeton sans organisation) ; ici,
+  // on y mène seulement.
+  if (data && !isPublic) {
+    const pending = pendingAccountRequirements(data.user as RequirementFields).length > 0
+    if (pending && to.path !== ACCOUNT_SETUP_PATH) return navigateTo(ACCOUNT_SETUP_PATH)
+    if (!pending && to.path === ACCOUNT_SETUP_PATH) return navigateTo('/')
   }
 })

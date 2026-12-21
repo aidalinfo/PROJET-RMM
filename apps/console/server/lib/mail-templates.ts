@@ -104,3 +104,36 @@ export function invitationMail(locale: MailLocale, to: string, inviter: string, 
     }),
   }
 }
+
+/** Action d'un administrateur de l'organisation sur le compte (issue #315, server/lib/member-admin.ts). */
+export type AccountNoticeKind = 'disabled' | 'enabled' | 'twoFactorRequired' | 'twoFactorReset' | 'passwordChangeRequired'
+
+/**
+ * Prévient la personne visée d'une action d'administration sur son compte. `url` : la page de connexion,
+ * construite sur l'URL de base de l'installation (`BETTER_AUTH_URL`), jamais en dur.
+ */
+export function accountNoticeMail(locale: MailLocale, kind: AccountNoticeKind, to: string, name: string, organization: string, actor: string, url: string): MailMessage {
+  const e = MESSAGES[locale].emails
+  const a = e.account
+  const notice = a[kind]
+  const greeting = fmt(e.greeting, { name })
+  const by = fmt(a.by, { actor, organization })
+  const intro = fmt(notice.intro, { by, organization })
+  const unexpected = fmt(a.unexpected, { organization })
+  return {
+    to,
+    subject: fmt(notice.subject, { organization }),
+    text: text([greeting, intro, notice.next], { label: a.action, url }, [unexpected]),
+    html: fillEmail('account-notice', {
+      ...commonVars(locale, url),
+      preheader: notice.preheader,
+      eyebrow: notice.eyebrow,
+      title: notice.title,
+      greeting,
+      intro,
+      next: notice.next,
+      action: a.action,
+      unexpected,
+    }),
+  }
+}
