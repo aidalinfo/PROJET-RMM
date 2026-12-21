@@ -14,6 +14,8 @@
 //   obligatoire avec `BREVO_API_KEY` : chaque envoi porte la solution d'un défi émis par la console.
 // - Aucune donnée du visiteur dans les journaux : seuls le formulaire et le code de réponse sont tracés.
 
+import { clientRateKey, type RateLimiter } from './rate-limit'
+
 export type LeadForm = 'trial' | 'founder' | 'contact' | 'newsletter' | 'waitlist'
 
 export const LEAD_FORMS: readonly LeadForm[] = ['trial', 'founder', 'contact', 'newsletter', 'waitlist']
@@ -76,38 +78,22 @@ export function loadLeadConfig(env: Env = process.env): LeadConfig | null {
 }
 
 // ---------------------------------------------------------------------------------------------------
-// Limite de débit par adresse. Le limiteur de Better Auth (auth.ts, `RATE_LIMIT`) est interne à ses propres
-// chemins et ne se branche pas sur une route Nitro : même principe (fenêtre en mémoire du processus, une
-// seule instance de console), sous une forme réutilisable.
+// Limite de débit : par client (adresse IPv4, préfixe /64 en IPv6, `clientRateKey`) et pour toute l'instance
+// (issue #306). Limiteur commun dans rate-limit.ts.
 
-export interface RateLimiter {
-  /** Compte une requête de `key` ; renvoie les secondes à attendre si la limite est atteinte, sinon `null`. */
-  hit(key: string, now?: number): number | null
-}
-
-export function createRateLimiter(max: number, windowMs: number, maxKeys = 10_000): RateLimiter {
-  const hits = new Map<string, number[]>()
-  return {
-    hit(key, now = Date.now()) {
-      const recent = (hits.get(key) ?? []).filter((t) => now - t < windowMs)
-      if (recent.length >= max) {
-        hits.set(key, recent)
-        return Math.max(1, Math.ceil((recent[0]! + windowMs - now) / 1000))
-      }
-      recent.push(now)
-      hits.set(key, recent)
-      if (hits.size > maxKeys) {
-        // Borne mémoire : on retire d'abord les adresses dont la fenêtre est écoulée, puis les plus anciennes.
-        for (const [k, v] of hits) if (v.every((t) => now - t >= windowMs)) hits.delete(k)
-        while (hits.size > maxKeys) hits.delete(hits.keys().next().value as string)
-      }
-      return null
-    },
-  }
-}
+export { clientRateKey, createRateLimiter, type RateLimiter } from './rate-limit'
 
 /** 5 envois par 10 minutes et par adresse : un humain en fait un ou deux. */
 export const LEAD_RATE_LIMIT = { max: 5, windowMs: 10 * 60 * 1000 } as const
+
+/**
+ * Envois transmis à Brevo par toute l'instance (issue #306) : 100 par 10 minutes. Une plage d'adresses ne
+ * remplit pas les listes ni le forfait de contacts sans limite ; au-delà, 503 et `Retry-After`.
+ */
+export const LEAD_GLOBAL_LIMIT = { max: 100, windowMs: 10 * 60 * 1000 } as const
+
+/** Clé du limiteur de l'instance. */
+export const INSTANCE_RATE_KEY = 'instance'
 
 // ---------------------------------------------------------------------------------------------------
 // Validation
@@ -208,8 +194,12 @@ export interface LeadRequest {
   contentType: string | null
   /** Adresse du client résolue par le filtre IP ; vide ou `null` : inconnue (un seul compteur partagé). */
   ip: string | null
-  /** Corps brut, `null` si absent. */
-  body: string | null
+  /**
+   * Lit le corps brut, borné à `LEAD_MAX_BODY_BYTES` (issue #296) : `null` s'il est absent ou trop grand.
+   * Appelé seulement après les contrôles qui n'en ont pas besoin (fonction désactivée, origine, méthode, type
+   * de contenu, limite de débit).
+   */
+  readBody: () => Promise<string | null>
 }
 
 export interface LeadResponse {
@@ -220,7 +210,10 @@ export interface LeadResponse {
 
 export interface LeadDeps {
   config: LeadConfig | null
+  /** Limite par client (`clientRateKey`). */
   limiter: RateLimiter
+  /** Limite de toute l'instance sur les envois transmis à Brevo (`LEAD_GLOBAL_LIMIT`). */
+  globalLimiter: RateLimiter
   /** Vérifie (et consomme) la solution ALTCHA du corps ; voir altcha.ts. */
   verifyAltcha: (payload: unknown, now?: number) => boolean
   fetch: FetchLike
@@ -259,13 +252,15 @@ export async function handleLead(req: LeadRequest, deps: LeadDeps): Promise<Lead
   // Seul `application/json` déclenche une pré-requête CORS : un formulaire HTML d'un autre site ne peut pas poster ici.
   if (!/^application\/json\s*(;|$)/i.test(req.contentType ?? '')) return respond(415, 'content-type', { error: 'unsupported_media_type' })
 
-  const wait = deps.limiter.hit(req.ip || 'unknown', deps.now?.())
+  const wait = deps.limiter.hit(clientRateKey(req.ip), deps.now?.())
   if (wait !== null) return respond(429, 'rate-limit', { error: 'rate_limited' }, { 'Retry-After': String(wait) })
 
-  if (req.body === null || Buffer.byteLength(req.body, 'utf8') > LEAD_MAX_BODY_BYTES) return respond(413, 'size', { error: 'payload_too_large' })
+  // Corps lu seulement ici, borné par l'appelant (issue #296).
+  const raw = await req.readBody()
+  if (raw === null || Buffer.byteLength(raw, 'utf8') > LEAD_MAX_BODY_BYTES) return respond(413, 'size', { error: 'payload_too_large' })
   let parsed: unknown
   try {
-    parsed = JSON.parse(req.body)
+    parsed = JSON.parse(raw)
   } catch {
     return respond(400, 'json', { error: 'invalid_request' })
   }
@@ -291,6 +286,10 @@ export async function handleLead(req: LeadRequest, deps: LeadDeps): Promise<Lead
 
   const listId = config.lists[input.form]
   if (listId === undefined) return respond(503, 'list-missing', { error: 'unavailable' })
+
+  // Plafond de toute l'instance, juste avant Brevo (issue #306) : compté seulement pour un envoi complet.
+  const globalWait = deps.globalLimiter.hit(INSTANCE_RATE_KEY, deps.now?.())
+  if (globalWait !== null) return respond(503, 'global-limit', { error: 'unavailable' }, { 'Retry-After': String(globalWait) })
 
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), deps.timeoutMs ?? 8000)

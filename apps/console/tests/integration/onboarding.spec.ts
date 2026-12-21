@@ -8,6 +8,8 @@
 // - Refus du signataire, panne du prestataire à l'envoi (retour au brouillon), compte non vérifié,
 //   onboarding désactivé.
 // - Conservation : un onboarding abandonné depuis plus de 90 jours est supprimé ; un onboarding en cours non.
+// - #297 : demandes de signature plafonnées par compte et pour l'instance, quel que soit le nombre de lignes.
+// - #304 : ouverture et aperçu partagent la fenêtre de recherches au registre ; relectures et actions limitées.
 import { createHash, randomBytes } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -34,11 +36,15 @@ import {
   createOnboardingDocumentHandler,
   createOnboardingGetHandler,
   createOnboardingListHandler,
+  createOnboardingLookupHandler,
   createOnboardingStartHandler,
   createOnboardingUsageHandler,
   createOpenapiCallbackHandler,
+  LOOKUP_LIMIT,
+  type OnboardingRateLimits,
 } from '../../server/lib/onboarding/handlers'
-import { createOnboardingService, MAX_SIGNATURE_CANCELLATIONS, type OnboardingService } from '../../server/lib/onboarding/service'
+import { createOnboardingService, MAX_SIGNATURE_CANCELLATIONS, type OnboardingService, type SignatureRequestLimits } from '../../server/lib/onboarding/service'
+import { createRateLimiter } from '../../server/lib/rate-limit'
 import { migrate } from '../../server/scripts/migrate'
 import { BASE_URL, Client, type WebHandler } from './helpers'
 
@@ -159,7 +165,7 @@ beforeAll(async () => {
   users.racer = await ensureUser('racer')
   users.refuser = await ensureUser('refuser')
   users.unverified = await ensureUser('unverified', false)
-  for (const key of ['off', 'canceller', 'late', 'limited', 'unsupported', 'flaky', 'cb']) users[key] = await ensureUser(key)
+  for (const key of ['off', 'canceller', 'late', 'limited', 'unsupported', 'flaky', 'cb', 'cycler', 'decliner', 'inst1', 'inst2', 'inst3', 'searcher', 'poller', 'reg1', 'reg2']) users[key] = await ensureUser(key)
 })
 
 afterAll(async () => {
@@ -533,5 +539,143 @@ describe('onboarding : callback Openapi restreint aux adresses publiées', () =>
     const web = toWebHandler(app)
     const res = await web(new Request(`${BASE_URL}/api/public/esign/openapi`, { method: 'POST', headers: { 'content-type': 'application/json', [OPENAPI_CALLBACK_SECRET_HEADER]: CALLBACK_SECRET, 'x-rmm-client-ip': '192.0.2.10' }, body: body() }))
     expect(res.status).toBe(200)
+  })
+})
+
+/** Routes montées sur un service et des limites propres au test (mêmes fabriques que server/api). */
+function mountWith(svc: OnboardingService, limits?: OnboardingRateLimits): WebHandler {
+  const deps = { auth: () => auth, service: () => svc, limits }
+  const router = createRouter()
+  router.post('/api/console/onboarding', createOnboardingStartHandler(deps))
+  router.post('/api/console/onboarding/lookup', createOnboardingLookupHandler(deps))
+  router.get('/api/console/onboarding/:id', createOnboardingGetHandler(deps))
+  router.post('/api/console/onboarding/:id/usage', createOnboardingUsageHandler(deps))
+  router.post('/api/console/onboarding/:id/contract', createOnboardingContractHandler(deps))
+  router.post('/api/console/onboarding/:id/cancel', createOnboardingCancelHandler(deps))
+  const app = createApp()
+  app.use(router)
+  const web = toWebHandler(app)
+  return (request) => web(request)
+}
+
+function serviceWith(signatureLimits: SignatureRequestLimits): OnboardingService {
+  return createOnboardingService({ pool, audit, registry, esign, createOrganization: (body) => auth.api.createOrganization({ body }), serviceUrl: BASE_URL, signatureLimits })
+}
+
+describe('#297 : demandes de signature plafonnées par compte et pour l’instance', () => {
+  const wrong = { firstName: 'Paul', lastName: 'Faux', email: 'paul.faux@onboarding.example', title: null }
+  const DAY = 24 * 60 * 60 * 1000
+
+  async function open(client: Client, handler: WebHandler): Promise<string> {
+    const started = await client.send(handler, 'POST', '/api/console/onboarding', { number: SIREN, locale: 'fr' })
+    expect(started.status, JSON.stringify(started.json)).toBe(201)
+    expect((await client.send(handler, 'POST', `/api/console/onboarding/${started.json.id}/usage`, { usage: 'internal' })).status).toBe(200)
+    return started.json.id as string
+  }
+
+  it('envoyer, annuler, rouvrir un onboarding : la borne survit au remplacement du brouillon ; 4e envoi refusé, 3 demandes seulement', async () => {
+    const handler = mountWith(serviceWith({ account: createRateLimiter(3, DAY), instance: createRateLimiter(50, DAY) }))
+    const client = await signedIn('cycler')
+    const before = esign.requests.size
+    let id = ''
+    for (let i = 0; i < 3; i++) {
+      id = await open(client, handler)
+      expect((await client.send(handler, 'POST', `/api/console/onboarding/${id}/contract`, { signer: wrong, locale: 'fr' })).status).toBe(200)
+      expect((await client.send(handler, 'POST', `/api/console/onboarding/${id}/cancel`, {})).json.status).toBe('draft')
+    }
+    // Nouvelle ligne, compteur d'annulations à zéro : la borne par compte refuse quand même.
+    id = await open(client, handler)
+    const refused = await client.send(handler, 'POST', `/api/console/onboarding/${id}/contract`, { signer, locale: 'fr' })
+    expect([refused.status, refused.json?.data?.code]).toEqual([429, 'SIGNATURE_LIMIT'])
+    expect(Number(refused.headers.get('retry-after'))).toBeGreaterThan(0)
+    expect(esign.requests.size - before).toBe(3)
+    // Réservation rendue : le brouillon reste utilisable, rien n'est en cours.
+    expect((await client.send(handler, 'GET', `/api/console/onboarding/${id}`)).json.status).toBe('draft')
+    expect(audit.entries.some((e) => e.target.id === id && e.action === 'onboarding.contract.send' && e.result === 'denied' && e.details.error === 'SIGNATURE_LIMIT')).toBe(true)
+  })
+
+  it('même épreuve avec un refus du signataire à la place de l’annulation', async () => {
+    const handler = mountWith(serviceWith({ account: createRateLimiter(3, DAY), instance: createRateLimiter(50, DAY) }))
+    const client = await signedIn('decliner')
+    const before = esign.requests.size
+    for (let i = 0; i < 3; i++) {
+      const id = await open(client, handler)
+      expect((await client.send(handler, 'POST', `/api/console/onboarding/${id}/contract`, { signer, locale: 'fr' })).status).toBe(200)
+      esign.settle(lastRequestId(), 'declined')
+      expect((await client.send(handler, 'GET', `/api/console/onboarding/${id}`)).json.status).toBe('declined')
+    }
+    const id = await open(client, handler)
+    const refused = await client.send(handler, 'POST', `/api/console/onboarding/${id}/contract`, { signer, locale: 'fr' })
+    expect([refused.status, refused.json?.data?.code]).toEqual([429, 'SIGNATURE_LIMIT'])
+    expect(esign.requests.size - before).toBe(3)
+  })
+
+  it('plafond de l’instance atteint par des comptes distincts : refusé, aucune demande de plus', async () => {
+    const handler = mountWith(serviceWith({ account: createRateLimiter(6, DAY), instance: createRateLimiter(2, DAY) }))
+    const before = esign.requests.size
+    for (const key of ['inst1', 'inst2']) {
+      const client = await signedIn(key)
+      const id = await open(client, handler)
+      expect((await client.send(handler, 'POST', `/api/console/onboarding/${id}/contract`, { signer, locale: 'fr' })).status).toBe(200)
+    }
+    const third = await signedIn('inst3')
+    const id = await open(third, handler)
+    const refused = await third.send(handler, 'POST', `/api/console/onboarding/${id}/contract`, { signer, locale: 'fr' })
+    expect([refused.status, refused.json?.data?.code]).toEqual([429, 'SIGNATURE_LIMIT'])
+    expect(esign.requests.size - before).toBe(2)
+  })
+})
+
+describe('#304 : une seule fenêtre de recherches au registre, relectures et actions limitées', () => {
+  const WINDOW = 10 * 60 * 1000
+  const limits = (over: Partial<OnboardingRateLimits> = {}): OnboardingRateLimits => ({
+    registry: createRateLimiter(LOOKUP_LIMIT, WINDOW),
+    registryInstance: createRateLimiter(600, WINDOW),
+    actions: createRateLimiter(300, WINDOW),
+    now: Date.now,
+    ...over,
+  })
+  /** SIREN distincts (le registre simulé ne contrôle pas la clé de Luhn) : le cache par numéro ne sert à rien. */
+  const siren = (i: number) => String(100_000_000 + i)
+
+  it(`${LOOKUP_LIMIT + 1} ouvertures avec des SIREN distincts : la dernière répond 429 COMPANY_RATE_LIMITED, ${LOOKUP_LIMIT} appels au registre`, async () => {
+    const handler = mountWith(service, limits())
+    const client = await signedIn('searcher')
+    const before = registryCalls
+    for (let i = 0; i < LOOKUP_LIMIT; i++) expect((await client.send(handler, 'POST', '/api/console/onboarding', { number: siren(i), locale: 'fr' })).status).toBe(201)
+    const refused = await client.send(handler, 'POST', '/api/console/onboarding', { number: siren(LOOKUP_LIMIT), locale: 'fr' })
+    expect([refused.status, refused.json?.data?.code]).toEqual([429, 'COMPANY_RATE_LIMITED'])
+    expect(Number(refused.headers.get('retry-after'))).toBeGreaterThan(0)
+    // L'aperçu partage la fenêtre de l'ouverture.
+    const lookup = await client.send(handler, 'POST', '/api/console/onboarding/lookup', { number: siren(99) })
+    expect([lookup.status, lookup.json?.data?.code]).toEqual([429, 'COMPANY_RATE_LIMITED'])
+    expect(registryCalls - before).toBe(LOOKUP_LIMIT)
+  })
+
+  it('plafond de l’instance sur les recherches au registre, atteint par des comptes distincts', async () => {
+    const handler = mountWith(service, limits({ registryInstance: createRateLimiter(2, WINDOW) }))
+    const before = registryCalls
+    const first = await signedIn('reg1')
+    expect((await first.send(handler, 'POST', '/api/console/onboarding/lookup', { number: siren(200) })).status).toBe(200)
+    expect((await first.send(handler, 'POST', '/api/console/onboarding/lookup', { number: siren(201) })).status).toBe(200)
+    const second = await signedIn('reg2')
+    const refused = await second.send(handler, 'POST', '/api/console/onboarding', { number: siren(202), locale: 'fr' })
+    expect([refused.status, refused.json?.data?.code]).toEqual([429, 'COMPANY_RATE_LIMITED'])
+    expect(registryCalls - before).toBe(2)
+  })
+
+  it('relectures et actions par utilisateur : au-delà, 429 RATE_LIMITED sans appel au service', async () => {
+    const handler = mountWith(service, limits({ actions: createRateLimiter(3, WINDOW) }))
+    const client = await signedIn('poller')
+    const started = await client.send(handler, 'POST', '/api/console/onboarding', { number: SIREN, locale: 'fr' })
+    const id = started.json.id as string
+    expect((await client.send(handler, 'GET', `/api/console/onboarding/${id}`)).status).toBe(200)
+    expect((await client.send(handler, 'POST', `/api/console/onboarding/${id}/usage`, { usage: 'internal' })).status).toBe(200)
+    expect((await client.send(handler, 'GET', `/api/console/onboarding/${id}`)).status).toBe(200)
+    const refused = await client.send(handler, 'POST', `/api/console/onboarding/${id}/usage`, { usage: 'msp' })
+    expect([refused.status, refused.json?.data?.code]).toEqual([429, 'RATE_LIMITED'])
+    expect((await client.send(handler, 'GET', `/api/console/onboarding/${id}`)).status).toBe(429)
+    const row = (await pool.query<{ usage: string }>(`select "usage" from "structureOnboarding" where "id" = $1`, [id])).rows[0]
+    expect(row?.usage).toBe('internal')
   })
 })

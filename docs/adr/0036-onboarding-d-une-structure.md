@@ -153,8 +153,12 @@ Ces quatre décisions amendent la décision ci-dessus ; elles réduisent les poi
    par interrogation, à l'ouverture et pendant l'affichage de la page. Toute exemption est à décider, comme
    celle du webhook Stripe.
 4. **Qui peut lancer un onboarding.** Tout compte connecté à l'adresse vérifiée, hors usurpation. Il y a un
-   seul onboarding en cours par compte, et 30 recherches au registre par 10 minutes. L'inscription libre
-   reste celle de l'ADR 0035.
+   seul onboarding en cours par compte, et 30 recherches au registre par 10 minutes (aperçu et ouverture
+   confondus, issue #304). Depuis le 21/12/2026 (issue #297), au plus 6 demandes de signature par compte et
+   50 pour l'instance sur 24 heures glissantes, quel que soit le nombre d'onboardings : la borne de 3
+   annulations, portée par la ligne, ne suffisait pas (un nouvel onboarding la remplace). Le nombre
+   d'onboardings aboutis par compte n'est pas borné (l'écran propose « Ajouter une autre structure ») : à
+   trancher avec l'ADR 0035. L'inscription libre reste celle de l'ADR 0035.
 5. **Conservation du contrat signé.** *Tranché le 19/12 : 5 ans après la fin du contrat (décision 10).* Reste à
    valider avec la relecture juridique : la base légale et la durée, la mention dans les pages de confidentialité
    (hors de cette PR), et l'accès restreint (lecture par l'opérateur, en base).

@@ -3338,7 +3338,11 @@
       "COMPANY_NEEDS_DECLARATION": "Valid number, but the company name is not published: declare the organisation.",
       "VERIFICATION_PENDING": "The organisation has not been checked yet.",
       "VERIFICATION_REJECTED": "The organisation was rejected at the check.",
-      "FOREIGN_CONTRACT_DISABLED": "The agreement for an organisation outside France is not available yet."
+      "FOREIGN_CONTRACT_DISABLED": "The agreement for an organisation outside France is not available yet.",
+      "SIGNATURE_LIMIT": "Too many signature requests for your account: try again later or contact support.",
+      "RATE_LIMITED": "Too many requests: try again in a moment.",
+      "AI_SESSION_OPEN": "An AI agent is controlling one of your devices: stop the troubleshooting session before acting from the console.",
+      "AI_SESSION_STATE_UNAVAILABLE": "Cannot check for an open AI agent session: try again later."
     },
     "foreign": {
       "description": {

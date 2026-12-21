@@ -46,6 +46,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import type { Pool } from 'pg'
 
 import type { AuditEntry, AuditResult, AuditSink } from '../audit'
+import { createRateLimiter, type RateLimiter } from '../rate-limit'
 import { foreignIdKind, franceOrCountry, isCountryCode, normalizeDeclaredId, type ForeignIdKind } from '../../../shared/foreign-company'
 import { CompanyLookupError, type AutoCheckOutcome, type CompanyRecord, type CompanyRegistry } from './company-registry'
 import type { ForeignRegistry } from './foreign-registry'
@@ -63,6 +64,30 @@ export const STRUCTURE_USAGES: readonly StructureUsage[] = ['internal', 'msp']
 const OPEN_STATUSES: readonly OnboardingStatus[] = ['sending', 'signing', 'cancelling', 'completing']
 /** Annulations d'une demande de signature par onboarding : chaque renvoi est facturé par le prestataire. */
 export const MAX_SIGNATURE_CANCELLATIONS = 3
+/**
+ * Demandes de signature créées (et facturées) par compte, sur 24 heures glissantes, quel que soit le nombre
+ * de lignes d'onboarding (issue #297) : la borne de `MAX_SIGNATURE_CANCELLATIONS` est portée par la ligne,
+ * qu'un nouvel onboarding remplace, et un refus ou une signature n'empêchent pas d'en ouvrir un autre.
+ * 6 = une demande et ses 3 renvois, avec de la marge pour un échec d'envoi.
+ */
+export const SIGNATURE_REQUESTS_PER_ACCOUNT = { max: 6, windowMs: 24 * 60 * 60 * 1000 } as const
+/** Demandes de signature créées par toute l'instance sur 24 heures glissantes (dépense chez le prestataire). */
+export const SIGNATURE_REQUESTS_PER_INSTANCE = { max: 50, windowMs: 24 * 60 * 60 * 1000 } as const
+
+export interface SignatureRequestLimits {
+  /** Par compte (`userId`). */
+  account: RateLimiter
+  /** Toute l'instance. */
+  instance: RateLimiter
+}
+
+export function createSignatureRequestLimits(): SignatureRequestLimits {
+  return {
+    account: createRateLimiter(SIGNATURE_REQUESTS_PER_ACCOUNT.max, SIGNATURE_REQUESTS_PER_ACCOUNT.windowMs),
+    instance: createRateLimiter(SIGNATURE_REQUESTS_PER_INSTANCE.max, SIGNATURE_REQUESTS_PER_INSTANCE.windowMs),
+  }
+}
+
 /** Annulation interrompue (arrêt du serveur) reprise au-delà de ce délai : retour à `signing`. */
 const CANCELLING_LEASE_MINUTES = 2
 /** Réservation d'envoi restée sans demande au-delà de ce délai : rendue à `draft`. */
@@ -83,6 +108,10 @@ export type OnboardingErrorCode =
   | 'ESIGN_UNAVAILABLE'
   | 'ESIGN_DISABLED'
   | 'CANCEL_LIMIT'
+  /** Trop de demandes de signature créées par le compte ou par l'instance (issue #297). */
+  | 'SIGNATURE_LIMIT'
+  /** Trop de requêtes de l'utilisateur sur les routes de l'onboarding (issue #304). */
+  | 'RATE_LIMITED'
   | 'CANCEL_UNSUPPORTED'
   /** Hors de France : pays inconnu. */
   | 'COMPANY_COUNTRY_INVALID'
@@ -185,6 +214,11 @@ export interface OnboardingDeps {
   /** URL publique de la console : le service souscrit, cité au contrat. */
   serviceUrl: string
   now?: () => Date
+  /**
+   * Plafonds des demandes de signature (issue #297), en mémoire du processus (une seule instance de console),
+   * comme les autres limites de débit. Défaut : `createSignatureRequestLimits()`.
+   */
+  signatureLimits?: SignatureRequestLimits
 }
 
 interface Row {
@@ -348,6 +382,7 @@ function companyError(error: unknown): never {
 
 export function createOnboardingService(deps: OnboardingDeps) {
   const now = deps.now ?? (() => new Date())
+  const signatureLimits = deps.signatureLimits ?? createSignatureRequestLimits()
 
   async function audit(action: string, result: AuditResult, actor: OnboardingActor | null, row: Pick<Row, 'id'>, details: Record<string, string | null>, organizationId: string | null = null) {
     const entry: AuditEntry = {
@@ -690,6 +725,15 @@ export function createOnboardingService(deps: OnboardingDeps) {
       )
       const mine = reserved.rows[0]
       if (!mine) throw new OnboardingError('INVALID_STATE', row.usage ? `contrat non envoyable à l'état « ${row.status} »` : 'usage à choisir avant le contrat')
+      // Plafonds des demandes facturées (issue #297), comptés seulement pour un envoi réservé : par compte, puis
+      // pour l'instance. Au-delà, la réservation est rendue et rien n'est demandé au prestataire.
+      const at = now().getTime()
+      const wait = signatureLimits.account.hit(actor.userId, at) ?? signatureLimits.instance.hit('instance', at)
+      if (wait !== null) {
+        await deps.pool.query(`update ${T} set "status" = 'draft', "updatedAt" = $2 where "id" = $1 and "status" = 'sending'`, [mine.id, now()])
+        await audit('onboarding.contract.send', 'denied', actor, mine, { error: 'SIGNATURE_LIMIT' })
+        throw new OnboardingError('SIGNATURE_LIMIT', 'trop de demandes de signature : réessayez plus tard', wait)
+      }
 
       const company = JSON.parse(mine.companyRecord) as CompanyRecord
       let requestId: string

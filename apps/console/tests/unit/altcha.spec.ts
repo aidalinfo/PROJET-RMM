@@ -69,8 +69,8 @@ describe('défi et vérification', () => {
 describe('route de défi', () => {
   const ORIGIN = 'https://site.example.test'
   const config: LeadConfig = { apiKey: 'k', altchaKey: KEY, lists: {}, allowedOrigins: [ORIGIN] }
-  const ask = (over: Partial<Parameters<typeof handleAltchaChallenge>[0]> = {}, cfg: LeadConfig | null = config, limiter = createRateLimiter(30, 60_000)) =>
-    handleAltchaChallenge({ method: 'GET', origin: ORIGIN, ip: '203.0.113.7', ...over }, { config: cfg, limiter })
+  const ask = (over: Partial<Parameters<typeof handleAltchaChallenge>[0]> = {}, cfg: LeadConfig | null = config, limiter = createRateLimiter(30, 60_000), globalLimiter = createRateLimiter(1000, 60_000)) =>
+    handleAltchaChallenge({ method: 'GET', origin: ORIGIN, ip: '203.0.113.7', ...over }, { config: cfg, limiter, globalLimiter })
 
   it('émet un défi sans cache, avec les en-têtes CORS de l’origine admise', () => {
     const res = ask()
@@ -90,5 +90,20 @@ describe('route de défi', () => {
     const limiter = createRateLimiter(1, 60_000)
     expect(ask({}, config, limiter).status).toBe(200)
     expect(ask({}, config, limiter).status).toBe(429)
+  })
+  it('#306 : une autre adresse du même /64 IPv6 partage la limite ; un autre /64 non', () => {
+    const limiter = createRateLimiter(1, 60_000)
+    expect(ask({ ip: '2001:db8:1:2::1' }, config, limiter).status).toBe(200)
+    expect(ask({ ip: '2001:db8:1:2:ffff:abcd:1234:5678' }, config, limiter).status).toBe(429)
+    expect(ask({ ip: '2001:db8:1:3::1' }, config, limiter).status).toBe(200)
+  })
+  it('#306 : plafond de toute l’instance atteint depuis des adresses distinctes : 503 avec Retry-After', () => {
+    const limiter = createRateLimiter(30, 60_000)
+    const globalLimiter = createRateLimiter(2, 60_000)
+    expect(ask({ ip: '198.51.100.1' }, config, limiter, globalLimiter).status).toBe(200)
+    expect(ask({ ip: '198.51.100.2' }, config, limiter, globalLimiter).status).toBe(200)
+    const capped = ask({ ip: '198.51.100.3' }, config, limiter, globalLimiter)
+    expect(capped.status).toBe(503)
+    expect(Number(capped.headers['Retry-After'])).toBeGreaterThan(0)
   })
 })

@@ -548,3 +548,24 @@ chaque route modifiante de `auth.api` servie en HTTP, hors liste permise, répon
 pendant la session (serveur d'autorisation OAuth compris, MCP servi), avec exactement une entrée
 `auth.ai_session.denied` par refus ; connexion sans cookie, reconnexion avec cookie et déconnexion
 permises, invitation et reconfirmation TOTP toujours refusées et auditées.
+
+### Complément du 21 décembre 2026 : les routes Nitro de la console (issue #298)
+
+**Contexte.** La garde de #105 est dans le crochet `before` de Better Auth : elle ne voit que `/api/auth/**`.
+Les routes d'écriture de l'onboarding (#253, #263) sont des routes Nitro ajoutées depuis : pendant une session,
+un agent pouvait ouvrir un onboarding, envoyer un contrat (demande facturée, courriel au signataire) ou, pour un
+administrateur de l'instance, approuver une déclaration hors de France, effet qui survit à la session.
+
+**Décision.** Même règle, même inversion, pour `/api/console/**` : un middleware Nitro
+(`apps/console/server/middleware/01.ai-session-guard.ts`, logique dans `server/lib/ai-session-guard.ts`) refuse
+toute requête autre qu'une lecture pendant une session de la personne (`409 AI_SESSION_OPEN`, `503
+AI_SESSION_STATE_UNAVAILABLE` si l'état est illisible), chemin normalisé avant le test. Une route ajoutée plus
+tard est couverte sans rien écrire. Seule exception écrite (`AI_SESSION_PERMITTED_CONSOLE_ROUTES`) : la
+révocation d'un client MCP, qui retire un accès. Chaque refus est audité (`auth.ai_session.denied`, journal de
+l'instance). Les routes publiques (`/api/public/**`) n'ont pas de session et restent hors de la garde.
+
+**Test réel.** `apps/console/tests/integration/console-securite.spec.ts` (bloc `#298`) : ouverture, usage et
+envoi du contrat refusés, rien n'est écrit ni envoyé au prestataire ; approbation d'une déclaration refusée à
+l'administrateur pendant sa session, permise une fois la session close. `tests/unit/ai-session-guard.spec.ts` :
+inventaire des routes Nitro d'écriture (chacune gardée ou listée en exception), échec fermé, audit.
+

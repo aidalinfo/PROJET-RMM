@@ -9,6 +9,10 @@
 //   (`GET /api/console/onboarding`), qui dit `enabled: false` à l'écran.
 // - Revue des déclarations hors de France (issue #263, ADR 0037) : `console/onboarding-reviews/**`, réservées
 //   à l'administrateur de l'instance (rôle global `admin`), hors usurpation : 401 sans session, 403 sinon.
+// - Limites de débit par utilisateur (issue #304), en mémoire du processus (`OnboardingRateLimits`) : tout
+//   chemin qui interroge un registre (aperçu ET ouverture) partage la fenêtre de `LOOKUP_LIMIT`, avec un
+//   plafond pour toute l'instance ; la relecture (qui interroge Openapi pendant la signature), l'usage, l'envoi,
+//   l'annulation et les documents partagent une fenêtre plus large (l'écran relit toutes les 5 secondes).
 // - Le callback Openapi est public (le prestataire n'a pas de session) : secret d'en-tête vérifié en temps
 //   constant, corps utilisé seulement pour désigner la demande, état relu chez le prestataire.
 
@@ -18,6 +22,7 @@ import { isInstanceAdmin } from '../../../shared/access'
 import type { Auth } from '../auth'
 import { inCidrs, parseIp, type Cidr } from '../ip-filter'
 import { CLIENT_IP_HEADER } from '../ip-filter-handler'
+import { createRateLimiter, type RateLimiter } from '../rate-limit'
 import { callbackRequestId, OPENAPI_CALLBACK_SECRET_HEADER, verifyCallbackSecret } from './esign'
 import { OnboardingError, type OnboardingActor, type OnboardingDocumentKind, type OnboardingService } from './service'
 
@@ -29,6 +34,8 @@ export interface OnboardingHandlerDeps {
   unavailableReason?: () => string | null
   /** Fournisseurs hors de France actifs et contrat hors France ouvert (ADR 0037), dits à l'écran. */
   foreign?: () => ForeignAvailability
+  /** Limites de débit (issue #304) ; par défaut, celles du processus, communes à toutes les routes. */
+  limits?: OnboardingRateLimits
 }
 
 export interface ForeignAvailability {
@@ -52,6 +59,8 @@ const STATUS: Record<OnboardingError['code'], number> = {
   ESIGN_UNAVAILABLE: 502,
   ESIGN_DISABLED: 503,
   CANCEL_LIMIT: 409,
+  SIGNATURE_LIMIT: 429,
+  RATE_LIMITED: 429,
   CANCEL_UNSUPPORTED: 501,
   COMPANY_COUNTRY_INVALID: 400,
   COMPANY_NEEDS_DECLARATION: 422,
@@ -61,9 +70,56 @@ const STATUS: Record<OnboardingError['code'], number> = {
   SELF_REVIEW: 403,
 }
 
-/** Aperçus du registre par utilisateur : au plus `LOOKUP_LIMIT` par fenêtre de `LOOKUP_WINDOW_MS`. */
+/**
+ * Recherches au registre par utilisateur (ADR 0036 §7 point 4) : au plus `LOOKUP_LIMIT` par fenêtre de
+ * `LOOKUP_WINDOW_MS`, aperçu (`lookup`) et ouverture d'un onboarding confondus (issue #304).
+ */
 export const LOOKUP_LIMIT = 30
 export const LOOKUP_WINDOW_MS = 10 * 60 * 1000
+/**
+ * Recherches au registre pour toute l'instance : sous les quotas des fournisseurs (7 requêtes par seconde pour
+ * l'API Recherche d'entreprises, 600 par 5 minutes pour Companies House, ADR 0037), partagés par tous les comptes.
+ */
+export const REGISTRY_INSTANCE_LIMIT = { max: 600, windowMs: 10 * 60 * 1000 } as const
+/** Relectures et actions sur un onboarding par utilisateur : l'écran relit toutes les 5 secondes (120 par 10 minutes). */
+export const ONBOARDING_ACTION_LIMIT = { max: 300, windowMs: 10 * 60 * 1000 } as const
+
+export interface OnboardingRateLimits {
+  /** Recherches au registre, par utilisateur. */
+  registry: RateLimiter
+  /** Recherches au registre, toute l'instance. */
+  registryInstance: RateLimiter
+  /** Relecture, usage, envoi, annulation, documents : par utilisateur. */
+  actions: RateLimiter
+  now: () => number
+}
+
+export function createOnboardingRateLimits(options: { now?: () => number } = {}): OnboardingRateLimits {
+  return {
+    registry: createRateLimiter(LOOKUP_LIMIT, LOOKUP_WINDOW_MS),
+    registryInstance: createRateLimiter(REGISTRY_INSTANCE_LIMIT.max, REGISTRY_INSTANCE_LIMIT.windowMs),
+    actions: createRateLimiter(ONBOARDING_ACTION_LIMIT.max, ONBOARDING_ACTION_LIMIT.windowMs),
+    now: options.now ?? Date.now,
+  }
+}
+
+/** Limites communes aux routes du serveur (une seule instance de console). */
+const processLimits = createOnboardingRateLimits()
+
+type Bucket = 'registry' | 'actions'
+
+/** Compte une requête de l'utilisateur dans sa fenêtre ; au-delà, 429 avec `Retry-After`. */
+function enforceLimit(deps: OnboardingHandlerDeps, actor: OnboardingActor, bucket: Bucket): void {
+  const limits = deps.limits ?? processLimits
+  const at = limits.now()
+  if (bucket === 'actions') {
+    const wait = limits.actions.hit(actor.userId, at)
+    if (wait !== null) throw new OnboardingError('RATE_LIMITED', 'trop de requêtes', wait)
+    return
+  }
+  const wait = limits.registry.hit(actor.userId, at) ?? limits.registryInstance.hit('instance', at)
+  if (wait !== null) throw new OnboardingError('COMPANY_RATE_LIMITED', 'trop de recherches', wait)
+}
 
 function headersOf(event: H3Event): Headers {
   return new Headers(getRequestHeaders(event) as Record<string, string>)
@@ -91,11 +147,12 @@ async function actorOf(deps: OnboardingHandlerDeps, event: H3Event): Promise<Onb
   return { userId: session.user.id, email: session.user.email, ip: getRequestHeaders(event)[CLIENT_IP_HEADER] || null }
 }
 
-async function withService<T>(deps: OnboardingHandlerDeps, event: H3Event, fn: (service: OnboardingService, actor: OnboardingActor) => Promise<T>): Promise<T> {
+async function withService<T>(deps: OnboardingHandlerDeps, event: H3Event, bucket: Bucket, fn: (service: OnboardingService, actor: OnboardingActor) => Promise<T>): Promise<T> {
   const actor = await actorOf(deps, event)
   const service = deps.service()
   if (!service) throw disabled()
   try {
+    enforceLimit(deps, actor, bucket)
     return await fn(service, actor)
   } catch (error) {
     return toHttp(event, error)
@@ -121,17 +178,9 @@ export function createOnboardingListHandler(deps: OnboardingHandlerDeps) {
 }
 
 /** POST /api/console/onboarding/lookup `{ number }` : fiche du registre, sans rien enregistrer. */
-export function createOnboardingLookupHandler(deps: OnboardingHandlerDeps, options: { now?: () => number } = {}) {
-  const now = options.now ?? Date.now
-  const windows = new Map<string, { start: number; count: number }>()
+export function createOnboardingLookupHandler(deps: OnboardingHandlerDeps) {
   return defineEventHandler((event) =>
-    withService(deps, event, async (service, actor) => {
-      const t = now()
-      const w = windows.get(actor.userId)
-      if (!w || t - w.start >= LOOKUP_WINDOW_MS) windows.set(actor.userId, { start: t, count: 1 })
-      else if (w.count >= LOOKUP_LIMIT) throw new OnboardingError('COMPANY_RATE_LIMITED', 'trop de recherches', Math.ceil((w.start + LOOKUP_WINDOW_MS - t) / 1000))
-      else w.count += 1
-      if (windows.size > 10_000) windows.clear()
+    withService(deps, event, 'registry', async (service) => {
       const body = await bodyOf(event)
       return service.lookup(body.number, body.country)
     }),
@@ -141,7 +190,7 @@ export function createOnboardingLookupHandler(deps: OnboardingHandlerDeps, optio
 /** POST /api/console/onboarding `{ number, locale }` : ouvre un onboarding (fiche relue au registre). */
 export function createOnboardingStartHandler(deps: OnboardingHandlerDeps) {
   return defineEventHandler((event) =>
-    withService(deps, event, async (service, actor) => {
+    withService(deps, event, 'registry', async (service, actor) => {
       const body = await bodyOf(event)
       const view = await service.start(actor, body.number, body.locale, { country: body.country, declared: body.declared })
       setResponseStatus(event, 201)
@@ -152,18 +201,18 @@ export function createOnboardingStartHandler(deps: OnboardingHandlerDeps) {
 
 /** GET /api/console/onboarding/:id : état (relu chez le prestataire pendant la signature). */
 export function createOnboardingGetHandler(deps: OnboardingHandlerDeps) {
-  return defineEventHandler((event) => withService(deps, event, (service, actor) => service.get(actor, getRouterParam(event, 'id') ?? '')))
+  return defineEventHandler((event) => withService(deps, event, 'actions', (service, actor) => service.get(actor, getRouterParam(event, 'id') ?? '')))
 }
 
 /** POST /api/console/onboarding/:id/usage `{ usage: 'internal' | 'msp' }`. */
 export function createOnboardingUsageHandler(deps: OnboardingHandlerDeps) {
-  return defineEventHandler((event) => withService(deps, event, async (service, actor) => service.setUsage(actor, getRouterParam(event, 'id') ?? '', (await bodyOf(event)).usage)))
+  return defineEventHandler((event) => withService(deps, event, 'actions', async (service, actor) => service.setUsage(actor, getRouterParam(event, 'id') ?? '', (await bodyOf(event)).usage)))
 }
 
 /** POST /api/console/onboarding/:id/contract `{ signer, locale }` : génère le contrat et l'envoie à la signature. */
 export function createOnboardingContractHandler(deps: OnboardingHandlerDeps) {
   return defineEventHandler((event) =>
-    withService(deps, event, async (service, actor) => {
+    withService(deps, event, 'actions', async (service, actor) => {
       const body = await bodyOf(event)
       return service.sendContract(actor, getRouterParam(event, 'id') ?? '', body.signer, body.locale)
     }),
@@ -172,7 +221,7 @@ export function createOnboardingContractHandler(deps: OnboardingHandlerDeps) {
 
 /** POST /api/console/onboarding/:id/cancel : annule la demande de signature en cours (signataire mal saisi). */
 export function createOnboardingCancelHandler(deps: OnboardingHandlerDeps) {
-  return defineEventHandler((event) => withService(deps, event, (service, actor) => service.cancelContract(actor, getRouterParam(event, 'id') ?? '')))
+  return defineEventHandler((event) => withService(deps, event, 'actions', (service, actor) => service.cancelContract(actor, getRouterParam(event, 'id') ?? '')))
 }
 
 /** Administrateur de l'instance, hors usurpation : la revue engage l'instance, pas une organisation. */
@@ -215,7 +264,7 @@ const DOCUMENT_KINDS: readonly OnboardingDocumentKind[] = ['contract', 'signed',
 /** GET /api/console/onboarding/:id/documents/:kind : PDF du contrat envoyé, signé, ou piste d'audit. */
 export function createOnboardingDocumentHandler(deps: OnboardingHandlerDeps) {
   return defineEventHandler((event) =>
-    withService(deps, event, async (service, actor) => {
+    withService(deps, event, 'actions', async (service, actor) => {
       const kind = getRouterParam(event, 'kind') ?? ''
       if (!(DOCUMENT_KINDS as readonly string[]).includes(kind)) throw new OnboardingError('NOT_FOUND', 'document inconnu')
       const doc = await service.document(actor, getRouterParam(event, 'id') ?? '', kind as OnboardingDocumentKind)

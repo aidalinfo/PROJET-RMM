@@ -9,7 +9,7 @@ import { createBillingRuntime } from '../lib/billing'
 import { loadConfig, type ConsoleConfig } from '../lib/config'
 import { createDataPool, createPool } from '../lib/db'
 import { createMailer } from '../lib/mailer'
-import { createAiAccessReader, createRmmAuditSink, createRmmOrgIpAllowlist, type AiAccessReader } from '../lib/rmm-schema'
+import { createAiAccessReader, createAiSessionReader, createRmmAuditSink, createRmmOrgIpAllowlist, type AiAccessReader, type AiSessionReader } from '../lib/rmm-schema'
 
 let config: ConsoleConfig | undefined
 let pool: pg.Pool | undefined
@@ -50,6 +50,17 @@ export function serverAiAccess(): AiAccessReader {
   return aiAccess
 }
 
+let aiSessions: AiSessionReader | undefined
+
+/**
+ * Sessions de dépannage visuel d'un agent IA (rmm.ai_action_request, ADR 0022) : lues par la garde de Better
+ * Auth et par celle des routes Nitro (`server/middleware/01.ai-session-guard.ts`, issue #298).
+ */
+export function serverAiSessions(): AiSessionReader {
+  aiSessions ??= createAiSessionReader(serverDataPool())
+  return aiSessions
+}
+
 export function serverAuth(): Auth {
   if (!auth) {
     const config = serverConfig()
@@ -62,6 +73,7 @@ export function serverAuth(): Auth {
       mailer: createMailer({ from: config.mailFrom, smtp: config.smtp, production: config.production }),
       audit: serverAudit(),
       aiAccess: serverAiAccess(),
+      aiSessions: serverAiSessions(),
       // Listes d'IP appliquées au consentement MCP à toutes les organisations du jeton (issue #150).
       orgAllowlist: serverOrgIpAllowlist(),
     })

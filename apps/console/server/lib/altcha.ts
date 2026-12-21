@@ -11,6 +11,7 @@
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto'
 
 import type { LeadConfig, LeadResponse } from './lead'
+import { clientRateKey, type RateLimiter } from './rate-limit'
 
 export const ALTCHA_MAX_NUMBER = 1_000_000
 /** Durée de validité d'un défi. */
@@ -93,6 +94,13 @@ export function verifyAltchaPayload(payload: unknown, key: string, used: UsedCha
 
 export const ALTCHA_CHALLENGE_RATE_LIMIT = { max: 30, windowMs: 10 * 60 * 1000 } as const
 
+/**
+ * Défis émis par toute l'instance (issue #306) : 1 000 par 10 minutes. Une plage IPv6 n'émet pas de défis
+ * sans limite ; la table des défis consommés (50 000 entrées gardées 3 minutes) ne peut plus se remplir et
+ * refuser les vrais visiteurs.
+ */
+export const ALTCHA_CHALLENGE_GLOBAL_LIMIT = { max: 1000, windowMs: 10 * 60 * 1000 } as const
+
 export interface ChallengeRequest {
   method: string
   origin: string | null
@@ -101,7 +109,10 @@ export interface ChallengeRequest {
 
 export interface ChallengeDeps {
   config: LeadConfig | null
-  limiter: { hit(key: string, now?: number): number | null }
+  /** Limite par client (`clientRateKey` : adresse IPv4, préfixe /64 en IPv6). */
+  limiter: RateLimiter
+  /** Limite de toute l'instance (`ALTCHA_CHALLENGE_GLOBAL_LIMIT`). */
+  globalLimiter: RateLimiter
   now?: () => number
 }
 
@@ -115,7 +126,9 @@ export function handleAltchaChallenge(req: ChallengeRequest, deps: ChallengeDeps
   }
   if (req.method === 'OPTIONS') return { status: 204, headers, body: null }
   if (req.method !== 'GET') return { status: 405, headers: { ...headers, Allow: 'GET, OPTIONS' }, body: { error: 'method_not_allowed' } }
-  const wait = deps.limiter.hit(req.ip || 'unknown', deps.now?.())
+  const wait = deps.limiter.hit(clientRateKey(req.ip), deps.now?.())
   if (wait !== null) return { status: 429, headers: { ...headers, 'Retry-After': String(wait) }, body: { error: 'rate_limited' } }
+  const globalWait = deps.globalLimiter.hit('instance', deps.now?.())
+  if (globalWait !== null) return { status: 503, headers: { ...headers, 'Retry-After': String(globalWait) }, body: { error: 'unavailable' } }
   return { status: 200, headers, body: { ...createAltchaChallenge(config.altchaKey, deps.now?.()) } }
 }

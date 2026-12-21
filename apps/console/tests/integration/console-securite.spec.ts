@@ -7,6 +7,8 @@
 // - #105 (campagne 071226) : pendant une session de dépannage visuel d'un agent IA pour la personne, sa
 //   console ne modifie rien (refus par défaut, échec fermé) ; #49 : chaque route modifiante hors liste
 //   permise est refusée et chaque refus audité, la connexion et la déconnexion restent possibles.
+// - #298 (campagne 211226) : même règle sur les routes Nitro de la console (onboarding, revue des
+//   déclarations), par le middleware `01.ai-session-guard.ts`.
 // Better Auth réel sur PostgreSQL ; le parc (schéma `rmm` des services Rust) est simulé dans un schéma
 // propre à la suite, avec les seules colonnes que lit la console.
 import { randomBytes } from 'node:crypto'
@@ -15,12 +17,17 @@ import { createApp, createRouter, toWebHandler } from 'h3'
 import type pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
+import { createAiSessionGuardHandler } from '../../server/lib/ai-session-guard'
 import { AI_SESSION_REFUSAL_ACTION, createMemoryAuditSink, describeAuthAction, UNAUDITED_MUTATING_PATHS, type AuditEntry, type AuditSink } from '../../server/lib/audit'
 import { createAuth, isAiSessionGuarded, type Auth } from '../../server/lib/auth'
 import { checkSchemaName, createPool } from '../../server/lib/db'
 import { createMemoryMailer } from '../../server/lib/mailer'
 import { createIssuerMetadataHandler, createProtectedResourceHandler } from '../../server/lib/mcp-handlers'
 import { isOpenOAuthPath } from '../../server/lib/mcp-oauth'
+import type { CompanyRecord } from '../../server/lib/onboarding/company-registry'
+import { createFakeESignProvider } from '../../server/lib/onboarding/esign'
+import { createOnboardingContractHandler, createOnboardingReviewHandler, createOnboardingStartHandler, createOnboardingUsageHandler } from '../../server/lib/onboarding/handlers'
+import { createOnboardingService } from '../../server/lib/onboarding/service'
 import { createAiSessionReader, createOrgRemnantsReader } from '../../server/lib/rmm-schema'
 import { migrate } from '../../server/scripts/migrate'
 import { BASE_URL, Client } from './helpers'
@@ -476,5 +483,109 @@ describe('#105 : session de dépannage visuel d’un agent IA, la console de la 
     const denied = audit.entries.slice(before).filter((e) => e.action === AI_SESSION_REFUSAL_ACTION).map((e) => e.details.path)
     expect(denied).toEqual(['/organization/invite-member', '/two-factor/verify-totp'])
     await clearAiSessions()
+  })
+})
+
+describe('#298 : routes Nitro de l’onboarding et de la revue des déclarations pendant une session d’agent IA', () => {
+  const esign = createFakeESignProvider()
+  const signer = { firstName: 'Anne', lastName: 'Durand', email: 'anne.durand@securite.example', title: null }
+  let nitro: (request: Request) => Promise<Response>
+
+  async function aiSession(key: string) {
+    await pool.query(
+      `insert into ${FLEET}.ai_action_request (requested_by, kind, status, duration_minutes, session_closed_at, decided_at) values ($1, 'desktop_session', 'approved', 10, null, now())`,
+      [users[key]],
+    )
+  }
+  async function clearAiSessions() {
+    await pool.query(`delete from ${FLEET}.ai_action_request`)
+  }
+  async function onboardingsOf(key: string) {
+    return (await pool.query<{ id: string; status: string; verification: string | null }>(`select "id", "status", "verification" from "structureOnboarding" where "userId" = $1`, [users[key]])).rows
+  }
+
+  beforeAll(() => {
+    const service = createOnboardingService({
+      pool,
+      audit,
+      registry: {
+        async lookup(siren) {
+          return { siren, siret: null, name: `Structure ${RUN}`, legalCategory: '5599', activityCode: '70.10Z', address: '1 RUE', postalCode: '75001', city: 'PARIS', partialDiffusion: false } satisfies CompanyRecord
+        },
+      },
+      esign,
+      createOrganization: (body) => auth.api.createOrganization({ body }),
+      serviceUrl: BASE_URL,
+    })
+    const deps = { auth: () => auth, service: () => service }
+    const router = createRouter()
+    router.post('/api/console/onboarding', createOnboardingStartHandler(deps))
+    router.post('/api/console/onboarding/:id/usage', createOnboardingUsageHandler(deps))
+    router.post('/api/console/onboarding/:id/contract', createOnboardingContractHandler(deps))
+    router.post('/api/console/onboarding-reviews/:id', createOnboardingReviewHandler(deps))
+    const app = createApp()
+    // Même ordre qu'en production : middleware de server/middleware, puis les routes.
+    app.use(createAiSessionGuardHandler({ auth: () => auth, aiSessions: () => createAiSessionReader(pool, FLEET), audit: () => audit }))
+    app.use(router)
+    const web = toWebHandler(app)
+    nitro = (request) => web(request)
+  })
+
+  afterAll(async () => {
+    await clearAiSessions()
+    await pool.query(`delete from "structureOnboarding" where "userId" = any($1)`, [Object.values(users)])
+  })
+
+  it('ouverture, usage et envoi du contrat refusés (409 AI_SESSION_OPEN) ; rien n’est écrit ni envoyé au prestataire ; refus audités', async () => {
+    await clearAiSessions()
+    const owner = await signedIn('owner')
+    const started = await owner.send(nitro, 'POST', '/api/console/onboarding', { number: '552032534', locale: 'fr' })
+    expect(started.status, JSON.stringify(started.json)).toBe(201)
+    const id = started.json.id as string
+    expect((await owner.send(nitro, 'POST', `/api/console/onboarding/${id}/usage`, { usage: 'internal' })).status).toBe(200)
+
+    await aiSession('owner')
+    const before = audit.entries.length
+    const contract = await owner.send(nitro, 'POST', `/api/console/onboarding/${id}/contract`, { signer, locale: 'fr' })
+    expect([contract.status, contract.json?.data?.code]).toEqual([409, 'AI_SESSION_OPEN'])
+    expect(esign.requests.size).toBe(0)
+    const usage = await owner.send(nitro, 'POST', `/api/console/onboarding/${id}/usage`, { usage: 'msp' })
+    expect([usage.status, usage.json?.data?.code]).toEqual([409, 'AI_SESSION_OPEN'])
+    const again = await owner.send(nitro, 'POST', '/api/console/onboarding', { number: '552032534', locale: 'fr' })
+    expect([again.status, again.json?.data?.code]).toEqual([409, 'AI_SESSION_OPEN'])
+    expect(await onboardingsOf('owner')).toEqual([{ id, status: 'draft', verification: null }])
+    const refusals = audit.entries.slice(before).filter((e) => e.action === AI_SESSION_REFUSAL_ACTION)
+    expect(refusals.map((e) => [e.result, e.actor.userId, e.details.method, e.details.path])).toEqual([
+      ['denied', users.owner, 'POST', `/api/console/onboarding/${id}/contract`.toLowerCase()],
+      ['denied', users.owner, 'POST', `/api/console/onboarding/${id}/usage`.toLowerCase()],
+      ['denied', users.owner, 'POST', '/api/console/onboarding'],
+    ])
+
+    // Session close : l'envoi passe (la garde n'est pas un refus permanent).
+    await clearAiSessions()
+    const sent = await owner.send(nitro, 'POST', `/api/console/onboarding/${id}/contract`, { signer, locale: 'fr' })
+    expect(sent.status, JSON.stringify(sent.json)).toBe(200)
+    expect(esign.requests.size).toBe(1)
+  })
+
+  it('approbation d’une déclaration hors de France refusée à l’administrateur de l’instance pendant sa session', async () => {
+    await clearAiSessions()
+    const declarant = await signedIn('target')
+    const started = await declarant.send(nitro, 'POST', '/api/console/onboarding', { number: '552032534', locale: 'fr' })
+    expect(started.status, JSON.stringify(started.json)).toBe(201)
+    const id = started.json.id as string
+    // Déclaration en attente de revue (ADR 0037), posée directement : seul l'état compte ici.
+    await pool.query(`update "structureOnboarding" set "country" = 'DE', "verification" = 'pending_review' where "id" = $1`, [id])
+
+    const admin = await signedIn('admin')
+    await aiSession('admin')
+    const refused = await admin.send(nitro, 'POST', `/api/console/onboarding-reviews/${id}`, { decision: 'approve' })
+    expect([refused.status, refused.json?.data?.code]).toEqual([409, 'AI_SESSION_OPEN'])
+    expect((await onboardingsOf('target')).map((r) => r.verification)).toEqual(['pending_review'])
+
+    await clearAiSessions()
+    const approved = await admin.send(nitro, 'POST', `/api/console/onboarding-reviews/${id}`, { decision: 'approve' })
+    expect(approved.status, JSON.stringify(approved.json)).toBe(200)
+    expect((await onboardingsOf('target')).map((r) => r.verification)).toEqual(['verified'])
   })
 })

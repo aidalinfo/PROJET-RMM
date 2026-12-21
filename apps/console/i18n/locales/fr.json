@@ -3338,7 +3338,11 @@
       "COMPANY_NEEDS_DECLARATION": "Numéro valide, mais la raison sociale n’est pas publiée : déclarez la structure.",
       "VERIFICATION_PENDING": "La structure n’a pas encore été vérifiée.",
       "VERIFICATION_REJECTED": "La structure a été refusée à la vérification.",
-      "FOREIGN_CONTRACT_DISABLED": "Le contrat pour une structure hors de France n’est pas encore disponible."
+      "FOREIGN_CONTRACT_DISABLED": "Le contrat pour une structure hors de France n’est pas encore disponible.",
+      "SIGNATURE_LIMIT": "Trop de demandes de signature pour votre compte : réessayez plus tard ou contactez le support.",
+      "RATE_LIMITED": "Trop de requêtes : réessayez dans un instant.",
+      "AI_SESSION_OPEN": "Un agent IA tient un de vos postes : arrêtez la session de dépannage avant d’agir depuis la console.",
+      "AI_SESSION_STATE_UNAVAILABLE": "Impossible de vérifier les sessions d’agent IA en cours : réessayez plus tard."
     },
     "foreign": {
       "description": {

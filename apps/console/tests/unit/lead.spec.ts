@@ -2,20 +2,23 @@
 // champ piège, appel à Brevo simulé. Aucun appel réseau.
 import { describe, expect, it, vi } from 'vitest'
 
-import { brevoContactBody, createRateLimiter, handleLead, LeadConfigError, loadLeadConfig, validateLead, type FetchLike, type LeadConfig, type LeadDeps, type LeadRequest } from '../../server/lib/lead'
+import { brevoContactBody, clientRateKey, createRateLimiter, handleLead, LeadConfigError, loadLeadConfig, validateLead, type FetchLike, type LeadConfig, type LeadDeps, type LeadRequest } from '../../server/lib/lead'
 
 const ORIGIN = 'https://site.example.test'
 const KEY = 'k'.repeat(32)
 const config: LeadConfig = { apiKey: 'cle-factice', altchaKey: KEY, lists: { trial: 39, contact: 40, founder: 41, newsletter: 42, waitlist: 43 }, allowedOrigins: [ORIGIN] }
 const good = { form: 'newsletter', email: 'Ada@Example.org', consent: true, altcha: 'solution-factice' }
 
-function request(body: unknown, over: Partial<LeadRequest> = {}): LeadRequest {
-  return { method: 'POST', origin: ORIGIN, contentType: 'application/json', ip: '203.0.113.7', body: typeof body === 'string' ? body : JSON.stringify(body), ...over }
+/** Requête de test ; `body: null` = corps absent ou trop grand (ce que rend la lecture bornée). */
+function request(body: unknown, over: Partial<LeadRequest> & { body?: string | null } = {}): LeadRequest {
+  const { body: forced, ...rest } = over
+  const raw = forced !== undefined ? forced : typeof body === 'string' ? body : JSON.stringify(body)
+  return { method: 'POST', origin: ORIGIN, contentType: 'application/json', ip: '203.0.113.7', readBody: async () => raw, ...rest }
 }
 
 function deps(over: Partial<LeadDeps> = {}, status = 201): LeadDeps & { fetch: ReturnType<typeof vi.fn> } {
   const fetch = vi.fn<FetchLike>(async () => ({ status }))
-  return { config, limiter: createRateLimiter(100, 60_000), verifyAltcha: () => true, fetch, ...over } as LeadDeps & { fetch: ReturnType<typeof vi.fn> }
+  return { config, limiter: createRateLimiter(100, 60_000), globalLimiter: createRateLimiter(1000, 60_000), verifyAltcha: () => true, fetch, ...over } as LeadDeps & { fetch: ReturnType<typeof vi.fn> }
 }
 
 describe('configuration', () => {
@@ -178,6 +181,62 @@ describe('traitement d’une requête', () => {
     expect((await handleLead(request(good), down)).status).toBe(502)
     expect(JSON.stringify(log.mock.calls)).not.toContain('ada@')
     expect(JSON.stringify(log.mock.calls)).not.toContain('cle-factice')
+  })
+})
+
+describe('#296 : le corps n’est lu qu’après les contrôles qui n’en ont pas besoin', () => {
+  it('fonction désactivée, origine refusée, méthode, type de contenu, débit : aucune lecture du corps', async () => {
+    const readBody = vi.fn(async () => JSON.stringify(good))
+    const ask = (over: Partial<LeadRequest>, d: LeadDeps = deps()) => handleLead({ ...request(good), readBody, ...over }, d)
+    expect((await ask({}, deps({ config: null }))).status).toBe(503)
+    expect((await ask({ origin: 'https://pirate.example' })).status).toBe(403)
+    expect((await ask({ method: 'GET' })).status).toBe(405)
+    expect((await ask({ contentType: 'text/plain' })).status).toBe(415)
+    const full = createRateLimiter(1, 60_000)
+    full.hit('203.0.113.7')
+    const limited = deps({ limiter: full })
+    expect((await ask({}, limited)).status).toBe(429)
+    expect(readBody).not.toHaveBeenCalled()
+    expect((await ask({})).status).toBe(200)
+    expect(readBody).toHaveBeenCalledTimes(1)
+  })
+  it('corps absent ou au-delà de la borne (lecture arrêtée) : 413 sans appel à Brevo', async () => {
+    const d = deps()
+    expect((await handleLead(request(good, { body: null }), d)).status).toBe(413)
+    expect(d.fetch).not.toHaveBeenCalled()
+  })
+})
+
+describe('#306 : débit par préfixe /64 en IPv6 et plafond de l’instance', () => {
+  it('six envois depuis six adresses du même /64 : le sixième est refusé (429)', async () => {
+    const d = deps({ limiter: createRateLimiter(5, 60_000) })
+    for (let i = 1; i <= 5; i++) expect((await handleLead(request(good, { ip: `2001:db8:abcd:12::${i.toString(16)}` }), d)).status).toBe(200)
+    expect((await handleLead(request(good, { ip: '2001:db8:abcd:12:ffff:ffff:ffff:ffff' }), d)).status).toBe(429)
+    expect((await handleLead(request(good, { ip: '2001:db8:abcd:13::1' }), d)).status).toBe(200)
+  })
+  it('plafond de l’instance atteint depuis des adresses distinctes : 503 avec Retry-After, rien n’est envoyé à Brevo', async () => {
+    const d = deps({ globalLimiter: createRateLimiter(2, 60_000) })
+    expect((await handleLead(request(good, { ip: '198.51.100.1' }), d)).status).toBe(200)
+    expect((await handleLead(request(good, { ip: '198.51.100.2' }), d)).status).toBe(200)
+    const capped = await handleLead(request(good, { ip: '198.51.100.3' }), d)
+    expect(capped).toMatchObject({ status: 503, body: { error: 'unavailable' } })
+    expect(Number(capped.headers['Retry-After'])).toBeGreaterThan(0)
+    expect(d.fetch).toHaveBeenCalledTimes(2)
+  })
+  it('un envoi refusé avant Brevo (validation, preuve de travail) ne consomme pas le plafond', async () => {
+    const d = deps({ globalLimiter: createRateLimiter(1, 60_000), verifyAltcha: () => false })
+    expect((await handleLead(request(good), d)).status).toBe(400)
+    expect((await handleLead(request({ ...good, email: 'faux' }), d)).status).toBe(400)
+    expect((await handleLead(request(good), { ...d, verifyAltcha: () => true })).status).toBe(200)
+  })
+  it('clé de débit : IPv4 telle quelle, IPv4 projetée, /64 en IPv6, inconnue', () => {
+    expect(clientRateKey('203.0.113.7')).toBe('203.0.113.7')
+    expect(clientRateKey('::ffff:203.0.113.7')).toBe('203.0.113.7')
+    expect(clientRateKey('2001:db8:abcd:12:1:2:3:4')).toBe('2001:db8:abcd:12::/64')
+    expect(clientRateKey('[2001:DB8:ABCD:12::9]')).toBe('2001:db8:abcd:12::/64')
+    expect(clientRateKey('')).toBe('unknown')
+    expect(clientRateKey(null)).toBe('unknown')
+    expect(clientRateKey('pas une adresse')).toBe('unknown')
   })
 })
 

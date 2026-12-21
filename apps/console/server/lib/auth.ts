@@ -406,8 +406,9 @@ export function buildAuthOptions(deps: AuthDeps) {
    * pour la personne, sa console ne modifie rien. Le serveur ne sait pas d'où la console est utilisée : si
    * c'est du poste piloté, l'agent pourrait inviter un administrateur, changer un rôle, autoriser un autre
    * client MCP ou, pour un administrateur de l'instance, créer un compte ou poser un mot de passe, et ces
-   * accès lui survivraient. Refus par défaut (`isAiSessionGuarded`) : une route ajoutée plus tard est
-   * couverte sans rien écrire. État illisible : refus (échec fermé), sauf les chemins toujours permis.
+   * accès lui survivraient. Refus par défaut (`isAiSessionGuarded`) : une route de Better Auth ajoutée
+   * plus tard est couverte sans rien écrire. Les routes Nitro (`/api/console/**`) ont leur propre garde, même
+   * règle (`server/middleware/01.ai-session-guard.ts`, issue #298). État illisible : refus (échec fermé), sauf les chemins toujours permis.
    */
   async function refuseWhileAiSession(ctx: HookCtx): Promise<void> {
     if (!isAiSessionGuarded(ctx.request?.method, ctx.path ?? '')) return
