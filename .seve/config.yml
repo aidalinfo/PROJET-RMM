@@ -1,4 +1,4 @@
-# Configuration Sève du dépôt. Doc : docs/utilisation.md du dépôt aidalinfo/seve (§ 7 et § 9).
+# Configuration Sève du dépôt. Doc : docs/utilisation.md du dépôt pulsemyit/seve (§ 7 et § 9).
 # La gate d'un land lit la config de la BRANCHE CIBLE : une modification de ce fichier ne protège qu'à
 # partir de la tâche suivante.
 #

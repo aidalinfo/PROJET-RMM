@@ -63,7 +63,7 @@ ARG GIT_COMMIT=unknown
 LABEL org.opencontainers.image.title="rmm-console" \
       org.opencontainers.image.description="Console de la plateforme RMM (Nuxt, Better Auth)" \
       org.opencontainers.image.licenses="AGPL-3.0-only" \
-      org.opencontainers.image.source="https://github.com/aidalinfo/PROJET-RMM" \
+      org.opencontainers.image.source="https://github.com/pulsemyit/Palmi" \
       org.opencontainers.image.revision="${GIT_COMMIT}"
 
 ENV NODE_ENV=production \

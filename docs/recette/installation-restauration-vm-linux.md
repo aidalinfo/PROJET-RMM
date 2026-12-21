@@ -47,7 +47,7 @@ Heures de Paris, durées mesurées.
 |---|---|---|---|
 | VM | démarrage de l'image vierge | SSH joignable | 17 s |
 | § 2 Docker | **la doc ne dit pas comment** ; `docker.io` de Debian 12 est en 20.10 (< 25 exigé) : dépôt apt de Docker (`docker-ce`, `docker-compose-plugin`), plus `git` absent de l'image | Docker 29.10.1, Compose v5.8.1 | 40 s |
-| § 4 code | `git clone https://github.com/aidalinfo/PROJET-RMM.git /opt/rmm` | **échec** : dépôt privé (`could not read Username`). Repli : `git archive dae3b3a` copié par `scp` dans `/opt/rmm` (appartenant au compte `exploit`) | — |
+| § 4 code | `git clone https://github.com/pulsemyit/Palmi.git /opt/rmm` | **échec** : dépôt privé (`could not read Username`). Repli : `git archive dae3b3a` copié par `scp` dans `/opt/rmm` (appartenant au compte `exploit`) | — |
 | § 4 images | `seve ci download <run> -n rmm-*-arm64 -D images` **sur le Mac** (pas de `seve` sur un serveur), `scp` dans `deploy/compose/images/`, puis `docker load -i images/dist/rmm-*-linux-arm64.tar` | « Loaded image: rmm-…:dae3b3a857c3 », digests conformes aux `.tar.json` | 2 s |
 | § 5 `.env` | `cp .env.example .env`, `./generate-secrets.sh`, `RMM_DOMAIN=rmm.localhost` et `RMM_*_IMAGE` | trois secrets générés, `.env` en 0600 | — |
 | § 6 démarrage | `docker compose up -d` | les cinq services dans l'ordre décrit ; `console-migrate` sort en 0 | 14 s (prêt à 25 s) |

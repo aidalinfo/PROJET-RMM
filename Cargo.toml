@@ -6,7 +6,7 @@ members = ["crates/*"]
 version = "0.17.13"
 edition = "2024"
 license = "AGPL-3.0-only"
-repository = "https://github.com/aidalinfo/PROJET-RMM"
+repository = "https://github.com/pulsemyit/Palmi"
 publish = false
 
 [workspace.lints.rust]

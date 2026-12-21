@@ -138,6 +138,7 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>In the ${c('.env')} fil
     h1: 'Install PALMI with one command.',
     lede: `The install.sh script pulls the public ${TAG} images of PALMI, starts PostgreSQL, the server, the console and the Caddy proxy, then creates the first administrator. Four command-line steps, no graphical interface and no secret passed as an argument.`,
     resume: 'Download install.sh, run it with your domain, note the fingerprint, check the health.',
+    ctas: [{ href: LIENS.code, text: 'View the source code on GitHub', primary: true, icon: 'i-github' }, { href: '/en/docs/requirements/', text: 'Requirements' }],
     body: construire([
       {
         title: 'Before you deploy',

@@ -23,7 +23,7 @@ ARG GIT_COMMIT=unknown
 LABEL org.opencontainers.image.title="rmm-landing" \
       org.opencontainers.image.description="Landing de PALMI (fichiers statiques)" \
       org.opencontainers.image.licenses="AGPL-3.0-only" \
-      org.opencontainers.image.source="https://github.com/aidalinfo/PROJET-RMM" \
+      org.opencontainers.image.source="https://github.com/pulsemyit/Palmi" \
       org.opencontainers.image.revision="${GIT_COMMIT}"
 
 ENV NODE_ENV=production \

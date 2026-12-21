@@ -542,8 +542,10 @@ test('gabarit des pages intérieures : barre foncée, sous-menu des fonctions, t
       const name = `${p.key}/${l}`
       const nav = html.match(/<header class="nav on-dark solid" id="nav">[\s\S]*?<\/header>/)?.[0]
       assert.ok(nav, `${name} : barre toujours foncée`)
-      // une entrée par page du menu (sept depuis Tarifs, #201), langue, un seul bouton (pas de « Voir le code »)
-      assert.equal(nav.match(/<div class="act">([\s\S]*?)<\/div>/)[1].match(/class="btn/g).length, 1, `${name} : bouton principal seul`)
+      // une entrée par page du menu (sept depuis Tarifs, #201), langue, lien GitHub puis bouton principal (#316)
+      const act = nav.match(/<div class="act">([\s\S]*?)<\/div>/)[1]
+      assert.equal(act.match(/class="btn/g).length, 2, `${name} : GitHub et bouton principal`)
+      assert.ok(act.startsWith(`<a class="btn btn-s btn-sm" href="${LIENS.code}"`), `${name} : lien GitHub`)
       const top = nav.match(/<div class="wrap">[\s\S]*?<ul>([\s\S]*)<\/ul>\s*<a class="lang"/)[1]
       assert.equal(top.match(/^ {6}<li/gm).length, LIENS.menu.length, `${name} : entrées du menu`)
       assert.match(nav, /<button type="button" class="ouvre[^"]*" aria-expanded="false" aria-controls="sous-menu">/, `${name} : sous-menu`)

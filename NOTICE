@@ -46,6 +46,10 @@ Ressources tierces distribuées
   fusée, règle, terminal, mise à jour, journal, dossier, immeuble, synchronisation, téléchargement), tracés
   Material Symbols arrondis incorporés en symboles SVG dans apps/landing/index.html.
 
+- Octicons — https://github.com/primer/octicons — licence MIT, Copyright (c) 2023 GitHub Inc.
+  Pictogramme « mark-github » (liens vers le dépôt public), incorporé en symbole SVG dans
+  apps/landing/index.html et en/index.html, repris dans icones.svg.
+
 - OpenH264 — https://github.com/cisco/openh264 — licence BSD à 2 clauses (BSD-2-Clause)
   Copyright (c) 2013, Cisco Systems. All rights reserved.
   Décodeur H.264 compilé depuis ses sources et lié au binaire rmm-server (crates `openh264` et

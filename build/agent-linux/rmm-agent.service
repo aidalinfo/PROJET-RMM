@@ -6,7 +6,7 @@
 # appels système empêcheraient l'administration. Chaque choix est justifié dans la documentation.
 [Unit]
 Description=Agent RMM (administration et prise en main à distance)
-Documentation=https://github.com/aidalinfo/PROJET-RMM/blob/main/docs/exploitation/agent-linux.md
+Documentation=https://github.com/pulsemyit/Palmi/blob/main/docs/exploitation/agent-linux.md
 Wants=network-online.target
 After=network-online.target
 # Pas de configuration (« rmm-agent install » pas encore lancé) : l'unité ne démarre pas.

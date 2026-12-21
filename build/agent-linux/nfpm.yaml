@@ -9,7 +9,7 @@ section: admin
 priority: optional
 maintainer: Aidalinfo
 vendor: Aidalinfo
-homepage: https://github.com/aidalinfo/PROJET-RMM
+homepage: https://github.com/pulsemyit/Palmi
 license: AGPL-3.0-only
 description: |
   Agent RMM : administration et prise en main à distance du parc.

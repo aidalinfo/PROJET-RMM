@@ -8,7 +8,7 @@ Merci de nous la signaler de façon responsable.
 
 **N'ouvrez pas d'issue publique.** Utilisez le signalement privé de GitHub : onglet
 **Security** du dépôt, puis **Report a vulnerability**
-(<https://github.com/aidalinfo/PROJET-RMM/security/advisories/new>), ou écrivez à
+(<https://github.com/pulsemyit/Palmi/security/advisories/new>), ou écrivez à
 <hello@pulsemyit.fr>.
 
 Indiquez si possible :

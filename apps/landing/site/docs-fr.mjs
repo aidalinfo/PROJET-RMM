@@ -140,6 +140,7 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>Dans le fichier ${c('.e
     h1: 'Installer PALMI en une commande.',
     lede: `Le script install.sh tire les images publiques ${TAG} de PALMI, démarre PostgreSQL, le serveur, la console et le proxy Caddy, puis crée le premier administrateur. Quatre étapes en ligne de commande, sans interface graphique et sans secret en argument.`,
     resume: 'Télécharger install.sh, le lancer avec votre domaine, noter l’empreinte, vérifier la santé.',
+    ctas: [{ href: LIENS.code, text: 'Voir le code source sur GitHub', primary: true, icon: 'i-github' }, { href: '/documentation/prerequis/', text: 'Prérequis' }],
     body: construire([
       {
         title: 'Avant de déployer',

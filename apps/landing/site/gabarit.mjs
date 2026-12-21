@@ -48,6 +48,7 @@ export function header (key, lang, { sprite = '/icones.svg', logos = '/palmi-log
   const logo = `<a class="logo" href="${page('accueil')[lang].path}" aria-label="${t.logoAccueil}"><svg viewBox="0 0 284.75 144.25" aria-hidden="true"><use href="${logos}#k-logo_inverse"/></svg></a>`
   const langLink = `<a class="lang" href="${twin}" hreflang="${other}" lang="${other}" aria-label="${t.autreLangue.aria}">${t.autreLangue.court}</a>`
   const burger = `<button class="burger" id="burger" aria-label="${t.menuOuvrir}" aria-expanded="false" aria-controls="drawer" data-open="${t.menuOuvrir}" data-close="${t.menuFermer}"><svg class="ic" aria-hidden="true"><use href="${sprite}#i-menu"/></svg></button>`
+  const github = (cls) => ext(LIENS.code, `${icon('i-github', sprite)}${t.github}`, cls)
   const install = (cls) => `<a class="${cls}" href="${page('doc-installation')[lang].path}">${t.installer}</a>`
   if (home) {
     const items = LIENS.menu.map((k) => `      <li><a href="${page(k)[lang].path}"${mark(k)}>${menuLabel(k, lang)}</a></li>`).join('\n')
@@ -60,12 +61,13 @@ export function header (key, lang, { sprite = '/icones.svg', logos = '/palmi-log
 ${items}
     </ul>
     ${langLink}
-    <div class="act">${ext(LIENS.code, t.voirCode, 'btn btn-s btn-sm')}${install('btn btn-p btn-sm')}</div>
+    <div class="act">${github('btn btn-s btn-sm')}${install('btn btn-p btn-sm')}</div>
     ${burger}
   </div>
 </header>
 <nav class="drawer" id="drawer" aria-label="${t.menu}">
   ${drawer}<a href="${twin}" hreflang="${other}" lang="${other}">${t.autreLangue.long}</a>
+  ${github('gh')}
   ${install('btn btn-p')}
 </nav>`
   }
@@ -87,19 +89,20 @@ ${items}
 ${items}
     </ul>
     ${langLink}
-    <div class="act">${install('btn btn-p btn-sm')}</div>
+    <div class="act">${github('btn btn-s btn-sm')}${install('btn btn-p btn-sm')}</div>
     ${burger}
   </div>
 </header>
 <nav class="drawer" id="drawer" aria-label="${t.menu}">
   ${drawer}
   <a href="${twin}" hreflang="${other}" lang="${other}">${t.autreLangue.long}</a>
+  ${github('gh')}
   ${install('btn btn-p')}
 </nav>`
 }
 
 /** Pied : logo et phrase, Produit, Fonctions, Communauté, Informations légales ; plan du site en bas. */
-export function footer (key, lang, { logos = '/palmi-logos.svg' } = {}) {
+export function footer (key, lang, { logos = '/palmi-logos.svg', sprite = '/icones.svg' } = {}) {
   const t = TEXTES[lang]
   const li = (k) => `<li><a href="${page(k)[lang].path}">${page(k)[lang].pied ?? label(k, lang)}</a></li>`
   const legal = t.juridique.map(([slug, text]) => `<li><a href="/juridique/${slug}.html"${lang === 'fr' ? '' : ' hreflang="fr"'}>${text}</a></li>`).join('')
@@ -110,7 +113,7 @@ export function footer (key, lang, { logos = '/palmi-logos.svg' } = {}) {
       <div><svg class="logo" viewBox="${lang === 'fr' ? '0 0 284.75 179.989' : '0 0 284.75 144.25'}" role="img" aria-label="${t.logoSignature}"><use href="${logos}#${lang === 'fr' ? 'k-logo-signature_inverse' : 'k-logo_inverse'}"/></svg><p>${t.pied.phrase}</p></div>
       <nav aria-label="${t.pied.produit}"><h4>${t.pied.produit}</h4><ul>${LIENS.piedProduit.map(li).join('')}</ul></nav>
       <nav aria-label="${t.pied.fonctions}"><h4>${t.pied.fonctions}</h4><ul>${features().map((p) => li(p.key)).join('')}</ul></nav>
-      <nav aria-label="${t.pied.communaute}"><h4>${t.pied.communaute}</h4><ul>${li('open-source')}<li>${ext(LIENS.code, t.codeSource)}</li>${li('doc')}<li>${ext(LIENS.contribuer, t.contribuer)}</li></ul></nav>
+      <nav aria-label="${t.pied.communaute}"><h4>${t.pied.communaute}</h4><ul>${li('open-source')}<li>${ext(LIENS.code, `${icon('i-github', sprite)}${t.github}`, 'gh')}</li>${li('doc')}<li>${ext(LIENS.contribuer, t.contribuer)}</li></ul></nav>
       <nav aria-label="${t.pied.legal}"><h4>${t.pied.legal}</h4><ul>${legal}</ul></nav>
     </div>
     <div class="fnews">${formulaire('newsletter', lang, { title: t.lead.newsletter.titre, button: t.lead.newsletter.bouton })}</div>
@@ -370,8 +373,8 @@ function related (key, lang) {
 function final (lang, c = {}) {
   const t = TEXTES[lang]
   const buttons = c.finalCtas
-    ? c.finalCtas.map((a) => `<a class="btn ${a.primary ? 'btn-p' : 'btn-s'}" href="${esc(a.href)}">${a.text}</a>`).join('')
-    : `${ext(LIENS.code, t.final.code, 'btn btn-p')}<a class="btn btn-s" href="${page('doc-installation')[lang].path}">${t.installer}</a>`
+    ? c.finalCtas.map((a) => `<a class="btn ${a.primary ? 'btn-p' : 'btn-s'}" href="${esc(a.href)}">${a.icon ? icon(a.icon) : ''}${a.text}</a>`).join('')
+    : `${ext(LIENS.code, `${icon('i-github')}${t.final.code}`, 'btn btn-p')}<a class="btn btn-s" href="${page('doc-installation')[lang].path}">${t.installer}</a>`
   return `<section class="final">
   <div class="wrap">
     <div class="cadre bleu"><h2>${t.final.titre}</h2></div>
@@ -432,7 +435,7 @@ export function renderPage (key, lang) {
   const t = TEXTES[lang]
   // une ou deux actions, en petits boutons sur le bandeau
   const ctas = (c.ctas ?? []).slice(0, 2).map((a) => a.href.startsWith('http')
-    ? ext(a.href, a.text, `btn ${a.primary ? 'btn-p' : 'btn-s'} btn-sm`)
+    ? ext(a.href, `${a.icon ? icon(a.icon) : ''}${a.text}`, `btn ${a.primary ? 'btn-p' : 'btn-s'} btn-sm`)
     : `<a class="btn ${a.primary ? 'btn-p' : 'btn-s'} btn-sm" href="${esc(a.href)}">${a.text}</a>`).join('')
   const body = [...(c.body ?? []), ...special(key, lang), related(key, lang)].filter(Boolean)
   // fonds alternés ; une section de cartes est toujours sur fond lavande (comme les fonctions de l'accueil)
