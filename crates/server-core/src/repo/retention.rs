@@ -225,7 +225,7 @@ pub struct OrganizationPurge {
     /// Fichiers de paquets cités par l'organisation : supprimés du dépôt par l'appelant s'ils ne
     /// sont plus cités ailleurs (`Database::remove_package_file_if_unused`).
     pub package_files: Vec<[u8; 32]>,
-    /// Agents des machines supprimées : l'appelant coupe leurs sessions encore ouvertes
+    /// Agents des machines encore actives que la purge supprime : l'appelant coupe leurs sessions encore ouvertes
     /// (`AgentHub::disconnect`, issue #308). Vide en mode test.
     pub agents: Vec<AgentId>,
 }
@@ -442,8 +442,11 @@ impl Database {
             return Ok(Some(purge));
         }
 
+        // Les machines supprimées sont écartées : leur identité peut être réenrôlée depuis dans une
+        // autre organisation, dont la session ne doit pas être coupée (issue #320).
         purge.agents = sqlx::query_scalar::<_, Vec<u8>>(
-            "SELECT public_key FROM rmm.machines WHERE organization_id = $1",
+            "SELECT public_key FROM rmm.machines \
+             WHERE organization_id = $1 AND deleted_at IS NULL",
         )
         .bind(org.as_str())
         .fetch_all(&mut *tx)

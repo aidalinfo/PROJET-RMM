@@ -772,6 +772,7 @@ fn held_upload(
     app: &TestApp,
     token: &str,
     version: &str,
+    announced: Option<u64>,
 ) -> (
     tokio::sync::mpsc::Sender<Vec<u8>>,
     tokio::task::JoinHandle<axum::http::StatusCode>,
@@ -788,7 +789,11 @@ fn held_upload(
             .await
             .map(|chunk| (Ok::<_, std::io::Error>(axum::body::Bytes::from(chunk)), rx))
     });
-    let mut request = axum::http::Request::builder()
+    let mut builder = axum::http::Request::builder();
+    if let Some(size) = announced {
+        builder = builder.header("content-length", size);
+    }
+    let mut request = builder
         .method(Method::PUT)
         .uri(format!(
             "/package-versions/{version}/file?file_name=lent.msi"
@@ -834,7 +839,7 @@ async fn un_depot_en_cours_compte_au_quota_et_s_abandonne_s_il_se_tait() {
     let (_, held) = msi_version(&app, &token, "Envoi lent").await;
     let (_, other) = msi_version(&app, &token, "Autre paquet").await;
 
-    let (tx, status, code) = held_upload(&app, &token, &held);
+    let (tx, status, code) = held_upload(&app, &token, &held, None);
     tx.send(vec![1; 10_000]).await.expect("premier morceau");
     tokio::time::sleep(std::time::Duration::from_millis(100)).await;
     assert_eq!(
@@ -894,4 +899,43 @@ async fn un_depot_en_cours_compte_au_quota_et_s_abandonne_s_il_se_tait() {
     )
     .await
     .expect(StatusCode::OK);
+}
+
+/// #320 : un dépôt en cours ne réserve que la taille qu'il annonce ; une annonce qui ne tient pas
+/// au quota est refusée avant lecture du corps, et un corps plus grand que l'annonce est refusé.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn un_depot_reserve_sa_taille_annoncee_et_pas_davantage() {
+    let app = app().await;
+    let fleet = fleet(&app, "PC-TAILLES").await;
+    let token = app.token(&fleet.org, &random_user(), "technician");
+    let (_, held) = msi_version(&app, &token, "Envoi lent").await;
+    let (_, other) = msi_version(&app, &token, "Autre paquet").await;
+    let (_, third) = msi_version(&app, &token, "Troisième paquet").await;
+
+    let (slow, slow_status, _) = held_upload(&app, &token, &held, Some(60_000));
+    slow.send(vec![1; 1_000]).await.expect("premier morceau");
+    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+
+    // 60 000 retenus sur 100 Kio : 50 000 de plus ne tiennent pas.
+    let (tx, status, code) = held_upload(&app, &token, &other, Some(50_000));
+    assert_eq!(status.await.expect("statut"), StatusCode::CONFLICT);
+    assert_eq!(code.await.expect("code"), "quota_exceeded");
+    drop(tx);
+
+    // 40 000 tiennent à côté (la taille au plus d'un fichier, 64 Kio, ne l'aurait pas permis).
+    let (tx, status, _) = held_upload(&app, &token, &other, Some(40_000));
+    tx.send(vec![2; 40_000]).await.expect("corps");
+    drop(tx);
+    assert_eq!(status.await.expect("statut"), StatusCode::OK);
+
+    // Annonce fausse : refusé dès que le corps la dépasse.
+    let (tx, status, code) = held_upload(&app, &token, &third, Some(10));
+    tx.send(vec![3; 5_000]).await.expect("corps");
+    drop(tx);
+    assert_eq!(status.await.expect("statut"), StatusCode::BAD_REQUEST);
+    assert_eq!(code.await.expect("code"), "invalid");
+
+    drop(slow);
+    slow_status.abort();
 }

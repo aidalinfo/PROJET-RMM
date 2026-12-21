@@ -945,7 +945,10 @@ async fn les_campagnes_en_cours_sont_plafonnees_par_organisation() {
         matches!(
             db.create_agent_update_campaign(&a, campaign_for(&version, machine_a, None))
                 .await,
-            Err(Error::Conflict(_))
+            Err(Error::Rejected {
+                code: "campaign_limit",
+                ..
+            })
         ),
         "la campagne de trop est refusée"
     );

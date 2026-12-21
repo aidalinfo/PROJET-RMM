@@ -10,7 +10,8 @@ import { ConfigError, loadConfig } from '../../server/lib/config'
 import { CompanyLookupError, createCompanyRegistry, parseRetryAfter, recordFromResponse } from '../../server/lib/onboarding/company-registry'
 import { isUnavailable, loadOnboardingConfig } from '../../server/lib/onboarding/config'
 import { CONTRACT_TEMPLATE_VERSION, renderContractPdf, SIGNATURE_BOX, type ContractData } from '../../server/lib/onboarding/contract-pdf'
-import { callbackRequestId, createFakeESignProvider, createOpenapiESignProvider, ESignError, OPENAPI_CALLBACK_SECRET_HEADER, openapiStatus, verifyCallbackSecret, type ESignCreateInput } from '../../server/lib/onboarding/esign'
+import { callbackRequestId, createFakeESignProvider, createOpenapiESignProvider, ESignError, isClearRefusal, OPENAPI_CALLBACK_SECRET_HEADER, openapiStatus, verifyCallbackSecret, type ESignCreateInput } from '../../server/lib/onboarding/esign'
+import { createRateLimiter } from '../../server/lib/rate-limit'
 import { organizationSlug, parseUsage, validateSigner } from '../../server/lib/onboarding/service'
 
 // SIREN réels publiés (annuaire des entreprises) : Danone 552032534, La Poste 356000000.
@@ -176,6 +177,28 @@ describe('Openapi eSignature', () => {
 
     const rejected = openapiFake(() => new Response('{"error":"bad"}', { status: 400 }))
     await expect(rejected.provider.createRequest(input)).rejects.toMatchObject({ code: 'PROVIDER_REJECTED' })
+  })
+  it('refus clair de la création (#320) : seulement les statuts qui excluent toute demande créée', async () => {
+    const failure = async (handler: () => Response) => openapiFake(handler).provider.createRequest(input).catch((e: unknown) => e)
+    for (const status of [400, 401, 422]) expect(isClearRefusal(await failure(() => new Response('non', { status }))), String(status)).toBe(true)
+    for (const status of [408, 409, 429, 500, 503]) expect(isClearRefusal(await failure(() => new Response('?', { status }))), String(status)).toBe(false)
+    expect(isClearRefusal(await failure(() => new Response('illisible', { status: 200 })))).toBe(false)
+    expect(
+      isClearRefusal(
+        await failure(() => {
+          throw new Error('délai dépassé')
+        }),
+      ),
+    ).toBe(false)
+  })
+  it('limiteur : une place rendue est de nouveau disponible, et elle seule', () => {
+    const limiter = createRateLimiter(2, 1_000)
+    expect([limiter.hit('a', 1), limiter.hit('a', 2)]).toEqual([null, null])
+    limiter.release('a', 2)
+    limiter.release('a', 99)
+    limiter.release('inconnu', 1)
+    expect(limiter.hit('a', 3)).toBeNull()
+    expect(limiter.hit('a', 4)).not.toBeNull()
   })
   it('états : terminé, refusé (signataire ou demande), erreur ; lien seulement en cours', () => {
     expect(openapiStatus({ id: 'r', state: 'DONE', signers: [{ state: 'DONE', url: 'https://x' }] })).toEqual({ state: 'signed', providerState: 'DONE', signingUrl: null })

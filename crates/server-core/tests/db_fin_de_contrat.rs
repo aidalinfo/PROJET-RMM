@@ -9,6 +9,7 @@ mod common;
 
 use common::*;
 use rmm_protocol::ids::AgentId;
+use rmm_server_core::repo::enrollment::NewEnrollmentToken;
 use rmm_server_core::repo::retention::{
     AUDIT_LOG, KEPT_ORGANIZATION_TABLES, ORGANIZATION_DATA_PURGED_ACTION, ORGANIZATION_TABLES,
     PurgeMode,
@@ -196,6 +197,63 @@ async fn les_donnees_sont_supprimees_a_l_echeance_et_pas_avant() {
             .contains(&org)
     );
     assert_eq!(purged_entries(&db, &org).await, 1);
+}
+
+/// Issue #320 : une machine supprimée de l'organisation résiliée, puis réenrôlée ailleurs avec la
+/// même identité, n'est pas dans la liste des sessions à couper.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn la_purge_ne_coupe_pas_une_machine_reenrolee_ailleurs() {
+    let db = database().await;
+    let pool = pool().await;
+    let (ended, other) = (random_org(), random_org());
+    let (a, b) = (owner(&ended), owner(&other));
+    let group_a = group(&db, &a, "Postes").await;
+    let group_b = group(&db, &b, "Postes").await;
+    let kept = enrolled_machine(&db, &a, &group_a, "PC-RESTE").await;
+
+    let key = random_key();
+    let mut moved = Vec::new();
+    for (scope, group) in [(&a, &group_a), (&b, &group_b)] {
+        let (_, secret) = db
+            .create_enrollment_token(
+                scope,
+                NewEnrollmentToken {
+                    group_id: group.id,
+                    label: "jeton".into(),
+                    valid_for: Duration::hours(1),
+                    max_uses: 1,
+                },
+            )
+            .await
+            .expect("jeton");
+        let session = db
+            .enroll_agent(secret.expose(), &key, &agent_info("PC-PARTI"))
+            .await
+            .expect("enrôlement");
+        if moved.is_empty() {
+            db.delete_machine(scope, session.machine.id)
+                .await
+                .expect("suppression");
+        }
+        moved.push(session.machine.agent_id);
+    }
+    assert_eq!(moved[0], moved[1], "même identité d'agent");
+
+    let now = OffsetDateTime::now_utc();
+    end_contract(
+        &pool,
+        &ended,
+        now - Duration::days(31),
+        now - Duration::days(1),
+    )
+    .await;
+    let purge = db
+        .purge_ended_organization(&ended, now, PurgeMode::Apply)
+        .await
+        .expect("purge")
+        .expect("échue");
+    assert_eq!(purge.agents, vec![kept.machine.agent_id]);
 }
 
 #[tokio::test(flavor = "multi_thread")]
