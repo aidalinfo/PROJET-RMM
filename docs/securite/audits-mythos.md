@@ -19,7 +19,9 @@ Ce qui est compté :
   (issue citée dans le titre du commit, ou « prend l'issue GitHub #n »).
 - **Pilotage (Opus)** : sessions dont la tâche a ouvert les sessions d'audit ou de correction.
 - **Issues** : issues GitHub portant un label de campagne (`JJMMAA`). Une issue relevée par plusieurs
-  campagnes compte dans la première.
+  campagnes compte dans la première. **Ouvertes** : créées par l'audit. **Traitées** : fermées sur GitHub
+  (une fermeture « non retenue » est signalée à part, ce n'est pas un correctif). **Encore ouvertes** : le
+  reste, à corriger ou à établir.
 - **Constats relevés** : constats du `constats.json` du rapport de la campagne (hors dépôt,
   `~/audits-securite/projet-rmm/`), rejetés exclus ; entre parenthèses, ceux « à valider ». Seuls les rapports
   au format à tableaux (« Confirmés », « À valider »), à partir de `081226`, en donnent un compte complet ;
@@ -32,6 +34,11 @@ Lecture des colonnes :
   parallèles confondus ; c'est le temps où le travail avançait, sans les attentes. **Cumulé** additionne les
   sessions ; **au mur** compte une seule fois les sessions menées en parallèle. **Durée écoulée** (détail) :
   de la première à la dernière réponse, attentes comprises.
+- **Temps humain** : pour chaque question qu'un agent t'a posée sur la marche à suivre (dernier paragraphe
+  d'une réponse qui contient « ? », ou outil de question à choix), le délai jusqu'à ta réponse. C'est un
+  temps d'attente de réponse : il comprend la réflexion mais aussi ce que tu faisais d'autre entre-temps.
+  Une attente de plus de 4 h est comptée comme une absence, hors du cumul. « Messages tapés » compte tes
+  messages, hors messages automatiques du pilote et de Sève Desktop.
 - **Sorties** : tokens écrits par le modèle. **Entrées neuves et cache écrit** : tokens lus pour la première
   fois. **Cache lu** : contexte relu depuis le cache à chaque requête, facturé bien moins cher ; c'est la
   plus grosse masse mais pas le coût principal.
@@ -57,23 +64,34 @@ Mesuré le 2026-12-21 sur les historiques de session Claude Code du poste de pil
 | **Mythos, tout le projet** (2026-12-04 → 2026-12-21) | 22 | 4 h 57 | 4 h 12 | 24,01 M | 407,44 M |
 | dont audits de sécurité | 19 | 4 h 17 | 3 h 44 | 23,50 M | 400,29 M |
 | Corrections des issues (Opus) | 22 | 10 h 26 | 6 h 15 | 6,93 M | 334,24 M |
-| Pilotage des audits et corrections (Opus) | 4 | 1 h 29 | 1 h 29 | 1,84 M | 36,33 M |
+| Pilotage des audits et corrections (Opus) | 4 | 1 h 36 | 1 h 36 | 1,87 M | 39,89 M |
 
-Issues de sécurité ouvertes par les campagnes : **97**, dont 28 encore ouvertes ; 58 traitées par une session de correction de ce poste.
+Issues de sécurité ouvertes par les audits : **97**. Traitées (fermées) : **69**. Encore ouvertes : **28**. Parmi les traitées, 55 l'ont été par une session de correction de ce poste.
 Hors campagne (titre « sécurité(… » sans label de campagne) : 3 issues, non comptées.
 Constats relevés par `081226`, `111226` (seules campagnes dont le rapport les compte) : **28**, pour 21 issues ouvertes par ces campagnes. Les autres sont devenus des commentaires sur des issues existantes, ou n'ont pas encore été publiés.
 
+### Temps humain
+
+Questions posées par les agents sur la marche à suivre (choix d'un correctif, publication, intégration) et délai de réponse. Les attentes de plus de 4 h sont des absences, comptées à part.
+
+| | Sessions | Messages tapés | Questions de l'agent | Temps de décision cumulé | Médiane | Plus longue | Absences (> 4 h) |
+|---|---|---|---|---|---|---|---|
+| Audits (Mythos) | 19 | 28 | 6 | 1 h 08 | 0 min | 63 min | 0 |
+| Corrections (Opus) | 22 | 12 | 14 | 2 h 41 | 7 min | 39 min | 0 |
+| Pilotage (Opus) | 4 | 40 | 5 | 0 h 03 | 1 min | 2 min | 1 |
+| **Total** | 45 | 80 | 25 | 3 h 53 | 2 min | 63 min | 1 |
+
 ### Audits par campagne
 
-| Campagne | Jours | Sessions | Requêtes (dont sous-agents) | Temps actif | Constats relevés (à valider) | Issues ouvertes (encore ouvertes) | Sorties | Entrées neuves et cache écrit | Cache lu |
-|---|---|---|---|---|---|---|---|---|---|
-| `291126` | non mesurée | | | | non relevé | 40 (4) | | | |
-| `041226` | 2026-12-04 → 2026-12-07 | 6 | 818 (513) | 1 h 32 | non relevé | 25 (4) | 0,89 M | 7,38 M | 127,54 M |
-| `071226` | 2026-12-07 | 8 | 311 (0) | 0 h 47 | non relevé | 3 (0) | 0,24 M | 1,93 M | 55,70 M |
-| `081226` | 2026-12-08 | 1 | 241 (202) | 0 h 20 | 9 (2) | 5 (1) | 0,29 M | 2,33 M | 41,37 M |
-| `101226` | 2026-12-10 | 2 | 269 (230) | 0 h 42 | non relevé | 8 (3) | 0,31 M | 2,33 M | 52,06 M |
-| `111226` | 2026-12-11 → 2026-12-21 | 2 | 682 (566) | 0 h 57 | 19 (5) | 16 (16) | 0,91 M | 6,88 M | 123,61 M |
-| **Total** | | 19 | 2 321 (1 511) | 4 h 17 | | 97 (28) | 2,64 M | 20,86 M | 400,29 M |
+| Campagne | Jours | Sessions | Requêtes (dont sous-agents) | Temps actif | Constats relevés (à valider) | Issues ouvertes | Traitées | Encore ouvertes | Sorties | Entrées neuves et cache écrit | Cache lu |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `291126` | non mesurée | | | | non relevé | 40 | 36 | 4 | | | |
+| `041226` | 2026-12-04 → 2026-12-07 | 6 | 818 (513) | 1 h 32 | non relevé | 25 | 21 | 4 | 0,89 M | 7,38 M | 127,54 M |
+| `071226` | 2026-12-07 | 8 | 311 (0) | 0 h 47 | non relevé | 3 | 3 | 0 | 0,24 M | 1,93 M | 55,70 M |
+| `081226` | 2026-12-08 | 1 | 241 (202) | 0 h 20 | 9 (2) | 5 | 4 | 1 | 0,29 M | 2,33 M | 41,37 M |
+| `101226` | 2026-12-10 | 2 | 269 (230) | 0 h 42 | non relevé | 8 | 5 | 3 | 0,31 M | 2,33 M | 52,06 M |
+| `111226` | 2026-12-11 → 2026-12-21 | 2 | 682 (566) | 0 h 57 | 19 (5) | 16 | 0 | 16 | 0,91 M | 6,88 M | 123,61 M |
+| **Total** | | 19 | 2 321 (1 511) | 4 h 17 | | 97 | 69 | 28 | 2,64 M | 20,86 M | 400,29 M |
 
 ### Issues par campagne et gravité
 

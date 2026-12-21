@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import {
   campaignFromPrompt, knownCampaigns, labelFromDate, activeMs, collect, render, replaceBlock, IDLE_GAP_MS,
-  securityIssues, tasksFixingIssues, parentTask, readFindings,
+  securityIssues, tasksFixingIssues, parentTask, readFindings, humanTime, ABSENCE_MS,
 } from './cout-audits.mjs'
 
 const line = (o) => JSON.stringify(o)
@@ -44,9 +44,20 @@ test('issues : campagne la plus ancienne, gravité, état ; les autres issues é
     { number: 3, state: 'OPEN', title: 'feat(landing): c', labels: [{ name: 'moussi:palmi' }] },
   ])
   assert.deepEqual(issues, [
-    { number: 1, open: false, campaign: '291126', severity: 'moyenne' },
-    { number: 2, open: true, campaign: null, severity: null },
+    { number: 1, open: false, notPlanned: false, campaign: '291126', severity: 'moyenne' },
+    { number: 2, open: true, notPlanned: false, campaign: null, severity: null },
   ])
+})
+
+test('issues : une fermeture « non retenue » est traitée mais signalée à part', () => {
+  const issues = securityIssues([
+    { number: 1, state: 'CLOSED', stateReason: 'COMPLETED', title: 'sécurité(x): a', labels: [{ name: '081226' }] },
+    { number: 2, state: 'CLOSED', stateReason: 'NOT_PLANNED', title: 'sécurité(x): b', labels: [{ name: '081226' }] },
+    { number: 3, state: 'OPEN', title: 'sécurité(x): c', labels: [{ name: '081226' }] },
+  ])
+  const md = render([], issues, new Date('2026-12-21T00:00:00Z'))
+  assert.match(md, /\| `081226` \| non mesurée \| \| \| \| non relevé \| 3 \| 2 \(dont 1 non retenues\) \| 1 \|/)
+  assert.match(md, /Traitées \(fermées\) : \*\*2\*\*, dont 1 non retenues\. Encore ouvertes : \*\*1\*\*/)
 })
 
 test('commits : tâche Sève → issues de sécurité traitées', () => {
@@ -131,9 +142,9 @@ test('collecte : audit, correction, pilotage, sessions sans rapport', () => {
   assert.match(md, /\| dont audits de sécurité \| 2 \|/)
   assert.match(md, /\| Corrections des issues \(Opus\) \| 1 \| 0 h 02 \|/)
   assert.match(md, /\| Pilotage des audits et corrections \(Opus\) \| 1 \|/)
-  assert.match(md, /ouvertes par les campagnes : \*\*2\*\*, dont 1 encore ouvertes ; 1 traitées/)
-  assert.match(md, /\| `291126` \| non mesurée \| \| \| \| non relevé \| 1 \(1\) \|/)
-  assert.match(md, /\| `081226` \| 2026-12-08 \| 1 \| 2 \(1\) \| 0 h 02 \| non relevé \| 1 \(0\) \|/)
+  assert.match(md, /ouvertes par les audits : \*\*2\*\*\. Traitées \(fermées\) : \*\*1\*\*\. Encore ouvertes : \*\*1\*\*\. Parmi les traitées, 1 /)
+  assert.match(md, /\| `291126` \| non mesurée \| \| \| \| non relevé \| 1 \| 0 \| 1 \|/)
+  assert.match(md, /\| `081226` \| 2026-12-08 \| 1 \| 2 \(1\) \| 0 h 02 \| non relevé \| 1 \| 1 \| 0 \|/)
   assert.match(md, /\| `cccc3333` \| 2026-12-07 10:01 \| fix\(core\): clôt les cibles \| #2 \|/)
 })
 
@@ -157,8 +168,36 @@ test('constats : rapports au format à tableaux seulement, rejetés écartés', 
   assert.equal(readFindings(join(dir, 'absent')).size, 0)
 
   const md = render([], [{ number: 1, open: true, campaign: '081226', severity: 'moyenne' }], new Date('2026-12-21T00:00:00Z'), f)
-  assert.match(md, /\| `081226` \| non mesurée \| \| \| \| 2 \(1\) \| 1 \(1\) \|/)
+  assert.match(md, /\| `081226` \| non mesurée \| \| \| \| 2 \(1\) \| 1 \| 0 \| 1 \|/)
   assert.match(md, /Constats relevés par `081226`, `111226` .*: \*\*4\*\*, pour 1 issues/)
+})
+
+test('temps humain : délai entre une question de l\'agent et la réponse tapée', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'humain-'))
+  const file = join(dir, 's.jsonl')
+  const say = (text, ts) => line({ type: 'assistant', timestamp: ts, message: { model: OP, content: [{ type: 'text', text }] } })
+  const ask = (ts) => line({ type: 'assistant', timestamp: ts, message: { model: OP, content: [{ type: 'tool_use', name: 'AskUserQuestion', input: {} }] } })
+  const result = (ts) => line({ type: 'user', timestamp: ts, message: { content: [{ type: 'tool_result', content: 'ok' }] } })
+  writeFileSync(file, [
+    user("(Session ouverte par l'agent de la tâche `t_x` …) consigne", '2026-12-07T10:00:00Z'), // automatique
+    say('Deux correctifs possibles.\n\nLequel préférez-vous ?', '2026-12-07T10:05:00Z'),
+    user('le second', '2026-12-07T10:12:00Z'), // 7 min
+    say('Fait. Tests verts.', '2026-12-07T10:20:00Z'),
+    user('merci', '2026-12-07T10:21:00Z'), // message, pas une réponse à une question
+    ask('2026-12-07T10:30:00Z'),
+    result('2026-12-07T10:33:00Z'), // 3 min
+    say('On intègre ?', '2026-12-07T11:00:00Z'),
+    user('[Pilote Sève — message automatique] rappel', '2026-12-07T12:00:00Z'), // ignoré
+    user('oui', '2026-12-08T09:00:00Z'), // absence
+    say('Voulez-vous la suite ?', '2026-12-08T09:10:00Z'), // sans réponse : non comptée
+  ].join('\n'))
+  const h = humanTime(file)
+  assert.equal(h.messages, 3)
+  assert.deepEqual(h.waits.map((w) => w / 60000), [7, 3, 22 * 60])
+  assert.ok(h.waits[2] > ABSENCE_MS)
+
+  const md = render([{ kind: 'correction', id: 'x', mythos: { requests: 0 }, other: { requests: 0, times: [] }, fixes: [], subject: 's', start: 0, human: h }], [])
+  assert.match(md, /\| Corrections \(Opus\) \| 1 \| 3 \| 3 \| 0 h 10 \| 3 min \| 7 min \| 1 \|/)
 })
 
 test('réécriture : seul le bloc entre les marqueurs change', () => {

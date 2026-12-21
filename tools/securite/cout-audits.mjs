@@ -43,6 +43,53 @@ import { fileURLToPath } from 'node:url'
 // Écart au-delà duquel deux réponses successives ne comptent pas dans le temps actif (attente humaine,
 // session laissée ouverte).
 export const IDLE_GAP_MS = 10 * 60 * 1000
+// Au-delà, l'attente d'une réponse humaine est une absence (nuit, week-end), pas un temps de décision.
+export const ABSENCE_MS = 4 * 60 * 60 * 1000
+
+// Messages « user » qui ne sont pas tapés par l'humain : balises du harnais, messages de Sève Desktop et du
+// pilote, consigne d'une session ouverte par un agent, résultat d'une sous-tâche.
+const AUTOMATIC = /^\s*(<|\[Pilote Sève|\[Recette locale|\(Session ouverte|Mise à jour : Sève|Évènements du projet|Résultat de la sous)/
+
+// Temps humain d'une session (fichier principal seulement) : messages tapés par l'humain et, pour chaque
+// question de l'agent (outil AskUserQuestion, ou dernier paragraphe d'une réponse qui contient « ? »), le
+// délai jusqu'à la réponse. Une question restée sans réponse ne compte pas.
+export function humanTime(file) {
+  const h = { messages: 0, waits: [] }
+  let pending = null // { t, ask }
+  for (const e of entries(file)) {
+    const m = e.message
+    if (!e.timestamp || !m || typeof m !== 'object') continue
+    const t = Date.parse(e.timestamp)
+    const content = m.content
+    if (e.type === 'assistant' && Array.isArray(content)) {
+      if (content.some((b) => b?.type === 'tool_use' && b.name === 'AskUserQuestion')) {
+        pending = { t, ask: true }
+        continue
+      }
+      const text = content.filter((b) => b?.type === 'text').map((b) => b.text).join('\n').trim()
+      if (text) {
+        const lastParagraph = text.split(/\n\s*\n/).at(-1)
+        pending = lastParagraph.includes('?') ? { t, ask: false } : null
+      }
+      continue
+    }
+    if (e.type !== 'user' || e.isMeta) continue
+    if (Array.isArray(content) && content.some((b) => b?.type === 'tool_result')) {
+      // Réponse à AskUserQuestion : elle arrive comme résultat d'outil.
+      if (pending?.ask) {
+        h.waits.push(t - pending.t)
+        pending = null
+      }
+      continue
+    }
+    const text = textOf(content)
+    if (!text.trim() || AUTOMATIC.test(text)) continue
+    h.messages += 1
+    if (pending && !pending.ask) h.waits.push(t - pending.t)
+    pending = null
+  }
+  return h
+}
 
 const DOC = fileURLToPath(new URL('../../docs/securite/audits-mythos.md', import.meta.url))
 const REGISTRY = fileURLToPath(new URL('../../docs/securite/registre-couverture.md', import.meta.url))
@@ -165,7 +212,10 @@ export function securityIssues(issues) {
       const names = i.labels.map((l) => l.name)
       const campaigns = names.filter((n) => /^\d{6}$/.test(n)).sort((a, b) => labelKey(a).localeCompare(labelKey(b)))
       const sev = names.find((n) => n.startsWith('securite:'))
-      return { number: i.number, open: i.state === 'OPEN', campaign: campaigns[0] ?? null, severity: sev ? sev.slice('securite:'.length) : null }
+      const open = i.state === 'OPEN'
+      // Fermée comme « non retenue » : décidée, mais pas corrigée.
+      const notPlanned = !open && i.stateReason === 'NOT_PLANNED'
+      return { number: i.number, open, notPlanned, campaign: campaigns[0] ?? null, severity: sev ? sev.slice('securite:'.length) : null }
     })
 }
 
@@ -239,7 +289,7 @@ export function collect(root, campaigns, fixingTasks = new Map()) {
       const m = measureSession(files)
       if (m.mythos.requests + m.other.requests === 0) continue
       const prompt = firstPrompt(main)
-      const session = { id: id.slice(0, 8), prompt, mythos: m.mythos, other: m.other, tasks: m.tasks, kind: null, campaign: null, fixes: [], subject: null }
+      const session = { id: id.slice(0, 8), prompt, mythos: m.mythos, other: m.other, tasks: m.tasks, human: humanTime(main), kind: null, campaign: null, fixes: [], subject: null }
       if (m.mythos.requests) {
         const start = labelFromDate(new Date(m.mythos.start))
         session.campaign = campaignFromPrompt(prompt) ?? (/audit/i.test(prompt) && campaigns.has(start) ? start : null)
@@ -310,6 +360,12 @@ export function render(sessions, issues = [], now = new Date(), findings = new M
   for (const i of issues) if (i.campaign) issuesBy.set(i.campaign, [...(issuesBy.get(i.campaign) ?? []), i])
   const campaigns = [...new Set([...byCampaign.keys(), ...issuesBy.keys()])].sort((a, b) => labelKey(a).localeCompare(labelKey(b)))
   const countIssues = (list = []) => `${list.length} (${list.filter((i) => i.open).length})`
+  // Trois colonnes : ouvertes par l'audit, traitées (fermées ; non retenues entre parenthèses), encore ouvertes.
+  const issueCols = (list = []) => {
+    const closed = list.filter((i) => !i.open)
+    const np = closed.filter((i) => i.notPlanned).length
+    return `${list.length} | ${closed.length}${np ? ` (dont ${np} non retenues)` : ''} | ${list.length - closed.length}`
+  }
   const countFindings = (c) => (findings.has(c) ? `${findings.get(c).total} (${findings.get(c).toValidate})` : 'non relevé')
 
   const mythosAll = sumOf(sessions.filter((s) => s.mythos.requests).map((s) => s.mythos))
@@ -330,7 +386,9 @@ export function render(sessions, issues = [], now = new Date(), findings = new M
   if (pilotT) out.push(`| Pilotage des audits et corrections (Opus) | ${pilotT.sessions} | ${fmtHours(pilotT.activeMs)} | ${fmtHours(pilotT.wallMs)} | ${fmtMtok(fresh(pilotT))} | ${fmtMtok(pilotT.cacheRead)} |`)
   out.push('')
   if (campaignIssues.length) {
-    out.push(`Issues de sécurité ouvertes par les campagnes : **${campaignIssues.length}**, dont ${campaignIssues.filter((i) => i.open).length} encore ouvertes ; ${fixedIssues.size} traitées par une session de correction de ce poste.`)
+    const closed = campaignIssues.filter((i) => !i.open)
+    const np = closed.filter((i) => i.notPlanned).length
+    out.push(`Issues de sécurité ouvertes par les audits : **${campaignIssues.length}**. Traitées (fermées) : **${closed.length}**${np ? `, dont ${np} non retenues` : ''}. Encore ouvertes : **${campaignIssues.length - closed.length}**. Parmi les traitées, ${[...fixedIssues].filter((n) => closed.some((i) => i.number === n)).length} l'ont été par une session de correction de ce poste.`)
     const others = issues.filter((i) => !i.campaign)
     if (others.length) out.push(`Hors campagne (titre « sécurité(… » sans label de campagne) : ${others.length} issues, non comptées.`)
     if (findings.size) {
@@ -342,19 +400,39 @@ export function render(sessions, issues = [], now = new Date(), findings = new M
     out.push('')
   }
 
+  const kinds = [['Audits (Mythos)', audits], ['Corrections (Opus)', fixes], ['Pilotage (Opus)', pilots]].filter(([, l]) => l.length)
+  const humanRow = (label, list) => {
+    const waits = list.flatMap((s) => s.human?.waits ?? []).sort((a, b) => a - b)
+    const decided = waits.filter((w) => w <= ABSENCE_MS)
+    const absences = waits.length - decided.length
+    const total = decided.reduce((n, w) => n + w, 0)
+    const median = decided.length ? decided[Math.floor((decided.length - 1) / 2)] : 0
+    const messages = list.reduce((n, s) => n + (s.human?.messages ?? 0), 0)
+    return `| ${label} | ${list.length} | ${messages} | ${waits.length} | ${fmtHours(total)} | ${decided.length ? `${Math.round(median / 60000)} min` : ''} | ${decided.length ? `${Math.round(decided.at(-1) / 60000)} min` : ''} | ${absences} |`
+  }
+  if (kinds.length) {
+    out.push('### Temps humain', '')
+    out.push('Questions posées par les agents sur la marche à suivre (choix d\'un correctif, publication, intégration) et délai de réponse. Les attentes de plus de 4 h sont des absences, comptées à part.', '')
+    out.push('| | Sessions | Messages tapés | Questions de l\'agent | Temps de décision cumulé | Médiane | Plus longue | Absences (> 4 h) |')
+    out.push('|---|---|---|---|---|---|---|---|')
+    for (const [label, list] of kinds) out.push(humanRow(label, list))
+    if (kinds.length > 1) out.push(humanRow('**Total**', kinds.flatMap(([, l]) => l)))
+    out.push('')
+  }
+
   out.push('### Audits par campagne', '')
-  out.push(`| Campagne | Jours | Sessions | Requêtes (dont sous-agents) | Temps actif | Constats relevés (à valider) | Issues ouvertes (encore ouvertes) | ${TOK_HEAD} |`)
-  out.push('|---|---|---|---|---|---|---|---|---|---|')
+  out.push(`| Campagne | Jours | Sessions | Requêtes (dont sous-agents) | Temps actif | Constats relevés (à valider) | Issues ouvertes | Traitées | Encore ouvertes | ${TOK_HEAD} |`)
+  out.push('|---|---|---|---|---|---|---|---|---|---|---|---|')
   for (const c of campaigns) {
     const list = byCampaign.get(c)
     if (!list) {
-      out.push(`| \`${c}\` | non mesurée | | | | ${countFindings(c)} | ${countIssues(issuesBy.get(c))} | | | |`)
+      out.push(`| \`${c}\` | non mesurée | | | | ${countFindings(c)} | ${issueCols(issuesBy.get(c))} | | | |`)
       continue
     }
     const t = sumOf(list.map((s) => s.mythos))
-    out.push(`| \`${c}\` | ${days(t)} | ${t.sessions} | ${fmtInt(t.requests)} (${fmtInt(t.subagentRequests)}) | ${fmtHours(t.activeMs)} | ${countFindings(c)} | ${countIssues(issuesBy.get(c))} | ${tokCols(t)} |`)
+    out.push(`| \`${c}\` | ${days(t)} | ${t.sessions} | ${fmtInt(t.requests)} (${fmtInt(t.subagentRequests)}) | ${fmtHours(t.activeMs)} | ${countFindings(c)} | ${issueCols(issuesBy.get(c))} | ${tokCols(t)} |`)
   }
-  if (auditT) out.push(`| **Total** | | ${auditT.sessions} | ${fmtInt(auditT.requests)} (${fmtInt(auditT.subagentRequests)}) | ${fmtHours(auditT.activeMs)} | | ${countIssues(campaignIssues)} | ${tokCols(auditT)} |`)
+  if (auditT) out.push(`| **Total** | | ${auditT.sessions} | ${fmtInt(auditT.requests)} (${fmtInt(auditT.subagentRequests)}) | ${fmtHours(auditT.activeMs)} | | ${issueCols(campaignIssues)} | ${tokCols(auditT)} |`)
 
   if (campaignIssues.length) {
     out.push('', '### Issues par campagne et gravité', '', 'Une issue relevée par plusieurs campagnes compte dans la première. Entre parenthèses : encore ouvertes.', '')
@@ -404,7 +482,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     console.error(`Dossier d'historiques introuvable : ${root}`)
     process.exit(1)
   }
-  const raw = JSON.parse(execFileSync('gh', ['issue', 'list', '--state', 'all', '--limit', '2000', '--json', 'number,state,labels,title'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }))
+  const raw = JSON.parse(execFileSync('gh', ['issue', 'list', '--state', 'all', '--limit', '2000', '--json', 'number,state,stateReason,labels,title'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }))
   const issues = securityIssues(raw)
   const log = execFileSync('git', ['log', 'HEAD', '--format=%x1e%s%x1f%b'], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })
   const fixing = tasksFixingIssues(log, new Set(issues.map((i) => i.number)))
