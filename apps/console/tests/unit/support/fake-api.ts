@@ -56,9 +56,11 @@ export function route(method: string, path: RegExp | string, respond: (request: 
   }
 }
 
-/** `GET /me` avec les capacités données. */
-export function me(capabilities: string[]): Handler {
-  return route('GET', '/me', () => json({ user_id: 'u1', email: 'tech@exemple.fr', organization_id: 'o1', role: 'technician', capabilities, client_ip: '127.0.0.1' }))
+/** `GET /me` avec les capacités données ; `roleCapabilities` : celles du rôle seul (fonctionnalité coupée, #311). */
+export function me(capabilities: string[], roleCapabilities: string[] = capabilities): Handler {
+  return route('GET', '/me', () =>
+    json({ user_id: 'u1', email: 'tech@exemple.fr', organization_id: 'o1', role: 'technician', capabilities, role_capabilities: roleCapabilities, client_ip: '127.0.0.1' }),
+  )
 }
 
 /** Flux SSE piloté par le test. */

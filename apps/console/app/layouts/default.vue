@@ -24,7 +24,7 @@ provide(ACTIVE_ORGANIZATION, activeOrganizationId)
 await refreshRole()
 watch(activeOrganizationId, () => refreshRole())
 
-const { can } = useRmmMe()
+const { canStop } = useRmmMe()
 const pendingAiActions = watchPendingAiActions()
 const helpRequests = watchHelpRequests()
 
@@ -68,7 +68,7 @@ function isActive(item: NavItem): boolean {
 const navEntries = computed<SidebarNavEntry[]>(() =>
   nav
     .filter((item) => !item.instanceAdmin || isInstanceAdmin.value)
-    .filter((item) => item.key !== 'aiActions' || can('run_commands'))
+    .filter((item) => item.key !== 'aiActions' || canStop('run_commands'))
     .map((item) => {
       const active = isActive(item)
       const count = pendingAiActions.count.value

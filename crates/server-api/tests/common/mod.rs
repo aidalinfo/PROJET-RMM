@@ -304,6 +304,17 @@ pub const EXPORT_MAX_BYTES: usize = 4 * 1024 * 1024;
 
 /// Durée maximale d'un export dans les tests (#114).
 pub const EXPORT_TIMEOUT: Duration = Duration::from_secs(2);
+/// Exports de journal simultanés au plus par organisation, et pour l'instance, de l'API de test (#303).
+pub const EXPORT_MAX_PER_ORG: usize = 2;
+pub const EXPORT_MAX_CONCURRENT: usize = 3;
+
+/// Bornes des dépôts de fichiers de paquets en cours de l'API de test (#281).
+pub const UPLOAD_LIMITS: rmm_server_api::UploadLimits = rmm_server_api::UploadLimits {
+    per_org: 2,
+    total: 3,
+    idle_timeout: Duration::from_millis(500),
+    max_duration: Duration::from_secs(5),
+};
 
 /// Agent simulé qui ne joue pas le jeu à la lecture d'un journal (#114). Chaque page porte
 /// `records` événements dont le XML pèse `raw_xml_bytes` octets, arrive après `delay`, et annonce un
@@ -516,6 +527,8 @@ async fn app_with(trusted: TrustedProxies) -> TestApp {
         export_max_records: 2_500,
         export_max_bytes: EXPORT_MAX_BYTES,
         export_timeout: EXPORT_TIMEOUT,
+        export_max_per_org: EXPORT_MAX_PER_ORG,
+        export_max_concurrent: EXPORT_MAX_CONCURRENT,
         max_file_transfer_bytes: 1024 * 1024,
         started_at: Some(std::time::SystemTime::now()),
         ..ApiConfig::default()
@@ -529,6 +542,7 @@ async fn app_with(trusted: TrustedProxies) -> TestApp {
             store: store.clone(),
             max_file_bytes: MAX_PACKAGE_FILE,
             quota_bytes: PACKAGE_QUOTA,
+            uploads: UPLOAD_LIMITS,
         });
     let relay = state.relay().clone();
     let mcp = rmm_server_api::mcp_router(

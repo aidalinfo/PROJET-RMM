@@ -64,6 +64,21 @@ impl PackageStore {
         Ok(store)
     }
 
+    /// Supprime les fichiers temporaires laissés par des dépôts interrompus (arrêt du processus
+    /// pendant un envoi, #281). À appeler au démarrage du serveur, avant toute réception : un dépôt
+    /// en cours y perdrait son fichier.
+    pub fn purge_tmp(&self) -> io::Result<usize> {
+        let mut removed = 0;
+        for entry in std::fs::read_dir(self.tmp_dir())? {
+            let entry = entry?;
+            if entry.file_type()?.is_file() {
+                std::fs::remove_file(entry.path())?;
+                removed += 1;
+            }
+        }
+        Ok(removed)
+    }
+
     pub fn root(&self) -> &Path {
         &self.root
     }
@@ -254,6 +269,21 @@ mod tests {
         assert_eq!(text.len(), 64);
         assert!(text.starts_with("ab00"));
         assert!(text.ends_with("01"));
+    }
+
+    /// #281 : les temporaires d'un dépôt interrompu par l'arrêt du processus sont supprimés au
+    /// démarrage ; les fichiers rangés restent.
+    #[tokio::test]
+    async fn les_temporaires_laisses_sont_supprimes_au_demarrage() {
+        let root = temp_root("purge");
+        let store = PackageStore::open(&root).expect("dépôt");
+        let mut kept = store.begin_upload(1024).await.expect("début");
+        kept.write(b"contenu").await.expect("morceau");
+        let stored = kept.finish().await.expect("fin");
+        std::fs::write(root.join("tmp").join("orphelin"), b"reste").expect("orphelin");
+        assert_eq!(store.purge_tmp().expect("purge"), 1);
+        assert_eq!(std::fs::read_dir(root.join("tmp")).expect("tmp").count(), 0);
+        assert!(store.path_of(&stored.sha256).exists());
     }
 
     #[tokio::test]

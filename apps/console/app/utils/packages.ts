@@ -197,6 +197,8 @@ export function localInputToIso(value: string): string | null {
 export function uploadErrorKey(status: number, code: string | undefined): string {
   if (status === 413 || code === 'too_large') return 'packages.upload.errors.tooLarge'
   if (code === 'quota_exceeded') return 'packages.upload.errors.quota'
+  if (code === 'upload_in_progress' || code === 'uploads_busy') return 'packages.upload.errors.busy'
+  if (code === 'upload_timeout') return 'packages.upload.errors.network'
   if (status === 409) return 'packages.upload.errors.alreadyUploaded'
   if (code === 'repository_unavailable' || status === 503) return 'packages.upload.errors.unavailable'
   if (status === 400) return 'packages.upload.errors.invalid'

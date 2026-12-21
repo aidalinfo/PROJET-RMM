@@ -44,7 +44,7 @@ const h = await vi.hoisted(async () => {
 })
 
 mockNuxtImport('useRmmClient', () => () => h.client)
-mockNuxtImport('useRmmMe', () => () => ({ me: null, status: h.meStatus, can: (c: string) => h.capabilities.value.includes(c), reload: async () => {}, ready: async () => {} }))
+mockNuxtImport('useRmmMe', () => () => ({ me: null, status: h.meStatus, can: (c: string) => h.capabilities.value.includes(c), canStop: (c: string) => h.capabilities.value.includes(c), reload: async () => {}, ready: async () => {} }))
 mockNuxtImport('useConsole', () => () => ({
   user: h.user,
   activeOrganizationId: h.org,

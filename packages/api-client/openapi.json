@@ -10111,6 +10111,7 @@
           "organization_id",
           "role",
           "capabilities",
+          "role_capabilities",
           "client_ip",
           "instance_admin"
         ],
@@ -10120,7 +10121,7 @@
             "items": {
               "$ref": "#/components/schemas/CapabilityDto"
             },
-            "description": "Capacités accordées par le rôle dans l'organisation active."
+            "description": "Capacités accordées par le rôle dans l'organisation active, fonctionnalités coupées déduites."
           },
           "client_ip": {
             "type": "string",
@@ -10138,6 +10139,13 @@
           },
           "role": {
             "$ref": "#/components/schemas/RoleDto"
+          },
+          "role_capabilities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CapabilityDto"
+            },
+            "description": "Capacités du **rôle seul**, interrupteurs de l'organisation ignorés. Ne servent qu'à arrêter\nou suivre ce qui tourne déjà (annuler une exécution ou un déploiement, arrêter une session\nd'agent IA) : couper une fonctionnalité n'empêche jamais d'arrêter (ADR 0026, #311)."
           },
           "user_id": {
             "type": "string"

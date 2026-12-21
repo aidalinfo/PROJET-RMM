@@ -839,3 +839,63 @@ async fn deux_exports_simultanes_sur_une_machine_le_second_est_refuse() {
     seed(&app, 3);
     app.get(&here, &token).await.expect(StatusCode::OK);
 }
+
+/// #303 : au-delà de deux exports simultanés, une organisation est refusée (`exports_busy`, audité),
+/// quelle que soit la machine ; une autre organisation obtient encore la dernière place de
+/// l'instance, puis l'instance pleine refuse tout le monde. Les places se rendent à la fin.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn les_exports_simultanes_sont_plafonnes_par_organisation_et_pour_l_instance() {
+    let app = app().await;
+    let f = fleet(&app, "PC-01").await;
+    let mut machines = vec![f.machine.clone()];
+    machines.extend(enroll(&app, &f.scope, &f.group, &["PC-02".into(), "PC-03".into()]).await);
+    let other = fleet(&app, "PC-B1").await;
+    let late = fleet(&app, "PC-C1").await;
+    app.hub.set_rogue_event_log(Some(RogueEventLog {
+        delay: std::time::Duration::from_millis(300),
+        ..RogueEventLog::default()
+    }));
+    let token = app.token(&f.org, &random_user(), "viewer");
+    let other_token = app.token(&other.org, &random_user(), "viewer");
+    let late_token = app.token(&late.org, &random_user(), "viewer");
+    let uri = |id| format!("/machines/{id}/event-logs/export?format=csv&log=system&max_records=4");
+    let later = |ms| tokio::time::sleep(std::time::Duration::from_millis(ms));
+    let (first, second, third) = (
+        uri(machines[0].id),
+        uri(machines[1].id),
+        uri(machines[2].id),
+    );
+    let (elsewhere, latest) = (uri(other.machine.id), uri(late.machine.id));
+
+    let (a1, a2, a3, b1, c1) = tokio::join!(
+        app.get(&first, &token),
+        app.get(&second, &token),
+        async {
+            later(150).await;
+            app.get(&third, &token).await
+        },
+        async {
+            later(150).await;
+            app.get(&elsewhere, &other_token).await
+        },
+        async {
+            later(250).await;
+            app.get(&latest, &late_token).await
+        },
+    );
+    a1.expect(StatusCode::OK);
+    a2.expect(StatusCode::OK);
+    a3.expect(StatusCode::CONFLICT);
+    assert_eq!(a3.json()["code"], "exports_busy");
+    b1.expect(StatusCode::OK);
+    c1.expect(StatusCode::CONFLICT);
+    assert_eq!(c1.json()["code"], "exports_busy");
+    assert_eq!(export_failures(&app, &f).await, vec!["exports_busy"]);
+    assert_eq!(export_failures(&app, &late).await, vec!["exports_busy"]);
+
+    // Places rendues : la troisième machine s'exporte.
+    app.hub.set_rogue_event_log(None);
+    seed(&app, 3);
+    app.get(&third, &token).await.expect(StatusCode::OK);
+}

@@ -59,6 +59,11 @@ export function useRmmMe() {
   )
 
   const can = (capability: Capability): boolean => me.value?.capabilities.includes(capability) ?? false
+  // Capacité du rôle seul, fonctionnalité coupée ou non : réservée à ce qui arrête ou suit ce qui tourne
+  // déjà (ADR 0026, #311). Le serveur l'accepte sur ces seules routes. Les capacités accordées en font
+  // partie : une réponse sans `role_capabilities` (serveur plus ancien) garde le comportement d'avant.
+  const canStop = (capability: Capability): boolean =>
+    can(capability) || (me.value?.role_capabilities?.includes(capability) ?? false)
 
-  return { me, status, can, reload: () => load(true), ready: () => load() }
+  return { me, status, can, canStop, reload: () => load(true), ready: () => load() }
 }

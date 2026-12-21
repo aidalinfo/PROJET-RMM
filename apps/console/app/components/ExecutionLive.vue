@@ -24,7 +24,7 @@ const emit = defineEmits<{ settled: [] }>()
 
 const { t, locale } = useI18n()
 const client = useRmmClient()
-const { has } = useCapabilities()
+const { hasToStop } = useCapabilities()
 const { resolve, nameOf } = useMachines()
 
 const state = ref<RunState>({})
@@ -65,7 +65,8 @@ const showSummary = computed(() => !(headerPhase.value === 'waiting' && parts.va
 // Bandeau « rien n'a été mis en file » : seulement les machines hors ligne au lancement (sans motif du
 // serveur) ; un passage planifié non exécuté dit son motif sur sa ligne.
 const launchOffline = computed(() => runs.value.filter((r) => r.status === 'offline' && !r.failureReason).length)
-const canCancel = computed(() => has('run_commands') && phase.value !== 'done' && summary.value.active > 0)
+// Annuler reste permis fonctionnalité « Scripts » coupée (ADR 0026, #311).
+const canCancel = computed(() => hasToStop('run_commands') && phase.value !== 'done' && summary.value.active > 0)
 
 async function reconcile() {
   const items = []

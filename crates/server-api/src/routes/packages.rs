@@ -5,15 +5,19 @@
 //! le serveur, jamais une valeur fournie.
 //! La taille est bornée par fichier et par le quota de l'organisation.
 
+use std::collections::{HashMap, HashSet};
+use std::sync::{Mutex, PoisonError};
+
 use axum::Json;
-use axum::body::Body;
+use axum::body::{Body, Bytes};
 use axum::http::StatusCode;
-use futures_util::StreamExt;
+use futures_util::{Stream, StreamExt};
 use rmm_server_core::repo::packages::{
     NewPackage, NewPackageVersion, PackageUpdate, PackageVersionUpdate, clean_file_name,
 };
 use rmm_server_core::store::{StoreError, sha256_hex};
-use rmm_server_core::{PackageId, PackageVersionId};
+use rmm_server_core::{OrgId, PackageId, PackageVersionId};
+use tokio::time::Instant;
 use uuid::Uuid;
 
 use crate::auth::{ApiJson, ApiPath, ApiQuery, Need, need};
@@ -24,7 +28,7 @@ use crate::dto_lot5::{
     PackageVersionUpdateDto,
 };
 use crate::error::{ApiError, ErrorBody};
-use crate::state::ApiState;
+use crate::state::{ApiState, UploadLimits};
 
 type State = axum::extract::State<ApiState>;
 
@@ -318,6 +322,163 @@ fn too_large(limit: u64) -> ApiError {
     )
 }
 
+/// Morceau suivant du corps d'un dépôt, sous un délai d'inactivité et une échéance (#281) : un envoi
+/// muet ou trop lent est abandonné (`400 upload_timeout`) et son temporaire supprimé.
+pub(crate) async fn next_chunk<S, E>(
+    stream: &mut S,
+    limits: &UploadLimits,
+    deadline: Instant,
+) -> Result<Option<Bytes>, ApiError>
+where
+    S: Stream<Item = Result<Bytes, E>> + Unpin,
+{
+    let wait = limits
+        .idle_timeout
+        .min(deadline.saturating_duration_since(Instant::now()));
+    match tokio::time::timeout(wait, stream.next()).await {
+        Ok(Some(Ok(chunk))) => Ok(Some(chunk)),
+        Ok(Some(Err(_))) => Err(ApiError::invalid("envoi du fichier interrompu")),
+        Ok(None) => Ok(None),
+        Err(_) => Err(ApiError::new(
+            StatusCode::BAD_REQUEST,
+            "upload_timeout",
+            "envoi du fichier abandonné : trop long ou interrompu",
+        )),
+    }
+}
+
+fn upload_refused(busy: UploadBusy) -> ApiError {
+    match busy {
+        UploadBusy::Quota => quota_exceeded(),
+        UploadBusy::Version => ApiError::new(
+            StatusCode::CONFLICT,
+            "upload_in_progress",
+            "un dépôt de fichier est déjà en cours pour cette version",
+        ),
+        UploadBusy::Organization | UploadBusy::Instance => ApiError::new(
+            StatusCode::CONFLICT,
+            "uploads_busy",
+            "trop de dépôts de fichiers en cours : réessayez quand l'un d'eux sera terminé",
+        ),
+    }
+}
+
+/// Dépôts de fichiers de paquets en cours (#281) : octets réservés et nombre, par organisation et
+/// pour l'instance. Sans eux, des dépôts parallèles tenus ouverts remplissaient `tmp/` du dépôt
+/// commun au-delà du quota de l'organisation.
+#[derive(Debug)]
+pub(crate) struct UploadSlots {
+    limits: UploadLimits,
+    busy: Mutex<UploadsBusy>,
+}
+
+#[derive(Debug, Default)]
+struct UploadsBusy {
+    versions: HashSet<PackageVersionId>,
+    /// Par organisation : nombre de dépôts en cours et octets réservés.
+    orgs: HashMap<OrgId, (usize, u64)>,
+}
+
+/// Raison d'un refus de réservation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum UploadBusy {
+    /// Le quota, déduction faite des dépôts en cours, est atteint.
+    Quota,
+    /// Un dépôt est déjà en cours pour cette version.
+    Version,
+    /// L'organisation a déjà son nombre maximal de dépôts en cours.
+    Organization,
+    /// L'instance a déjà son nombre maximal de dépôts en cours.
+    Instance,
+}
+
+impl UploadSlots {
+    pub(crate) fn new(limits: UploadLimits) -> Self {
+        Self {
+            limits: UploadLimits {
+                per_org: limits.per_org.max(1),
+                total: limits.total.max(1),
+                ..limits
+            },
+            busy: Mutex::default(),
+        }
+    }
+
+    /// Réserve un dépôt sur `version` : au plus `max_file` octets, et au plus ce qui reste du quota
+    /// une fois comptés les fichiers enregistrés (`used`) et les dépôts en cours de l'organisation.
+    pub(crate) fn reserve(
+        &self,
+        org: &OrgId,
+        version: PackageVersionId,
+        used: u64,
+        quota: u64,
+        max_file: u64,
+    ) -> Result<UploadReservation<'_>, UploadBusy> {
+        let bytes = {
+            let mut busy = self.busy.lock().unwrap_or_else(PoisonError::into_inner);
+            if busy.versions.contains(&version) {
+                return Err(UploadBusy::Version);
+            }
+            let (count, reserved) = busy.orgs.get(org).copied().unwrap_or((0, 0));
+            let remaining = quota.saturating_sub(used).saturating_sub(reserved);
+            if remaining == 0 {
+                return Err(UploadBusy::Quota);
+            }
+            if busy.versions.len() >= self.limits.total {
+                return Err(UploadBusy::Instance);
+            }
+            if count >= self.limits.per_org {
+                return Err(UploadBusy::Organization);
+            }
+            let bytes = max_file.min(remaining);
+            busy.versions.insert(version);
+            busy.orgs
+                .insert(org.clone(), (count + 1, reserved.saturating_add(bytes)));
+            bytes
+        };
+        // Le jeton n'est construit qu'une fois le verrou rendu (sa destruction le reprend).
+        Ok(UploadReservation {
+            slots: self,
+            org: org.clone(),
+            version,
+            bytes,
+        })
+    }
+}
+
+/// Réservation d'un dépôt en cours, rendue à sa destruction (fin, refus ou abandon du client).
+pub(crate) struct UploadReservation<'a> {
+    slots: &'a UploadSlots,
+    org: OrgId,
+    version: PackageVersionId,
+    bytes: u64,
+}
+
+impl UploadReservation<'_> {
+    /// Taille au plus du fichier de ce dépôt.
+    pub(crate) fn bytes(&self) -> u64 {
+        self.bytes
+    }
+}
+
+impl Drop for UploadReservation<'_> {
+    fn drop(&mut self) {
+        let mut busy = self
+            .slots
+            .busy
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        busy.versions.remove(&self.version);
+        if let Some((count, reserved)) = busy.orgs.get_mut(&self.org) {
+            *count = count.saturating_sub(1);
+            *reserved = reserved.saturating_sub(self.bytes);
+            if *count == 0 {
+                busy.orgs.remove(&self.org);
+            }
+        }
+    }
+}
+
 fn quota_exceeded() -> ApiError {
     ApiError::new(
         StatusCode::CONFLICT,
@@ -377,12 +538,21 @@ pub(crate) async fn upload_package_file(
         )
     })?;
     let used = state.db().package_bytes_used(&ctx.scope).await?;
-    let remaining = repository.quota_bytes.saturating_sub(used);
-    if remaining == 0 {
-        return Err(quota_exceeded());
-    }
-    let limit = repository.max_file_bytes.min(remaining);
-    let quota_bound = remaining < repository.max_file_bytes;
+    // Les dépôts en cours de l'organisation comptent au quota (#281) : la réservation retient la
+    // taille au plus de celui-ci, rendue à sa fin, et refuse un second dépôt sur la même version
+    // ainsi qu'au-delà du nombre de dépôts simultanés de l'organisation ou de l'instance.
+    let reservation = state
+        .uploads()
+        .reserve(
+            ctx.scope.org_id(),
+            id,
+            used,
+            repository.quota_bytes,
+            repository.max_file_bytes,
+        )
+        .map_err(upload_refused)?;
+    let limit = reservation.bytes();
+    let quota_bound = limit < repository.max_file_bytes;
     let mut upload = repository
         .store
         .begin_upload(limit)
@@ -392,8 +562,8 @@ pub(crate) async fn upload_package_file(
             ApiError::internal()
         })?;
     let mut stream = body.into_data_stream();
-    while let Some(chunk) = stream.next().await {
-        let chunk = chunk.map_err(|_| ApiError::invalid("envoi du fichier interrompu"))?;
+    let deadline = Instant::now() + repository.uploads.max_duration;
+    while let Some(chunk) = next_chunk(&mut stream, &repository.uploads, deadline).await? {
         match upload.write(&chunk).await {
             Ok(()) => {}
             Err(StoreError::TooLarge { limit }) if quota_bound => {
@@ -440,4 +610,60 @@ pub(crate) async fn upload_package_file(
         return Err(ApiError::internal());
     }
     Ok(Json(version.into()))
+}
+
+#[cfg(test)]
+mod upload_tests {
+    use std::time::Duration;
+
+    use super::*;
+
+    /// #281 : octets réservés au quota, une seule réception par version, plafonds par organisation
+    /// et pour l'instance ; tout est rendu à la destruction de la réservation.
+    #[test]
+    fn upload_reservations_count_against_quota_and_are_capped() {
+        let slots = UploadSlots::new(UploadLimits {
+            per_org: 2,
+            total: 3,
+            idle_timeout: Duration::from_secs(1),
+            max_duration: Duration::from_secs(1),
+        });
+        let (a, b) = (
+            OrgId::new("org-a").expect("org"),
+            OrgId::new("org-b").expect("org"),
+        );
+        let version = || PackageVersionId(Uuid::new_v4());
+        let first = version();
+        // Quota 100, fichier 64 au plus, 10 déjà enregistrés.
+        let a1 = slots
+            .reserve(&a, first, 10, 100, 64)
+            .expect("premier dépôt");
+        assert_eq!(a1.bytes(), 64);
+        assert_eq!(
+            slots.reserve(&a, first, 10, 100, 64).err(),
+            Some(UploadBusy::Version)
+        );
+        let a2 = slots.reserve(&a, version(), 10, 100, 64).expect("second");
+        assert_eq!(a2.bytes(), 26, "ce qui reste du quota");
+        assert_eq!(
+            slots.reserve(&a, version(), 10, 100, 64).err(),
+            Some(UploadBusy::Quota)
+        );
+        drop(a2);
+        let a3 = slots
+            .reserve(&a, version(), 0, 1_000, 64)
+            .expect("quota large");
+        assert_eq!(
+            slots.reserve(&a, version(), 0, 1_000, 64).err(),
+            Some(UploadBusy::Organization)
+        );
+        let b1 = slots.reserve(&b, version(), 0, 1_000, 64).expect("B");
+        assert_eq!(
+            slots.reserve(&b, version(), 0, 1_000, 64).err(),
+            Some(UploadBusy::Instance)
+        );
+        drop((a1, a3, b1));
+        let busy = slots.busy.lock().unwrap_or_else(PoisonError::into_inner);
+        assert!(busy.versions.is_empty() && busy.orgs.is_empty(), "{busy:?}");
+    }
 }

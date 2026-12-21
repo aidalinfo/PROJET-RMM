@@ -121,11 +121,17 @@ impl McpCaller {
     }
 }
 
+/// Taille au plus du corps d'une requête `POST /mcp` (au lieu des 4 Mio de rmcp) : le plus grand
+/// argument légitime est un script proposé (64 Kio, `MAX_PROPOSED_SCRIPT_BYTES`), échappé en JSON.
+/// Au-delà, 413 (#294).
+pub const MAX_REQUEST_BODY_BYTES: usize = 512 * 1024;
+
 /// Routeur du serveur MCP (`POST /mcp`), à fusionner dans l'écouteur opérateur. Comme l'API, il
 /// doit être servi avec l'adresse du pair (`ConnectInfo`).
 pub fn mcp_router(state: ApiState, config: McpConfig) -> Result<Router, McpSetupError> {
     let server = RmmMcp::new(state.clone(), console_origin(&config.resource))?;
     let http = StreamableHttpServerConfig::default()
+        .with_max_request_body_bytes(MAX_REQUEST_BODY_BYTES)
         .with_legacy_session_mode(false)
         .with_json_response(true)
         .with_sse_keep_alive(None)

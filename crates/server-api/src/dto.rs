@@ -160,8 +160,12 @@ pub struct MeDto {
     pub email: String,
     pub organization_id: String,
     pub role: RoleDto,
-    /// Capacités accordées par le rôle dans l'organisation active.
+    /// Capacités accordées par le rôle dans l'organisation active, fonctionnalités coupées déduites.
     pub capabilities: Vec<CapabilityDto>,
+    /// Capacités du **rôle seul**, interrupteurs de l'organisation ignorés. Ne servent qu'à arrêter
+    /// ou suivre ce qui tourne déjà (annuler une exécution ou un déploiement, arrêter une session
+    /// d'agent IA) : couper une fonctionnalité n'empêche jamais d'arrêter (ADR 0026, #311).
+    pub role_capabilities: Vec<CapabilityDto>,
     /// IP du client telle que l'établit le serveur (proxys de confiance seulement).
     pub client_ip: String,
     /// Administrateur de l'instance (publication des versions d'agent) ; ne donne aucun droit

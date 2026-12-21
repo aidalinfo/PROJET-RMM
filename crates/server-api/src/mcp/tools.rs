@@ -1316,8 +1316,19 @@ fn skill_read(skills: &SkillCatalog, args: &JsonObject) -> Result<Value, ToolFai
 /// dit ce qu'il désigne.
 pub(crate) type Targets = Map<String, Value>;
 
+/// Cible d'un outil de lecture : l'UUID analysé du paramètre de chemin `{id}`, pour les seuls outils
+/// dont la route en a un ; jamais la chaîne reçue. Un outil de liste ignore `id` : rien n'est
+/// retenu, pour que `mcp.tool_call` ne porte que des valeurs typées par le serveur (ADR 0022, #294).
 fn read_targets(tool: &str, args: &JsonObject) -> Targets {
     let mut targets = Targets::new();
+    let has_path_id = TOOLS
+        .iter()
+        .find(|spec| spec.name == tool)
+        .and_then(|spec| spec.route)
+        .is_some_and(|(_, path)| path.contains("{id}"));
+    if !has_path_id {
+        return targets;
+    }
     let key = match tool {
         t if t.starts_with("machine_") => "machine_id",
         t if t.starts_with("script_") => "script_id",
@@ -1325,7 +1336,7 @@ fn read_targets(tool: &str, args: &JsonObject) -> Targets {
         t if t.starts_with("deployment_") => "deployment_id",
         _ => "id",
     };
-    if let Some(id) = args.get("id").and_then(Value::as_str) {
+    if let Ok(ApiPath(id)) = path_id(args) {
         targets.insert(key.to_owned(), json!(id));
     }
     targets

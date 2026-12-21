@@ -9,7 +9,7 @@
 //!   est soumis au même droit et au même audit.
 //! - L'export (CSV ou JSON) garde les champs d'origine (lot 3 critère 4).
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
@@ -25,7 +25,7 @@ use rmm_protocol::ids::{AgentId, RequestId};
 use rmm_protocol::messages::{AgentErrorCode, AgentMessage, ServerMessage};
 use rmm_server_core::hub::into_reply;
 use rmm_server_core::repo::machines::Machine;
-use rmm_server_core::{AuditEvent, Capability, DispatchError, MachineId, Outcome};
+use rmm_server_core::{AuditEvent, Capability, DispatchError, MachineId, OrgId, Outcome};
 use serde_json::json;
 use time::format_description::well_known::Rfc3339;
 use tokio::time::Instant;
@@ -447,18 +447,11 @@ pub(crate) async fn export_event_log(
     // Un seul export à la fois par machine (#114), réponse construite comprise : le jeton se libère
     // à la fin de la requête, abandon du client compris. Un refus passe par l'audit comme tout autre
     // échec.
-    let slot = state.exports().try_acquire(machine.id);
-    let (records, failure) = if slot.is_some() {
-        collect_records(&state, &machine, &log, &filter, max_records).await
-    } else {
-        (
-            Vec::new(),
-            Some(ApiError::new(
-                StatusCode::CONFLICT,
-                "export_in_progress",
-                "un export de journal est déjà en cours pour cette machine",
-            )),
-        )
+    // Plafonds par organisation et pour l'instance (#303) : `409 exports_busy`, audité de même.
+    let slot = state.exports().try_acquire(ctx.scope.org_id(), machine.id);
+    let (records, failure) = match &slot {
+        Ok(_) => collect_records(&state, &machine, &log, &filter, max_records).await,
+        Err(busy) => (Vec::new(), Some(export_busy(*busy))),
     };
 
     let format = match params.format {
@@ -583,6 +576,28 @@ async fn collect_records(
     (records, None)
 }
 
+fn export_busy(busy: ExportBusy) -> ApiError {
+    match busy {
+        ExportBusy::Machine => ApiError::new(
+            StatusCode::CONFLICT,
+            "export_in_progress",
+            "un export de journal est déjà en cours pour cette machine",
+        ),
+        ExportBusy::Organization => ApiError::new(
+            StatusCode::CONFLICT,
+            "exports_busy",
+            "l'organisation a déjà son nombre maximal d'exports de journal en cours : réessayez \
+             quand l'un d'eux sera terminé",
+        ),
+        ExportBusy::Instance => ApiError::new(
+            StatusCode::CONFLICT,
+            "exports_busy",
+            "le serveur a déjà son nombre maximal d'exports de journal en cours : réessayez dans \
+             quelques minutes",
+        ),
+    }
+}
+
 fn export_timeout() -> ApiError {
     ApiError::new(
         StatusCode::GATEWAY_TIMEOUT,
@@ -606,46 +621,96 @@ fn record_bytes(record: &EventRecord) -> usize {
         + optional(&record.message)
 }
 
-/// Machines dont un journal est en cours d'export (#114).
-#[derive(Debug, Default)]
+/// Exports de journaux en cours (#114, #303) : un seul à la fois par machine, au plus
+/// `per_org` par organisation et `total` pour l'instance. La mémoire tenue par les exports est ainsi
+/// bornée par `total` × [`ApiConfig::export_max_bytes`](crate::ApiConfig), quel que soit le nombre de
+/// machines d'une organisation, et une organisation n'en prend pas toutes les places.
+#[derive(Debug)]
 pub(crate) struct ExportSlots {
-    busy: Mutex<HashSet<MachineId>>,
+    per_org: usize,
+    total: usize,
+    busy: Mutex<Busy>,
+}
+
+#[derive(Debug, Default)]
+struct Busy {
+    machines: HashSet<MachineId>,
+    orgs: HashMap<OrgId, usize>,
+}
+
+/// Raison d'un refus de réservation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ExportBusy {
+    /// Un export est déjà en cours pour cette machine.
+    Machine,
+    /// L'organisation a déjà son nombre maximal d'exports en cours.
+    Organization,
+    /// L'instance a déjà son nombre maximal d'exports en cours.
+    Instance,
 }
 
 impl ExportSlots {
-    /// Réserve la machine pour un export ; `None` si un export y est déjà en cours.
-    pub(crate) fn try_acquire(&self, machine: MachineId) -> Option<ExportSlot<'_>> {
-        let inserted = self
-            .busy
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(machine);
-        // Le jeton n'est construit qu'une fois la machine réservée et le verrou rendu : un jeton
-        // détruit aussitôt libérerait la machine d'un autre export (et reprendrait le verrou).
-        if inserted {
-            Some(ExportSlot {
-                slots: self,
-                machine,
-            })
-        } else {
-            None
+    pub(crate) fn new(per_org: usize, total: usize) -> Self {
+        Self {
+            per_org: per_org.max(1),
+            total: total.max(1),
+            busy: Mutex::default(),
         }
+    }
+
+    /// Réserve la machine pour un export, et une place de son organisation et de l'instance.
+    pub(crate) fn try_acquire(
+        &self,
+        org: &OrgId,
+        machine: MachineId,
+    ) -> Result<ExportSlot<'_>, ExportBusy> {
+        {
+            let mut busy = self.busy.lock().unwrap_or_else(PoisonError::into_inner);
+            if busy.machines.contains(&machine) {
+                return Err(ExportBusy::Machine);
+            }
+            if busy.machines.len() >= self.total {
+                return Err(ExportBusy::Instance);
+            }
+            let org_count = busy.orgs.get(org).copied().unwrap_or(0);
+            if org_count >= self.per_org {
+                return Err(ExportBusy::Organization);
+            }
+            busy.machines.insert(machine);
+            busy.orgs.insert(org.clone(), org_count + 1);
+        }
+        // Le jeton n'est construit qu'une fois la réservation faite et le verrou rendu : un jeton
+        // détruit aussitôt libérerait la place d'un autre export (et reprendrait le verrou).
+        Ok(ExportSlot {
+            slots: self,
+            org: org.clone(),
+            machine,
+        })
     }
 }
 
-/// Réservation d'une machine pour un export, rendue à sa destruction.
+/// Réservation d'une machine pour un export, rendue à sa destruction (fin de la requête ou abandon
+/// du client).
 pub(crate) struct ExportSlot<'a> {
     slots: &'a ExportSlots,
+    org: OrgId,
     machine: MachineId,
 }
 
 impl Drop for ExportSlot<'_> {
     fn drop(&mut self) {
-        self.slots
+        let mut busy = self
+            .slots
             .busy
             .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .remove(&self.machine);
+            .unwrap_or_else(PoisonError::into_inner);
+        busy.machines.remove(&self.machine);
+        if let Some(count) = busy.orgs.get_mut(&self.org) {
+            *count = count.saturating_sub(1);
+            if *count == 0 {
+                busy.orgs.remove(&self.org);
+            }
+        }
     }
 }
 
@@ -762,6 +827,42 @@ mod tests {
 
     use super::*;
 
+    /// #303 : par machine, par organisation, pour l'instance ; chaque place se rend à la fin.
+    #[test]
+    fn export_slots_are_capped_per_org_and_per_instance() {
+        let slots = ExportSlots::new(2, 3);
+        let (a, b) = (
+            OrgId::new("org-a").expect("org"),
+            OrgId::new("org-b").expect("org"),
+        );
+        let machine = || MachineId(Uuid::new_v4());
+        let first = machine();
+        let a1 = slots.try_acquire(&a, first).expect("premier export de A");
+        assert_eq!(
+            slots.try_acquire(&a, first).err(),
+            Some(ExportBusy::Machine)
+        );
+        let a2 = slots
+            .try_acquire(&a, machine())
+            .expect("second export de A");
+        assert_eq!(
+            slots.try_acquire(&a, machine()).err(),
+            Some(ExportBusy::Organization),
+            "troisième export de A refusé"
+        );
+        let b1 = slots.try_acquire(&b, machine()).expect("B garde une place");
+        assert_eq!(
+            slots.try_acquire(&b, machine()).err(),
+            Some(ExportBusy::Instance),
+            "l'instance est pleine"
+        );
+        drop(a1);
+        let b2 = slots.try_acquire(&b, machine()).expect("place rendue");
+        drop((a2, b1, b2));
+        let busy = slots.busy.lock().unwrap_or_else(PoisonError::into_inner);
+        assert!(busy.machines.is_empty() && busy.orgs.is_empty(), "{busy:?}");
+    }
+
     fn record() -> EventRecord {
         EventRecord {
             record_id: 42,
@@ -833,19 +934,20 @@ mod tests {
 
     #[test]
     fn une_machine_n_a_qu_un_export_a_la_fois_et_le_jeton_se_rend() {
-        let slots = ExportSlots::default();
+        let slots = ExportSlots::new(4, 4);
+        let org = OrgId::new("org-a").expect("org");
         let a = MachineId(Uuid::new_v4());
         let b = MachineId(Uuid::new_v4());
-        let first = slots.try_acquire(a).expect("libre");
-        assert!(slots.try_acquire(a).is_none(), "déjà en cours");
+        let first = slots.try_acquire(&org, a).expect("libre");
+        assert!(slots.try_acquire(&org, a).is_err(), "déjà en cours");
         // Un refus ne libère pas la machine de l'export en cours.
         assert!(
-            slots.try_acquire(a).is_none(),
+            slots.try_acquire(&org, a).is_err(),
             "toujours en cours après un refus"
         );
-        assert!(slots.try_acquire(b).is_some(), "autre machine");
+        assert!(slots.try_acquire(&org, b).is_ok(), "autre machine");
         drop(first);
-        assert!(slots.try_acquire(a).is_some(), "rendu à la destruction");
+        assert!(slots.try_acquire(&org, a).is_ok(), "rendu à la destruction");
     }
 
     #[test]

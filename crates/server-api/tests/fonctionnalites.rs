@@ -279,6 +279,31 @@ async fn couper_une_fonctionnalite_laisse_arreter_ce_qui_tourne() {
     let resp = app.post("/executions", &tech, run).await;
     resp.expect(StatusCode::FORBIDDEN);
     assert_eq!(resp.code(), "feature_disabled");
+    // `GET /me` (#311) : la capacité coupée ne figure plus dans `capabilities`, mais reste dans
+    // `role_capabilities`, pour que la console garde ses boutons d'arrêt ; un lecteur ne l'a nulle part.
+    let me = app.get("/me", &tech).await;
+    me.expect(StatusCode::OK);
+    let me = me.json();
+    let listed = |field: &str, capability: &str| {
+        me[field]
+            .as_array()
+            .expect(field)
+            .iter()
+            .any(|c| c == capability)
+    };
+    assert!(!listed("capabilities", "run_commands"), "{me}");
+    assert!(listed("role_capabilities", "run_commands"), "{me}");
+    assert!(!listed("capabilities", "manage_packages"), "{me}");
+    assert!(listed("role_capabilities", "manage_packages"), "{me}");
+    let viewer_me = app.get("/me", &viewer).await.json();
+    assert!(
+        !viewer_me["role_capabilities"]
+            .as_array()
+            .expect("role_capabilities")
+            .iter()
+            .any(|c| c == "run_commands"),
+        "{viewer_me}"
+    );
     // Arrêter : permis au rôle.
     let resp = app
         .post(&format!("/executions/{job}/cancel"), &tech, json!({}))

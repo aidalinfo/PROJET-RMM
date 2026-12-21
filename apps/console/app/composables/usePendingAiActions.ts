@@ -12,13 +12,13 @@ let latest = 0
 
 export function usePendingAiActions() {
   const { activeOrganizationId } = useConsole()
-  const { can, status } = useRmmMe()
+  const { canStop, status } = useRmmMe()
   const api = useRmmClient()
   const count = useState<number>('rmm-ai-actions-pending', () => 0)
 
   async function refresh(): Promise<void> {
     const mine = ++latest
-    if (!activeOrganizationId.value || status.value !== 'success' || !can('run_commands')) {
+    if (!activeOrganizationId.value || status.value !== 'success' || !canStop('run_commands')) {
       count.value = 0
       return
     }

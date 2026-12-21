@@ -189,6 +189,12 @@ pub async fn run_with_listeners(
             path: config.packages.dir.clone(),
             source,
         })?;
+    // Temporaires de dépôts interrompus par un arrêt du processus (#281) : rien n'est en cours.
+    match store.purge_tmp() {
+        Ok(0) => {}
+        Ok(removed) => tracing::info!(removed, "dépôt des paquets : temporaires supprimés"),
+        Err(error) => tracing::warn!(%error, "dépôt des paquets : temporaires non supprimés"),
+    }
 
     let mut mcp = None;
     let api = match &config.api {
@@ -227,6 +233,7 @@ pub async fn run_with_listeners(
                 store: store.clone(),
                 max_file_bytes: config.packages.max_file_bytes,
                 quota_bytes: config.packages.quota_bytes,
+                uploads: rmm_server_api::UploadLimits::default(),
             });
             if let Some(mcp_settings) = &settings.mcp {
                 // Second vérificateur sur le même JWKS : émetteur OAuth, audience = ressource MCP.

@@ -514,6 +514,84 @@ async fn un_outil_lit_le_parc_de_l_organisation_et_respecte_le_reglage_et_le_rol
 
 /// L'IP du client n'est filtrée ni par la liste de l'organisation (décision du commanditaire,
 /// ADR 0018), alors que l'API de la console la refuse.
+/// #294 : l'argument `id` d'un outil de liste n'entre pas dans `mcp.tool_call`, même long ou porteur
+/// d'un caractère NUL ; un outil à paramètre de chemin y inscrit l'UUID analysé. Un corps au-delà
+/// de la borne du serveur MCP reçoit 413.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn l_id_d_un_outil_de_liste_n_entre_pas_dans_le_journal() {
+    let app = app().await;
+    let a = fleet(&app, "PC-MCP-ID").await;
+    enable_ai_access(&app, &a.org).await;
+    let user = random_user();
+    let token = app.mcp_token(&user, &[(&a.org, "viewer")]);
+
+    let marker = "texte-libre-dans-le-journal";
+    let long = format!("{marker}{}", "x".repeat(256 * 1024));
+    let calls = [
+        ("machines_list", json!({ "q": "PC", "id": marker })),
+        ("groups_list", json!({ "id": long })),
+        (
+            "deployments_list",
+            json!({ "id": format!("{marker}\u{0}b") }),
+        ),
+    ];
+    for (tool, args) in &calls {
+        expect_ok(&app.mcp_tool(&token, tool, args.clone()).await);
+    }
+    let machine = app
+        .mcp_tool(
+            &token,
+            "machine_get",
+            json!({ "id": a.machine.id.to_string().to_uppercase() }),
+        )
+        .await;
+    expect_ok(&machine);
+
+    let audit = audit_details(&app, &a.org).await;
+    let tool_calls: Vec<&Value> = audit
+        .iter()
+        .filter(|(action, _)| action == "mcp.tool_call")
+        .map(|(_, details)| details)
+        .collect();
+    for (tool, _) in &calls {
+        let entry = tool_calls
+            .iter()
+            .find(|details| details["tool"] == *tool)
+            .unwrap_or_else(|| panic!("mcp.tool_call de {tool} : {tool_calls:?}"));
+        assert_eq!(entry["status"], "ok");
+        assert!(entry.get("id").is_none(), "{tool} : {entry}");
+    }
+    assert!(
+        !tool_calls
+            .iter()
+            .any(|details| details.to_string().contains(marker)),
+        "aucun texte libre dans mcp.tool_call"
+    );
+    let get = tool_calls
+        .iter()
+        .find(|details| details["tool"] == "machine_get")
+        .expect("mcp.tool_call de machine_get");
+    assert_eq!(get["machine_id"], a.machine.id.to_string());
+
+    // Au-delà de la borne du corps : 413, avant tout appel d'outil.
+    let oversized = "x".repeat(rmm_server_api::mcp::MAX_REQUEST_BODY_BYTES + 1);
+    let body = json!({
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": { "name": "machines_list", "arguments": { "q": oversized } },
+    });
+    let headers = [
+        ("mcp-protocol-version", MCP_VERSION),
+        ("mcp-method", "tools/call"),
+        ("mcp-name", "machines_list"),
+    ];
+    app.mcp_raw(ip(PEER), Some(&token), &headers, &body)
+        .await
+        .expect(StatusCode::PAYLOAD_TOO_LARGE);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
 async fn la_liste_d_ip_de_l_organisation_ne_s_applique_pas_au_mcp() {

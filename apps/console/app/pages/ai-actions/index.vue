@@ -16,7 +16,7 @@ const PENDING_PAGE = 100
 const { t, locale } = useI18n()
 const api = useRmmClient()
 const { activeOrganizationId } = useConsole()
-const { can, status: meStatus } = useRmmMe()
+const { canStop, status: meStatus } = useRmmMe()
 const labels = useAiActionLabels()
 
 useBreadcrumbs(['nav.aiActions'])
@@ -104,7 +104,8 @@ async function stopSession(a: AiAction) {
   }
 }
 
-const forbidden = computed(() => meStatus.value === 'success' && !can('run_commands'))
+// Lire et arrêter les demandes restent permis fonctionnalité « Scripts » coupée (ADR 0026, #311).
+const forbidden = computed(() => meStatus.value === 'success' && !canStop('run_commands'))
 
 const STATUS_TONE: Record<AiAction['status'], string> = {
   pending: 'bg-(--warn-soft) text-(--warn)',

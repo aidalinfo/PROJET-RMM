@@ -20,7 +20,7 @@ const { t, locale } = useI18n()
 const api = useRmmClient()
 const route = useRoute()
 const toast = useToast()
-const { can } = useRmmMe()
+const { can, canStop } = useRmmMe()
 
 const id = computed(() => String(route.params.id ?? ''))
 const deployment = ref<Schemas['DeploymentDto'] | null>(null)
@@ -95,7 +95,8 @@ const done = computed(() => (deployment.value ? succeededCount(deployment.value.
 // Fenêtre de maintenance supprimée : le serveur refuse la relance (409), la console ne la propose pas.
 const isWindowDeleted = computed(() => windowDeleted(events.value))
 const canRetry = computed(() => canPilot.value && deployment.value?.status !== 'cancelled' && !isWindowDeleted.value && retryable.value > 0)
-const canCancel = computed(() => canPilot.value && !!deployment.value && isActiveDeployment(deployment.value.status))
+// Annuler reste permis fonctionnalité coupée (ADR 0026, #311) ; relancer, non.
+const canCancel = computed(() => !!deployment.value && canStop(deploymentCapability(deployment.value.kind)) && isActiveDeployment(deployment.value.status))
 
 const what = computed(() => {
   const d = deployment.value

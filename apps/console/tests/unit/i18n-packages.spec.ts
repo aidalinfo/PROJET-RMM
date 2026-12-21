@@ -44,7 +44,7 @@ const keys = [
   'maintenance.summaryNextDay',
   'maintenance.hours',
   'maintenance.hoursNextDay',
-  ...['tooLarge', 'quota', 'alreadyUploaded', 'unavailable', 'invalid', 'network'].map((e) => `packages.upload.errors.${e}`),
+  ...['tooLarge', 'quota', 'busy', 'alreadyUploaded', 'unavailable', 'invalid', 'network'].map((e) => `packages.upload.errors.${e}`),
   'packages.retire.inUsePackage',
   'packages.retire.inUseVersion',
   'packages.edit.inUseVersion',

@@ -46,6 +46,7 @@ pub use mcp::{MCP_PATH, McpConfig, McpSetupError, mcp_router};
 pub use rmm_server_relay as relay;
 pub use state::{
     ApiConfig, ApiState, CertificateValidity, McpTokenVerifier, PackageRepository, TokenVerifier,
+    UploadLimits,
 };
 
 #[derive(OpenApi)]

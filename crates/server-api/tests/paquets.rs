@@ -763,3 +763,135 @@ async fn une_version_se_corrige_sauf_pendant_un_deploiement_actif() {
     .await
     .expect(StatusCode::NOT_FOUND);
 }
+
+// ---------------------------------------------------------------- #281 : dépôts en cours bornés
+
+/// Dépôt dont le corps part par morceaux envoyés à la main : rend l'émetteur, tenu par le test, et
+/// la réponse attendue en tâche de fond.
+fn held_upload(
+    app: &TestApp,
+    token: &str,
+    version: &str,
+) -> (
+    tokio::sync::mpsc::Sender<Vec<u8>>,
+    tokio::task::JoinHandle<axum::http::StatusCode>,
+    tokio::task::JoinHandle<String>,
+) {
+    use axum::body::Body;
+    use axum::extract::ConnectInfo;
+    use http_body_util::BodyExt;
+    use tower::ServiceExt;
+
+    let (tx, rx) = tokio::sync::mpsc::channel::<Vec<u8>>(4);
+    let chunks = futures_util::stream::unfold(rx, |mut rx| async move {
+        rx.recv()
+            .await
+            .map(|chunk| (Ok::<_, std::io::Error>(axum::body::Bytes::from(chunk)), rx))
+    });
+    let mut request = axum::http::Request::builder()
+        .method(Method::PUT)
+        .uri(format!(
+            "/package-versions/{version}/file?file_name=lent.msi"
+        ))
+        .header("authorization", format!("Bearer {token}"))
+        .header("content-type", "application/octet-stream")
+        .body(Body::from_stream(chunks))
+        .expect("requête");
+    request
+        .extensions_mut()
+        .insert(ConnectInfo(std::net::SocketAddr::new(ip(PEER), 40_001)));
+    let router = app.router.clone();
+    let (status_tx, status_rx) = tokio::sync::oneshot::channel();
+    let response = tokio::spawn(async move {
+        let response = router.oneshot(request).await.expect("réponse");
+        // Le statut d'abord : le test le lit sans attendre le corps.
+        let status = response.status();
+        let body = response
+            .into_body()
+            .collect()
+            .await
+            .map(|b| b.to_bytes())
+            .unwrap_or_default();
+        if status_tx.send(status).is_err() {
+            return String::new();
+        }
+        let json: serde_json::Value = serde_json::from_slice(&body).unwrap_or_default();
+        json["code"].as_str().unwrap_or_default().to_owned()
+    });
+    let status = tokio::spawn(async move { status_rx.await.expect("statut") });
+    (tx, status, response)
+}
+
+/// #281 : un dépôt en cours réserve sa taille au quota de l'organisation ; un second dépôt sur la
+/// même version est refusé ; un envoi muet est abandonné au délai d'inactivité, son temporaire
+/// supprimé, et la réservation rendue.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn un_depot_en_cours_compte_au_quota_et_s_abandonne_s_il_se_tait() {
+    let app = app().await;
+    let fleet = fleet(&app, "PC-DEPOTS").await;
+    let token = app.token(&fleet.org, &random_user(), "technician");
+    let (_, held) = msi_version(&app, &token, "Envoi lent").await;
+    let (_, other) = msi_version(&app, &token, "Autre paquet").await;
+
+    let (tx, status, code) = held_upload(&app, &token, &held);
+    tx.send(vec![1; 10_000]).await.expect("premier morceau");
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    assert_eq!(
+        std::fs::read_dir(app.store.root().join("tmp"))
+            .expect("tmp")
+            .count(),
+        1,
+        "un temporaire pour le dépôt en cours"
+    );
+
+    // Même version : refusé avant lecture du corps.
+    let twice = app
+        .call_raw(
+            Method::PUT,
+            &format!("/package-versions/{held}/file?file_name=lent.msi"),
+            &token,
+            vec![2; 10],
+        )
+        .await;
+    twice.expect(StatusCode::CONFLICT);
+    assert_eq!(twice.code(), "upload_in_progress");
+
+    // Le dépôt en cours réserve 64 Kio des 100 Kio : 40 000 octets de plus dépassent le quota.
+    let over = app
+        .call_raw(
+            Method::PUT,
+            &format!("/package-versions/{other}/file?file_name=autre.msi"),
+            &token,
+            vec![9; 40_000],
+        )
+        .await;
+    over.expect(StatusCode::CONFLICT);
+    assert_eq!(over.code(), "quota_exceeded");
+
+    // Plus rien ne vient : abandon au délai d'inactivité, temporaire supprimé.
+    let status = tokio::time::timeout(std::time::Duration::from_secs(5), status)
+        .await
+        .expect("abandon dans le délai")
+        .expect("statut");
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    drop(tx);
+    assert_eq!(code.await.expect("code"), "upload_timeout");
+    assert_eq!(
+        std::fs::read_dir(app.store.root().join("tmp"))
+            .expect("tmp")
+            .count(),
+        0,
+        "temporaire supprimé"
+    );
+
+    // Réservation rendue : le second dépôt passe.
+    app.call_raw(
+        Method::PUT,
+        &format!("/package-versions/{other}/file?file_name=autre.msi"),
+        &token,
+        vec![9; 40_000],
+    )
+    .await
+    .expect(StatusCode::OK);
+}

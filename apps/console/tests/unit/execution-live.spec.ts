@@ -13,11 +13,11 @@ const M2 = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 const names: Record<string, string> = { [M1]: 'PC-COMPTA-01', [M2]: 'PC-ATELIER-07' }
 const res = (machine_id: string, status: string, extra: Record<string, unknown> = {}) => ({ machine_id, status, stdout: '', stderr: '', output_truncated: false, ...extra })
 
-function setup(capabilities = ['view_machines', 'run_commands']) {
+function setup(capabilities = ['view_machines', 'run_commands'], roleCapabilities = capabilities) {
   const s = sseStream()
   const finalResults = { items: [res(M1, 'completed', { exit_code: 0, duration_ms: 1500, stdout: 'Handles  NPM(K)\n' }), res(M2, 'offline')], next_offset: null }
   const fake = fakeApi([
-    me(capabilities),
+    me(capabilities, roleCapabilities),
     route('GET', /^\/machines\/[0-9a-f-]+$/, (_r, url) => {
       const id = url.pathname.split('/').pop() as string
       return json({ id, agent_id: 'x', group_id: M1, hostname: names[id], agent_version: '0.1.0', status: id === M1 ? 'online' : 'offline', enrolled_at: '2026-11-01T10:00:00Z' })
@@ -87,6 +87,17 @@ describe('ExecutionLive', () => {
     await settle()
     expect(row(w, M1).find('[data-status]').attributes('data-status')).toBe('cancelled')
     expect(w.find('[data-test=cancel]').exists()).toBe(false)
+  })
+
+  it('fonctionnalité « Scripts » coupée : « Annuler » reste, le serveur l’accepte au rôle seul (#311)', async () => {
+    const { s, fake } = setup(['view_machines'], ['view_machines', 'run_commands'])
+    const w = mountWith(ExecutionLive, fake, { executionId: EXEC })
+    await settle()
+    s.send('snapshot', { type: 'snapshot', results: [res(M1, 'running')] })
+    await settle()
+    await w.find('[data-test=cancel]').trigger('click')
+    await settle()
+    expect(fake.calls('POST', `/executions/${EXEC}/cancel`)).toHaveLength(1)
   })
 
   it('sans la capacité d’exécution, pas de bouton d’annulation', async () => {

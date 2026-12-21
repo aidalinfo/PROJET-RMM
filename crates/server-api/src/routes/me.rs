@@ -35,6 +35,11 @@ pub(crate) async fn get_me(
             .filter(|capability| ctx.scope.can(*capability))
             .map(CapabilityDto::from)
             .collect(),
+        role_capabilities: Capability::ALL
+            .into_iter()
+            .filter(|capability| ctx.scope.can_by_role(*capability))
+            .map(CapabilityDto::from)
+            .collect(),
         client_ip: ctx.client_ip.to_string(),
         instance_admin: ctx.global_role == GlobalRole::Admin,
     }))

@@ -25,7 +25,7 @@ use axum::http::header::{
 };
 use axum::http::{Extensions, HeaderMap, HeaderValue, StatusCode};
 use axum::response::Response;
-use futures_util::{Stream, StreamExt};
+use futures_util::Stream;
 use rmm_protocol::handshake::OsFamily;
 use rmm_server_core::repo::agent_updates::AgentRelease;
 use rmm_server_core::repo::agent_updates::{CampaignTargets, NewAgentRelease, NewCampaign};
@@ -119,9 +119,12 @@ pub(crate) async fn publish_agent_release(
             tracing::error!(%error, "dépôt des binaires : écriture impossible");
             ApiError::internal()
         })?;
+    // Même délai d'inactivité et même échéance qu'un dépôt de paquet (#281).
     let mut stream = body.into_data_stream();
-    while let Some(chunk) = stream.next().await {
-        let chunk = chunk.map_err(|_| ApiError::invalid("envoi du fichier interrompu"))?;
+    let deadline = tokio::time::Instant::now() + repository.uploads.max_duration;
+    while let Some(chunk) =
+        crate::routes::packages::next_chunk(&mut stream, &repository.uploads, deadline).await?
+    {
         match upload.write(&chunk).await {
             Ok(()) => {}
             Err(StoreError::TooLarge { limit }) => {

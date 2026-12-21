@@ -18,6 +18,7 @@ export function useCapabilities() {
   const client = useRmmClient()
   const organization = inject(ACTIVE_ORGANIZATION, null)
   const capabilities = ref<Capability[] | null>(null)
+  const roleCapabilities = ref<Capability[] | null>(null)
   const failed = ref(false)
   // Numéro du dernier chargement lancé : la réponse d'un chargement dépassé (organisation changée
   // entre-temps) est ignorée.
@@ -30,11 +31,13 @@ export function useCapabilities() {
       if (mine !== latest) return
       failed.value = !!error
       capabilities.value = data?.capabilities ?? []
+      roleCapabilities.value = data?.role_capabilities ?? []
     } catch {
       if (mine !== latest) return
       // API injoignable : aucune capacité accordée, l'écran le signale par `failed`.
       failed.value = true
       capabilities.value = []
+      roleCapabilities.value = []
     }
   }
 
@@ -48,6 +51,7 @@ export function useCapabilities() {
         }
         latest++
         capabilities.value = null
+        roleCapabilities.value = null
         failed.value = false
       },
       { immediate: true },
@@ -60,5 +64,10 @@ export function useCapabilities() {
     return capabilities.value?.includes(capability) ?? false
   }
 
-  return { capabilities, failed, has, reload: load }
+  /** Capacité du rôle seul, fonctionnalité coupée ou non : pour arrêter ce qui tourne déjà (ADR 0026, #311). */
+  function hasToStop(capability: Capability): boolean {
+    return has(capability) || (roleCapabilities.value?.includes(capability) ?? false)
+  }
+
+  return { capabilities, failed, has, hasToStop, reload: load }
 }

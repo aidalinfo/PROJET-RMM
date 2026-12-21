@@ -1292,3 +1292,55 @@ async fn une_session_validee_n_est_pilotee_que_par_le_client_oauth_qui_l_a_propo
     assert_eq!(ok(&ended)["closed"], true);
     assert_eq!(ok(&ended)["actions"], 0);
 }
+
+/// #310 : `dx` ou `dy` à `i32::MIN` (dont `abs()` déborde) est refusé avant toute construction
+/// d'entrée ; #294 : une combinaison de touches gonflée d'espaces ou de `+` est refusée et n'entre
+/// pas dans l'audit. Rien ne part vers le poste, aucune entrée `desktop.ai_input`.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn molette_et_touches_hors_bornes_sont_refusees_sans_rien_envoyer() {
+    let app = app().await;
+    let f = fleet(&app, "PC-BORNES").await;
+    enable_desktop(&app, &f.org).await;
+    let user = random_user();
+    let (id, mcp, agent, _session) = opened_session(&app, &f, &user).await;
+    agent.keyframe(800, 600, [10, 120, 200]);
+    ok(&app
+        .mcp_tool(&mcp, "desktop_screenshot", json!({ "id": id }))
+        .await);
+
+    for args in [
+        json!({ "id": id, "x": 1, "y": 1, "dy": i32::MIN }),
+        json!({ "id": id, "x": 1, "y": 1, "dx": i32::MIN }),
+        json!({ "id": id, "x": 1, "y": 1, "dx": 51 }),
+        json!({ "id": id, "x": 1, "y": 1, "dy": -51 }),
+    ] {
+        let scrolled = app.mcp_tool(&mcp, "desktop_scroll", args.clone()).await;
+        refused(&scrolled, "invalid");
+    }
+    for keys in [
+        format!("enter{}", "+".repeat(10_000)),
+        format!("enter{}", " ".repeat(10_000)),
+    ] {
+        let pressed = app
+            .mcp_tool(&mcp, "desktop_key", json!({ "id": id, "keys": keys }))
+            .await;
+        refused(&pressed, "invalid");
+    }
+    assert!(
+        audited(&app, &f.org, "desktop.ai_input").await.is_empty(),
+        "aucune entrée refusée n'est journalisée comme partie"
+    );
+
+    // Une valeur dans les bornes part toujours.
+    ok(&app
+        .mcp_tool(
+            &mcp,
+            "desktop_scroll",
+            json!({ "id": id, "x": 1, "y": 1, "dy": -50 }),
+        )
+        .await);
+    let inputs = audited(&app, &f.org, "desktop.ai_input").await;
+    assert_eq!(inputs.len(), 1, "{inputs:?}");
+    assert_eq!(inputs[0]["dy"], -50);
+}

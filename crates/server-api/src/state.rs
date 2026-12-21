@@ -67,6 +67,11 @@ pub struct ApiConfig {
     /// Durée maximale d'un export, toutes pages comprises (#114). Au-delà, l'export échoue
     /// (`504 export_timeout`) ; la route est exclue du délai de requête commun.
     pub export_timeout: Duration,
+    /// Exports de journal simultanés au plus par organisation (#303).
+    pub export_max_per_org: usize,
+    /// Exports de journal simultanés au plus pour l'instance (#303) : la mémoire tenue par les
+    /// exports reste sous ce nombre × [`Self::export_max_bytes`] (× 2 à 3 au pic).
+    pub export_max_concurrent: usize,
     /// Taille maximale d'un fichier transféré (lot 6), en octets. L'agent a son propre plafond
     /// (`rmm_protocol::files::MAX_TRANSFER_BYTES`), plus haut.
     pub max_file_transfer_bytes: u64,
@@ -96,6 +101,8 @@ impl Default for ApiConfig {
             export_max_records: 10_000,
             export_max_bytes: 64 * 1024 * 1024,
             export_timeout: Duration::from_secs(5 * 60),
+            export_max_per_org: 2,
+            export_max_concurrent: 4,
             max_file_transfer_bytes: 2 * 1024 * 1024 * 1024,
             started_at: None,
             server_cert_validity: None,
@@ -113,6 +120,34 @@ pub struct PackageRepository {
     pub max_file_bytes: u64,
     /// Quota par organisation (versions non retirées).
     pub quota_bytes: u64,
+    /// Bornes des dépôts en cours (#281).
+    pub uploads: UploadLimits,
+}
+
+/// Bornes des dépôts de fichiers de paquets en cours (#281) : leur nombre, et le temps qu'un envoi
+/// peut tenir un fichier temporaire. Les octets réservés par un dépôt en cours comptent au quota de
+/// l'organisation jusqu'à sa fin.
+#[derive(Debug, Clone, Copy)]
+pub struct UploadLimits {
+    /// Dépôts simultanés au plus par organisation.
+    pub per_org: usize,
+    /// Dépôts simultanés au plus pour l'instance.
+    pub total: usize,
+    /// Délai au plus entre deux morceaux du corps : au-delà, le dépôt est abandonné.
+    pub idle_timeout: Duration,
+    /// Durée au plus d'un dépôt.
+    pub max_duration: Duration,
+}
+
+impl Default for UploadLimits {
+    fn default() -> Self {
+        Self {
+            per_org: 2,
+            total: 8,
+            idle_timeout: Duration::from_secs(60),
+            max_duration: Duration::from_secs(2 * 60 * 60),
+        }
+    }
 }
 
 /// État de l'API. Clonable à faible coût.
@@ -134,8 +169,11 @@ struct Inner {
     ai_desktop: Arc<crate::ai_desktop::AiDesktopSessions>,
     /// Compteurs des refus audités, pour en borner l'écriture (#31).
     denials: Arc<crate::denials::DenialThrottle>,
-    /// Machines dont un journal est en cours d'export : un seul à la fois par machine (#114).
+    /// Exports de journal en cours : un seul à la fois par machine (#114), plafonnés par
+    /// organisation et pour l'instance (#303).
     exports: Arc<crate::routes::eventlogs::ExportSlots>,
+    /// Dépôts de fichiers de paquets en cours : octets réservés et nombre (#281).
+    uploads: Arc<crate::routes::packages::UploadSlots>,
 }
 
 impl ApiState {
@@ -148,6 +186,10 @@ impl ApiState {
     ) -> Self {
         // Relais par défaut (jambe agent servie par l'écouteur agents) ; le binaire donne le sien
         // par `with_relay`, partagé avec l'écouteur de la jambe agent.
+        let exports = Arc::new(crate::routes::eventlogs::ExportSlots::new(
+            config.export_max_per_org,
+            config.export_max_concurrent,
+        ));
         let relay = Relay::with_default_config(
             Arc::new(db.clone()),
             Arc::new(db.clone()),
@@ -164,7 +206,10 @@ impl ApiState {
                 packages: None,
                 ai_desktop: Arc::default(),
                 denials: Arc::default(),
-                exports: Arc::default(),
+                exports,
+                uploads: Arc::new(crate::routes::packages::UploadSlots::new(
+                    UploadLimits::default(),
+                )),
             }),
         }
     }
@@ -181,13 +226,19 @@ impl ApiState {
     /// Branche le dépôt de paquets (lot 5). Sans lui, le dépôt de fichiers répond `503`.
     pub fn with_packages(self, packages: PackageRepository) -> Self {
         let mut inner = (*self.inner).clone();
+        inner.uploads = Arc::new(crate::routes::packages::UploadSlots::new(packages.uploads));
         inner.packages = Some(packages);
         Self {
             inner: Arc::new(inner),
         }
     }
 
-    /// Exports de journaux en cours, par machine (#114).
+    /// Dépôts de fichiers de paquets en cours (#281).
+    pub(crate) fn uploads(&self) -> &crate::routes::packages::UploadSlots {
+        &self.inner.uploads
+    }
+
+    /// Exports de journaux en cours (#114, #303).
     pub(crate) fn exports(&self) -> &crate::routes::eventlogs::ExportSlots {
         &self.inner.exports
     }

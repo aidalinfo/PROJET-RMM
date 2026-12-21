@@ -2786,7 +2786,7 @@ export interface components {
         };
         /** @description Contexte de la requête courante. */
         MeDto: {
-            /** @description Capacités accordées par le rôle dans l'organisation active. */
+            /** @description Capacités accordées par le rôle dans l'organisation active, fonctionnalités coupées déduites. */
             capabilities: components["schemas"]["CapabilityDto"][];
             /** @description IP du client telle que l'établit le serveur (proxys de confiance seulement). */
             client_ip: string;
@@ -2798,6 +2798,12 @@ export interface components {
             instance_admin: boolean;
             organization_id: string;
             role: components["schemas"]["RoleDto"];
+            /**
+             * @description Capacités du **rôle seul**, interrupteurs de l'organisation ignorés. Ne servent qu'à arrêter
+             *     ou suivre ce qui tourne déjà (annuler une exécution ou un déploiement, arrêter une session
+             *     d'agent IA) : couper une fonctionnalité n'empêche jamais d'arrêter (ADR 0026, #311).
+             */
+            role_capabilities: components["schemas"]["CapabilityDto"][];
             user_id: string;
         };
         /**

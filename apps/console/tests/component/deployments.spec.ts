@@ -21,11 +21,11 @@ import { createFakeClient, fail, GROUPS, machine, mount, ok, resetApp, waitFor }
 
 const h = await vi.hoisted(async () => {
   const { ref } = await import('vue')
-  return { client: null as unknown, capabilities: ref<string[]>([]), meStatus: ref('success'), org: ref<string | null>('org00000000000000000000000000001') }
+  return { client: null as unknown, capabilities: ref<string[]>([]), stopCapabilities: ref<string[]>([]), meStatus: ref('success'), org: ref<string | null>('org00000000000000000000000000001') }
 })
 
 mockNuxtImport('useRmmClient', () => () => h.client)
-mockNuxtImport('useRmmMe', () => () => ({ me: null, status: h.meStatus, can: (c: string) => h.capabilities.value.includes(c), reload: async () => {}, ready: async () => {} }))
+mockNuxtImport('useRmmMe', () => () => ({ me: null, status: h.meStatus, can: (c: string) => h.capabilities.value.includes(c), canStop: (c: string) => h.capabilities.value.includes(c) || h.stopCapabilities.value.includes(c), reload: async () => {}, ready: async () => {} }))
 mockNuxtImport('useConsole', () => () => ({ activeOrganizationId: h.org, allowed: () => true }))
 vi.mock('~/utils/auth-client', () => ({ authClient: { getSession: async () => ({ data: { user: { id: 'u1' }, session: {} } }) } }))
 
@@ -127,6 +127,7 @@ function detailApi(dep = deployment()) {
 
 beforeEach(async () => {
   h.capabilities.value = ['view_machines', 'manage_packages', 'install_patches']
+  h.stopCapabilities.value = []
   await resetApp()
 })
 afterEach(async () => {
@@ -393,6 +394,20 @@ describe('Suivi d’un déploiement', () => {
     expect(w.get('[data-test="target-log"]').text()).toContain('appareil retiré du parc')
     expect(w.get('[data-event="cancelled"] [data-test="event-text"]').text()).toBe('Appareil retiré du parc : son installation est annulée')
     expect(w.get('[data-test="journal"]').text()).toContain(M2.hostname)
+  })
+
+  it('fonctionnalité « Paquets » coupée : « Annuler » reste (rôle seul), la relance non (#311)', async () => {
+    h.capabilities.value = ['view_machines', 'install_patches']
+    h.stopCapabilities.value = ['view_machines', 'manage_packages', 'install_patches']
+    const fake = detailApi(deployment({ status: 'running' }))
+    h.client = fake.client
+    const w = await mount(DeploymentPage, { route: `/deployments/${DEP}` })
+    await waitFor(() => w.findAll('[data-target]').length === 4)
+    expect(w.find('[data-test="retry"]').exists()).toBe(false)
+    await w.get('[data-test="cancel"]').trigger('click')
+    await waitFor(() => document.body.querySelectorAll('[role="dialog"]').length > 0)
+    buttonIn(openDialog(), 'Annuler le déploiement').click()
+    await waitFor(() => fake.callsTo('POST', '/deployments/{id}/cancel').length === 1)
   })
 
   it('sans la capacité du type de déploiement : ni relance ni annulation', async () => {

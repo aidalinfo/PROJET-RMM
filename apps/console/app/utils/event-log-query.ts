@@ -148,6 +148,8 @@ export function eventLogErrorKey(code: string | undefined, status: number | unde
       return 'events.errors.invalid'
     case 'export_in_progress':
       return 'events.errors.exportInProgress'
+    case 'exports_busy':
+      return 'events.errors.exportsBusy'
     case 'export_too_large':
       return 'events.errors.exportTooLarge'
     case 'export_timeout':

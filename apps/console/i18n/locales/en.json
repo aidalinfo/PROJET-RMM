@@ -904,6 +904,7 @@
       "notFound": "This device cannot be found.",
       "invalid": "The filters were rejected: check what you entered.",
       "exportInProgress": "An export of this log is already running for this device. Try again once it has finished.",
+      "exportsBusy": "Too many log exports are running for your organization or on the server. Try again in a few minutes.",
       "exportTooLarge": "The export is too large. Narrow the filters or the time range.",
       "exportTimeout": "The export exceeded its maximum duration. Narrow the filters or the time range.",
       "generic": "Reading the log did not complete.",
@@ -2148,6 +2149,7 @@
         "tooLarge": "File too large: it exceeds the maximum size accepted by the server.",
         "quota": "The organization’s package repository quota is exceeded: retire unused versions.",
         "alreadyUploaded": "This version already has its file: create a new version.",
+        "busy": "Another file upload is running for this version or your organization. Try again once it has finished.",
         "unavailable": "The package repository is not configured on this server.",
         "invalid": "File name or version rejected by the server.",
         "network": "The upload was interrupted (connection lost or file rejected midway). Try again."

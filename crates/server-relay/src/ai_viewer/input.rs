@@ -25,6 +25,13 @@ use rmm_protocol::desktop::{DesktopControl, MAX_TYPED_TEXT_BYTES, MobileAction, 
 /// Texte tapé en une fois, en caractères.
 pub const MAX_TYPE_CHARS: usize = 2_000;
 
+/// Longueur au plus, en octets, d'une combinaison de touches (`ctrl+shift+esc`) : la chaîne est
+/// recopiée dans l'audit `desktop.ai_input`, elle reste courte (#294).
+pub const MAX_KEYS_BYTES: usize = 64;
+
+/// Crans de molette au plus par axe et par appel (ADR 0022, #310).
+pub const MAX_SCROLL_NOTCHES: i32 = 50;
+
 /// Action d'agent IA refusée avant tout envoi.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum InputError {
@@ -47,6 +54,8 @@ pub enum InputError {
     Untypable(char, &'static str),
     #[error("texte vide ou de plus de {MAX_TYPE_CHARS} caractères")]
     TextLength,
+    #[error("combinaison de touches de plus de {MAX_KEYS_BYTES} octets")]
+    KeysLength,
     #[error(
         "touche « {0} » sans équivalent sur Android : esc (ou back), home, recents, notifications, enter, backspace, delete, tab, up, down, left, right"
     )]
@@ -165,10 +174,15 @@ impl InputCounter {
     }
 
     /// Molette : `notches` crans (positif : vers le bas ou la droite), 120 unités par cran,
-    /// découpés en messages de 10 crans au plus.
+    /// découpés en messages de 10 crans au plus. Chaque axe est ramené à
+    /// ±[`MAX_SCROLL_NOTCHES`] crans, quelle que soit la valeur de l'appelant (#310) : au plus
+    /// 1 + 5 messages.
     pub fn scroll(&mut self, at: (u16, u16), dx: i32, dy: i32) -> Vec<DesktopControl> {
         let mut out = vec![self.move_to(at)];
-        let (mut dx, mut dy) = (dx, dy);
+        let (mut dx, mut dy) = (
+            dx.clamp(-MAX_SCROLL_NOTCHES, MAX_SCROLL_NOTCHES),
+            dy.clamp(-MAX_SCROLL_NOTCHES, MAX_SCROLL_NOTCHES),
+        );
         while dx != 0 || dy != 0 {
             let step = |rest: &mut i32| {
                 let take = (*rest).clamp(-10, 10);
@@ -282,6 +296,9 @@ fn is_modifier(code: &str) -> bool {
 /// Combinaison `ctrl+c`, `enter`, `win`, `ctrl+shift+esc`, `alt+f4` → frappes. Ctrl+Alt+Suppr est
 /// refusé (séquence sécurisée, jamais permise à un agent IA).
 pub fn key_combo(combo: &str) -> Result<Vec<Stroke>, InputError> {
+    if combo.len() > MAX_KEYS_BYTES {
+        return Err(InputError::KeysLength);
+    }
     let names: Vec<&str> = combo
         .split('+')
         .map(str::trim)
@@ -527,6 +544,9 @@ pub enum MobileKey {
 /// physique branché au téléphone ; `home` (ou `win`) = Accueil ; `recents`, `notifications` ;
 /// touches d'édition. Pas de combinaison.
 pub fn mobile_key(name: &str) -> Result<MobileKey, InputError> {
+    if name.len() > MAX_KEYS_BYTES {
+        return Err(InputError::KeysLength);
+    }
     let trimmed = name.trim();
     let action = match trimmed.to_ascii_lowercase().as_str() {
         "back" | "esc" | "escape" => Some(MobileAction::Back),
@@ -867,5 +887,37 @@ mod tests {
             })
             .collect();
         assert!(seqs.windows(2).all(|w| w[0] < w[1]), "{seqs:?}");
+    }
+
+    /// #294 : une combinaison remplie d'espaces ou de `+` ne passe plus, quelle que soit sa longueur.
+    #[test]
+    fn keys_are_bounded_in_length() {
+        assert!(key_combo("ctrl+shift+esc").is_ok());
+        let padded_plus = format!("enter{}", "+".repeat(10_000));
+        let padded_space = format!("enter{}", " ".repeat(10_000));
+        for keys in [&padded_plus, &padded_space] {
+            assert!(matches!(key_combo(keys), Err(InputError::KeysLength)));
+            assert!(matches!(mobile_key(keys), Err(InputError::KeysLength)));
+        }
+    }
+
+    /// #310 : `i32::MIN` (dont `abs()` déborde) ne fait plus construire des millions d'entrées.
+    #[test]
+    fn scroll_bounds_extreme_values() {
+        let mut counter = InputCounter::default();
+        for (dx, dy) in [
+            (0, i32::MIN),
+            (i32::MIN, 0),
+            (i32::MAX, i32::MAX),
+            (i32::MIN, i32::MAX),
+        ] {
+            let wheel = counter.scroll((1, 1), dx, dy);
+            assert!(wheel.len() <= 6, "{dx}, {dy} : {} entrées", wheel.len());
+            let (tx, ty) = wheel.iter().fold((0i32, 0i32), |(x, y), c| match c {
+                DesktopControl::Wheel { dx, dy, .. } => (x + i32::from(*dx), y + i32::from(*dy)),
+                _ => (x, y),
+            });
+            assert!(tx.abs() <= MAX_SCROLL_NOTCHES * 120 && ty.abs() <= MAX_SCROLL_NOTCHES * 120);
+        }
     }
 }

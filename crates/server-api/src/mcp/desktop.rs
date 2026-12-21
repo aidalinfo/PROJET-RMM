@@ -29,7 +29,8 @@ use rmm_server_core::{AuditEvent, MachineId, OrgScope, Outcome};
 use rmm_server_relay::AiViewerError;
 use rmm_server_relay::ai_viewer::frame::Snapshot;
 use rmm_server_relay::ai_viewer::input::{
-    Basis, InputError, Layout, MAX_TYPE_CHARS, key_combo, mobile_key, mobile_text, type_text,
+    Basis, InputError, Layout, MAX_KEYS_BYTES, MAX_SCROLL_NOTCHES, MAX_TYPE_CHARS, key_combo,
+    mobile_key, mobile_text, type_text,
 };
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -50,8 +51,6 @@ pub(crate) const SCREENSHOT_MAX_SIDE: u32 = 1568;
 const AFTER_ACTION: Duration = Duration::from_millis(500);
 /// Attente de la première image (consentement de l'utilisateur, première image clé).
 const FIRST_IMAGE: Duration = Duration::from_secs(8);
-/// Crans de molette par appel, au plus.
-const MAX_SCROLL_NOTCHES: i32 = 50;
 
 /// Les outils du dépannage visuel, dans l'ordre du catalogue.
 pub(crate) const DESKTOP_TOOLS: [&str; 9] = [
@@ -185,7 +184,8 @@ pub(crate) fn schema(name: &str) -> (Map<String, Value>, Vec<String>) {
                                     alt+f4, ctrl+shift+esc… (Ctrl+Alt+Suppr refusé). Téléphone \
                                     Android : une seule touche, esc (ou back) = Retour, home, \
                                     recents, notifications, enter, backspace, delete, tab, \
-                                    flèches"
+                                    flèches",
+                    "maxLength": MAX_KEYS_BYTES
                 }),
             );
             required.push("keys".to_owned());
@@ -248,7 +248,10 @@ fn input_failure(error: InputError) -> ToolFailure {
         InputError::SecureAttention => "forbidden",
         InputError::Untypable(..) => "untypable",
         InputError::OutOfCapture { .. } => "out_of_capture",
-        InputError::UnknownKey(_) | InputError::TextLength | InputError::MobileKey(_) => "invalid",
+        InputError::UnknownKey(_)
+        | InputError::TextLength
+        | InputError::KeysLength
+        | InputError::MobileKey(_) => "invalid",
     };
     refused(code, error.to_string())
 }
@@ -586,10 +589,9 @@ async fn act(
                 }
                 _ => {
                     let (dx, dy) = (point.dx.unwrap_or(0), point.dy.unwrap_or(0));
-                    if dx.abs() > MAX_SCROLL_NOTCHES
-                        || dy.abs() > MAX_SCROLL_NOTCHES
-                        || (dx == 0 && dy == 0)
-                    {
+                    // Comparaison par intervalle : `i32::MIN.abs()` déborde (#310).
+                    let notches = -MAX_SCROLL_NOTCHES..=MAX_SCROLL_NOTCHES;
+                    if !notches.contains(&dx) || !notches.contains(&dy) || (dx == 0 && dy == 0) {
                         return Err(ToolFailure::invalid(format!(
                             "dx, dy : de -{MAX_SCROLL_NOTCHES} à {MAX_SCROLL_NOTCHES} crans, l'un \
                              au moins non nul"

@@ -904,6 +904,7 @@
       "notFound": "Cet appareil est introuvable.",
       "invalid": "Les filtres ont été refusés : vérifiez leur saisie.",
       "exportInProgress": "Un export de ce journal est déjà en cours pour cet appareil. Réessayez quand il sera terminé.",
+      "exportsBusy": "Trop d’exports de journal sont en cours pour votre organisation ou sur le serveur. Réessayez dans quelques minutes.",
       "exportTooLarge": "L’export est trop volumineux. Restreignez les filtres ou la période.",
       "exportTimeout": "L’export a dépassé sa durée maximale. Restreignez les filtres ou la période.",
       "generic": "La lecture du journal n’a pas abouti.",
@@ -2148,6 +2149,7 @@
         "tooLarge": "Fichier trop volumineux : il dépasse la taille maximale acceptée par le serveur.",
         "quota": "Quota du dépôt de paquets de l’organisation dépassé : retirez des versions inutiles.",
         "alreadyUploaded": "Cette version a déjà son fichier : créez une nouvelle version.",
+        "busy": "Un autre dépôt de fichier est en cours pour cette version ou votre organisation. Réessayez quand il sera terminé.",
         "unavailable": "Le dépôt de paquets n’est pas configuré sur ce serveur.",
         "invalid": "Nom de fichier ou version refusé par le serveur.",
         "network": "L’envoi a été interrompu (connexion coupée ou fichier refusé en cours de route). Réessayez."
