@@ -368,7 +368,7 @@ test('tarifs : une seule source, exemples justes, boutons configurables (#201)',
   for (const l of LANGS) {
     const html = read(fileOf('tarifs', l))
     for (const n of TARIFS.exemples) assert.ok(html.includes(`<td>${eur(mensuelCloud(n), l)}</td><td>${eur(mensuelCloud(n, true), l)}</td>`), `tarifs/${l} : exemple ${n}`)
-    assert.ok(html.includes(eur(TARIFS.fondateur.prix, l)) && html.includes(eur(TARIFS.support[1], l)), `tarifs/${l} : grille`)
+    assert.ok(html.includes(eur(TARIFS.fondateur.prix, l)) && html.includes(eur(TARIFS.support[1].prix, l)), `tarifs/${l} : grille`)
     // boutons : vers les sections des formulaires (#205), jamais de script tiers
     assert.ok(html.includes(`href="${bouton('listeAttente', l)}"`), `tarifs/${l} : bouton liste d’attente`)
     assert.ok(html.includes(`href="${lienInstallation(l)}"`), `tarifs/${l} : installer chez soi`)
@@ -385,6 +385,45 @@ test('tarifs : une seule source, exemples justes, boutons configurables (#201)',
     assert.throws(() => bouton('listeAttente', 'fr'), /id de section/)
   } finally {
     TARIFS.boutons.listeAttente.formulaire = essai
+  }
+})
+
+test('support du libre : les deux niveaux, leur contenu exact et les limites, depuis tarifs.mjs (#325)', () => {
+  assert.deepEqual(TARIFS.support.map((n) => n.prix), [4900, 9900])
+  const attendu = {
+    fr: {
+      cartes: [
+        ['Essentiel : 49 € HT par mois et par instance', 'Contact : E-mail', 'Première réponse visée : 2 jours ouvrés', 'Temps inclus : 1 h par mois', 'Mises à jour : Questions et diagnostic'],
+        ['Pro : 99 € HT par mois et par instance', 'Contact : E-mail et visio', 'Première réponse visée : 1 jour ouvré', 'Temps inclus : 2 h par mois', 'Mises à jour : Questions et diagnostic, et une mise à jour accompagnée par trimestre (1 h maximum, prise sur le temps inclus)']
+      ],
+      devis: 'Pour le support de PALMI auto-hébergé ou une prestation ponctuelle, contactez-nous pour obtenir un devis, sans souscription en ligne. L’annexe « Support PALMI » jointe au devis de support précise les services inclus et leurs conditions.',
+      autour: ['Le logiciel reste gratuit et complet sans support.', 'Au-delà du temps inclus : sur devis. Les délais sont des objectifs, pas des garanties.', 'Support du lundi au vendredi, de 9 h à 18 h (heure de Paris), hors jours fériés. Le temps non utilisé ne se reporte pas. Astreinte, développement et administration du serveur ou des appareils non compris. Contrat mensuel, résiliable avant chaque échéance.']
+    },
+    en: {
+      cartes: [
+        ['Essential: €49 per month per instance, excluding VAT', 'Contact: Email', 'Target first response: 2 business days', 'Included time: 1 h per month', 'Updates: Questions and diagnosis'],
+        ['Pro: €99 per month per instance, excluding VAT', 'Contact: Email and video call', 'Target first response: 1 business day', 'Included time: 2 h per month', 'Updates: Questions and diagnosis, and one assisted update per quarter (1 h maximum, taken from the included time)']
+      ],
+      devis: 'For self-hosted PALMI support or a one-off service, contact us for a quote. Online sign-up is unavailable. The “Support PALMI” annex attached to your support quote sets out what’s included and the terms that apply.',
+      autour: ['The software stays free and complete without support.', 'Beyond the included time: on quotation. Response times are targets, not guarantees.', 'Support Monday to Friday, 9 am to 6 pm (Paris time), excluding public holidays. Unused time does not carry over. On-call duty, development and administration of the server or devices are not included. Monthly contract, cancellable before each renewal date.']
+    }
+  }
+  // texte nu : <strong> retiré sans ajouter d'espace, pour voir celle qui précède les deux-points (FR seulement)
+  const nu = (html) => html.replace(/<\/?strong>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+  for (const l of LANGS) {
+    const html = read(fileOf('tarifs', l))
+    const section = html.match(/<section class="s[^"]*" id="support">([\s\S]*?)<\/section>/)?.[1]
+    assert.ok(section, `tarifs/${l} : section support`)
+    const cartes = [...section.matchAll(/<div class="choix palmi">([\s\S]*?)<\/div>/g)].map((m) => [...m[1].matchAll(/<(?:h3|li)>([\s\S]*?)<\/(?:h3|li)>/g)].map((x) => nu(x[1])))
+    assert.deepEqual(cartes, attendu[l].cartes, `tarifs/${l} : contenu des niveaux`)
+    for (const phrase of attendu[l].autour) assert.ok(nu(section).includes(phrase), `tarifs/${l} : ${phrase}`)
+    assert.ok(html.includes('href="#support"'), `tarifs/${l} : renvoi depuis le tableau des offres`)
+    // support et prestation : texte transmis, sans renvoi aux CGV (elles ne régissent que le SaaS) ni lien
+    // vers l'annexe, qui n'est pas publiée
+    const contact = html.match(/<section class="s[^"]*" id="nous-contacter">([\s\S]*?)<\/section>/)?.[1]
+    const phrase = contact?.match(/<div class="prose">\s*<p>([\s\S]*?)<\/p>/)?.[1]
+    assert.equal(nu(phrase ?? ''), attendu[l].devis, `tarifs/${l} : phrase du devis`)
+    assert.ok(!/<a\b/.test(phrase) && !section.includes('cgv'), `tarifs/${l} : lien dans le texte du support`)
   }
 })
 

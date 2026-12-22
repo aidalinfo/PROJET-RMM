@@ -680,9 +680,37 @@ PALMI auto-hébergé, sous licence AGPL-3.0, est disponible dès maintenant : g
 
 - Libre (auto-hébergé) : Gratuit : Illimité, sur votre serveur, licence AGPL-3.0, toutes les fonctions
 
-- Support du libre : 49 € ou 99 € par mois et par instance : Pour une instance auto-hébergée
+- Support du libre : 49 € ou 99 € par mois et par instance : Pour une instance auto-hébergée (contenu des deux niveaux)
 
 Le libre s’installe sans nous : voir le guide d’installation et la page Hébergement.
+
+## Que contient le support du libre ?
+
+Le logiciel reste gratuit et complet sans support.
+
+Essentiel : 49 € HT par mois et par instance
+
+- Contact : E-mail
+
+- Première réponse visée : 2 jours ouvrés
+
+- Temps inclus : 1 h par mois
+
+- Mises à jour : Questions et diagnostic
+
+Pro : 99 € HT par mois et par instance
+
+- Contact : E-mail et visio
+
+- Première réponse visée : 1 jour ouvré
+
+- Temps inclus : 2 h par mois
+
+- Mises à jour : Questions et diagnostic, et une mise à jour accompagnée par trimestre (1 h maximum, prise sur le temps inclus)
+
+Au-delà du temps inclus : sur devis. Les délais sont des objectifs, pas des garanties.
+
+Support du lundi au vendredi, de 9 h à 18 h (heure de Paris), hors jours fériés. Le temps non utilisé ne se reporte pas. Astreinte, développement et administration du serveur ou des appareils non compris. Contrat mensuel, résiliable avant chaque échéance.
 
 ## Tarifs prévus à l’ouverture du SaaS
 
@@ -736,7 +764,7 @@ Le formulaire ne s’envoie pas ? Écrivez-nous à hello@pulsemyit.fr.
 
 ## Une question, un devis ?
 
-Pour le support du libre ou une prestation, écrivez-nous ; la commande se fait sur devis, sans souscription en ligne, selon les conditions générales de vente.
+Pour le support de PALMI auto-hébergé ou une prestation ponctuelle, contactez-nous pour obtenir un devis, sans souscription en ligne. L’annexe « Support PALMI » jointe au devis de support précise les services inclus et leurs conditions.
 
 Adresse e-mail
 Prénom
@@ -4030,9 +4058,37 @@ Self-hosted PALMI, under the AGPL-3.0 license, is available right now: free, unl
 
 - Open source (self-hosted) : Free : Unlimited, on your server, AGPL-3.0 license, every feature
 
-- Open-source support : €49 or €99 per month per instance : For a self-hosted instance
+- Open-source support : €49 or €99 per month per instance : For a self-hosted instance (what each level includes)
 
 The open-source edition installs without us: see the installation guide and the Hosting page.
+
+## What does open-source support include?
+
+The software stays free and complete without support.
+
+Essential: €49 per month per instance, excluding VAT
+
+- Contact: Email
+
+- Target first response: 2 business days
+
+- Included time: 1 h per month
+
+- Updates: Questions and diagnosis
+
+Pro: €99 per month per instance, excluding VAT
+
+- Contact: Email and video call
+
+- Target first response: 1 business day
+
+- Included time: 2 h per month
+
+- Updates: Questions and diagnosis, and one assisted update per quarter (1 h maximum, taken from the included time)
+
+Beyond the included time: on quotation. Response times are targets, not guarantees.
+
+Support Monday to Friday, 9 am to 6 pm (Paris time), excluding public holidays. Unused time does not carry over. On-call duty, development and administration of the server or devices are not included. Monthly contract, cancellable before each renewal date.
 
 ## Planned pricing at SaaS launch
 
@@ -4086,7 +4142,7 @@ Form not sending? Write to us at hello@pulsemyit.fr.
 
 ## A question, a quotation?
 
-For open-source support or a service, write to us; orders are placed on quotation, with no online sign-up, under the terms of sale (in French).
+For self-hosted PALMI support or a one-off service, contact us for a quote. Online sign-up is unavailable. The “Support PALMI” annex attached to your support quote sets out what’s included and the terms that apply.
 
 Email address
 First name
