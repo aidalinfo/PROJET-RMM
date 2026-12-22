@@ -1,4 +1,4 @@
-// Grille tarifaire de PALMI (issue #201, décision du commanditaire du 17/12/2026) : SEULE source des prix
+// Grille tarifaire de PALMI (issue #201 ; montants revus par #328, décision du 22/12/2026) : SEULE source des prix
 // du site. Pages Tarifs, FAQ, page Hébergement, JSON-LD (`offers`) et llms.txt lisent ce fichier ; aucun
 // prix n'est écrit ailleurs (tests/site.test.mjs le vérifie). Montants en centimes d'euro, hors taxes.
 //
@@ -16,16 +16,13 @@ export const TARIFS = {
   ht: true,
   /** Offre cloud, hébergée par Pulse myIT : prix par appareil et par mois. */
   cloud: {
-    mensuel: 150,
-    annuel: 125,
-    moisOfferts: 2,
+    mensuel: 229,
+    annuel: 209,
     /** Tranche progressive : ce prix s'applique à chaque appareil au-delà du 100e, jusqu'au 500e (17/12/2026). */
-    palier: { de: 101, a: 500, mensuel: 100, annuel: 85 },
+    palier: { de: 101, a: 500, mensuel: 159, annuel: 145 },
     /** Au-delà : sur devis. */
     devisAuDela: 500
   },
-  /** Prix fondateur : par appareil et par mois. */
-  fondateur: { prix: 100, organisations: 50, moisGarantis: 24 },
   /** Libre, auto-hébergé : gratuit et illimité. */
   libre: 0,
   /**
@@ -34,12 +31,12 @@ export const TARIFS = {
    */
   support: [
     {
-      prix: 4900,
+      prix: 7900,
       fr: { nom: 'Essentiel', contact: 'E-mail', reponse: '2 jours ouvrés', temps: '1 h par mois', misesAJour: 'Questions et diagnostic' },
       en: { nom: 'Essential', contact: 'Email', reponse: '2 business days', temps: '1 h per month', misesAJour: 'Questions and diagnosis' }
     },
     {
-      prix: 9900,
+      prix: 15900,
       fr: { nom: 'Pro', contact: 'E-mail et visio', reponse: '1 jour ouvré', temps: '2 h par mois', misesAJour: 'Questions et diagnostic, et une mise à jour accompagnée par trimestre (1 h maximum, prise sur le temps inclus)' },
       en: { nom: 'Pro', contact: 'Email and video call', reponse: '1 business day', temps: '2 h per month', misesAJour: 'Questions and diagnosis, and one assisted update per quarter (1 h maximum, taken from the included time)' }
     }
@@ -120,11 +117,38 @@ export function mensuelCloud (n, annuel = false) {
   return premiers * base + (n - premiers) * tranche
 }
 
-/** Montant lisible : « 1,50 € » (fr) ou « €1.50 » (en) ; sans décimales pour 10 € et plus s'il est rond. */
+/** Montant lisible : « 2,29 € » (fr) ou « €2.29 » (en) ; sans décimales pour 10 € et plus s'il est rond. */
 export function eur (centimes, lang) {
   const whole = centimes % 100 === 0 && centimes >= 1000
   const n = (centimes / 100).toFixed(whole ? 0 : 2)
   return lang === 'fr' ? `${n.replace('.', ',')}\u00a0€` : `€${n}`
+}
+
+/**
+ * Prix cités dans le texte des comparatifs (vs-fr.mjs, vs-en.mjs, vs-grille.json) : chaque jeton `{{P:clé}}`
+ * est remplacé par le montant de la grille, au format des textes validés (« 2,29 € », « €2.29 »).
+ */
+export function prixDans (donnees, lang) {
+  const { mensuel, annuel, palier } = TARIFS.cloud
+  const centimes = {
+    mensuel, annuel, palier: palier.mensuel, palierAnnuel: palier.annuel,
+    cent: mensuelCloud(100), centParAn: mensuelCloud(100, true) * 12,
+    exemple: mensuelCloud(250), exempleAnnuel: mensuelCloud(250, true)
+  }
+  const montant = (cle) => {
+    if (!(cle in centimes)) throw new Error(`prix inconnu : ${cle}`)
+    const [entier, decimales] = (centimes[cle] / 100).toFixed(2).split('.')
+    const milliers = entier.replace(/\B(?=(\d{3})+$)/g, lang === 'fr' ? ' ' : ',')
+    const nombre = decimales === '00' && centimes[cle] >= 1000 ? milliers : `${milliers}${lang === 'fr' ? ',' : '.'}${decimales}`
+    return lang === 'fr' ? `${nombre} €` : `€${nombre}`
+  }
+  const remplace = (v) => {
+    if (typeof v === 'string') return v.replace(/\{\{P:(\w+)\}\}/g, (_, cle) => montant(cle))
+    if (Array.isArray(v)) return v.map(remplace)
+    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, remplace(x)]))
+    return v
+  }
+  return remplace(donnees)
 }
 
 /** Boutons « liste d'attente SaaS » (principal) et « nous contacter » (secondaire), HTML prêt à insérer. */

@@ -781,9 +781,8 @@ export const FR = {
         id: 'saas',
         body: table(['Offre', 'Prix HT prévu', 'Conditions prévues'], [
           ['SaaS', `${eur(T.cloud.mensuel, L)} par appareil et par mois`, 'Dès 1 appareil, sans minimum'],
-          ['SaaS, paiement annuel', `${eur(T.cloud.annuel, L)} par appareil et par mois`, `${T.cloud.moisOfferts} mois offerts`],
-          [`SaaS, de ${T.cloud.palier.de} à ${T.cloud.palier.a} appareils`, `${eur(T.cloud.palier.mensuel, L)} par appareil et par mois ; ${eur(T.cloud.palier.annuel, L)} en paiement annuel`, `Pour chaque appareil au-delà du ${T.cloud.palier.de - 1}e (progressif) ; sur devis au-delà de ${T.cloud.devisAuDela}`],
-          ['Prix fondateur', `${eur(T.fondateur.prix, L)} par appareil et par mois`, `Pour les ${T.fondateur.organisations} premières organisations, garanti ${T.fondateur.moisGarantis} mois`]
+          ['SaaS, paiement annuel', `${eur(T.cloud.annuel, L)} par appareil et par mois`, 'Montant par mois, avec paiement annuel'],
+          [`SaaS, de ${T.cloud.palier.de} à ${T.cloud.palier.a} appareils`, `${eur(T.cloud.palier.mensuel, L)} par appareil et par mois ; ${eur(T.cloud.palier.annuel, L)} en paiement annuel`, `Pour chaque appareil au-delà du ${T.cloud.palier.de - 1}e (progressif) ; sur devis au-delà de ${T.cloud.devisAuDela}`]
         ], 'Tarifs prévus du SaaS, prix hors taxes') + prose('<p>Le SaaS n’est pas encore ouvert : ces prix sont ceux prévus à son ouverture, hors taxes. Migration, installation des agents, formation et assistance particulière restent sur devis.</p>')
       },
       {

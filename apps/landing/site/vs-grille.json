@@ -430,23 +430,15 @@
         {
           "f": "palmi-en/e17-palmi-project-org-en-hosting.txt",
           "x": "Hosting in France is planned; the provider and data scope will"
-        },
-        {
-          "f": "palmi-en/e17-palmi-project-org-en-hosting.txt",
-          "x": "Not open yet: waitlist; planned pricing from €1.50 per device"
         }
       ],
       "remarque": "Offre hébergée en France prévue mais pas encore ouverte (preuve n° 5)."
     },
     "prix": {
       "e": "info",
-      "fr": "Auto-hébergé sans frais de licence ; hébergé prévu : 1,50 € HT/appareil/mois",
-      "en": "Self-hosted, no license fee; hosted planned: €1.50/device/month excl. VAT",
+      "fr": "Auto-hébergé sans frais de licence ; hébergé prévu : {{P:mensuel}} HT/appareil/mois",
+      "en": "Self-hosted, no license fee; hosted planned: {{P:mensuel}}/device/month excl. VAT",
       "preuves": [
-        {
-          "f": "palmi/p18-palmi-project-org-tarifs.txt",
-          "x": "Libre auto-hébergé gratuit dès maintenant ; SaaS prévu dès 1,50 € HT par appareil et par mois."
-        },
         {
           "f": "palmi/p20-palmi-project-org-faq.txt",
           "x": "Le logiciel est libre, sous AGPL-3.0, et s’héberge soi-même gratuitement, sans limite, sans fonction payante ni compte tiers."
@@ -455,14 +447,10 @@
       "preuvesEn": [
         {
           "f": "palmi-en/e18-palmi-project-org-en-pricing.txt",
-          "x": "Free self-hosted open source now; SaaS planned from €1.50 per device per month"
-        },
-        {
-          "f": "palmi-en/e18-palmi-project-org-en-pricing.txt",
           "x": "Self-hosted PALMI, under the AGPL-3.0 license, is available right now: free,"
         }
       ],
-      "remarque": "Page Tarifs ; libellé raccourci (AGPL-3.0 déjà dans la ligne licence) pour tenir en 90 caractères."
+      "remarque": "Page Tarifs ; libellé raccourci (AGPL-3.0 déjà dans la ligne licence) pour tenir en 90 caractères. Montant PALMI : site/tarifs.mjs (#328, 22/12/2026) ; la capture du 18/12 montre l’ancienne grille et ne prouve plus le montant (voir ../2026-12-22/README.md)."
     },
     "plateformes": {
       "e": "info",

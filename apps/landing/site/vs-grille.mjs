@@ -13,12 +13,15 @@ import { readFileSync } from 'node:fs'
 import { esc } from './composants.mjs'
 import { EN } from './contenu-en.mjs'
 import { FR } from './contenu-fr.mjs'
+import { prixDans } from './tarifs.mjs'
 
 // Pages de fonction lues dans les contenus (pas dans pages.mjs, qui importe vs.mjs : cycle d'import).
 const page = (k) => ({ fr: FR[k], en: EN[k] })
 
 /** Données de la grille : `palmi` (colonne commune) et une entrée par comparatif (clé de la page). */
-export const GRILLE = JSON.parse(readFileSync(new URL('./vs-grille.json', import.meta.url), 'utf8'))
+const BRUTE = JSON.parse(readFileSync(new URL('./vs-grille.json', import.meta.url), 'utf8'))
+/** Grille lue du JSON, les jetons de prix PALMI remplacés par la grille de tarifs.mjs. */
+export const GRILLE = Object.fromEntries(Object.entries(BRUTE).map(([cle, cases]) => [cle, Object.fromEntries(Object.entries(cases).map(([k, c]) => [k, { ...c, fr: prixDans(c.fr, 'fr'), en: prixDans(c.en, 'en') }]))]))
 
 /** Date de vérification des sources affichée sur les pages (revue du 19/12/2026, #267). */
 export const VERIFIE_LE = '19/12/2026'

@@ -8,7 +8,7 @@ PALMI est un RMM open source : une console web d'administration et de prise en 
 
 - Licence : AGPL-3.0, agent compris, édité par Pulse myIT ; code public : https://github.com/pulsemyit/Palmi
 - État : bêta (accès anticipé, versions 0.x)
-- Prix (HT) : libre auto-hébergé gratuit et illimité, disponible dès maintenant ; SaaS pas encore ouvert (liste d'attente), tarifs prévus de 1,50 € par appareil et par mois dès 1 appareil (1,25 € en paiement annuel, puis 1,00 € (0,85 € en annuel) pour chaque appareil du 101e au 500e, devis au-delà) ; toutes les fonctions incluses, utilisateurs et agents IA illimités ; Serveur MCP et agents IA inclus, sans supplément par utilisateur ni par connexion d’agent IA. L’abonnement au fournisseur d’IA reste à la charge du client. ({{SITE_URL}}/tarifs/)
+- Prix (HT) : libre auto-hébergé gratuit et illimité, disponible dès maintenant ; SaaS pas encore ouvert (liste d'attente), tarifs prévus de 2,29 € par appareil et par mois dès 1 appareil (2,09 € en paiement annuel, puis 1,59 € (1,45 € en annuel) pour chaque appareil du 101e au 500e, devis au-delà) ; toutes les fonctions incluses, utilisateurs et agents IA illimités ; Serveur MCP et agents IA inclus, sans supplément par utilisateur ni par connexion d’agent IA. L’abonnement au fournisseur d’IA reste à la charge du client. ({{SITE_URL}}/tarifs/)
 - Hébergement : sur votre propre serveur Linux (Docker Compose), sans compte tiers, disponible dès maintenant ; offre hébergée par Pulse myIT, hébergement en France prévu, pas encore ouverte, liste d'attente
 - Systèmes de l'agent : Windows, Linux, macOS, Android ; l'agent ouvre une connexion sortante chiffrée vers le serveur, aucun port n'est ouvert chez le client
 - Organisations : une organisation par client, cloisonnées, avec un journal d'audit par organisation
@@ -22,7 +22,7 @@ PALMI est un RMM open source : une console web d'administration et de prise en 
 - [Sécurité]({{SITE_URL}}/securite/): Connexion sortante, TLS épinglé, double authentification, audit.
 - [Code ouvert]({{SITE_URL}}/open-source/): AGPL-3.0, agent compris, aucune fonction réservée.
 - [Hébergement]({{SITE_URL}}/hebergement/): Auto-hébergement sous Docker Compose dès maintenant ; offre hébergée par Pulse myIT bientôt.
-- [Tarifs]({{SITE_URL}}/tarifs/): Libre auto-hébergé gratuit dès maintenant ; SaaS prévu dès 1,50 € HT par appareil et par mois.
+- [Tarifs]({{SITE_URL}}/tarifs/): Libre auto-hébergé gratuit dès maintenant ; SaaS prévu dès 2,29 € HT par appareil et par mois.
 - [Questions fréquentes]({{SITE_URL}}/faq/): Réponses courtes : prix, réseau, systèmes, consentement, sécurité.
 - [Comparatifs]({{SITE_URL}}/comparatifs/): Cinq comparatifs de PALMI (AGPL-3.0) avec d'autres outils de gestion de parc et de prise en main à distance, sources et date de vérification à l'appui.
 - [Plan du site]({{SITE_URL}}/plan-du-site/): Toutes les pages du site.
@@ -99,7 +99,7 @@ PALMI est un logiciel libre (AGPL-3.0) édité par Pulse myIT, société basée 
 - [Security]({{SITE_URL}}/en/security/): Outbound connection, pinned TLS, two-factor authentication, audit.
 - [Open source]({{SITE_URL}}/en/open-source/): AGPL-3.0, agent included, no feature held back.
 - [Hosting]({{SITE_URL}}/en/hosting/): Self-hosting with Docker Compose now; the offer hosted by Pulse myIT soon.
-- [Pricing]({{SITE_URL}}/en/pricing/): Free self-hosted open source now; SaaS planned from €1.50 per device per month excluding VAT.
+- [Pricing]({{SITE_URL}}/en/pricing/): Free self-hosted open source now; SaaS planned from €2.29 per device per month excluding VAT.
 - [FAQ]({{SITE_URL}}/en/faq/): Short answers: price, network, systems, consent, security.
 - [Comparisons]({{SITE_URL}}/en/compare/): Five comparisons of PALMI (AGPL-3.0) with other fleet management and remote control tools, with sources and verification dates.
 - [Site map]({{SITE_URL}}/en/sitemap/): Every page of the site.
