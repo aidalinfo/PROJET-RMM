@@ -42,6 +42,11 @@ pub fn main() -> ExitCode {
             println!("{USAGE}");
             ExitCode::SUCCESS
         }
+        // Avant toute initialisation de journal : rien n'est écrit, aucun droit n'est requis (#335).
+        Command::Version => {
+            println!("rmm-agent {}", rmm_agent::AGENT_VERSION);
+            ExitCode::SUCCESS
+        }
         Command::Service => {
             init_file_logging();
             // Binaire de recette seulement (feature `recette`, absente des binaires livrés).
