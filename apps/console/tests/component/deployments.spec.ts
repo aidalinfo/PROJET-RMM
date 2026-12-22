@@ -293,6 +293,15 @@ describe('Nouveau déploiement : cohérence du système (lot 9)', () => {
     await w.get('form').trigger('submit')
     await waitFor(() => w.text().includes('Le serveur a refusé des appareils dont le système ne convient pas'))
   })
+
+  it('plafond des déploiements atteint : la raison et quoi faire sont affichés (#320)', async () => {
+    const fake = linuxApi(() => fail(409, 'deployment_limit'))
+    h.client = fake.client
+    const w = await mount(NewDeploymentPage, { route: `/deployments/new?machines=${DEBIAN.id}&version=${DEB}`, ...provide(fake.client) })
+    await waitFor(() => w.findAll('[data-test="selected-machines"] [data-machine]').length === 1)
+    await w.get('form').trigger('submit')
+    await waitFor(() => w.text().includes('Attendez qu’un déploiement se termine, ou annulez-en un'))
+  })
 })
 
 describe('Suivi d’un déploiement', () => {

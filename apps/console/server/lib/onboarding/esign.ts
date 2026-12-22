@@ -80,9 +80,21 @@ export class ESignError extends Error {
     message: string,
     /** Demande créée (donc facturée) malgré l'erreur : son identifiant, pour ne pas la perdre. */
     readonly orphanRequestId: string | null = null,
+    /** Statut HTTP de la réponse du prestataire, `null` sans réponse (réseau, délai) ou sans objet. */
+    readonly httpStatus: number | null = null,
   ) {
     super(message)
   }
+}
+
+/**
+ * Statuts par lesquels le prestataire refuse clairement une demande : rien n'est créé. Tout autre cas
+ * (408, 409, 429, 5xx, absence de réponse, réponse illisible) laisse un doute : la demande existe peut-être.
+ */
+const REFUSAL_STATUSES: ReadonlySet<number> = new Set([400, 401, 402, 403, 404, 405, 413, 415, 422])
+
+export function isClearRefusal(error: unknown): boolean {
+  return error instanceof ESignError && error.code === 'PROVIDER_REJECTED' && error.httpStatus !== null && REFUSAL_STATUSES.has(error.httpStatus)
 }
 
 // --- Openapi -----------------------------------------------------------------------------------------
@@ -217,7 +229,7 @@ export function createOpenapiESignProvider(options: OpenapiESignOptions): ESignP
         continue
       }
       const detail = scrub((await res.text().catch(() => '')).slice(0, 300), options.token)
-      throw new ESignError(transient ? 'PROVIDER_UNAVAILABLE' : 'PROVIDER_REJECTED', `${operation} : HTTP ${res.status} ${detail}`)
+      throw new ESignError(transient ? 'PROVIDER_UNAVAILABLE' : 'PROVIDER_REJECTED', `${operation} : HTTP ${res.status} ${detail}`, null, res.status)
     }
   }
 

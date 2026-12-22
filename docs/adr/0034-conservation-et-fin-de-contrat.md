@@ -86,6 +86,8 @@ fonctions de suppression restent valables ; seul l'appel de la partie console mi
   reconnexion est refusée (issue #308).
 - L'historique d'une machine transférée (résultats d'exécution, cibles de déploiement et de campagne)
   reste à l'organisation d'origine sans clé vers la machine (migration 0030, issue #302) : la suppression
-  de l'organisation d'arrivée ne l'emporte plus par cascade ; il part avec la rétention de l'historique.
+  de l'organisation d'arrivée ne l'emporte plus par cascade. Les résultats d'exécution et les cibles de
+  déploiement partent avec la rétention de l'historique ; les cibles de campagne restent avec leur campagne,
+  qu'aucune règle de l'historique ne supprime, et partent à la fin de contrat de l'organisation d'origine.
 - Les sauvegardes gardent les données supprimées 14 jours de plus (`RMM_BACKUP_KEEP`, une par jour).
 - Procédure d'exploitation : `docs/exploitation/conservation.md`.

@@ -51,7 +51,7 @@ import { foreignIdKind, franceOrCountry, isCountryCode, normalizeDeclaredId, typ
 import { CompanyLookupError, type AutoCheckOutcome, type CompanyRecord, type CompanyRegistry } from './company-registry'
 import type { ForeignRegistry } from './foreign-registry'
 import { CONTRACT_TEMPLATE_VERSION, renderContractPdf, type StructureUsage } from './contract-pdf'
-import { ESignError, type ESignProvider } from './esign'
+import { ESignError, isClearRefusal, type ESignProvider } from './esign'
 import { CONTRACT_ARCHIVE_TABLE, ONBOARDING_TABLE } from './schema'
 
 export type OnboardingStatus = 'draft' | 'sending' | 'signing' | 'cancelling' | 'completing' | 'completed' | 'declined' | 'failed'
@@ -761,8 +761,14 @@ export function createOnboardingService(deps: OnboardingDeps) {
       } catch (error) {
         await deps.pool.query(`update ${T} set "status" = 'draft', "updatedAt" = $2 where "id" = $1 and "status" = 'sending'`, [mine.id, now()])
         const message = error instanceof Error ? error.message.slice(0, 200) : 'erreur'
-        // Une panne réseau sur la création peut avoir créé (et facturé) une demande : signalé à l'audit.
-        await audit('onboarding.contract.send', 'failure', actor, mine, { error: message, uncertain: error instanceof ESignError && error.code !== 'PROVIDER_REJECTED' ? 'true' : null })
+        // Refus clair du prestataire : rien n'est créé ni facturé, la place est rendue. Sinon elle reste prise :
+        // une panne réseau sur la création peut avoir créé (et facturé) une demande, signalé à l'audit.
+        const refused = isClearRefusal(error)
+        if (refused) {
+          signatureLimits.account.release(actor.userId, at)
+          signatureLimits.instance.release('instance', at)
+        }
+        await audit('onboarding.contract.send', 'failure', actor, mine, { error: message, uncertain: error instanceof ESignError && !refused ? 'true' : null })
         throw error instanceof ESignError ? new OnboardingError('ESIGN_UNAVAILABLE', message) : error
       }
       const sent = await deps.pool.query<Row>(

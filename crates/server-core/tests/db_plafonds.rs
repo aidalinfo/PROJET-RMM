@@ -154,7 +154,10 @@ async fn issue282_les_deploiements_actifs_sont_plafonnes_par_organisation() {
     assert!(
         matches!(
             db.create_deployment(&a, later.clone(), now).await,
-            Err(rmm_server_core::Error::Conflict(_))
+            Err(rmm_server_core::Error::Rejected {
+                code: "deployment_limit",
+                ..
+            })
         ),
         "le déploiement de trop est refusé"
     );

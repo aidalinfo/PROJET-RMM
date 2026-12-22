@@ -1099,10 +1099,12 @@ impl Database {
         .fetch_one(tx.conn())
         .await?;
         if active >= MAX_ACTIVE_DEPLOYMENTS_PER_ORG {
-            return Err(Error::Conflict(
-                "trop de déploiements programmés ou en cours dans l'organisation : en terminer ou \
-                 en annuler avant d'en créer un autre",
-            ));
+            return Err(Error::Rejected {
+                code: "deployment_limit",
+                message: "trop de déploiements programmés ou en cours dans l'organisation : en \
+                          terminer ou en annuler avant d'en créer un autre"
+                    .into(),
+            });
         }
 
         let (kind, version, update_ids, default_timeout) = match &request.payload {

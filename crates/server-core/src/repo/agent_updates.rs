@@ -995,10 +995,12 @@ impl Database {
         .fetch_one(tx.conn())
         .await?;
         if running >= MAX_RUNNING_CAMPAIGNS_PER_ORG {
-            return Err(Error::Conflict(
-                "trop de campagnes de mise à jour en cours dans l'organisation : en terminer ou \
-                 en annuler avant d'en créer une autre",
-            ));
+            return Err(Error::Rejected {
+                code: "campaign_limit",
+                message: "trop de campagnes de mise à jour en cours dans l'organisation : en \
+                          terminer ou en annuler avant d'en créer une autre"
+                    .into(),
+            });
         }
         let published: Option<i32> = sqlx::query_scalar(
             "SELECT 1 FROM rmm.agent_releases WHERE version = $1 AND kind = 'binary' \

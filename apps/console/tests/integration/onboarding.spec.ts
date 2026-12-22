@@ -165,7 +165,7 @@ beforeAll(async () => {
   users.racer = await ensureUser('racer')
   users.refuser = await ensureUser('refuser')
   users.unverified = await ensureUser('unverified', false)
-  for (const key of ['off', 'canceller', 'late', 'limited', 'unsupported', 'flaky', 'cb', 'cycler', 'decliner', 'inst1', 'inst2', 'inst3', 'searcher', 'poller', 'reg1', 'reg2']) users[key] = await ensureUser(key)
+  for (const key of ['off', 'canceller', 'late', 'limited', 'unsupported', 'flaky', 'cb', 'cycler', 'decliner', 'inst1', 'inst2', 'inst3', 'searcher', 'poller', 'reg1', 'reg2', 'refused', 'uncertain-network', 'uncertain-timeout', 'uncertain-body']) users[key] = await ensureUser(key)
 })
 
 afterAll(async () => {
@@ -623,6 +623,36 @@ describe('#297 : demandes de signature plafonnées par compte et pour l’instan
     const refused = await third.send(handler, 'POST', `/api/console/onboarding/${id}/contract`, { signer, locale: 'fr' })
     expect([refused.status, refused.json?.data?.code]).toEqual([429, 'SIGNATURE_LIMIT'])
     expect(esign.requests.size - before).toBe(2)
+  })
+})
+
+describe('#320 : la place du quota n’est rendue que si le prestataire a clairement refusé la demande', () => {
+  const DAY = 24 * 60 * 60 * 1000
+
+  async function sendTwiceAfter(key: string, error: ESignError) {
+    const handler = mountWith(serviceWith({ account: createRateLimiter(1, DAY), instance: createRateLimiter(1, DAY) }))
+    const client = await signedIn(key)
+    const started = await client.send(handler, 'POST', '/api/console/onboarding', { number: SIREN, locale: 'fr' })
+    expect(started.status, JSON.stringify(started.json)).toBe(201)
+    const path = `/api/console/onboarding/${started.json.id}`
+    expect((await client.send(handler, 'POST', `${path}/usage`, { usage: 'internal' })).status).toBe(200)
+    esign.failNextCreate(error)
+    expect((await client.send(handler, 'POST', `${path}/contract`, { signer, locale: 'fr' })).status).toBe(502)
+    return client.send(handler, 'POST', `${path}/contract`, { signer, locale: 'fr' })
+  }
+
+  it('refus clair : la place est rendue, au compte comme à l’instance', async () => {
+    const retry = await sendTwiceAfter('refused', new ESignError('PROVIDER_REJECTED', 'POST /EU-SES : HTTP 400', null, 400))
+    expect(retry.status, JSON.stringify(retry.json)).toBe(200)
+  })
+
+  it.each([
+    ['uncertain-network', new ESignError('PROVIDER_UNAVAILABLE', 'délai dépassé')],
+    ['uncertain-timeout', new ESignError('PROVIDER_REJECTED', 'POST /EU-SES : HTTP 408', null, 408)],
+    ['uncertain-body', new ESignError('INVALID_RESPONSE', 'demande peut-être créée')],
+  ])('réponse incertaine (%s) : la place reste prise', async (key, error) => {
+    const retry = await sendTwiceAfter(key, error)
+    expect([retry.status, retry.json?.data?.code]).toEqual([429, 'SIGNATURE_LIMIT'])
   })
 })
 

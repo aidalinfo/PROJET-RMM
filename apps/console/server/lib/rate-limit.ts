@@ -10,11 +10,18 @@ import { parseIp } from './ip-filter'
 export interface RateLimiter {
   /** Compte une requête de `key` ; renvoie les secondes à attendre si la limite est atteinte, sinon `null`. */
   hit(key: string, now?: number): number | null
+  /** Rend la place comptée pour `key` à l'instant `at` (celui passé à `hit`) : la requête n'a rien consommé. */
+  release(key: string, at: number): void
 }
 
 export function createRateLimiter(max: number, windowMs: number, maxKeys = 10_000): RateLimiter {
   const hits = new Map<string, number[]>()
   return {
+    release(key, at) {
+      const recent = hits.get(key)
+      const index = recent?.lastIndexOf(at) ?? -1
+      if (recent && index >= 0) recent.splice(index, 1)
+    },
     hit(key, now = Date.now()) {
       const recent = (hits.get(key) ?? []).filter((t) => now - t < windowMs)
       if (recent.length >= max) {

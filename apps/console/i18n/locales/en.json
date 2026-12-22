@@ -933,7 +933,9 @@
       "agent_disconnected": "The agent disconnected before answering.",
       "feature_disabled": "This feature is disabled for the organization. An owner or an administrator can turn it back on in Settings › Policies.",
       "ai_session_open": "An AI agent’s visual troubleshooting session is open for you: stop it before acting from the console. The agent controls the keyboard and mouse of a device, possibly this one.",
-      "organization_closed": "This organization has been closed: access to it is no longer possible. Choose another organization, or contact the instance operator."
+      "organization_closed": "This organization has been closed: access to it is no longer possible. Choose another organization, or contact the instance operator.",
+      "campaign_limit": "Too many update campaigns are running in your organization. Wait for one to finish, or cancel one, then try again.",
+      "deployment_limit": "Too many deployments are scheduled or running in your organization. Wait for one to finish, or cancel one, then try again."
     }
   },
   "devices": {
