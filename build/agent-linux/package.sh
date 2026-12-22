@@ -1,6 +1,6 @@
 #!/bin/sh
 # Empaquette les binaires compilés (/out/bin/<cible>/rmm-agent) en .deb et .rpm (/out/packages),
-# puis le paquet factice des essais (/test-packages, hors artefact).
+# puis les paquets factices des essais (/test-packages, hors artefact).
 # Usage : package.sh <Cargo.toml du workspace>
 set -eu
 version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' "$1" | head -n 1)
@@ -20,5 +20,6 @@ for target in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu; do
 done
 for packager in deb rpm; do
   nfpm package --config build/agent-linux/test-package.yaml --packager "$packager" --target /test-packages/
+  nfpm package --config build/agent-linux/test-package-lent.yaml --packager "$packager" --target /test-packages/
 done
 ls -l /out/packages /test-packages

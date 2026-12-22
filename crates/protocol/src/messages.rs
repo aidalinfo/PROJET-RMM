@@ -33,6 +33,24 @@ pub enum ServerMessage {
     CancelCommand {
         job_id: JobId,
     },
+    /// Arrête l'installation de **paquet** de ce déploiement sur ce poste, et elle seule. Windows :
+    /// l'installeur et ce qu'il a lancé sont terminés. Linux et macOS : seulement tant que le
+    /// gestionnaire de paquets n'est pas lancé ; ensuite l'agent répond
+    /// [`PackageStage::StopTooLate`] et laisse finir. Dans tous les cas il rend un
+    /// [`crate::package::PackageResult`] (`Cancelled` si l'arrêt a eu lieu). Rejouable sans effet.
+    /// Le serveur ne l'envoie qu'à un agent qui annonce
+    /// [`crate::handshake::AgentCapability::DeploymentCancel`], et jamais pour des correctifs
+    /// Windows, dont l'installation ne s'interrompt pas.
+    CancelDeployment {
+        deployment_id: DeploymentId,
+    },
+    /// Le résultat d'une installation de paquet est enregistré (ou sans objet) : l'agent cesse de le
+    /// renvoyer à chaque connexion. Même condition d'envoi que [`ServerMessage::CancelDeployment`].
+    PackageResultRecorded {
+        deployment_id: DeploymentId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        attempt: Option<u32>,
+    },
     EventLogQuery {
         request_id: RequestId,
         query: EventLogQuery,
@@ -124,6 +142,10 @@ pub enum PackageStage {
     Downloading,
     Verifying,
     Installing,
+    /// Annulation reçue une fois le gestionnaire de paquets lancé (Linux, macOS) : l'interrompre en
+    /// pleine écriture abîmerait le système, l'installation se termine et rend sa vraie issue.
+    /// Envoyé seulement en réponse à [`ServerMessage::CancelDeployment`].
+    StopTooLate,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

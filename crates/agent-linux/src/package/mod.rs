@@ -15,6 +15,5 @@ mod installer;
 
 pub use artifact::{ArtifactError, ArtifactFile, VerifiedPackage};
 pub use installer::{
-    CancelFlag, InstallOutcome, Installer, InstallerError, LOG_TAIL_BYTES, PackageKind,
-    run_installer,
+    InstallOutcome, Installer, InstallerError, LOG_TAIL_BYTES, PackageKind, run_installer,
 };

@@ -14,9 +14,12 @@ use std::time::Duration;
 
 use rmm_protocol::command::RunCommand;
 use rmm_protocol::files::FileTransfer;
-use rmm_protocol::ids::{JobId, SessionId};
+use rmm_protocol::ids::{DeploymentId, JobId, SessionId};
 use rmm_protocol::messages::{
     AgentError, AgentErrorCode, AgentMessage, ChannelRefusal, Correlation, ServerMessage,
+};
+use rmm_protocol::package::{
+    CANCELLED_BEFORE_LAUNCH, CANCELLED_NOT_RUNNING, InstallStatus, PackageInstall, PackageResult,
 };
 use rmm_protocol::relay::{ChannelKind, ChannelParams};
 use time::OffsetDateTime;
@@ -27,6 +30,7 @@ use tokio_util::task::TaskTracker;
 use crate::activity::{ActiveSession, Activity};
 use crate::config::CommandLimits;
 use crate::exec::OutputSink;
+use crate::installs::{InstallJournal, Installs, Refusal};
 use crate::platform::{ChannelContext, CloseOrigin, CommandContext, Platform, PlatformError};
 use crate::tls::PinnedConnector;
 use crate::update::{PrepareError, Prepared, Updater};
@@ -86,6 +90,11 @@ pub(crate) struct Dispatcher {
     update: Option<UpdateHook>,
     jobs: Registry<JobId>,
     channels: Registry<SessionId>,
+    installs: Arc<Mutex<Installs>>,
+    /// Témoins sur disque des installations en cours.
+    install_journal: Option<InstallJournal>,
+    /// Candidat en période d'essai : l'ancien agent, encore vivant, tient les installations.
+    on_probation: bool,
     /// Sessions des techniciens, montrées à l'utilisateur du poste (ADR 0021).
     activity: Activity,
     root: CancellationToken,
@@ -123,6 +132,9 @@ impl Dispatcher {
             update: None,
             jobs: Arc::default(),
             channels: Arc::default(),
+            installs: Arc::default(),
+            install_journal: None,
+            on_probation: false,
             activity: Activity::new(),
             root: CancellationToken::new(),
             tasks: TaskTracker::new(),
@@ -136,8 +148,41 @@ impl Dispatcher {
 
     /// Marque l'agent comme candidat en période d'essai (mises à jour refusées).
     pub fn set_on_probation(&mut self, on_probation: bool) {
+        self.on_probation = on_probation;
         if let Some(hook) = &mut self.update {
             hook.on_probation = on_probation;
+        }
+    }
+
+    /// Tient les témoins des installations en cours dans `journal`.
+    pub fn set_install_journal(&mut self, journal: InstallJournal) {
+        self.install_journal = Some(journal);
+    }
+
+    /// Journal des installations ; `None` pour un candidat en période d'essai, l'ancien agent les
+    /// suit encore.
+    fn journal(&self) -> Option<&InstallJournal> {
+        self.install_journal.as_ref().filter(|_| !self.on_probation)
+    }
+
+    /// Au démarrage : clôt en échec les installations qu'un agent précédent a laissées sans issue.
+    pub fn close_interrupted_installs(&self) {
+        if let Some(journal) = self.journal() {
+            journal.close_interrupted();
+        }
+    }
+
+    /// À chaque connexion : renvoie les résultats dont le serveur n'a pas accusé réception (envoi
+    /// coupé, serveur arrêté avant de l'enregistrer). Un doublon est sans effet côté serveur.
+    pub fn resend_install_results(&self) {
+        for result in self.journal().into_iter().flat_map(InstallJournal::results) {
+            tracing::info!(
+                deployment_id = %result.deployment_id,
+                attempt = ?result.attempt,
+                status = ?result.status,
+                "résultat d'installation renvoyé"
+            );
+            self.send(AgentMessage::PackageResult(result));
         }
     }
 
@@ -231,16 +276,18 @@ impl Dispatcher {
                 });
                 None
             }
-            ServerMessage::InstallPackage(order) => {
-                let platform = Arc::clone(&self.platform);
-                let outbox = self.outbox.clone();
-                let correlation = Correlation::Deployment(order.deployment_id);
-                self.spawn_reply(correlation, async move {
-                    platform
-                        .install_package(order, outbox)
-                        .await
-                        .map(AgentMessage::PackageResult)
-                });
+            ServerMessage::InstallPackage(order) => self.start_install(order),
+            ServerMessage::CancelDeployment { deployment_id } => {
+                self.cancel_install(deployment_id);
+                None
+            }
+            ServerMessage::PackageResultRecorded {
+                deployment_id,
+                attempt,
+            } => {
+                if let Some(journal) = self.journal() {
+                    journal.end(deployment_id, attempt);
+                }
                 None
             }
             ServerMessage::StartFileTransfer(order) => self.start_transfer(order),
@@ -445,6 +492,90 @@ impl Dispatcher {
         None
     }
 
+    fn start_install(&self, order: PackageInstall) -> Option<AgentMessage> {
+        let (deployment_id, attempt) = (order.deployment_id, order.attempt);
+        let cancel = self.root.child_token();
+        match lock_installs(&self.installs).admit(deployment_id, &cancel) {
+            Ok(()) => {}
+            Err(Refusal::AlreadyRunning) => {
+                return Some(error(
+                    Correlation::Deployment(deployment_id),
+                    AgentErrorCode::Busy,
+                    "ce déploiement est déjà en cours d'installation sur ce poste",
+                ));
+            }
+            Err(Refusal::AlreadyCancelled) => {
+                tracing::info!(%deployment_id, "installation annulée avant son lancement");
+                return Some(cancelled(deployment_id, attempt, CANCELLED_BEFORE_LAUNCH));
+            }
+        }
+        let platform = Arc::clone(&self.platform);
+        let outbox = self.outbox.clone();
+        let installs = Arc::clone(&self.installs);
+        let journal = self.install_journal.clone();
+        let root = self.root.clone();
+        // Pas de `spawn_cancellable` : l'annulation passe par le jeton de l'installation, pour que
+        // le moteur termine l'installeur et rende son issue.
+        self.tasks.spawn(async move {
+            if let Some(journal) = &journal {
+                journal.begin(deployment_id, attempt);
+            }
+            let reply = match platform
+                .install_package(order, outbox.clone(), cancel)
+                .await
+            {
+                Ok(result) => {
+                    // Arrêtée par l'arrêt de l'agent, pas à la demande : le témoin sans issue la
+                    // rapportera « interrompue » au redémarrage.
+                    let interrupted = root.is_cancelled()
+                        && matches!(result.status, InstallStatus::Cancelled { .. });
+                    if let Some(journal) = journal.as_ref().filter(|_| !interrupted) {
+                        journal.finish(&result);
+                    }
+                    AgentMessage::PackageResult(result)
+                }
+                Err(failure) => {
+                    // Ordre refusé : rien n'a été lancé.
+                    if let Some(journal) = &journal {
+                        journal.end(deployment_id, attempt);
+                    }
+                    error_from(Correlation::Deployment(deployment_id), &failure)
+                }
+            };
+            // Le résultat entre dans la file AVANT le retrait du registre : une annulation qui ne
+            // trouve plus l'installation répond donc toujours après lui.
+            send(&outbox, reply);
+            lock_installs(&installs).finish(deployment_id);
+        });
+        None
+    }
+
+    fn cancel_install(&self, deployment_id: DeploymentId) {
+        if self.on_probation {
+            // Le serveur redemande tant que l'installation est en cours.
+            tracing::info!(%deployment_id, "annulation laissée à l'agent en place");
+            return;
+        }
+        if lock_installs(&self.installs).cancel(deployment_id) {
+            tracing::info!(%deployment_id, "arrêt de l'installation demandé");
+            return;
+        }
+        // Finie, mais le serveur l'ignore encore : sa vraie issue, jamais « pas en cours ».
+        let mut finished = false;
+        for result in self.journal().into_iter().flat_map(InstallJournal::results) {
+            if result.deployment_id == deployment_id {
+                finished = true;
+                self.send(AgentMessage::PackageResult(result));
+            }
+        }
+        if finished {
+            return;
+        }
+        tracing::info!(%deployment_id, "annulation d'une installation qui n'est pas en cours");
+        // Par la file, jamais en réponse immédiate : un résultat déjà en file passe avant.
+        self.send(cancelled(deployment_id, None, CANCELLED_NOT_RUNNING));
+    }
+
     fn open_channel(
         &self,
         mut relay: rmm_protocol::relay::RelayOpen,
@@ -598,6 +729,25 @@ fn lock<K>(registry: &Registry<K>) -> std::sync::MutexGuard<'_, HashMap<K, Cance
     registry.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+fn lock_installs(installs: &Mutex<Installs>) -> std::sync::MutexGuard<'_, Installs> {
+    installs.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Installation annulée sans avoir été lancée ici.
+fn cancelled(deployment_id: DeploymentId, attempt: Option<u32>, detail: &str) -> AgentMessage {
+    AgentMessage::PackageResult(PackageResult {
+        deployment_id,
+        status: InstallStatus::Cancelled {
+            detail: detail.to_owned(),
+        },
+        exit_code: None,
+        started_at: OffsetDateTime::now_utc(),
+        duration_ms: 0,
+        log_tail: String::new(),
+        attempt,
+    })
+}
+
 /// Inscrit un canal, sauf s'il est déjà ouvert ou si le plafond [`MAX_CHANNELS`] est atteint.
 fn admit_channel(
     channels: &mut HashMap<SessionId, CancellationToken>,
@@ -706,6 +856,31 @@ mod tests {
             Ok(())
         }
 
+        async fn install_package(
+            &self,
+            order: PackageInstall,
+            _outbox: Outbox,
+            cancel: CancellationToken,
+        ) -> Result<PackageResult, PlatformError> {
+            let status = if order.args == [SUCCEEDS] {
+                InstallStatus::Succeeded {
+                    reboot_required: false,
+                }
+            } else {
+                cancel.cancelled().await;
+                cancelled_as("arrêtée")
+            };
+            Ok(PackageResult {
+                deployment_id: order.deployment_id,
+                status,
+                exit_code: None,
+                started_at: OffsetDateTime::now_utc(),
+                duration_ms: 1,
+                log_tail: String::new(),
+                attempt: order.attempt,
+            })
+        }
+
         async fn file_transfer(
             &self,
             order: FileTransfer,
@@ -724,8 +899,17 @@ mod tests {
     }
 
     fn dispatcher() -> (Dispatcher, mpsc::UnboundedReceiver<&'static str>) {
+        let (dispatcher, received, _messages) = dispatcher_with_outbox();
+        (dispatcher, received)
+    }
+
+    fn dispatcher_with_outbox() -> (
+        Dispatcher,
+        mpsc::UnboundedReceiver<&'static str>,
+        mpsc::UnboundedReceiver<AgentMessage>,
+    ) {
         let (reasons, received) = mpsc::unbounded_channel();
-        let (outbox, _messages) = Outbox::channel();
+        let (outbox, messages) = Outbox::channel();
         let dispatcher = Dispatcher::new(
             Arc::new(UntilCancelled { reasons }),
             outbox,
@@ -736,7 +920,207 @@ mod tests {
                 max_event_log_page_size: 100,
             },
         );
-        (dispatcher, received)
+        (dispatcher, received, messages)
+    }
+
+    /// Argument d'un ordre que la fausse plateforme réussit aussitôt.
+    const SUCCEEDS: &str = "--reussit";
+
+    fn install_order(attempt: u32) -> PackageInstall {
+        PackageInstall {
+            deployment_id: DeploymentId::new_random(),
+            source: rmm_protocol::package::PackageSource::Winget {
+                id: "Demo.Demo".into(),
+                version: None,
+                source: None,
+            },
+            args: Vec::new(),
+            success_exit_codes: vec![0],
+            timeout_secs: 60,
+            attempt: Some(attempt),
+        }
+    }
+
+    async fn next_result(messages: &mut mpsc::UnboundedReceiver<AgentMessage>) -> PackageResult {
+        match tokio::time::timeout(Duration::from_secs(5), messages.recv()).await {
+            Ok(Some(AgentMessage::PackageResult(result))) => result,
+            other => panic!("résultat attendu : {other:?}"),
+        }
+    }
+
+    fn cancelled_as(detail: &str) -> InstallStatus {
+        InstallStatus::Cancelled {
+            detail: detail.into(),
+        }
+    }
+
+    /// #339 : l'annulation arrête l'installation nommée, pas les autres.
+    #[tokio::test]
+    async fn l_annulation_d_un_deploiement_n_arrete_que_son_installation() {
+        let (dispatcher, _reasons, mut messages) = dispatcher_with_outbox();
+        let (first, second) = (install_order(1), install_order(3));
+        let (first_id, second_id) = (first.deployment_id, second.deployment_id);
+        assert_eq!(
+            dispatcher.handle(ServerMessage::InstallPackage(first.clone())),
+            None
+        );
+        assert_eq!(
+            dispatcher.handle(ServerMessage::InstallPackage(second)),
+            None
+        );
+        // Même déploiement une seconde fois : jamais deux installeurs à la fois.
+        assert!(matches!(
+            dispatcher.handle(ServerMessage::InstallPackage(first)),
+            Some(AgentMessage::Error { correlation: Correlation::Deployment(id), error })
+                if id == first_id && error.code == AgentErrorCode::Busy
+        ));
+
+        dispatcher.handle(ServerMessage::CancelDeployment {
+            deployment_id: first_id,
+        });
+        let result = next_result(&mut messages).await;
+        assert_eq!(result.deployment_id, first_id);
+        assert_eq!(result.attempt, Some(1));
+        assert_eq!(result.status, cancelled_as("arrêtée"));
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert!(
+            messages.try_recv().is_err(),
+            "l'autre installation continue"
+        );
+
+        dispatcher.handle(ServerMessage::CancelDeployment {
+            deployment_id: second_id,
+        });
+        assert_eq!(next_result(&mut messages).await.deployment_id, second_id);
+    }
+
+    #[tokio::test]
+    async fn une_annulation_qui_double_l_ordre_empeche_l_installation() {
+        let (dispatcher, _reasons, mut messages) = dispatcher_with_outbox();
+        let order = install_order(1);
+        dispatcher.handle(ServerMessage::CancelDeployment {
+            deployment_id: order.deployment_id,
+        });
+        let answer = next_result(&mut messages).await;
+        assert_eq!(answer.status, cancelled_as(CANCELLED_NOT_RUNNING));
+        match dispatcher.handle(ServerMessage::InstallPackage(order)) {
+            Some(AgentMessage::PackageResult(result)) => {
+                assert_eq!(result.status, cancelled_as(CANCELLED_BEFORE_LAUNCH));
+                assert_eq!(result.attempt, Some(1));
+            }
+            other => panic!("refus attendu : {other:?}"),
+        }
+    }
+
+    fn recorded(result: &PackageResult) -> ServerMessage {
+        ServerMessage::PackageResultRecorded {
+            deployment_id: result.deployment_id,
+            attempt: result.attempt,
+        }
+    }
+
+    /// #339 : un agent relancé rapporte l'installation dont il n'a plus trace, jusqu'à l'accusé de
+    /// réception du serveur ; un candidat en période d'essai n'en dit rien.
+    #[tokio::test]
+    async fn un_agent_relance_rapporte_l_installation_interrompue() {
+        let dir = tempfile::tempdir().expect("répertoire");
+        let journal = InstallJournal::new(dir.path().to_path_buf());
+        let order = install_order(2);
+        let deployment_id = order.deployment_id;
+
+        let (mut before, _reasons, messages) = dispatcher_with_outbox();
+        before.set_install_journal(journal.clone());
+        before.handle(ServerMessage::InstallPackage(order));
+        tokio::time::timeout(Duration::from_secs(5), async {
+            while std::fs::read_dir(dir.path()).expect("témoins").count() == 0 {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("témoin posé");
+        // Arrêt de l'agent : le résultat reste dans une file que plus personne ne lit.
+        before.shutdown().await;
+        drop(messages);
+
+        let (mut candidate, _reasons, mut messages) = dispatcher_with_outbox();
+        candidate.set_install_journal(journal.clone());
+        candidate.set_on_probation(true);
+        candidate.close_interrupted_installs();
+        candidate.resend_install_results();
+        candidate.handle(ServerMessage::CancelDeployment { deployment_id });
+        assert!(messages.try_recv().is_err());
+
+        let (mut after, _reasons, mut messages) = dispatcher_with_outbox();
+        after.set_install_journal(journal.clone());
+        after.close_interrupted_installs();
+        after.resend_install_results();
+        let result = next_result(&mut messages).await;
+        assert_eq!(result.deployment_id, deployment_id);
+        assert_eq!(result.attempt, Some(2));
+        assert!(matches!(result.status, InstallStatus::Failed { .. }));
+        after.handle(recorded(&result));
+        after.resend_install_results();
+        assert!(messages.try_recv().is_err());
+    }
+
+    /// #339 : un résultat perdu à l'envoi est renvoyé à la reconnexion, et rendu à une annulation, qui
+    /// ne dit jamais « pas en cours » d'une installation finie. Après l'accusé, plus rien à renvoyer.
+    #[tokio::test]
+    async fn un_resultat_perdu_a_l_envoi_est_renvoye_et_resiste_a_l_annulation() {
+        let dir = tempfile::tempdir().expect("répertoire");
+        let (mut dispatcher, _reasons, mut messages) = dispatcher_with_outbox();
+        dispatcher.set_install_journal(InstallJournal::new(dir.path().to_path_buf()));
+        let mut order = install_order(1);
+        order.args = vec![SUCCEEDS.into()];
+        let deployment_id = order.deployment_id;
+        dispatcher.handle(ServerMessage::InstallPackage(order));
+        // Sorti de la file, jamais enregistré par le serveur.
+        let lost = next_result(&mut messages).await;
+        assert!(matches!(lost.status, InstallStatus::Succeeded { .. }));
+
+        dispatcher.resend_install_results();
+        assert_eq!(next_result(&mut messages).await, lost);
+        tokio::time::timeout(Duration::from_secs(5), async {
+            while lock_installs(&dispatcher.installs).is_active(deployment_id) {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("installation sortie du registre");
+        dispatcher.handle(ServerMessage::CancelDeployment { deployment_id });
+        assert_eq!(next_result(&mut messages).await, lost);
+        assert!(messages.try_recv().is_err());
+
+        dispatcher.handle(recorded(&lost));
+        dispatcher.resend_install_results();
+        assert!(messages.try_recv().is_err());
+        dispatcher.handle(ServerMessage::CancelDeployment { deployment_id });
+        assert_eq!(
+            next_result(&mut messages).await.status,
+            cancelled_as(CANCELLED_NOT_RUNNING)
+        );
+    }
+
+    /// #339 : finie hors ligne, une installation garde son issue au redémarrage de l'agent ; elle
+    /// n'est ni dite interrompue, ni donc relancée.
+    #[tokio::test]
+    async fn une_installation_reussie_hors_ligne_garde_son_issue_au_redemarrage() {
+        let dir = tempfile::tempdir().expect("répertoire");
+        let journal = InstallJournal::new(dir.path().to_path_buf());
+        let (mut before, _reasons, mut messages) = dispatcher_with_outbox();
+        before.set_install_journal(journal.clone());
+        let mut order = install_order(1);
+        order.args = vec![SUCCEEDS.into()];
+        before.handle(ServerMessage::InstallPackage(order));
+        let lost = next_result(&mut messages).await;
+        before.shutdown().await;
+
+        let (mut after, _reasons, mut messages) = dispatcher_with_outbox();
+        after.set_install_journal(journal);
+        after.close_interrupted_installs();
+        after.resend_install_results();
+        assert_eq!(next_result(&mut messages).await, lost);
+        assert!(matches!(lost.status, InstallStatus::Succeeded { .. }));
     }
 
     fn relay(kind: ChannelKind) -> rmm_protocol::relay::RelayOpen {

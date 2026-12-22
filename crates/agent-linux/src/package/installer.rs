@@ -5,7 +5,6 @@ use std::io::Read;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
@@ -18,7 +17,7 @@ use crate::inventory::software::find_program;
 
 /// Taille maximale de la fin de sortie gardée pour `PackageResult.log_tail`.
 pub const LOG_TAIL_BYTES: usize = 32 * 1024;
-/// Pas de l'attente (annulation et délai sont vus au plus tard après ce pas).
+/// Pas de l'attente (le délai est vu au plus tard après ce pas).
 const POLL: Duration = Duration::from_millis(100);
 /// Délai entre `SIGTERM` et `SIGKILL` au groupe de l'installeur.
 const KILL_GRACE: Duration = Duration::from_secs(5);
@@ -60,24 +59,6 @@ pub enum InstallerError {
         program: &'static str,
         extension: &'static str,
     },
-}
-
-/// Drapeau d'annulation partagé entre la colle asynchrone et l'attente bloquante.
-#[derive(Debug, Clone, Default)]
-pub struct CancelFlag(Arc<AtomicBool>);
-
-impl CancelFlag {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    pub fn cancel(&self) {
-        self.0.store(true, Ordering::SeqCst);
-    }
-
-    pub fn is_cancelled(&self) -> bool {
-        self.0.load(Ordering::SeqCst)
-    }
 }
 
 /// Programme d'installation d'un format de paquet.
@@ -171,14 +152,15 @@ pub struct InstallOutcome {
     pub log_tail: String,
 }
 
-/// Lance l'installeur sur `package` et attend sa fin, le délai ou l'annulation.
+/// Lance l'installeur sur `package` et attend sa fin ou le délai. Une annulation ne l'arrête pas :
+/// interrompu en pleine écriture, il laisserait le système à moitié modifié (ADR 0039). L'appelant
+/// annule donc **avant** cet appel, ou laisse finir.
 pub fn run_installer(
     installer: &Installer,
     package: &Path,
     extra_args: &[String],
     success_exit_codes: &[i32],
     timeout: Duration,
-    cancel: &CancelFlag,
 ) -> InstallOutcome {
     let started_at = OffsetDateTime::now_utc();
     let start = Instant::now();
@@ -264,14 +246,8 @@ pub fn run_installer(
             }
         }
         if stopped.is_none() {
-            if cancel.is_cancelled() {
-                stopped = Some(InstallStatus::Failed {
-                    reason: "installation interrompue par l'arrêt de l'agent".into(),
-                });
-            } else if Instant::now() >= deadline {
+            if Instant::now() >= deadline {
                 stopped = Some(InstallStatus::TimedOut);
-            }
-            if stopped.is_some() {
                 signal_group(pid, Signal::SIGTERM);
                 term_sent_at = Some(Instant::now());
             }
@@ -402,7 +378,6 @@ mod tests {
             &["--allow-downgrades".to_owned()],
             &[0, 3010],
             timeout,
-            &CancelFlag::new(),
         )
     }
 
@@ -536,32 +511,6 @@ mod tests {
                 .and_then(|(_, rest)| rest.trim_start().chars().next())
                 .is_some_and(|state| matches!(state, 'Z' | 'X' | 'x')),
             Err(_) => true,
-        }
-    }
-
-    #[test]
-    fn l_annulation_arrete_l_installation() {
-        let dir = tempfile::tempdir().expect("répertoire");
-        let program = fake(dir.path(), "sleep 300");
-        let installer = Installer::with_program(PackageKind::Rpm, program);
-        let cancel = CancelFlag::new();
-        let trigger = cancel.clone();
-        let canceller = std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_millis(300));
-            trigger.cancel();
-        });
-        let outcome = run_installer(
-            &installer,
-            Path::new("/tmp/p.rpm"),
-            &[],
-            &[0],
-            Duration::from_secs(60),
-            &cancel,
-        );
-        canceller.join().expect("fil d'annulation");
-        match outcome.status {
-            InstallStatus::Failed { reason } => assert!(reason.contains("arrêt"), "{reason}"),
-            other => panic!("échec attendu : {other:?}"),
         }
     }
 

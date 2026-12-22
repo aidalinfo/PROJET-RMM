@@ -38,6 +38,7 @@ pub mod exec;
 pub mod files;
 mod fsutil;
 pub mod handshake;
+mod installs;
 pub mod keystore;
 #[cfg(target_os = "linux")]
 pub mod linux;

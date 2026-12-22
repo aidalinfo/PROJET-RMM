@@ -9,6 +9,7 @@
 use axum::Json;
 use axum::http::StatusCode;
 use rmm_protocol::ids::DeploymentId;
+use rmm_protocol::messages::ServerMessage;
 use rmm_server_core::repo::deployments::{
     DeploymentKind, DeploymentPayload, DeploymentTargets, NewDeployment,
 };
@@ -274,8 +275,10 @@ pub(crate) async fn retry_deployment(
     }))
 }
 
-/// Annule un déploiement actif : les machines en attente ne recevront rien ; une installation en
-/// cours sur un poste n'est pas interrompue (audité).
+/// Annule un déploiement actif : les machines en attente ne recevront rien, et l'arrêt des
+/// installations de paquet en cours est demandé aux agents (audité). Un agent trop ancien, ou une
+/// installation de correctifs Windows, va au bout, comme un gestionnaire de paquets Linux ou macOS
+/// déjà lancé : le journal du déploiement le dit.
 #[utoipa::path(
     post,
     path = "/deployments/{id}/cancel",
@@ -315,6 +318,13 @@ pub(crate) async fn cancel_deployment(
         .db()
         .cancel_deployment(&ctx.scope, id, OffsetDateTime::now_utc())
         .await?;
+    // Un agent injoignable le recevra à un prochain passage du planificateur.
+    for (machine_id, agent) in state.db().stoppable_targets(&ctx.scope, id).await? {
+        let order = ServerMessage::CancelDeployment { deployment_id: id };
+        if let Err(error) = state.hub().send(&agent, order) {
+            tracing::info!(deployment_id = %id, %machine_id, %error, "arrêt d'installation non remis");
+        }
+    }
     let deployment = state.db().get_deployment(&ctx.scope, id).await?;
     Ok(Json(deployment.into()))
 }

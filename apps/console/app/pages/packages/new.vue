@@ -112,6 +112,7 @@ async function create() {
           <p class="m-0 text-ui text-(--text-2)">{{ $t('packages.uploadStep.description') }}</p>
         </div>
         <PackageFileUpload :version-id="createdVersion.id" :kind="createdVersion.kind" @uploaded="createdVersion = $event" />
+        <PackageArgsWarning :kind="createdVersion.kind" :args="createdVersion.install_args.join('\n')" :file-name="createdVersion.file_name" />
         <div class="flex justify-end">
           <NuxtLink :to="`/packages/${createdPackage.id}`" class="rmm-btn no-underline hover:no-underline" data-test="to-package">{{ $t('packages.uploadStep.open') }}</NuxtLink>
         </div>

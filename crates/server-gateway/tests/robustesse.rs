@@ -184,6 +184,7 @@ async fn un_resultat_est_enregistre_sans_abonne_et_la_fin_de_session_clot_les_ex
     let group = group(&db, &scope).await;
     let secret = token(&db, &scope, &group, 1, time::Duration::hours(1)).await;
     let agent = SimAgent::new("PC-RESULTAT");
+    // Agent qui n'attend pas d'accusé de réception : il n'en recevra aucun.
     let (mut ws, _) = agent
         .connect(&gateway.url(), gateway.fingerprint, Some(&secret))
         .await
@@ -225,6 +226,17 @@ async fn un_resultat_est_enregistre_sans_abonne_et_la_fin_de_session_clot_les_ex
         .await
         .expect("cible");
     assert_eq!(target.log_tail, "dpkg : paquet installé");
+    // Premier ordre reçu : l'inventaire redemandé, donc pas d'accusé avant lui ; il le suivrait.
+    assert!(matches!(
+        next_order(&mut ws).await,
+        ServerMessage::InventoryRequest { .. }
+    ));
+    let silence =
+        tokio::time::timeout(std::time::Duration::from_millis(500), next_order(&mut ws)).await;
+    assert!(
+        silence.is_err(),
+        "accusé envoyé à un agent ancien : {silence:?}"
+    );
 
     // L'agent ferme sa connexion sans rapporter la fin de son exécution.
     ws.close(None).await.expect("fermeture");
@@ -354,6 +366,64 @@ async fn un_paquet_installe_apparait_dans_les_logiciels_sans_reconnexion() {
             .any(|s| s.name == "7-Zip 26.06 (x64)")
     })
     .await;
+    gateway.stop().await;
+}
+
+/// #339 : l'agent garde son résultat tant qu'il n'est pas enregistré. L'accusé ne part qu'après, y
+/// compris pour un doublon ou un déploiement que le serveur ne connaît pas (plus).
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn un_resultat_enregistre_est_accuse_meme_en_double_ou_sans_objet() {
+    let db = database(5).await;
+    let dir = tempfile::tempdir().expect("répertoire");
+    let gateway = TestGateway::start(dir.path(), None).await;
+    let scope = system(&random_org());
+    let group = group(&db, &scope).await;
+    let secret = token(&db, &scope, &group, 1, time::Duration::hours(1)).await;
+    let agent = SimAgent::new("PC-ACCUSE");
+    let mut info = agent_info("PC-ACCUSE");
+    info.capabilities.push(AgentCapability::DeploymentCancel);
+    let (mut ws, _) = agent
+        .connect_with(&gateway.url(), gateway.fingerprint, Some(&secret), info)
+        .await
+        .expect("connexion");
+    let machine = wait_online(&db, &agent).await;
+    let deployment = running_deployment(&db, &scope, machine).await;
+    for deployment_id in [deployment, deployment, DeploymentId::new_random()] {
+        let result = AgentMessage::PackageResult(PackageResult {
+            deployment_id,
+            status: InstallStatus::Failed {
+                reason: "essai".into(),
+            },
+            exit_code: Some(1),
+            started_at: OffsetDateTime::now_utc(),
+            duration_ms: 5,
+            log_tail: String::new(),
+            attempt: Some(1),
+        });
+        ws.send(Message::text(codec::encode(&result).expect("encodage")))
+            .await
+            .expect("envoi");
+        let ServerMessage::PackageResultRecorded {
+            deployment_id: recorded,
+            attempt,
+        } = next_order(&mut ws).await
+        else {
+            panic!("accusé de réception attendu");
+        };
+        assert_eq!((recorded, attempt), (deployment_id, Some(1)));
+        if deployment_id == deployment {
+            let target = db
+                .get_deployment_target(&scope, deployment, machine)
+                .await
+                .expect("cible");
+            assert_eq!(
+                target.status,
+                TargetStatus::Failed,
+                "enregistré avant l'accusé"
+            );
+        }
+    }
     gateway.stop().await;
 }
 

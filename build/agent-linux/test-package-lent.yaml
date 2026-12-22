@@ -1,0 +1,17 @@
+# Paquet factice des essais d'installation (jamais publié) dont le script d'installation dure : sert à
+# observer le vrai apt-get/dpkg ou dnf/rpm en pleine écriture (ADR 0039).
+name: rmm-test-lent
+arch: amd64
+platform: linux
+version: "1.0.0"
+release: 1
+maintainer: Aidalinfo
+description: Paquet factice lent des essais de l'agent RMM.
+license: AGPL-3.0-only
+contents:
+  - src: build/agent-linux/test-package-lent.yaml
+    dst: /usr/share/rmm-test-lent/LISEZMOI
+    file_info:
+      mode: 0644
+scripts:
+  postinstall: build/agent-linux/scripts/test-lent-postinstall.sh

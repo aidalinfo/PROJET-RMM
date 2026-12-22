@@ -173,10 +173,15 @@ pub trait Platform: Send + Sync + 'static {
         ))
     }
 
+    /// Installe un paquet. `cancel` est annulé par `CancelDeployment` ou à l'arrêt de l'agent :
+    /// l'installation finit alors en `Cancelled` avec un détail qui dit ce qui n'a pas pu être arrêté
+    /// ou, si l'interrompre abîmerait le système (gestionnaire de paquets Linux ou macOS lancé),
+    /// envoie `StopTooLate` dans `outbox`, se termine et rend sa vraie issue (ADR 0039).
     async fn install_package(
         &self,
         _order: PackageInstall,
         _outbox: Outbox,
+        _cancel: CancellationToken,
     ) -> Result<PackageResult, PlatformError> {
         Err(PlatformError::unsupported("installation de paquets"))
     }

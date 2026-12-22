@@ -95,6 +95,7 @@ const target = (m: ReturnType<typeof machine>, status: string, extra: Record<str
   started_at: '2026-11-27T08:01:05Z',
   finished_at: null,
   stage: null,
+  stop: null,
   failure_reason: null,
   log_tail: '',
   update_results: null,
@@ -374,9 +375,25 @@ describe('Suivi d’un déploiement', () => {
     await w2.get('[data-test="cancel"]').trigger('click')
     await waitFor(() => document.body.querySelectorAll('[role="dialog"]').length > 0)
     const dialog = openDialog()
-    expect(dialog.textContent).toContain('n’est pas interrompue')
+    expect(dialog.textContent).toContain('une installation déjà lancée se termine')
     buttonIn(dialog, 'Annuler le déploiement').click()
     await waitFor(() => fake.callsTo('POST', '/deployments/{id}/cancel').length === 1)
+  })
+
+  it('annulé pendant l’installation : chaque appareil en cours dit ce que devient son arrêt, même absent des 200 premiers événements (#339)', async () => {
+    const running = (m: typeof M1, stop: string | null) => target(m, 'running', { stage: 'installing', stop })
+    h.client = createFakeClient({
+      'GET /deployments/{id}': () => ok(deployment({ status: 'cancelled', counts: counts({ failed: 0, offline: 0, running: 4, succeeded: 0, succeeded_reboot_required: 0, total: 4 }) })),
+      'GET /deployments/{id}/targets': () => ok({ items: [running(M1, 'stop_requested'), running(M2, 'stop_unsupported'), running(M3, 'stop_too_late'), running(M4, null)], next_offset: null }),
+      'GET /deployments/{id}/events': () => ok({ items: EVENTS, next_offset: 200 }),
+    }).client
+    const w = await mount(DeploymentPage, { route: `/deployments/${DEP}` })
+    await waitFor(() => w.findAll('[data-target]').length === 4)
+    const text = (m: typeof M1) => w.get(`[data-target="${m.id}"]`).text()
+    expect(text(M1)).toContain('Arrêt demandé')
+    expect(text(M2)).toContain('Arrêt impossible')
+    expect(text(M3)).toContain('Trop tard pour arrêter')
+    expect(text(M4)).toContain('Installation')
   })
 
   it('une machine retirée du parc garde sa ligne et son nom, marquée « Supprimé » ; motif et journal traduits', async () => {

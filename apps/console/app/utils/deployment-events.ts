@@ -9,7 +9,7 @@
 //
 // Gabarits relevés dans le serveur :
 // - crates/server-core/src/repo/deployments.rs : `log_event` (created, dispatched, succeeded, failed,
-//   failed_retry, send_failed, expired, retried, cancelled, completed), `incompatibility`, motifs
+//   failed_retry, send_failed, expired, retried, cancelled, stop_requested, stop_unsupported, stop_too_late, completed), `incompatibility`, motifs
 //   d'échéance et d'absence de résultat ; « refus de l'agent ({code:?}) : … » ; machine retirée du parc
 //   (`cancel_targets_of_deleted_machine`) ;
 // - crates/server-core/src/repo/maintenance.rs : window_deleted ;
@@ -64,6 +64,13 @@ const FIXED_REASONS: Readonly<Record<string, string>> = {
   'paquet .deb : distribution de la famille RPM (Rocky Linux, AlmaLinux)': 'debOnRpm',
   'paquet .rpm : distribution de la famille Debian (Debian, Ubuntu)': 'rpmOnDeb',
   [MACHINE_DELETED_REASON]: 'machineDeleted',
+  // Annulation et redémarrage de l'agent (#339) : textes de crates/protocol/src/package.rs.
+  "installation arrêtée à la demande : l'installeur et les processus qu'il a lancés ont été terminés, mais une partie confiée à un service de Windows (Windows Installer) peut encore se terminer": 'stoppedInstaller',
+  "installation arrêtée à la demande : l'installeur a été terminé, mais un service du système peut encore finir ou défaire l'opération": 'stoppedSystemService',
+  "installation annulée avant son lancement : rien n'a été exécuté": 'cancelledBeforeLaunch',
+  "nouvelle tentative annulée avant son lancement, mais l'installeur d'une tentative précédente tourne encore et peut terminer l'installation": 'cancelledPreviousRunning',
+  "aucune installation de ce déploiement en cours sur le poste au moment de l'annulation": 'cancelledNotRunning',
+  "installation interrompue par l'arrêt ou le redémarrage de l'agent : issue inconnue": 'interruptedByRestart',
   // Exécution paramétrée refusée à un agent qui ne sait pas recevoir de paramètres (#97).
   "agent trop ancien pour recevoir des paramètres : mettez-le à jour, le script n'a pas été lancé": 'parametersUnsupported',
   // Passages planifiés clos sans envoi (crates/server-core/src/repo/scheduled_tasks.rs), lus sur la ligne
@@ -93,6 +100,10 @@ export const EVENT_TEXT_KEYS = [
   'retried',
   'cancelled',
   'cancelledMachineDeleted',
+  'stopRequested',
+  'stopUnsupportedAgent',
+  'stopUnsupportedUpdates',
+  'stopTooLate',
   'completed',
   'windowDeleted',
 ] as const
@@ -160,7 +171,16 @@ function eventText(kind: string, message: string, t: Translate): string | null {
     case 'cancelled':
       if ((r = /^(\d+) machine\(s\) en attente annulée\(s\)$/.exec(m))) return key('cancelled', { n: Number(r[1]) })
       if (m === MACHINE_DELETED_REASON) return key('cancelledMachineDeleted')
+      // Installation arrêtée par l'agent : le motif dit ce qui a été arrêté.
+      return FIXED_REASONS[m] ? translateReason(m, t) : null
+    case 'stop_requested':
+      return m === "arrêt de l'installation demandé à l'agent" ? key('stopRequested') : null
+    case 'stop_unsupported':
+      if (m === 'agent trop ancien pour arrêter une installation en cours : elle se poursuit') return key('stopUnsupportedAgent')
+      if (m === "une installation de correctifs Windows en cours ne s'interrompt pas : elle se poursuit") return key('stopUnsupportedUpdates')
       return null
+    case 'stop_too_late':
+      return m === "trop tard pour arrêter : l'installation se termine, son résultat sera enregistré" ? key('stopTooLate') : null
     case 'completed':
       return m === 'déploiement terminé' ? key('completed') : null
     case 'window_deleted':

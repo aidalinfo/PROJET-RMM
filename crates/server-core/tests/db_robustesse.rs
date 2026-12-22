@@ -193,6 +193,7 @@ async fn m2_un_resultat_d_une_autre_tentative_ne_clot_pas_la_tentative_en_cours(
     // Le résultat de la tentative 2 est enregistré.
     let current = TargetOutcome {
         success: true,
+        cancelled: false,
         failure_reason: None,
         attempt: Some(2),
         ..TargetOutcome::failure("")
@@ -219,6 +220,7 @@ async fn m2_un_resultat_sans_tentative_reste_accepte() {
     claim(&db, &scope, id, agent.machine.id).await;
     let outcome = TargetOutcome {
         success: true,
+        cancelled: false,
         failure_reason: None,
         ..TargetOutcome::failure("")
     };

@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   deploymentLink,
+  argsRepeatInstaller,
   draftFromVersion,
   emptyVersionDraft,
   isHourMinute,
@@ -50,6 +51,19 @@ describe('saisie d’une version', () => {
     const draft = { ...emptyVersionDraft('exe'), version: '1.0' }
     expect(versionProblems(draft)).toEqual(['args'])
     expect(versionBody({ ...draft, args: '/S' })).toMatchObject({ kind: 'exe', install_args: ['/S'] })
+  })
+
+  it('EXE : avertit quand un argument reprend l’installeur, sans bloquer l’envoi (#339)', () => {
+    const repeats = (args: string, fileName?: string | null) => argsRepeatInstaller({ kind: 'exe', args }, fileName)
+    expect(repeats('OCS-Agent.exe\n/S', 'ocs-agent.exe')).toBe(true)
+    expect(repeats('"C:\\Temp\\OCS-Agent.exe" /S', 'OCS-Agent.exe')).toBe(true)
+    expect(repeats('/launch=setup.exe', 'setup.exe')).toBe(true)
+    // Fichier pas encore déposé : son nom est inconnu.
+    expect(repeats('Mon Setup.exe /S')).toBe(true)
+    expect(repeats('/S\n/D=C:\\app\\outil.exe', 'setup.exe')).toBe(false)
+    expect(repeats('/S\n--quiet', 'setup.exe')).toBe(false)
+    expect(argsRepeatInstaller({ kind: 'msi', args: 'setup.exe' }, 'setup.exe')).toBe(false)
+    expect(versionProblems({ ...emptyVersionDraft('exe'), version: '1', args: 'setup.exe' })).toEqual([])
   })
 
   it('winget : identifiant exact, version facultative, aucun argument envoyé', () => {

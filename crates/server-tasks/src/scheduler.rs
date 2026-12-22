@@ -582,6 +582,17 @@ impl Scheduler {
         running.release(org, u64::from(overdue));
         let deployment = self.db.get_deployment(scope, id).await?;
         if !deployment.status.is_active() {
+            // Annulé avec des installations en cours : l'arrêt est redemandé à chaque passage, pour
+            // un agent hors ligne au moment de l'annulation ou un ordre perdu.
+            for (machine, agent) in self.db.stoppable_targets(scope, id).await? {
+                if !self.hub.is_online(&agent) {
+                    continue;
+                }
+                let order = ServerMessage::CancelDeployment { deployment_id: id };
+                if let Err(error) = self.hub.send(&agent, order) {
+                    tracing::info!(deployment_id = %id, machine_id = %machine, %error, "arrêt d'installation non remis");
+                }
+            }
             return Ok(());
         }
         if deployment.counts.pending == 0 {
@@ -763,6 +774,7 @@ impl Scheduler {
                 if update_ids.is_empty() {
                     return Ok(Prepared::Settle(TargetOutcome {
                         success: true,
+                        cancelled: false,
                         reboot_required: false,
                         exit_code: None,
                         failure_reason: None,

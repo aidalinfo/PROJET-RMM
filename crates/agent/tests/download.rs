@@ -9,11 +9,12 @@ mod common;
 use std::time::Duration;
 
 use common::{FakeServer, STEP};
-use rmm_agent::download::{DownloadError, Downloader};
+use rmm_agent::download::{DownloadError, Downloader, unless_cancelled};
 use rmm_agent::tls::PinnedConnector;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 use tokio_rustls::server::TlsStream;
+use tokio_util::sync::CancellationToken;
 
 const FILE: &[u8] = b"0123456789abcdefghij";
 
@@ -126,6 +127,42 @@ async fn un_certificat_non_epingle_est_refuse_avant_tout_octet() {
         accepted.is_err(),
         "la poignée de main TLS ne doit pas aboutir"
     );
+}
+
+/// #339 : serveur qui se tait au milieu du fichier ; l'annulation n'attend pas le délai de lecture.
+#[tokio::test]
+async fn une_annulation_interrompt_un_telechargement_fige() {
+    let server = FakeServer::start().await;
+    let connector = PinnedConnector::new(server.tls().fingerprint(), STEP).expect("connecteur");
+    let client = Downloader::new(connector, server.url());
+    let serve = async {
+        let mut tls = server.accept_tls().await.expect("TLS");
+        read_request(&mut tls).await;
+        tls.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 20\r\n\r\n0123")
+            .await
+            .expect("écriture");
+        tls.flush().await.expect("vidage");
+        tls
+    };
+    let (_tls, opened) = tokio::join!(serve, client.open("/packages/fige", 0));
+    let mut download = opened.expect("ouverture");
+    assert_eq!(
+        download.chunk().await.expect("début").as_deref(),
+        Some(&b"0123"[..])
+    );
+    let cancel = CancellationToken::new();
+    let trigger = cancel.clone();
+    tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        trigger.cancel();
+    });
+    let waited = tokio::time::timeout(
+        Duration::from_secs(5),
+        unless_cancelled(&cancel, download.chunk()),
+    )
+    .await
+    .expect("sans attendre les 60 s du délai de lecture");
+    assert!(waited.is_none());
 }
 
 #[tokio::test]

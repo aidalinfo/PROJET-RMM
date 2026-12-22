@@ -2256,6 +2256,13 @@ async fn lot5_a_reaches_nothing_of_b(
         db.cancel_deployment(a, b.deployment, now).await,
         "cancel_deployment",
     );
+    assert!(
+        db.stoppable_targets(a, b.deployment)
+            .await
+            .expect("cibles à arrêter")
+            .is_empty(),
+        "stoppable_targets"
+    );
     assert_not_found(
         db.create_deployment(a, package_deployment(b.version, vec![machine_a], None), now)
             .await,
@@ -2361,6 +2368,11 @@ async fn lot5_a_reaches_nothing_of_b(
             db.record_target_stage(scope, b.deployment, machine_b, agent_b, "installing")
                 .await,
             "record_target_stage",
+        );
+        assert_not_found(
+            db.record_stop_too_late(scope, b.deployment, machine_b, agent_b, now)
+                .await,
+            "record_stop_too_late",
         );
         assert_not_found(
             db.record_target_outcome(

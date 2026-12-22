@@ -6,7 +6,7 @@
 import { PACKAGE_KINDS, versionProblems, type VersionDraft } from '~/utils/packages'
 
 const draft = defineModel<VersionDraft>({ required: true })
-withDefaults(defineProps<{ showProblems?: boolean; part?: 'all' | 'kind' | 'fields' }>(), { part: 'all' })
+withDefaults(defineProps<{ showProblems?: boolean; part?: 'all' | 'kind' | 'fields'; fileName?: string | null }>(), { part: 'all' })
 
 const problems = computed(() => versionProblems(draft.value))
 const kindIcon = { msi: 'deployed-code', exe: 'terminal', winget: 'download', deb: 'inventory-2', rpm: 'inventory-2' } as const
@@ -73,6 +73,7 @@ function set<K extends keyof VersionDraft>(key: K, value: VersionDraft[K]) {
       <textarea :value="draft.args" rows="3" class="rmm-input h-auto! py-2 font-mono text-ui" spellcheck="false" :placeholder="$t(`packages.version.args${argsKey}Placeholder`)" data-test="args" @input="set('args', ($event.target as HTMLTextAreaElement).value)" />
       <span class="text-small text-(--text-2)" data-test="args-help">{{ $t(`packages.version.args${argsKey}Help`) }}</span>
       <span v-if="showProblems && problems.includes('args')" class="text-small text-(--err)">{{ $t('packages.version.problems.args') }}</span>
+      <PackageArgsWarning :kind="draft.kind" :args="draft.args" :file-name="fileName" />
     </label>
 
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">

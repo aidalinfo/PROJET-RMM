@@ -1,7 +1,7 @@
 //! Lancement de `installer -pkg <paquet> -target /` sur un paquet vérifié.
 //!
 //! Même attente que `rmm-agent-linux` (module `package::installer`) : groupe de processus à lui,
-//! tué en entier au délai dépassé ou à l'annulation, fin de sortie bornée. Ce qui change :
+//! tué en entier au délai dépassé, fin de sortie bornée. Ce qui change :
 //! - le programme (`/usr/sbin/installer`, en root) et ses arguments ;
 //! - le redémarrage requis : `installer` réussit (code 0) et l'annonce par une ligne
 //!   « The install requires restarting now. » (sortie en anglais, `LANG=C`) ;
@@ -14,14 +14,15 @@ use std::io::Read;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 use nix::sys::signal::{Signal, killpg};
 use nix::unistd::Pid;
-use rmm_protocol::package::InstallStatus;
+use rmm_protocol::package::{CANCELLED_BEFORE_LAUNCH, CANCELLED_PREVIOUS_RUNNING, InstallStatus};
 use time::OffsetDateTime;
+
+use crate::inventory::command::run_with_timeout;
 
 /// Taille maximale de la fin de sortie gardée pour `PackageResult.log_tail`.
 pub const LOG_TAIL_BYTES: usize = 32 * 1024;
@@ -29,33 +30,17 @@ pub const LOG_TAIL_BYTES: usize = 32 * 1024;
 pub const INSTALLER: &str = "/usr/sbin/installer";
 /// Extension des paquets.
 pub const EXTENSION: &str = "pkg";
-/// Pas de l'attente (annulation et délai sont vus au plus tard après ce pas).
+/// Pas de l'attente (le délai est vu au plus tard après ce pas).
 const POLL: Duration = Duration::from_millis(100);
 /// Délai entre `SIGTERM` et `SIGKILL` au groupe de l'installeur.
 const KILL_GRACE: Duration = Duration::from_secs(5);
 /// Après la fin de l'installeur, délai laissé aux tubes pour se vider (un service lancé par un
 /// script du paquet peut les garder ouverts : on ne l'attend pas au-delà).
 const DRAIN_GRACE: Duration = Duration::from_secs(2);
+/// Délai de `ps`.
+const PS_TIMEOUT: Duration = Duration::from_secs(10);
 /// Ce que dit `installer` quand le paquet demande un redémarrage.
 const RESTART_MARKER: &str = "requires restarting";
-
-/// Drapeau d'annulation partagé entre la colle asynchrone et l'attente bloquante.
-#[derive(Debug, Clone, Default)]
-pub struct CancelFlag(Arc<AtomicBool>);
-
-impl CancelFlag {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    pub fn cancel(&self) {
-        self.0.store(true, Ordering::SeqCst);
-    }
-
-    pub fn is_cancelled(&self) -> bool {
-        self.0.load(Ordering::SeqCst)
-    }
-}
 
 /// Programme d'installation des `.pkg`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -93,9 +78,43 @@ impl Installer {
         args
     }
 
+    /// Ce programme tourne-t-il déjà sur `package` (laissé par un agent précédent) ?
+    pub fn is_running_on(&self, package: &Path) -> bool {
+        match run_with_timeout("/bin/ps", &["-axww", "-o", "command="], PS_TIMEOUT) {
+            Some(processes) => self.is_listed(&processes, package),
+            None => {
+                tracing::warn!(
+                    "liste des processus illisible : installation précédente non cherchée"
+                );
+                false
+            }
+        }
+    }
+
+    /// Ce que dit une annulation reçue avant le lancement de cet installeur sur `package`.
+    pub fn cancelled_before_launch(&self, package: &Path) -> &'static str {
+        before_launch_detail(self.is_running_on(package))
+    }
+
+    fn is_listed(&self, processes: &str, package: &Path) -> bool {
+        let ours = format!("{} -pkg {} ", self.program.display(), package.display());
+        processes
+            .lines()
+            .any(|line| line.trim_start().starts_with(&ours))
+    }
+
     /// Sortie en anglais : le message de redémarrage est reconnu.
     fn environment(&self) -> &'static [(&'static str, &'static str)] {
         &[("LANG", "C"), ("LC_ALL", "C")]
+    }
+}
+
+/// Rien n'a été lancé cette fois, mais un `installer` précédent peut encore écrire.
+fn before_launch_detail(is_previous_running: bool) -> &'static str {
+    if is_previous_running {
+        CANCELLED_PREVIOUS_RUNNING
+    } else {
+        CANCELLED_BEFORE_LAUNCH
     }
 }
 
@@ -109,14 +128,15 @@ pub struct InstallOutcome {
     pub log_tail: String,
 }
 
-/// Lance l'installeur sur `package` et attend sa fin, le délai ou l'annulation.
+/// Lance l'installeur sur `package` et attend sa fin ou le délai. Une annulation ne l'arrête pas :
+/// interrompu en pleine écriture, il laisserait le système à moitié modifié (ADR 0039). L'appelant
+/// annule donc **avant** cet appel, ou laisse finir.
 pub fn run_installer(
     installer: &Installer,
     package: &Path,
     extra_args: &[String],
     success_exit_codes: &[i32],
     timeout: Duration,
-    cancel: &CancelFlag,
 ) -> InstallOutcome {
     let started_at = OffsetDateTime::now_utc();
     let start = Instant::now();
@@ -202,14 +222,8 @@ pub fn run_installer(
             }
         }
         if stopped.is_none() {
-            if cancel.is_cancelled() {
-                stopped = Some(InstallStatus::Failed {
-                    reason: "installation interrompue par l'arrêt de l'agent".into(),
-                });
-            } else if Instant::now() >= deadline {
+            if Instant::now() >= deadline {
                 stopped = Some(InstallStatus::TimedOut);
-            }
-            if stopped.is_some() {
                 signal_group(pid, Signal::SIGTERM);
                 term_sent_at = Some(Instant::now());
             }
@@ -342,7 +356,6 @@ mod tests {
             &["-allowUntrusted".to_owned()],
             &[0],
             timeout,
-            &CancelFlag::new(),
         )
     }
 
@@ -485,29 +498,25 @@ mod tests {
     }
 
     #[test]
-    fn l_annulation_arrete_l_installation() {
-        let dir = tempfile::tempdir().expect("répertoire");
-        let program = fake(dir.path(), "sleep 300");
-        let installer = Installer::with_program(program);
-        let cancel = CancelFlag::new();
-        let trigger = cancel.clone();
-        let canceller = std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_millis(300));
-            trigger.cancel();
-        });
-        let outcome = run_installer(
-            &installer,
-            Path::new("/tmp/p.pkg"),
-            &[],
-            &[0],
-            Duration::from_secs(60),
-            &cancel,
+    fn un_installer_laisse_par_un_agent_precedent_est_reconnu() {
+        let installer = Installer::default();
+        let package = Path::new("/Library/Application Support/rmm-agent/packages/a.pkg");
+        let listed = |line: &str| installer.is_listed(&format!("/sbin/launchd\n{line}\n"), package);
+        let same = "/usr/sbin/installer -pkg /Library/Application Support/rmm-agent/packages/a.pkg -target /";
+        let other = "/usr/sbin/installer -pkg /Library/Application Support/rmm-agent/packages/b.pkg -target /";
+        assert!(listed(same));
+        // Autre déploiement, installation lancée par quelqu'un d'autre, ou simple mention du chemin.
+        assert!(!listed(other));
+        // Annulée pendant qu'il tourne, la nouvelle tentative ne prétend pas que rien n'a été exécuté.
+        assert_eq!(
+            before_launch_detail(listed(same)),
+            CANCELLED_PREVIOUS_RUNNING
         );
-        canceller.join().expect("fil d'annulation");
-        match outcome.status {
-            InstallStatus::Failed { reason } => assert!(reason.contains("arrêt"), "{reason}"),
-            other => panic!("échec attendu : {other:?}"),
-        }
+        assert_eq!(before_launch_detail(listed(other)), CANCELLED_BEFORE_LAUNCH);
+        assert!(!listed("/usr/sbin/installer -pkg /Users/a/a.pkg -target /"));
+        assert!(!listed(
+            "grep /usr/sbin/installer -pkg /Library/Application Support/rmm-agent/packages/a.pkg -target /"
+        ));
     }
 
     #[test]

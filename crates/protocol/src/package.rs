@@ -57,8 +57,9 @@ pub struct PackageInstall {
     #[serde(default = "default_success_codes")]
     pub success_exit_codes: Vec<i32>,
     pub timeout_secs: u32,
-    /// Tentative de cette machine dans le déploiement (1, 2, …). L'agent la recopie telle quelle
-    /// dans son résultat : le serveur ignore un résultat tardif d'une tentative déjà close.
+    /// Numéro de cet envoi, choisi par le serveur (le rang 1, 2, … avant #339). L'agent le recopie
+    /// tel quel dans son résultat, sans l'interpréter : le serveur ignore un résultat tardif d'une
+    /// tentative déjà close.
     /// Ajout compatible : absente d'un ordre d'un serveur ancien, l'agent n'en renvoie pas.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub attempt: Option<u32>,
@@ -83,7 +84,32 @@ pub enum InstallStatus {
     TimedOut,
     /// L'empreinte ou la taille du fichier téléchargé ne correspond pas : rien n'a été exécuté.
     IntegrityError,
+    /// Installation arrêtée par [`crate::messages::ServerMessage::CancelDeployment`]. `detail` dit
+    /// ce qui a été arrêté, et ce qui ne peut pas l'être. Ajout compatible : l'agent ne l'émet qu'en
+    /// réponse à cet ordre, qu'un serveur plus ancien n'envoie pas.
+    Cancelled {
+        detail: String,
+    },
 }
+
+/// `Cancelled` (EXE Windows) : l'installeur et les processus qu'il a lancés ont été terminés.
+pub const CANCELLED_INSTALLER: &str = "installation arrêtée à la demande : l'installeur et les processus qu'il a lancés ont été terminés, mais une partie confiée à un service de Windows (Windows Installer) peut encore se terminer";
+/// `Cancelled` : l'installeur a été terminé, mais il confie une partie du travail à un service du
+/// système (MSI : Windows Installer ; winget : déploiement AppX), que l'agent n'arrête pas.
+pub const CANCELLED_SYSTEM_SERVICE: &str = "installation arrêtée à la demande : l'installeur a été \
+     terminé, mais un service du système peut encore finir ou défaire l'opération";
+/// `Cancelled` : rien n'avait encore été lancé (téléchargement, ou annulation arrivée avant l'ordre).
+pub const CANCELLED_BEFORE_LAUNCH: &str =
+    "installation annulée avant son lancement : rien n'a été exécuté";
+/// `Cancelled` (macOS) : la nouvelle tentative n'a rien lancé, mais l'installeur d'une tentative
+/// précédente a survécu au redémarrage de l'agent.
+pub const CANCELLED_PREVIOUS_RUNNING: &str = "nouvelle tentative annulée avant son lancement, mais l'installeur d'une tentative précédente tourne encore et peut terminer l'installation";
+/// `Cancelled` : l'agent n'a pas (ou plus) cette installation.
+pub const CANCELLED_NOT_RUNNING: &str =
+    "aucune installation de ce déploiement en cours sur le poste au moment de l'annulation";
+/// `Failed` : l'agent s'est arrêté pendant l'installation, qu'il ne peut plus suivre.
+pub const INTERRUPTED_BY_RESTART: &str =
+    "installation interrompue par l'arrêt ou le redémarrage de l'agent : issue inconnue";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PackageResult {
@@ -127,8 +153,9 @@ pub struct InstallUpdates {
     pub deployment_id: DeploymentId,
     pub update_ids: Vec<String>,
     pub timeout_secs: u32,
-    /// Tentative de cette machine dans le déploiement (1, 2, …). L'agent la recopie telle quelle
-    /// dans son résultat : le serveur ignore un résultat tardif d'une tentative déjà close.
+    /// Numéro de cet envoi, choisi par le serveur (le rang 1, 2, … avant #339). L'agent le recopie
+    /// tel quel dans son résultat, sans l'interpréter : le serveur ignore un résultat tardif d'une
+    /// tentative déjà close.
     /// Ajout compatible : absente d'un ordre d'un serveur ancien, l'agent n'en renvoie pas.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub attempt: Option<u32>,
@@ -238,6 +265,20 @@ mod tests {
         });
         let result: InstallUpdatesResult = serde_json::from_value(json).expect("lecture");
         assert_eq!(result.attempt, None);
+    }
+
+    #[test]
+    fn une_installation_annulee_dit_ce_qui_a_ete_arrete() {
+        let status = InstallStatus::Cancelled {
+            detail: CANCELLED_INSTALLER.into(),
+        };
+        let json = serde_json::to_value(&status).expect("json");
+        assert_eq!(json["status"], "cancelled");
+        assert_eq!(json["detail"], CANCELLED_INSTALLER);
+        assert_eq!(
+            serde_json::from_value::<InstallStatus>(json).expect("lecture"),
+            status
+        );
     }
 
     #[test]

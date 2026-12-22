@@ -10,12 +10,16 @@ mod common;
 
 use axum::http::{Method, StatusCode};
 use common::*;
+use rmm_protocol::handshake::AgentCapability;
+use rmm_protocol::ids::DeploymentId;
 use rmm_protocol::inventory::Inventory;
-use rmm_protocol::messages::{AgentError, AgentErrorCode};
+use rmm_protocol::messages::{AgentError, AgentErrorCode, ServerMessage};
 use rmm_protocol::package::WindowsUpdate;
-use rmm_server_core::DispatchError;
+use rmm_server_core::repo::deployments::TargetClaim;
 use rmm_server_core::repo::machines::Machine;
+use rmm_server_core::{DispatchError, OrgScope};
 use serde_json::json;
+use time::OffsetDateTime;
 
 fn unhex(text: &str) -> [u8; 32] {
     let mut out = [0u8; 32];
@@ -993,4 +997,90 @@ async fn un_depot_reserve_sa_taille_annoncee_et_pas_davantage() {
 
     drop(slow);
     slow_status.abort();
+}
+
+/// #339 : « Annuler » pendant une installation demande tout de suite son arrêt à l'agent, pour ce
+/// seul déploiement, et l'audit dit à qui.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn annuler_un_deploiement_en_cours_previent_l_agent() {
+    let app = app().await;
+    let fleet = fleet(&app, "PC-ANNULATION").await;
+    let token = app.token(&fleet.org, &random_user(), "technician");
+    let scope = OrgScope::system_for(fleet.org.clone(), "test");
+    app.hub.set_online(fleet.machine.agent_id, true);
+    app.db
+        .set_machine_connected(
+            &scope,
+            fleet.machine.id,
+            "9.9.9",
+            &[AgentCapability::Packages, AgentCapability::DeploymentCancel],
+        )
+        .await
+        .expect("agent récent");
+    let (_, version_id) = msi_version(&app, &token, "Bloqué").await;
+    app.call_raw(
+        Method::PUT,
+        &format!("/package-versions/{version_id}/file?file_name=bloque.msi"),
+        &token,
+        vec![9; 1_000],
+    )
+    .await
+    .expect(StatusCode::OK);
+    let mut ids = Vec::new();
+    for name in ["Annulé", "Gardé"] {
+        let created = app
+            .post(
+                "/deployments",
+                &token,
+                json!({
+                    "name": name,
+                    "package_version_id": version_id,
+                    "group_id": fleet.group.id,
+                    "max_concurrency": 5
+                }),
+            )
+            .await;
+        created.expect(StatusCode::CREATED);
+        let id = DeploymentId(
+            created.json()["id"]
+                .as_str()
+                .expect("id")
+                .parse()
+                .expect("uuid"),
+        );
+        let now = OffsetDateTime::now_utc();
+        let claim = TargetClaim {
+            machine_id: fleet.machine.id,
+            download_token_hash: None,
+        };
+        let claimed = app
+            .db
+            .claim_targets(&scope, id, &[claim], 5, now, now + time::Duration::hours(1))
+            .await
+            .expect("réservation");
+        assert_eq!(claimed.len(), 1);
+        ids.push(id);
+    }
+    let cancelled = app
+        .post(
+            &format!("/deployments/{}/cancel", ids[0]),
+            &token,
+            json!({}),
+        )
+        .await;
+    cancelled.expect(StatusCode::OK);
+    assert_eq!(cancelled.json()["counts"]["running"], 1);
+    let stops: Vec<_> = app
+        .hub
+        .sent_to(&fleet.machine.agent_id)
+        .into_iter()
+        .filter(|message| matches!(message, ServerMessage::CancelDeployment { .. }))
+        .collect();
+    assert_eq!(
+        stops,
+        [ServerMessage::CancelDeployment {
+            deployment_id: ids[0]
+        }]
+    );
 }

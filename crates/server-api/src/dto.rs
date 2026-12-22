@@ -274,6 +274,8 @@ pub enum AgentCapabilityDto {
     HelpRequest,
     /// L'agent passe des paramètres (variables d'environnement) aux scripts exécutés.
     CommandParameters,
+    /// L'agent sait arrêter une installation de paquet en cours.
+    DeploymentCancel,
 }
 
 impl From<AgentCapability> for AgentCapabilityDto {
@@ -290,6 +292,7 @@ impl From<AgentCapability> for AgentCapabilityDto {
             AgentCapability::SelfUpdate => Self::SelfUpdate,
             AgentCapability::HelpRequest => Self::HelpRequest,
             AgentCapability::CommandParameters => Self::CommandParameters,
+            AgentCapability::DeploymentCancel => Self::DeploymentCancel,
         }
     }
 }

@@ -458,3 +458,60 @@ fn les_codes_de_retour_sont_interpretes_selon_l_ordre() {
     assert_eq!(work_dir_name("../a b\\c"), "abc");
     assert_eq!(work_dir_name(".."), "deploiement");
 }
+
+/// #339 : annulation pendant l'installation. Le résultat dit ce qui a été arrêté : un EXE et ses
+/// enfants ; pour un MSI, le service Windows Installer échappe à l'objet de travail.
+#[test]
+fn une_installation_annulee_dit_ce_qui_a_ete_arrete() {
+    for (source, detail) in [
+        (
+            PackageSource::Exe {
+                artifact: artifact(CONTENT),
+            },
+            CANCELLED_INSTALLER,
+        ),
+        (
+            PackageSource::Msi {
+                artifact: artifact(CONTENT),
+            },
+            CANCELLED_SYSTEM_SERVICE,
+        ),
+    ] {
+        let system = FakeSystem::new(Box::new(|_, _, _| ProcessEnd::Cancelled));
+        let order = order(source);
+        let mut transport = FakeTransport::new(CONTENT, vec![]);
+        let (result, _) = run_order(&order, &system, &mut transport);
+        let result = result.expect("ordre recevable");
+        assert_eq!(
+            result.status,
+            InstallStatus::Cancelled {
+                detail: detail.into()
+            }
+        );
+        assert_eq!(result.attempt, Some(3));
+        assert!(
+            !system.dir(&order).exists(),
+            "répertoire de travail nettoyé"
+        );
+    }
+}
+
+#[test]
+fn une_installation_annulee_avant_son_lancement_n_execute_rien() {
+    let system = FakeSystem::new(Box::new(|_, _, _| ProcessEnd::Exited(0)));
+    let order = order(PackageSource::Exe {
+        artifact: artifact(CONTENT),
+    });
+    let mut transport = FakeTransport::new(CONTENT, vec![]);
+    let cancel = CancelFlag::new();
+    cancel.cancel();
+    let result =
+        install(&order, &system, &mut transport, &cancel, &mut |_| {}).expect("ordre recevable");
+    assert_eq!(
+        result.status,
+        InstallStatus::Cancelled {
+            detail: CANCELLED_BEFORE_LAUNCH.into()
+        }
+    );
+    assert!(system.runs().is_empty());
+}

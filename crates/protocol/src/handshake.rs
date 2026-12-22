@@ -168,6 +168,12 @@ pub enum AgentCapability {
     /// variables d'environnement. Un agent qui ne l'annonce pas ignorerait le champ : le serveur
     /// ne lui envoie pas d'ordre paramétré.
     CommandParameters,
+    /// L'agent sait arrêter une installation de paquet en cours
+    /// ([`crate::messages::ServerMessage::CancelDeployment`]). Un agent qui ne l'annonce pas va au
+    /// bout de l'installation, et le serveur le dit. L'agent garde aussi le résultat d'un paquet jusqu'à
+    /// [`crate::messages::ServerMessage::PackageResultRecorded`], que le serveur ne lui envoie qu'à
+    /// cette condition.
+    DeploymentCancel,
 }
 
 /// Lit la liste des capacités en écartant celles que cette version ne connaît pas.

@@ -25,6 +25,7 @@ case "$kind" in
   deb)
     package=$(ls /dist/packages/rmm-agent_*_amd64.deb)
     test_package=$(ls /test-packages/rmm-test-paquet_*_amd64.deb)
+    slow_package=$(ls /test-packages/rmm-test-lent_*_amd64.deb)
     export DEBIAN_FRONTEND=noninteractive
     pkg_install() { apt-get install -y "$1"; }
     pkg_remove() { apt-get remove -y rmm-agent; }
@@ -34,6 +35,7 @@ case "$kind" in
   rpm)
     package=$(ls /dist/packages/rmm-agent-*.x86_64.rpm)
     test_package=$(ls /test-packages/rmm-test-paquet-*.x86_64.rpm)
+    slow_package=$(ls /test-packages/rmm-test-lent-*.x86_64.rpm)
     # Pas de miroir : dnf ne doit rien télécharger (l'agent lance « dnf install -y <fichier> »).
     # Dépôts dans /etc/yum.repos.d (Rocky, AlmaLinux, Fedora 44) ou dans /usr/share/dnf5/repos.d ;
     # l'image Fedora 45 n'en a aucun dans /etc/yum.repos.d.
@@ -120,6 +122,36 @@ pkg_installed rmm-test-paquet || fail "paquet de test non installé"
 [ -f /usr/share/rmm-test-paquet/LISEZMOI ] || fail "contenu du paquet de test absent"
 [ -z "$(ls -A /var/cache/rmm-agent/packages)" ] || fail "paquet téléchargé non supprimé"
 pkg_purge rmm-test-paquet
+
+# ADR 0039 : pourquoi l'agent n'interrompt jamais un gestionnaire de paquets lancé. apt-get met dpkg dans
+# une autre session : un signal au groupe d'apt-get ne l'atteint pas ; dnf, lui, écrit lui-même.
+# Affiche « pid ppid groupe session nom » (ps est absent des images).
+processes() {
+  for stat in /proc/[0-9]*/stat; do
+    sed -n 's/^\([0-9]*\) (\(.*\)) . \([0-9]*\) \([0-9]*\) \([0-9]*\) .*/\1 \3 \4 \5 \2/p' "$stat" 2>/dev/null || true
+  done
+}
+wait_slow() {
+  for _ in $(seq 100); do [ -e /tmp/rmm-test-lent.debut ] && return 0; sleep 0.1; done
+  fail "le paquet lent n'a pas commencé son installation"
+}
+step "le vrai $kind en pleine écriture : groupes et sessions"
+rmm-agent install-package --file "$slow_package" --sha256 "$(sha256sum "$slow_package" | cut -d' ' -f1)" &
+agent=$!
+wait_slow
+processes > /tmp/processus.txt
+cat /tmp/processus.txt
+if [ "$kind" = deb ]; then
+  apt_session=$(awk '$5 == "apt-get" { print $4; exit }' /tmp/processus.txt)
+  dpkg_session=$(awk '$5 == "dpkg" { print $4; exit }' /tmp/processus.txt)
+  echo "session d'apt-get : $apt_session ; session de dpkg : $dpkg_session"
+  [ -n "$dpkg_session" ] || fail "dpkg introuvable"
+  [ "$apt_session" != "$dpkg_session" ] || fail "dpkg partage la session d'apt-get : revoir l'ADR 0039"
+fi
+wait "$agent" || fail "installation du paquet lent en échec"
+[ -e /tmp/rmm-test-lent.fin ] || fail "script du paquet lent interrompu"
+pkg_installed rmm-test-lent || fail "paquet lent non installé"
+pkg_purge rmm-test-lent
 
 step "rmm-agent uninstall : configuration supprimée, identité gardée"
 rmm-agent uninstall

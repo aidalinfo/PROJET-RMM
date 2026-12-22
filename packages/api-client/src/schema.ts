@@ -399,8 +399,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Annule un déploiement actif : les machines en attente ne recevront rien ; une installation en
-         *     cours sur un poste n'est pas interrompue (audité).
+         * Annule un déploiement actif : les machines en attente ne recevront rien, et l'arrêt des
+         *     installations de paquet en cours est demandé aux agents (audité). Un agent trop ancien, ou une
+         *     installation de correctifs Windows, va au bout, comme un gestionnaire de paquets Linux ou macOS
+         *     déjà lancé : le journal du déploiement le dit.
          */
         post: operations["cancel_deployment"];
         delete?: never;
@@ -1647,7 +1649,7 @@ export interface components {
          * @description Fonction que l'agent annonce savoir rendre sur ce poste (poignée de main).
          * @enum {string}
          */
-        AgentCapabilityDto: "inventory" | "command" | "terminal" | "event_log" | "packages" | "windows_update" | "files" | "desktop" | "self_update" | "help_request" | "command_parameters";
+        AgentCapabilityDto: "inventory" | "command" | "terminal" | "event_log" | "packages" | "windows_update" | "files" | "desktop" | "self_update" | "help_request" | "command_parameters" | "deployment_cancel";
         /**
          * @description Lien créé. Le secret est dans `path` : il n'est rendu **qu'ici**, la base n'en garde que
          *     l'empreinte. À ouvrir tel quel depuis le téléphone (même origine que l'API).
@@ -2113,7 +2115,8 @@ export interface components {
             id: number;
             /**
              * @description `created`, `dispatched`, `send_failed`, `succeeded`, `failed`, `failed_retry`, `expired`,
-             *     `retried`, `cancelled`, `completed`.
+             *     `retried`, `cancelled`, `stop_requested`, `stop_unsupported`,
+             *     `stop_too_late`, `completed`.
              */
             kind: string;
             /** Format: uuid */
@@ -2165,6 +2168,11 @@ export interface components {
             /** Format: date-time */
             started_at?: string | null;
             status: components["schemas"]["TargetStatusDto"];
+            /**
+             * @description Déploiement annulé pendant l'installation : `stop_requested`, `stop_unsupported` ou
+             *     `stop_too_late` (l'installation se termine). Absent dès que la machine n'est plus en cours.
+             */
+            stop?: string | null;
             /** @description Résultat par correctif (correctifs Windows), tel que rapporté par l'agent. */
             update_results?: Record<string, never> | null;
         };
