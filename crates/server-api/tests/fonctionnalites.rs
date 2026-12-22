@@ -334,3 +334,31 @@ async fn couper_une_fonctionnalite_laisse_arreter_ce_qui_tourne() {
     resp.expect(StatusCode::FORBIDDEN);
     assert_eq!(resp.code(), "forbidden");
 }
+
+/// #346 : « paquets et correctifs » coupé, le relevé manuel est refusé à tous, sans joindre l'agent
+/// ni laisser de réservation.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn sans_paquets_et_correctifs_le_releve_manuel_est_refuse() {
+    let app = app().await;
+    let fleet = fleet(&app, "PC-SANS-CORRECTIFS").await;
+    let owner = app.token(&fleet.org, &random_user(), "owner");
+    let tech = app.token(&fleet.org, &random_user(), "technician");
+    put_features(&app, &owner, with(&["packages"]))
+        .await
+        .expect(StatusCode::OK);
+    let path = format!("/machines/{}/windows-updates/refresh", fleet.machine.id);
+    for token in [&owner, &tech] {
+        let resp = app.post(&path, token, json!({})).await;
+        resp.expect(StatusCode::FORBIDDEN);
+        assert_eq!(resp.code(), "feature_disabled");
+    }
+    assert!(app.hub.sent_to(&fleet.agent()).is_empty());
+    assert!(
+        app.db
+            .machines_scanning_updates(&fleet.scope)
+            .await
+            .expect("relevés en cours")
+            .is_empty()
+    );
+}

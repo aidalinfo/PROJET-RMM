@@ -29,8 +29,11 @@
 //! Chaque passage sert aussi les tâches planifiées ([`crate::scheduled`], issue #98) et clôt les
 //! exécutions de commandes (lot 2) restées `pending` ou `running`
 //! au-delà de leur délai et de [`COMMAND_RESULT_GRACE_SECS`] (agent muet, fin perdue).
+//!
+//! Le relevé quotidien des correctifs Windows ([`crate::update_scans`], issue #346) a son propre
+//! intervalle. Une installation de correctifs attend la fin du relevé en cours sur la même machine.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -43,6 +46,7 @@ use rmm_server_core::repo::deployments::{
 };
 use rmm_server_core::repo::packages::{PackageKind, PackageVersion};
 use rmm_server_core::repo::retention::PurgeMode;
+use rmm_server_core::repo::update_scans::scan_error_code;
 use rmm_server_core::store::PackageStore;
 use rmm_server_core::{
     AgentEvent, AgentHub, Database, Error, HostingMode, MachineId, OrgId, OrgScope, metrics,
@@ -54,6 +58,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::Clock;
 use crate::conservation::Conservation;
+use crate::update_scans::{UPDATE_SCANS_PERIOD, UpdateScanLimits, UpdateScanReport};
 
 pub use rmm_server_core::repo::deployments::{package_outcome, updates_outcome};
 
@@ -190,6 +195,8 @@ pub struct Scheduler {
     package_store: Option<PackageStore>,
     /// Mode d'exploitation : le relevé des appareils facturables n'est fait qu'en mode hébergé.
     hosting: HostingMode,
+    /// Bornes du relevé quotidien des correctifs Windows (issue #346).
+    update_scans: UpdateScanLimits,
 }
 
 impl std::fmt::Debug for Scheduler {
@@ -343,6 +350,7 @@ impl Scheduler {
             retention_mode: PurgeMode::Apply,
             package_store: None,
             hosting: HostingMode::default(),
+            update_scans: UpdateScanLimits::default(),
         }
     }
 
@@ -373,6 +381,23 @@ impl Scheduler {
     pub fn with_hosting(mut self, hosting: HostingMode) -> Self {
         self.hosting = hosting;
         self
+    }
+
+    /// Bornes du relevé quotidien des correctifs Windows ([`UpdateScanLimits::default`] sinon).
+    pub fn with_update_scans(mut self, limits: UpdateScanLimits) -> Self {
+        self.update_scans = limits;
+        self
+    }
+
+    /// Un passage du relevé quotidien des correctifs Windows ([`crate::update_scans::tick`]).
+    pub async fn scan_updates(&self) -> Result<UpdateScanReport, Error> {
+        crate::update_scans::tick(
+            &self.db,
+            self.hub.as_ref(),
+            self.update_scans,
+            self.clock.now(),
+        )
+        .await
     }
 
     /// Relevé du jour des appareils facturables (ADR 0035). Rend le nombre d'organisations relevées ;
@@ -598,9 +623,14 @@ impl Scheduler {
         if room == 0 {
             return Ok(());
         }
+        // Pas d'installation pendant un relevé (#346) : la machine attend sa fin (20 minutes au plus).
+        let scanning = match deployment.kind {
+            DeploymentKind::WindowsUpdates => self.db.machines_scanning_updates(scope).await?,
+            DeploymentKind::Package => HashSet::new(),
+        };
         let reachable: Vec<&TargetCandidate> = candidates
             .iter()
-            .filter(|c| self.reachable(c))
+            .filter(|c| self.reachable(c) && !scanning.contains(&c.machine_id))
             .take(usize::try_from(room).unwrap_or(0))
             .collect();
         if reachable.is_empty() {
@@ -808,6 +838,22 @@ impl Scheduler {
     /// rejoué, ne change rien.
     pub async fn handle_event(&self, event: &AgentEvent) -> Result<bool, Error> {
         let scope = OrgScope::system_for(event.org.clone(), "scheduler");
+        if let AgentMessage::Error {
+            correlation: Correlation::Request(request),
+            error,
+        } = &event.message
+        {
+            // Échec d'un relevé des correctifs, si l'erreur répond bien à sa demande (#346).
+            let code = scan_error_code(&error.message);
+            if self
+                .db
+                .fail_update_scan(&scope, event.machine, *request, &code, self.clock.now())
+                .await?
+            {
+                tracing::info!(machine_id = %event.machine, code, "relevé des correctifs en échec : réessayé plus tard");
+            }
+            return Ok(false);
+        }
         let recorded = self
             .db
             .record_agent_deployment_message(
@@ -846,6 +892,9 @@ impl Scheduler {
         retention.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         let mut usage = tokio::time::interval(DEVICE_USAGE_PERIOD);
         usage.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        let mut update_scans =
+            tokio::time::interval_at(Instant::now() + UPDATE_SCANS_PERIOD, UPDATE_SCANS_PERIOD);
+        update_scans.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         tracing::info!(
             tick_secs = self.config.tick.as_secs(),
             max_running = self.config.max_running,
@@ -895,6 +944,11 @@ impl Scheduler {
                         }
                         Ok(_) => {}
                         Err(error) => tracing::warn!(%error, "purge de conservation en échec"),
+                    }
+                }
+                _ = update_scans.tick() => {
+                    if let Err(error) = self.scan_updates().await {
+                        tracing::warn!(%error, "relevé quotidien des correctifs Windows en échec : repris au passage suivant");
                     }
                 }
                 _ = usage.tick(), if self.hosting.is_hosted() => {

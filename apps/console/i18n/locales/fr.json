@@ -2618,6 +2618,13 @@
     "windowsOnly": "Les correctifs ne concernent que les appareils Windows.",
     "collectedAt": "Relevé du {date}",
     "neverCollected": "Jamais interrogée : rafraîchissez pour lister les correctifs.",
+    "neverSucceeded": "Aucun relevé abouti.",
+    "lastFailure": "Dernier échec du relevé le {date} : {reason}. Nouvel essai automatique plus tard.",
+    "failureReason": {
+      "windows": "code Windows {code}",
+      "timeout": "pas de réponse de l’appareil",
+      "agent": "l’agent n’a pas pu interroger Windows Update"
+    },
     "refresh": "Rafraîchir",
     "refreshing": "Recherche Windows Update en cours sur l’appareil : cela peut prendre plusieurs minutes (5 au plus). Vous pouvez rester sur la page.",
     "refreshed": "{n} correctif en attente. | {n} correctifs en attente.",

@@ -11412,6 +11412,21 @@
             "format": "date-time",
             "description": "Date du relevé ; absente si la machine n'a jamais été interrogée."
           },
+          "last_failure_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Date du dernier échec depuis ce relevé (quotidien ou manuel) ; absente s'il n'y en a pas eu."
+          },
+          "last_failure_code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Motif de cet échec : `timeout` (pas de réponse), `agent`, ou un code Windows (`0x8024402C`)."
+          },
           "machine_id": {
             "type": "string",
             "format": "uuid"

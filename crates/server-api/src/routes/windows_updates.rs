@@ -7,8 +7,9 @@ use std::time::Duration;
 use axum::Json;
 use rmm_protocol::ids::RequestId;
 use rmm_protocol::messages::{AgentMessage, ServerMessage};
-use rmm_server_core::MachineId;
 use rmm_server_core::hub::into_reply;
+use rmm_server_core::repo::update_scans::scan_error_code;
+use rmm_server_core::{DispatchError, MachineId};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
@@ -66,15 +67,48 @@ pub(crate) async fn refresh_windows_updates(
     // La machine est lue dans l'organisation de la portée (C2) avant tout envoi.
     let machine = state.db().get_machine(&ctx.scope, MachineId(id)).await?;
     require_enabled(&machine)?;
-    let order = ServerMessage::ListWindowsUpdates {
-        request_id: RequestId::new_random(),
-    };
-    let reply = into_reply(
-        state
-            .hub()
-            .request(&machine.agent_id, order, SCAN_TIMEOUT)
-            .await?,
-    )?;
+    let request_id = RequestId::new_random();
+    let order = ServerMessage::ListWindowsUpdates { request_id };
+    // Pas de second relevé quotidien ni d'installation de correctifs pendant celui-ci (#346).
+    state
+        .db()
+        .reserve_manual_update_scan(
+            &ctx.scope,
+            machine.id,
+            request_id,
+            OffsetDateTime::now_utc(),
+        )
+        .await?;
+    let reply = state
+        .hub()
+        .request(&machine.agent_id, order, SCAN_TIMEOUT)
+        .await
+        .and_then(into_reply);
+    match &reply {
+        // Gardé pour la console, et repousse le prochain relevé quotidien.
+        Err(DispatchError::Agent(error)) => {
+            state
+                .db()
+                .fail_update_scan(
+                    &ctx.scope,
+                    machine.id,
+                    request_id,
+                    &scan_error_code(&error.message),
+                    OffsetDateTime::now_utc(),
+                )
+                .await?;
+        }
+        // Recherche peut-être en cours sur l'agent : sa réponse, ou l'échéance, clôt la demande.
+        Ok(_) | Err(DispatchError::Timeout | DispatchError::Disconnected) => {}
+        // Rien n'est parti : la machine redevient due, sans échec.
+        Err(DispatchError::Offline | DispatchError::QueueFull | DispatchError::NotARequest) => {
+            state
+                .db()
+                .release_update_scan(&ctx.scope, machine.id, request_id)
+                .await?;
+        }
+    }
+    let reply = reply?;
     let AgentMessage::WindowsUpdates { updates, .. } = reply else {
         tracing::warn!(machine_id = %machine.id, "réponse inattendue à ListWindowsUpdates");
         return Err(ApiError::internal());

@@ -44,9 +44,9 @@ use futures_util::{SinkExt, StreamExt};
 use rmm_protocol::codec;
 use rmm_protocol::handshake::{AgentCapability, AgentInfo, OsFamily, RejectReason, ServerAuth};
 use rmm_protocol::help::clean_help_message;
-use rmm_protocol::ids::{AgentId, RequestId};
+use rmm_protocol::ids::{AgentId, DeploymentId, RequestId};
 use rmm_protocol::messages::{AgentMessage, Correlation, ServerMessage};
-use rmm_protocol::package::WindowsUpdate;
+use rmm_protocol::package::{InstallUpdatesResult, WindowsUpdate};
 use rmm_protocol::update::UpdateState;
 use rmm_server_core::metrics;
 use rmm_server_core::repo::enrollment::AgentLookup;
@@ -292,7 +292,8 @@ struct Session<'a> {
     /// enregistrée même si le précédent date de moins de [`MIN_INVENTORY_INTERVAL`].
     refresh_inventory: Mutex<Option<RequestId>>,
     /// Recherches de correctifs envoyées à l'agent et sans réponse, avec l'instant de leur envoi. Vidé
-    /// à chaque fin d'installation de correctifs : leur résultat ne la verrait pas.
+    /// à chaque fin d'installation de correctifs : leur résultat ne la verrait pas. Celle que la
+    /// session n'a pas envoyée se lit en base ([`Session::recorded_scan`]).
     scans: Mutex<HashMap<RequestId, OffsetDateTime>>,
 }
 
@@ -692,18 +693,24 @@ impl Session<'_> {
                 request_id,
                 updates,
             } => {
-                let requested_at = self.scans().remove(request_id);
+                let sent_at = self.scans().remove(request_id);
                 if !delivered {
+                    let requested_at = match sent_at {
+                        Some(at) => Some(at),
+                        None => self.recorded_scan(*request_id).await,
+                    };
                     self.store_late_scan(updates, requested_at).await;
                 }
             }
             // Des correctifs ont pu être installés, même en cas d'échec : une recherche commencée
             // avant les rendrait encore « en attente ».
-            AgentMessage::WindowsUpdatesInstalled(_)
+            AgentMessage::WindowsUpdatesInstalled(InstallUpdatesResult {
+                deployment_id, ..
+            })
             | AgentMessage::Error {
-                correlation: Correlation::Deployment(_),
+                correlation: Correlation::Deployment(deployment_id),
                 ..
-            } => self.scans().clear(),
+            } => self.drop_outdated_scans(*deployment_id).await,
             _ => {}
         }
         // Taille de la trame reçue : borne la mémoire que retient la diffusion (#112).
@@ -775,11 +782,46 @@ impl Session<'_> {
         }
     }
 
+    /// Date de la demande de relevé gardée en base (issue #346) : l'agent renvoie à la reconnexion la
+    /// réponse qu'une coupure a retenue, et cette session n'a pas vu partir la demande.
+    async fn recorded_scan(&self, request: RequestId) -> Option<OffsetDateTime> {
+        match self
+            .ctx
+            .db
+            .update_scan_requested_at(&self.scope, self.machine, request)
+            .await
+        {
+            Ok(requested_at) => requested_at,
+            Err(error) => {
+                tracing::warn!(agent_id = %self.agent, %error, "demande de relevé des correctifs non relue");
+                None
+            }
+        }
+    }
+
+    /// Oublie les recherches de correctifs commencées avant la fin d'une installation de correctifs,
+    /// dans la session et en base. Le refus d'un paquet n'y change rien ; dans le doute (base
+    /// injoignable), celles de la session sont écartées.
+    async fn drop_outdated_scans(&self, deployment: DeploymentId) {
+        let outdated = self
+            .ctx
+            .db
+            .drop_outdated_update_scan(&self.scope, self.machine, deployment)
+            .await
+            .unwrap_or_else(|error| {
+                tracing::warn!(agent_id = %self.agent, %error, "recherches de correctifs antérieures non oubliées en base");
+                true
+            });
+        if outdated {
+            self.scans().clear();
+        }
+    }
+
     /// Relevé de correctifs que plus personne n'attend : la recherche Windows Update a duré plus
     /// longtemps que la requête de l'API (5 minutes, contre 15 pour l'agent). Il est enregistré au
     /// lieu d'être perdu (issue #337), dans la limite du débit d'audit de l'agent, sauf s'il est
     /// périmé : relevé plus récent que `requested_at`, ou installation terminée depuis (`None`, comme
-    /// pour une recherche que la session n'a pas demandée).
+    /// pour une recherche que le serveur n'a pas demandée).
     async fn store_late_scan(
         &self,
         updates: &[WindowsUpdate],

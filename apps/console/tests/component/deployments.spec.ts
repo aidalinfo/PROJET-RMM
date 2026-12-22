@@ -472,6 +472,25 @@ describe('Correctifs Windows d’un appareil', () => {
     await waitFor(() => router.currentRoute.value.path === `/deployments/${DEP}`)
   })
 
+  it('dernier échec du relevé : date et motif visibles, rien sans échec (#346)', async () => {
+    const show = async (extra: Record<string, unknown>) => {
+      h.client = createFakeClient({ 'GET /machines/{id}/windows-updates': () => ok({ machine_id: M.id, collected_at: '2026-11-27T10:00:00Z', updates: UPDATES, ...extra }) }).client
+      const w = await mount(UpdatesTab, { route: `/devices/${M.id}/updates`, ...context() })
+      await waitFor(() => w.findAll('[data-update]').length === 2)
+      return w
+    }
+    for (const [code, reason] of [['0x8024402C', 'code Windows 0x8024402C'], ['timeout', 'pas de réponse'], ['agent', 'pas pu interroger']] as const) {
+      const w = await show({ last_failure_at: '2026-11-28T10:00:00Z', last_failure_code: code })
+      expect(w.get('[data-test="last-failure"]').text()).toContain(reason)
+      expect(w.get('[data-test="collected"]').text()).toContain('Relevé du')
+    }
+    // Premier essai en échec : interrogée, mais aucun relevé abouti.
+    const first = (await show({ collected_at: null, last_failure_at: '2026-11-28T10:00:00Z', last_failure_code: 'timeout' })).get('[data-test="collected"]').text()
+    expect(first).toContain('Aucun relevé abouti')
+    expect(first).not.toContain('Jamais interrogée')
+    expect((await show({ last_failure_at: null, last_failure_code: null })).find('[data-test="last-failure"]').exists()).toBe(false)
+  })
+
   it('classification et gravité traduites en pastilles ; bouton grisé expliqué, « Tout cocher : sécurité » (#202)', async () => {
     const list = [
       ...UPDATES,

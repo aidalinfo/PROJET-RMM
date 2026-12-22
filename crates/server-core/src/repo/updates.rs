@@ -21,6 +21,8 @@ pub struct PendingUpdates {
     pub machine_id: MachineId,
     /// Date du relevé ; `None` si la machine n'a jamais été interrogée.
     pub collected_at: Option<OffsetDateTime>,
+    /// Dernier échec depuis ce relevé : date et code court ([`crate::repo::update_scans`]).
+    pub last_failure: Option<(OffsetDateTime, String)>,
     pub updates: Vec<WindowsUpdate>,
 }
 
@@ -37,13 +39,20 @@ struct UpdateRow {
     reboot_required: bool,
 }
 
+/// Date du dernier relevé, date et code du dernier échec depuis.
+type ScanState = (
+    Option<OffsetDateTime>,
+    Option<OffsetDateTime>,
+    Option<String>,
+);
+
 fn bounded(text: &str, max: usize) -> String {
     text.chars().filter(|c| !c.is_control()).take(max).collect()
 }
 
 impl Database {
     /// Remplace le relevé des correctifs en attente d'une machine de l'organisation. Un agent n'écrit
-    /// que le relevé de sa propre machine.
+    /// que le relevé de sa propre machine. Efface la demande en cours et le dernier échec (issue #346).
     pub async fn store_pending_updates(
         &self,
         scope: &OrgScope,
@@ -99,7 +108,10 @@ impl Database {
             return Ok(false);
         }
         sqlx::query(
-            "UPDATE rmm.machines SET updates_scanned_at = $3 WHERE organization_id = $1 AND id = $2",
+            "UPDATE rmm.machines SET updates_scanned_at = $3, \
+             updates_scan_requested_at = NULL, updates_scan_request_id = NULL, \
+             updates_scan_failed_at = NULL, updates_scan_error = NULL \
+             WHERE organization_id = $1 AND id = $2",
         )
         .bind(scope.org_id().as_str())
         .bind(machine.0)
@@ -162,15 +174,15 @@ impl Database {
         scope: &OrgScope,
         machine: MachineId,
     ) -> Result<PendingUpdates> {
-        let scanned: Option<Option<OffsetDateTime>> = sqlx::query_scalar(
-            "SELECT updates_scanned_at FROM rmm.machines WHERE organization_id = $1 AND id = $2 \
-             AND deleted_at IS NULL",
+        let state: Option<ScanState> = sqlx::query_as(
+            "SELECT updates_scanned_at, updates_scan_failed_at, updates_scan_error \
+             FROM rmm.machines WHERE organization_id = $1 AND id = $2 AND deleted_at IS NULL",
         )
         .bind(scope.org_id().as_str())
         .bind(machine.0)
         .fetch_optional(self.pool())
         .await?;
-        let collected_at = scanned.ok_or(Error::NotFound)?;
+        let (collected_at, failed_at, failure) = state.ok_or(Error::NotFound)?;
         let rows: Vec<UpdateRow> = sqlx::query_as(
             "SELECT update_id, revision, title, kb_article_ids, classification, severity, \
              size_bytes, is_downloaded, reboot_required \
@@ -198,6 +210,7 @@ impl Database {
         Ok(PendingUpdates {
             machine_id: machine,
             collected_at,
+            last_failure: failed_at.zip(failure),
             updates,
         })
     }

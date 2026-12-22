@@ -15,9 +15,9 @@ use std::net::IpAddr;
 
 use common::*;
 use rmm_protocol::command::{CommandFinished, CommandStatus, ExecContext, OutputStream, Shell};
-use rmm_protocol::handshake::{Arch, OsFamily};
+use rmm_protocol::handshake::{AgentCapability, Arch, OsFamily};
 use rmm_protocol::help::HelpOrigin;
-use rmm_protocol::ids::{AgentId, DeploymentId};
+use rmm_protocol::ids::{AgentId, DeploymentId, RequestId};
 use rmm_protocol::messages::{AgentError, AgentErrorCode, AgentMessage};
 use rmm_protocol::package::{InstallStatus, PackageResult, WindowsUpdate};
 use rmm_protocol::update::{UpdateState, UpdateStatus};
@@ -2438,6 +2438,117 @@ async fn lot5_a_reaches_nothing_of_b(
         .await
         .expect("suppression sans effet");
     covered.insert("machine_pending_updates");
+}
+
+/// Relevé quotidien des correctifs (#346, colonnes de `machines`) : la portée de A ne réserve, ne
+/// relâche, ne met en échec ni ne voit le relevé d'une machine de B.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn c3_le_releve_quotidien_des_correctifs_de_b_echappe_a_a() {
+    let db = database().await;
+    let (org_a, org_b) = (random_org(), random_org());
+    let (a, b) = (owner(&org_a), owner(&org_b));
+    let group_b = group(&db, &b, "Comptabilité").await;
+    let machine_b = enrolled_machine(&db, &b, &group_b, "PC-B").await.machine.id;
+    db.set_machine_connected(&b, machine_b, "0.11.1", &[AgentCapability::WindowsUpdate])
+        .await
+        .expect("connexion B");
+    let now = OffsetDateTime::now_utc();
+    let is_due = async || {
+        db.scheduler_due_update_scans(now)
+            .await
+            .expect("échéances")
+            .into_iter()
+            .find(|due| due.machine == machine_b)
+            .map(|due| due.org)
+    };
+    assert_eq!(
+        is_due().await,
+        Some(org_b.clone()),
+        "rendue avec son organisation"
+    );
+
+    let request = RequestId::new_random();
+    assert!(
+        !db.claim_update_scan(&a, machine_b, request, now)
+            .await
+            .expect("réservation par A")
+    );
+    assert!(
+        !db.fail_update_scan(&a, machine_b, request, "agent", now)
+            .await
+            .expect("échec par A")
+    );
+    assert_not_found(
+        db.reserve_manual_update_scan(&a, machine_b, request, now)
+            .await,
+        "reserve_manual_update_scan",
+    );
+    assert_eq!(is_due().await, Some(org_b.clone()));
+
+    assert!(
+        db.claim_update_scan(&b, machine_b, request, now)
+            .await
+            .expect("réservation par B")
+    );
+    db.release_update_scan(&a, machine_b, request)
+        .await
+        .expect("relâche sans effet");
+    let updates_b = db
+        .create_deployment(
+            &b,
+            NewDeployment {
+                payload: DeploymentPayload::WindowsUpdates(vec!["upd-b".into()]),
+                targets: DeploymentTargets::Machines(vec![machine_b]),
+                ..package_deployment(PackageVersionId(uuid::Uuid::new_v4()), Vec::new(), None)
+            },
+            now,
+        )
+        .await
+        .expect("déploiement de correctifs B");
+    assert!(
+        !db.drop_outdated_update_scan(&a, machine_b, updates_b.id)
+            .await
+            .expect("oubli sans effet")
+    );
+    // Ni A, ni un autre agent de B : la demande n'est lue que par l'agent de cette machine.
+    let impostor = OrgScope::for_agent(org_b.clone(), AgentId::from_public_key(&random_key()));
+    for scope in [&a, &impostor] {
+        assert_eq!(
+            db.update_scan_requested_at(scope, machine_b, request)
+                .await
+                .expect("demande"),
+            None
+        );
+    }
+    assert!(
+        !db.fail_update_scan(&a, machine_b, request, "agent", now)
+            .await
+            .expect("échec par A")
+    );
+    assert!(
+        db.machines_scanning_updates(&a)
+            .await
+            .expect("relevés de A")
+            .is_empty()
+    );
+    assert!(
+        db.machines_scanning_updates(&b)
+            .await
+            .expect("relevés de B")
+            .contains(&machine_b),
+        "la demande de B est intacte"
+    );
+    assert_eq!(
+        db.pending_updates(&b, machine_b)
+            .await
+            .expect("correctifs de B")
+            .last_failure,
+        None
+    );
+    db.release_update_scan(&b, machine_b, request)
+        .await
+        .expect("relâche par B");
 }
 
 async fn lot5_b_is_intact(db: &Database, b: &OrgScope, machine_b: MachineId, res: &Lot5B) {

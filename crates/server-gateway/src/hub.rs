@@ -253,7 +253,8 @@ fn count_order(mode: &str, error: Option<&DispatchError>) {
         None => "sent",
         Some(DispatchError::Offline) => "offline",
         // File pleine (`queue_error`) : l'agent ne lit plus assez vite ses ordres.
-        Some(DispatchError::Timeout) => "queue_full",
+        Some(DispatchError::QueueFull) => "queue_full",
+        Some(DispatchError::Timeout) => "timeout",
         Some(DispatchError::Disconnected) => "disconnected",
         Some(DispatchError::NotARequest) => "invalid",
         Some(DispatchError::Agent(_)) => "agent_error",
@@ -291,7 +292,7 @@ pub(crate) fn close_pending(pending: &PendingMap) {
 fn queue_error(error: mpsc::error::TrySendError<ServerMessage>) -> DispatchError {
     match error {
         // File pleine : l'agent ne lit plus assez vite ses ordres.
-        mpsc::error::TrySendError::Full(_) => DispatchError::Timeout,
+        mpsc::error::TrySendError::Full(_) => DispatchError::QueueFull,
         mpsc::error::TrySendError::Closed(_) => DispatchError::Disconnected,
     }
 }
@@ -577,7 +578,16 @@ mod tests {
         assert_eq!(hub.send(&agent(1), ServerMessage::Ping { seq: 1 }), Ok(()));
         assert_eq!(
             hub.send(&agent(1), ServerMessage::Ping { seq: 2 }),
-            Err(DispatchError::Timeout)
+            Err(DispatchError::QueueFull)
+        );
+        // Requête : même refus immédiat, à ne pas confondre avec un délai dépassé (#346).
+        let request = ServerMessage::ListWindowsUpdates {
+            request_id: RequestId::new_random(),
+        };
+        assert_eq!(
+            hub.request(&agent(1), request, Duration::from_secs(5))
+                .await,
+            Err(DispatchError::QueueFull)
         );
     }
 }

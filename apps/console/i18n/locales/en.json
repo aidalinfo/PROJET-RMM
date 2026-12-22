@@ -2618,6 +2618,13 @@
     "windowsOnly": "Updates only apply to Windows devices.",
     "collectedAt": "Collected on {date}",
     "neverCollected": "Never queried: refresh to list updates.",
+    "neverSucceeded": "No successful check yet.",
+    "lastFailure": "Last failed check on {date}: {reason}. It will be retried automatically later.",
+    "failureReason": {
+      "windows": "Windows code {code}",
+      "timeout": "no answer from the device",
+      "agent": "the agent could not query Windows Update"
+    },
     "refresh": "Refresh",
     "refreshing": "Windows Update search running on the device: this can take several minutes (5 at most). You can stay on this page.",
     "refreshed": "{n} pending update. | {n} pending updates.",

@@ -32,6 +32,11 @@ pub enum DispatchError {
     Offline,
     #[error("pas de réponse de l'agent dans le délai")]
     Timeout,
+    /// File d'envoi de l'agent pleine : l'ordre n'est **pas parti**, contrairement à
+    /// [`Self::Timeout`]. Même texte : pour l'utilisateur, l'agent ne répond pas (la console le
+    /// traduit d'après ce texte).
+    #[error("pas de réponse de l'agent dans le délai")]
+    QueueFull,
     /// La connexion s'est fermée avant la réponse.
     #[error("connexion de l'agent fermée avant la réponse")]
     Disconnected,

@@ -11,7 +11,9 @@ mod common;
 use axum::http::{Method, StatusCode};
 use common::*;
 use rmm_protocol::inventory::Inventory;
+use rmm_protocol::messages::{AgentError, AgentErrorCode};
 use rmm_protocol::package::WindowsUpdate;
+use rmm_server_core::DispatchError;
 use rmm_server_core::repo::machines::Machine;
 use serde_json::json;
 
@@ -403,6 +405,52 @@ async fn critere_4_les_correctifs_se_relevent_puis_s_installent_depuis_la_consol
         stored.json()["updates"][0]["title"],
         "Mise à jour cumulative de décembre"
     );
+    assert!(stored.json()["last_failure_at"].is_null());
+
+    // Un échec se lit après coup, par son seul code, sans perdre le relevé ; un succès l'efface (#346).
+    app.hub
+        .set_windows_updates_error(Some(DispatchError::Agent(AgentError {
+            code: AgentErrorCode::Internal,
+            message: "Search : échec sur PC-CORRECTIFS (code 0x8024402C)".into(),
+        })));
+    let path = format!("/machines/{machine}/windows-updates");
+    let refresh = format!("{path}/refresh");
+    app.post(&refresh, &token, json!({}))
+        .await
+        .expect(StatusCode::BAD_GATEWAY);
+    let failed = app.get(&path, &token).await.json();
+    assert!(failed["last_failure_at"].is_string());
+    assert_eq!(failed["last_failure_code"], "0x8024402C");
+    assert_eq!(failed["collected_at"], stored.json()["collected_at"]);
+    app.hub.set_windows_updates_error(None);
+    app.post(&refresh, &token, json!({}))
+        .await
+        .expect(StatusCode::OK);
+    let recovered = app.get(&path, &token).await.json();
+    assert!(recovered["last_failure_at"].is_null() && recovered["last_failure_code"].is_null());
+
+    // File d'envoi pleine : rien n'est parti, aucune réservation. Délai dépassé : l'agent cherche
+    // peut-être encore, la réservation reste. Même réponse à l'utilisateur.
+    for (error, reserved) in [
+        (DispatchError::QueueFull, false),
+        (DispatchError::Timeout, true),
+    ] {
+        app.hub.set_windows_updates_error(Some(error));
+        let resp = app.post(&refresh, &token, json!({})).await;
+        resp.expect(StatusCode::GATEWAY_TIMEOUT);
+        assert_eq!(resp.code(), "agent_timeout");
+        let scanning = app
+            .db
+            .machines_scanning_updates(&fleet.scope)
+            .await
+            .expect("relevés en cours");
+        assert_eq!(scanning.contains(&machine), reserved);
+        assert!(app.get(&path, &token).await.json()["last_failure_at"].is_null());
+    }
+    app.hub.set_windows_updates_error(None);
+    app.post(&refresh, &token, json!({}))
+        .await
+        .expect(StatusCode::OK);
 
     let install = app
         .post(
@@ -415,7 +463,7 @@ async fn critere_4_les_correctifs_se_relevent_puis_s_installent_depuis_la_consol
     assert_eq!(install.json()["kind"], "windows_updates");
     assert_eq!(install.json()["counts"]["pending"], 1);
 
-    // Machine hors ligne : relevé impossible, rien en file.
+    // Machine hors ligne : relevé impossible, rien en file, aucune réservation laissée (#346).
     app.hub.set_online(fleet.agent(), false);
     let offline = app
         .post(
@@ -426,6 +474,13 @@ async fn critere_4_les_correctifs_se_relevent_puis_s_installent_depuis_la_consol
         .await;
     offline.expect(StatusCode::CONFLICT);
     assert_eq!(offline.code(), "machine_offline");
+    assert!(
+        app.db
+            .machines_scanning_updates(&fleet.scope)
+            .await
+            .expect("relevés en cours")
+            .is_empty()
+    );
 
     // Un lecteur voit le relevé, ne déclenche rien.
     let viewer = app.token(&fleet.org, &random_user(), "viewer");

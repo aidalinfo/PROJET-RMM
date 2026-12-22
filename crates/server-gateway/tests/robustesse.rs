@@ -16,10 +16,12 @@ use futures_util::SinkExt;
 use rmm_agent::tls::WsStream;
 use rmm_protocol::codec;
 use rmm_protocol::command::{ExecContext, Shell};
-use rmm_protocol::handshake::{AgentInfo, OsFamily};
+use rmm_protocol::handshake::{AgentCapability, AgentInfo, OsFamily};
 use rmm_protocol::ids::{DeploymentId, JobId, RequestId};
 use rmm_protocol::inventory::Inventory;
-use rmm_protocol::messages::{AgentMessage, ServerMessage};
+use rmm_protocol::messages::{
+    AgentError, AgentErrorCode, AgentMessage, Correlation, ServerMessage,
+};
 use rmm_protocol::package::{
     InstallStatus, InstallUpdatesResult, PackageResult, UpdateInstallResult, WindowsUpdate,
 };
@@ -551,6 +553,217 @@ async fn un_releve_tardif_n_efface_pas_une_installation_terminee_depuis() {
     assert_eq!(
         db.pending_update_ids(&scope, machine).await.expect("ids"),
         Some(vec!["upd-2".to_owned()])
+    );
+    gateway.stop().await;
+}
+
+/// Agent Windows connecté, dont le planificateur vient de demander le relevé quotidien (#346).
+struct DailyScan {
+    db: Database,
+    _dir: tempfile::TempDir,
+    gateway: TestGateway,
+    scope: OrgScope,
+    agent: SimAgent,
+    machine: MachineId,
+    ws: WsStream,
+    request_id: RequestId,
+}
+
+fn windows_info(agent: &SimAgent) -> AgentInfo {
+    AgentInfo {
+        os: OsFamily::Windows,
+        capabilities: vec![AgentCapability::WindowsUpdate],
+        ..agent_info(&agent.hostname)
+    }
+}
+
+impl DailyScan {
+    async fn start() -> Self {
+        let db = database(5).await;
+        let dir = tempfile::tempdir().expect("répertoire");
+        let gateway = TestGateway::start(dir.path(), None).await;
+        let scope = system(&random_org());
+        let group = group(&db, &scope).await;
+        let secret = token(&db, &scope, &group, 1, time::Duration::hours(1)).await;
+        let agent = SimAgent::new("SRV-QUOTIDIEN");
+        let (mut ws, _) = agent
+            .connect_with(
+                &gateway.url(),
+                gateway.fingerprint,
+                Some(&secret),
+                windows_info(&agent),
+            )
+            .await
+            .expect("connexion");
+        let machine = wait_online(&db, &agent).await;
+        // Comme le planificateur : réservation en base, puis envoi que personne n'attend.
+        let request_id = RequestId::new_random();
+        let now = OffsetDateTime::now_utc();
+        assert!(
+            db.claim_update_scan(&scope, machine, request_id, now)
+                .await
+                .expect("réservation")
+        );
+        gateway
+            .hub
+            .send(
+                &agent.agent_id(),
+                ServerMessage::ListWindowsUpdates { request_id },
+            )
+            .expect("envoi");
+        let ServerMessage::ListWindowsUpdates { request_id: seen } = next_order(&mut ws).await
+        else {
+            panic!("recherche de correctifs attendue");
+        };
+        assert_eq!(seen, request_id);
+        Self {
+            db,
+            _dir: dir,
+            gateway,
+            scope,
+            agent,
+            machine,
+            ws,
+            request_id,
+        }
+    }
+
+    /// Courte coupure : l'agent revient dans une nouvelle session, qui n'a pas vu partir la demande.
+    async fn reconnect(&mut self) {
+        self.ws.close(None).await.expect("fermeture");
+        let info = windows_info(&self.agent);
+        let (ws, _) = self
+            .agent
+            .connect_with(&self.gateway.url(), self.gateway.fingerprint, None, info)
+            .await
+            .expect("reconnexion");
+        self.ws = ws;
+    }
+
+    /// L'agent répond « upd-1 et upd-2 en attente ».
+    async fn answer(&mut self) {
+        let answer = AgentMessage::WindowsUpdates {
+            request_id: self.request_id,
+            updates: vec![pending("upd-1"), pending("upd-2")],
+        };
+        send_message(&mut self.ws, &answer).await;
+        processed(&self.db, &self.scope, self.machine, &mut self.ws).await;
+    }
+
+    async fn pending_ids(&self) -> Option<Vec<String>> {
+        self.db
+            .pending_update_ids(&self.scope, self.machine)
+            .await
+            .expect("ids")
+    }
+
+    async fn is_scanning(&self) -> bool {
+        self.db
+            .machines_scanning_updates(&self.scope)
+            .await
+            .expect("relevés en cours")
+            .contains(&self.machine)
+    }
+}
+
+fn both() -> Option<Vec<String>> {
+    Some(vec!["upd-1".to_owned(), "upd-2".to_owned()])
+}
+
+/// #346 : la réponse au relevé quotidien, que personne n'attend, est enregistrée et clôt la demande.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn le_releve_quotidien_est_enregistre_et_sa_demande_close() {
+    let mut scan = DailyScan::start().await;
+    assert!(scan.is_scanning().await);
+    scan.answer().await;
+    assert_eq!(scan.pending_ids().await, both());
+    assert!(!scan.is_scanning().await);
+    scan.gateway.stop().await;
+}
+
+/// #346 : l'agent renvoie sa réponse à la reconnexion ; la demande gardée en base la fait reconnaître.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn un_releve_renvoye_apres_une_coupure_est_enregistre() {
+    let mut scan = DailyScan::start().await;
+    scan.reconnect().await;
+    scan.answer().await;
+    assert_eq!(scan.pending_ids().await, both());
+    assert!(!scan.is_scanning().await);
+    scan.gateway.stop().await;
+}
+
+/// Même coupure, mais des correctifs ont fini de s'installer entre-temps : le relevé est périmé.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn un_releve_renvoye_apres_une_installation_reste_ecarte() {
+    let mut scan = DailyScan::start().await;
+    let deployment = claimed_deployment(
+        &scan.db,
+        &scan.scope,
+        scan.machine,
+        DeploymentPayload::WindowsUpdates(vec!["upd-1".into()]),
+    )
+    .await;
+    scan.reconnect().await;
+    let installed = AgentMessage::WindowsUpdatesInstalled(InstallUpdatesResult {
+        deployment_id: deployment,
+        results: vec![UpdateInstallResult {
+            update_id: "upd-1".into(),
+            status: InstallStatus::Succeeded {
+                reboot_required: false,
+            },
+            hresult: None,
+        }],
+        reboot_required: false,
+        started_at: OffsetDateTime::now_utc(),
+        duration_ms: 1_200,
+        attempt: None,
+    });
+    send_message(&mut scan.ws, &installed).await;
+    scan.answer().await;
+    assert_eq!(scan.pending_ids().await, None);
+    assert!(!scan.is_scanning().await, "machine de nouveau due");
+    scan.gateway.stop().await;
+}
+
+/// Le refus d'un déploiement de paquet ne dit rien des correctifs : le relevé en cours reste valable.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn l_echec_d_un_paquet_ne_perime_pas_un_releve_en_cours() {
+    let db = database(5).await;
+    let dir = tempfile::tempdir().expect("répertoire");
+    let gateway = TestGateway::start(dir.path(), None).await;
+    let scope = system(&random_org());
+    let group = group(&db, &scope).await;
+    let secret = token(&db, &scope, &group, 1, time::Duration::hours(1)).await;
+    let agent = SimAgent::new("SRV-PAQUET");
+    let (mut ws, _) = agent
+        .connect(&gateway.url(), gateway.fingerprint, Some(&secret))
+        .await
+        .expect("connexion");
+    let machine = wait_online(&db, &agent).await;
+    let deployment = running_deployment(&db, &scope, machine).await;
+    // Sans réservation en base : seule la mémoire de la session reconnaît la réponse.
+    let request_id = abandoned_scan(&gateway, &agent, &mut ws).await;
+    let refused = AgentMessage::Error {
+        correlation: Correlation::Deployment(deployment),
+        error: AgentError {
+            code: AgentErrorCode::Internal,
+            message: "paquet refusé".into(),
+        },
+    };
+    send_message(&mut ws, &refused).await;
+    let answer = AgentMessage::WindowsUpdates {
+        request_id,
+        updates: vec![pending("upd-1"), pending("upd-2")],
+    };
+    send_message(&mut ws, &answer).await;
+    processed(&db, &scope, machine, &mut ws).await;
+    assert_eq!(
+        db.pending_update_ids(&scope, machine).await.expect("ids"),
+        both()
     );
     gateway.stop().await;
 }
