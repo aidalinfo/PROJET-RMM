@@ -12,7 +12,8 @@ import { isUnavailable, loadOnboardingConfig } from '../../server/lib/onboarding
 import { CONTRACT_TEMPLATE_VERSION, renderContractPdf, SIGNATURE_BOX, type ContractData } from '../../server/lib/onboarding/contract-pdf'
 import { callbackRequestId, createFakeESignProvider, createOpenapiESignProvider, ESignError, isClearRefusal, OPENAPI_CALLBACK_SECRET_HEADER, openapiStatus, verifyCallbackSecret, type ESignCreateInput } from '../../server/lib/onboarding/esign'
 import { createRateLimiter } from '../../server/lib/rate-limit'
-import { organizationSlug, parseUsage, validateSigner } from '../../server/lib/onboarding/service'
+import { parseUsage, validateSigner } from '../../server/lib/onboarding/service'
+import { organizationSlug } from '../../server/lib/organization-slug'
 
 // SIREN réels publiés (annuaire des entreprises) : Danone 552032534, La Poste 356000000.
 const DANONE = '552032534'

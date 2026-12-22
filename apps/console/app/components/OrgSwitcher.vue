@@ -47,7 +47,8 @@ const items = computed(() => {
           {{ initials(activeOrganization.data?.name) }}
         </span>
         <span class="flex-1 min-w-0 flex flex-col leading-[1.25]">
-          <span class="font-semibold text-ui truncate">{{ activeOrganization.data?.name ?? $t('org.none') }}</span>
+          <!-- Sans organisation, le libellé passe à la ligne : la colonne est trop étroite pour lui. -->
+          <span class="font-semibold text-ui" :class="{ truncate: activeOrganization.data }" data-test="org-switcher-name">{{ activeOrganization.data?.name ?? $t('org.none') }}</span>
           <span class="text-small text-(--side-text-2) truncate">{{ role ? $t(`roles.${role}`) : $t('org.noRole') }}</span>
         </span>
         <RmmIcon name="unfold-more" :size="18" class="text-(--side-text-2)" />

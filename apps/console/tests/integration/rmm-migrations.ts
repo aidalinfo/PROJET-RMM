@@ -1,7 +1,8 @@
 // Schéma `rmm` des services Rust dans la base du job : les VRAIES migrations de
 // crates/server-core/migrations (lues sur disque), chacune seulement si sa table principale manque
 // (rmm-schema.spec.ts peut avoir déjà créé `audit_log` et `ip_allowlist_entries`). 0009 : journal de
-// l'instance (ADR 0011). 0029 : fins de contrat (issue #234).
+// l'instance (ADR 0011). 0029 : fins de contrat (issue #234). 0031 et 0032 : état
+// de facturation et relevé des appareils (ADR 0035).
 import { readFileSync } from 'node:fs'
 
 import type pg from 'pg'
@@ -12,6 +13,8 @@ const MIGRATIONS: [file: string, table: string][] = [
   ['0004_ip_audit.up.sql', 'rmm.ip_allowlist_entries'],
   ['0009_audit_instance.up.sql', 'rmm.instance_audit_log'],
   ['0029_fin_de_contrat.up.sql', 'rmm.organization_contracts'],
+  ['0031_facturation_hebergee.up.sql', 'rmm.organization_billing'],
+  ['0032_releve_appareils.up.sql', 'rmm.device_usage_daily'],
 ]
 
 function migration(file: string): string {

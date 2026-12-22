@@ -81,6 +81,27 @@ export function verifyEmailMail(locale: MailLocale, to: string, name: string, ur
   }
 }
 
+/** Inscription libre : lien pour choisir son mot de passe. Rien de saisi par la personne qui l'a demandé n'y figure. */
+export function signupMail(locale: MailLocale, to: string, url: string): MailMessage {
+  return addressMail(locale, to, url, MESSAGES[locale].emails.signup)
+}
+
+/** Inscription libre demandée pour une adresse qui a déjà un compte. `url` : la page de connexion. */
+export function signupExistingMail(locale: MailLocale, to: string, url: string): MailMessage {
+  return addressMail(locale, to, url, MESSAGES[locale].emails.signupExisting)
+}
+
+/** Courriel à une adresse dont le nom n'est pas connu, sur le gabarit de la vérification d'adresse. */
+function addressMail(locale: MailLocale, to: string, url: string, m: Messages['emails']['signup']): MailMessage {
+  const greeting = MESSAGES[locale].emails.hello
+  return {
+    to,
+    subject: m.subject,
+    text: text([greeting, m.intro], { label: m.action, url }, [m.ignore]),
+    html: fillEmail('verify-email', { ...commonVars(locale, url), ...m, greeting }),
+  }
+}
+
 export function invitationMail(locale: MailLocale, to: string, inviter: string, organization: string, role: string, url: string): MailMessage {
   const m = MESSAGES[locale]
   const i = m.emails.invite

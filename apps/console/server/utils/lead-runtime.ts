@@ -1,7 +1,7 @@
-// État partagé des routes publiques des formulaires (issue #205) : configuration lue une fois, défis ALTCHA
-// consommés. Mémoire du processus : la console tourne en une seule instance.
-import { createUsedChallenges, verifyAltchaPayload } from '../lib/altcha'
+// État partagé des routes publiques des formulaires (issue #205) : configuration lue une fois.
+import { verifyAltchaPayload } from '../lib/altcha'
 import { loadLeadConfig, type LeadConfig } from '../lib/lead'
+import { usedChallenges } from './altcha-runtime'
 
 let config: { value: LeadConfig | null } | null = null
 
@@ -18,9 +18,7 @@ export function leadConfig(): LeadConfig | null {
   return config.value
 }
 
-const used = createUsedChallenges()
-
 export function verifyAltcha(payload: unknown, now?: number): boolean {
   const key = leadConfig()?.altchaKey
-  return key ? verifyAltchaPayload(payload, key, used, now) : false
+  return key ? verifyAltchaPayload(payload, key, usedChallenges, now) : false
 }

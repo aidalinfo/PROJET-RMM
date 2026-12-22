@@ -277,7 +277,8 @@ services:
       # Formulaires du site public reliés à Brevo (issue #205, docs/exploitation/formulaires-site.md) : sans
       # BREVO_API_KEY, POST /api/public/lead répond 503 (fonction désactivée).
       BREVO_API_KEY: ${BREVO_API_KEY:-}
-      # Clé HMAC des défis ALTCHA (32 caractères au moins, openssl rand -hex 32), obligatoire avec BREVO_API_KEY.
+      # Clé HMAC des défis ALTCHA (32 caractères au moins, openssl rand -hex 32), obligatoire avec BREVO_API_KEY
+      # et avec l'inscription libre.
       ALTCHA_HMAC_KEY: ${ALTCHA_HMAC_KEY:-}
       RMM_LEAD_LIST_TRIAL: ${RMM_LEAD_LIST_TRIAL:-}
       RMM_LEAD_LIST_FOUNDER: ${RMM_LEAD_LIST_FOUNDER:-}
@@ -300,6 +301,14 @@ services:
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
       RMM_BILLING_PLANS: ${RMM_BILLING_PLANS:-}
       RMM_BILLING_STRIPE_MODE: ${RMM_BILLING_STRIPE_MODE:-}
+      # Inscription libre (ADR 0035), mode hébergé seulement : fermée par défaut. Ouverte, la clé ALTCHA, les
+      # pages juridiques, leurs versions et les trois plafonds sont exigés (docs/exploitation/inscription-libre.md).
+      RMM_SIGNUP_MODE: ${RMM_SIGNUP_MODE:-invitation}
+      RMM_LEGAL_VERSIONS: ${RMM_LEGAL_VERSIONS:-}
+      RMM_SIGNUP_MAX_PER_IP_PER_DAY: ${RMM_SIGNUP_MAX_PER_IP_PER_DAY:-}
+      RMM_SIGNUP_MAX_PER_DAY: ${RMM_SIGNUP_MAX_PER_DAY:-}
+      RMM_SIGNUP_MAX_TRIAL_ORGS: ${RMM_SIGNUP_MAX_TRIAL_ORGS:-}
+      RMM_SIGNUP_BLOCKED_DOMAINS: ${RMM_SIGNUP_BLOCKED_DOMAINS:-}
       # Onboarding d'une structure (issue #253), facultatif : URL et jeton Openapi eSignature ensemble ou
       # aucun ; sans eux, aucun onboarding (docs/exploitation/onboarding.md).
       RMM_ESIGN_OPENAPI_URL: ${RMM_ESIGN_OPENAPI_URL:-}

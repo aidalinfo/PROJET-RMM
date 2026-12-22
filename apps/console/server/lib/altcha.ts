@@ -14,6 +14,14 @@ import type { LeadConfig, LeadResponse } from './lead'
 import { clientRateKey, type RateLimiter } from './rate-limit'
 
 export const ALTCHA_MAX_NUMBER = 1_000_000
+/**
+ * Défi de l'inscription libre (ADR 0035) : plus court, le calcul se fait dans la page (altcha-solver.ts), sur
+ * un téléphone aussi. Mesure : docs/exploitation/inscription-libre.md. Il porte son usage dans le sel signé :
+ * il ne vaut pas pour les formulaires du site, ni l'inverse.
+ */
+export const ALTCHA_SIGNUP_MAX_NUMBER = 100_000
+export type AltchaUse = 'form' | 'signup'
+const maxNumber = (use: AltchaUse) => (use === 'signup' ? ALTCHA_SIGNUP_MAX_NUMBER : ALTCHA_MAX_NUMBER)
 /** Durée de validité d'un défi. */
 export const ALTCHA_TTL_MS = 2 * 60 * 1000
 export const ALTCHA_MIN_KEY_LENGTH = 32
@@ -30,11 +38,11 @@ const sha256 = (text: string) => createHash('sha256').update(text, 'utf8').diges
 const hmac = (key: string, text: string) => createHmac('sha256', key).update(text, 'utf8').digest('hex')
 
 /** Émet un défi signé, valable `ALTCHA_TTL_MS`. */
-export function createAltchaChallenge(key: string, now = Date.now()): AltchaChallenge {
+export function createAltchaChallenge(key: string, now = Date.now(), use: AltchaUse = 'form'): AltchaChallenge {
   const expires = Math.floor((now + ALTCHA_TTL_MS) / 1000)
-  const salt = `${randomBytes(12).toString('hex')}?expires=${expires}&`
-  const challenge = sha256(`${salt}${randomInt(0, ALTCHA_MAX_NUMBER + 1)}`)
-  return { algorithm: 'SHA-256', challenge, maxnumber: ALTCHA_MAX_NUMBER, salt, signature: hmac(key, challenge) }
+  const salt = `${randomBytes(12).toString('hex')}?expires=${expires}&${use === 'form' ? '' : `use=${use}&`}`
+  const challenge = sha256(`${salt}${randomInt(0, maxNumber(use) + 1)}`)
+  return { algorithm: 'SHA-256', challenge, maxnumber: maxNumber(use), salt, signature: hmac(key, challenge) }
 }
 
 /** Défis déjà consommés (mémoire du processus, une seule instance de console), gardés jusqu'à leur expiration. */
@@ -75,14 +83,16 @@ const equalHex = (a: string, b: string) => a.length === b.length && timingSafeEq
  * Vérifie une solution : défi signé par nous, non expiré, nombre correct, jamais utilisé. Le défi n'est
  * consommé que si tout le reste est bon.
  */
-export function verifyAltchaPayload(payload: unknown, key: string, used: UsedChallenges, now = Date.now()): boolean {
+export function verifyAltchaPayload(payload: unknown, key: string, used: UsedChallenges, now = Date.now(), use: AltchaUse = 'form'): boolean {
   if (typeof payload !== 'string' || payload === '' || payload.length > 2048) return false
   const p = decode(payload)
   if (!p) return false
   const { algorithm, challenge, salt, signature, number } = p
   if (algorithm !== 'SHA-256' || typeof challenge !== 'string' || typeof salt !== 'string' || typeof signature !== 'string') return false
-  if (typeof number !== 'number' || !Number.isInteger(number) || number < 0 || number > ALTCHA_MAX_NUMBER) return false
-  const expires = Number(new URLSearchParams(salt.split('?')[1] ?? '').get('expires'))
+  if (typeof number !== 'number' || !Number.isInteger(number) || number < 0 || number > maxNumber(use)) return false
+  const params = new URLSearchParams(salt.split('?')[1] ?? '')
+  if ((params.get('use') ?? 'form') !== use) return false
+  const expires = Number(params.get('expires'))
   if (!Number.isFinite(expires) || expires * 1000 <= now) return false
   if (!equalHex(signature, hmac(key, challenge))) return false
   if (!equalHex(challenge, sha256(`${salt}${number}`))) return false
@@ -108,7 +118,10 @@ export interface ChallengeRequest {
 }
 
 export interface ChallengeDeps {
-  config: LeadConfig | null
+  /** Usage du défi ; `form` (formulaires du site) par défaut. */
+  use?: AltchaUse
+  /** Clé et origines admises : formulaires du site (`LeadConfig`) ou inscription libre (ADR 0035). */
+  config: Pick<LeadConfig, 'altchaKey' | 'allowedOrigins'> | null
   /** Limite par client (`clientRateKey` : adresse IPv4, préfixe /64 en IPv6). */
   limiter: RateLimiter
   /** Limite de toute l'instance (`ALTCHA_CHALLENGE_GLOBAL_LIMIT`). */
@@ -130,5 +143,5 @@ export function handleAltchaChallenge(req: ChallengeRequest, deps: ChallengeDeps
   if (wait !== null) return { status: 429, headers: { ...headers, 'Retry-After': String(wait) }, body: { error: 'rate_limited' } }
   const globalWait = deps.globalLimiter.hit('instance', deps.now?.())
   if (globalWait !== null) return { status: 503, headers: { ...headers, 'Retry-After': String(globalWait) }, body: { error: 'unavailable' } }
-  return { status: 200, headers, body: { ...createAltchaChallenge(config.altchaKey, deps.now?.()) } }
+  return { status: 200, headers, body: { ...createAltchaChallenge(config.altchaKey, deps.now?.(), deps.use) } }
 }

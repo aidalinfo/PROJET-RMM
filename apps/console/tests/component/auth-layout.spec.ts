@@ -71,7 +71,7 @@ describe('gabarit de connexion', () => {
         ['CGV', 'https://pages.example.test/juridique/cgv.html'],
       ])
       expect(links.every((a) => a.attributes('target') === '_blank' && a.attributes('rel') === 'noopener')).toBe(true)
-      // Relecture design (#153) : une seule ligne, séparateurs « · » masqués aux lecteurs d’écran.
+      // Relecture design (#153) : séparateurs « · » masqués aux lecteurs d’écran.
       const separators = w.get('[data-test="legal-links"]').findAll('[aria-hidden="true"]')
       expect(separators.map((s) => s.text())).toEqual(['·', '·', '·'])
     } finally {

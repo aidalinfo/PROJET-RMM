@@ -100,6 +100,25 @@
         "intro": "{by} exige que vous changiez votre mot de passe.",
         "next": "À votre prochaine connexion, la console vous demandera de choisir un nouveau mot de passe avant toute autre action."
       }
+    },
+    "hello": "Bonjour,",
+    "signup": {
+      "subject": "Créez votre compte",
+      "preheader": "Choisissez votre mot de passe pour commencer.",
+      "eyebrow": "Bienvenue",
+      "title": "Votre adresse est confirmée",
+      "intro": "Ouvrez ce lien pour choisir votre mot de passe et créer votre compte. Il est valable 24 heures et ne sert qu’une fois.",
+      "action": "Choisir mon mot de passe",
+      "ignore": "Si vous n’avez rien demandé, ignorez ce message : aucun compte n’est créé."
+    },
+    "signupExisting": {
+      "subject": "Vous avez déjà un compte",
+      "preheader": "Connectez-vous avec votre compte existant.",
+      "eyebrow": "Inscription",
+      "title": "Vous avez déjà un compte",
+      "intro": "Une inscription a été demandée avec votre adresse, qui a déjà un compte. Connectez-vous ; si vous avez oublié votre mot de passe, la page de connexion permet d’en choisir un autre.",
+      "action": "Se connecter",
+      "ignore": "Si vous n’avez rien demandé, ignorez ce message : votre compte n’a pas changé."
     }
   },
   "languages": {
@@ -654,6 +673,13 @@
     "INVALID_TWO_FACTOR_COOKIE": "La vérification a expiré. Reconnectez-vous.",
     "TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE": "Trop de tentatives. Reconnectez-vous.",
     "SIGN_UP_REQUIRES_INVITATION": "La création de compte se fait uniquement sur invitation.",
+    "SIGN_UP_INVALID": "Une information du formulaire n’est pas acceptée : vérifiez-la.",
+    "SIGN_UP_CONSENT_REQUIRED": "Acceptez les documents demandés pour créer votre organisation.",
+    "SIGN_UP_EMAIL_REFUSED": "Ce domaine d’adresse e-mail n’est pas accepté : utilisez votre adresse professionnelle.",
+    "SIGN_UP_CAPTCHA_FAILED": "La vérification anti-robot a échoué ou a expiré : réessayez.",
+    "SIGN_UP_TOO_MANY": "Trop d’inscriptions depuis votre réseau : réessayez demain.",
+    "SIGN_UP_FULL": "L’ouverture est momentanément complète : réessayez plus tard.",
+    "SIGN_UP_UNAVAILABLE": "L’inscription est momentanément indisponible : réessayez dans quelques minutes.",
     "ONLY_OWNER_MANAGES_OWNERS": "Seul un propriétaire peut nommer, modifier ou retirer un propriétaire.",
     "ORGANIZATION_ALREADY_EXISTS": "Une organisation utilise déjà cet identifiant.",
     "ORGANIZATION_SLUG_ALREADY_TAKEN": "Une organisation utilise déjà cet identifiant.",
@@ -686,7 +712,10 @@
     "TWO_FACTOR_NOT_ENABLED": "Ce membre n’a pas de double authentification à réinitialiser.",
     "ACCOUNT_MANAGED_ELSEWHERE": "Ce compte sert aussi hors de cette organisation : cette action toucherait ses autres accès. Seul l’administrateur de l’instance peut la faire.",
     "RESET_LINK_NOT_SENT": "Le lien de réinitialisation n’a pas pu être envoyé. Réessayez plus tard.",
-    "MEMBER_ACTION_FAILED": "L’action n’a pas abouti. Réessayez."
+    "MEMBER_ACTION_FAILED": "L’action n’a pas abouti. Réessayez.",
+    "SIGN_UP_LINK_INVALID": "Ce lien n’est plus valable. S’il a déjà servi, connectez-vous ; sinon, demandez-en un autre.",
+    "SIGN_UP_ACCOUNT_EXISTS": "Cette adresse a déjà un compte : connectez-vous.",
+    "SIGN_UP_NOT_ELIGIBLE": "Ce compte ne peut pas créer d’organisation."
   },
   "executions": {
     "title": "Exécutions de scripts",
@@ -1381,7 +1410,7 @@
     },
     "create": {
       "title": "Ajouter un appareil",
-      "description": "Créez un jeton d’enrôlement, puis lancez la commande d’installation sur l’appareil Windows.",
+      "description": "Créez un jeton d’enrôlement, puis lancez la commande d’installation sur l’appareil. Vous choisirez son système à l’étape suivante.",
       "doneDescription": "Jeton créé. Copiez-le maintenant, puis lancez la commande sur l’appareil.",
       "submit": "Créer le jeton",
       "close": "J’ai copié le jeton",
@@ -3583,5 +3612,75 @@
     },
     "continue": "Accéder à la console",
     "signOut": "Me déconnecter"
+  },
+  "signup": {
+    "title": "Créer votre compte",
+    "subtitle": "Indiquez votre adresse : vous recevrez un lien pour choisir votre mot de passe.",
+    "fields": {
+      "email": "Adresse e-mail professionnelle",
+      "organization": "Nom de l’organisation",
+      "country": "Pays",
+      "chooseCountry": "Choisissez un pays"
+    },
+    "validation": {
+      "organization": "Saisissez le nom de votre organisation.",
+      "country": "Choisissez un pays.",
+      "terms": "Acceptez les conditions pour continuer.",
+      "privacy": "Acceptez ces documents pour continuer.",
+      "refused": "Cette valeur n’est pas acceptée : corrigez-la."
+    },
+    "consents": {
+      "legend": "Vos accords",
+      "terms": "J’accepte les {cgu} et les {cgv}.",
+      "privacy": "J’accepte la {privacy} et l’{dpa}.",
+      "newsletter": "Je souhaite recevoir les nouvelles par e-mail (facultatif)."
+    },
+    "documents": {
+      "cgu": "conditions générales d’utilisation",
+      "cgv": "conditions générales de vente",
+      "privacy": "politique de confidentialité",
+      "dpa": "annexe sur les données personnelles"
+    },
+    "submit": "Recevoir le lien",
+    "checking": "Vérification anti-robot…",
+    "haveAccount": "Vous avez déjà un compte ?",
+    "signIn": "Se connecter",
+    "sent": {
+      "title": "Vérifiez votre boîte mail",
+      "subtitle": "Si {email} peut recevoir une inscription, un lien vient d’y être envoyé. Il est valable 24 heures.",
+      "existing": "Rien reçu ? Regardez dans les indésirables. Un lien reçu plus tôt reste valable jusqu’à son expiration.",
+      "resend": "Demander un autre lien",
+      "hold": "Vous pourrez demander un autre lien dans une minute."
+    },
+    "privacy": "Comment nous traitons vos données : {privacy}.",
+    "complete": {
+      "title": "Choisissez votre mot de passe",
+      "subtitle": "Votre adresse est confirmée. Il reste à créer votre compte.",
+      "submit": "Créer mon compte",
+      "again": "Demander un nouveau lien"
+    },
+    "organization": {
+      "title": "Créez votre organisation",
+      "subtitle": "Elle regroupe vos appareils et les personnes que vous invitez.",
+      "submit": "Créer mon organisation"
+    }
+  },
+  "start": {
+    "title": "Ajoutez votre premier appareil",
+    "subtitle": "Votre organisation est prête. Il ne lui manque qu’un appareil.",
+    "steps": {
+      "token": "Créez un jeton d’enrôlement avec le bouton ci-dessous.",
+      "install": "Choisissez le système du poste, puis suivez les instructions d’installation. Pour un téléphone Android, un QR code suffit.",
+      "done": "L’appareil s’affiche dans la console dès qu’il est enrôlé."
+    },
+    "help": "Consulter l’aide",
+    "waiting": "En attente du premier appareil…",
+    "askAdmin": "Demandez à un administrateur de votre organisation d’ajouter un appareil.",
+    "noOrganization": {
+      "title": "Aucune organisation active",
+      "text": "Votre compte n’a pas d’organisation active. Demandez une invitation à un administrateur de votre organisation, puis reconnectez-vous.",
+      "action": "Se reconnecter"
+    },
+    "crumb": "Démarrage"
   }
 }

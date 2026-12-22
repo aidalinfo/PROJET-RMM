@@ -46,6 +46,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import type { Pool } from 'pg'
 
 import type { AuditEntry, AuditResult, AuditSink } from '../audit'
+import { organizationSlug } from '../organization-slug'
 import { createRateLimiter, type RateLimiter } from '../rate-limit'
 import { foreignIdKind, franceOrCountry, isCountryCode, normalizeDeclaredId, type ForeignIdKind } from '../../../shared/foreign-company'
 import { CompanyLookupError, type AutoCheckOutcome, type CompanyRecord, type CompanyRegistry } from './company-registry'
@@ -279,19 +280,6 @@ function b64(bytes: Uint8Array): string {
 
 export function isOnboardingId(value: unknown): value is string {
   return typeof value === 'string' && /^onb_[0-9a-f]{24}$/.test(value)
-}
-
-/** Slug de l'organisation : nom simplifié, suffixé par l'onboarding (unique et stable entre deux reprises). */
-export function organizationSlug(name: string, onboardingId: string): string {
-  const base = name
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 40)
-    .replace(/-+$/g, '')
-  return `${base || 'structure'}-${onboardingId.slice(-8)}`
 }
 
 const NAME_RE = /^[\p{L}\p{M}' .-]{1,80}$/u

@@ -100,6 +100,25 @@
         "intro": "{by} requires you to change your password.",
         "next": "At your next sign-in, the console will ask you to choose a new password before anything else."
       }
+    },
+    "hello": "Hello,",
+    "signup": {
+      "subject": "Create your account",
+      "preheader": "Choose your password to get started.",
+      "eyebrow": "Welcome",
+      "title": "Your address is confirmed",
+      "intro": "Open this link to choose your password and create your account. It is valid for 24 hours and works only once.",
+      "action": "Choose my password",
+      "ignore": "If you did not request this, ignore this message: no account is created."
+    },
+    "signupExisting": {
+      "subject": "You already have an account",
+      "preheader": "Sign in with your existing account.",
+      "eyebrow": "Sign-up",
+      "title": "You already have an account",
+      "intro": "A sign-up was requested with your address, which already has an account. Sign in; if you have forgotten your password, the sign-in page lets you choose another one.",
+      "action": "Sign in",
+      "ignore": "If you did not request this, ignore this message: your account has not changed."
     }
   },
   "languages": {
@@ -654,6 +673,13 @@
     "INVALID_TWO_FACTOR_COOKIE": "The verification expired. Please sign in again.",
     "TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE": "Too many attempts. Please sign in again.",
     "SIGN_UP_REQUIRES_INVITATION": "Accounts can only be created by invitation.",
+    "SIGN_UP_INVALID": "Some information in the form is not accepted: please check it.",
+    "SIGN_UP_CONSENT_REQUIRED": "Accept the required documents to create your organization.",
+    "SIGN_UP_EMAIL_REFUSED": "This email domain is not accepted: use your work email address.",
+    "SIGN_UP_CAPTCHA_FAILED": "The anti-bot check failed or expired: try again.",
+    "SIGN_UP_TOO_MANY": "Too many sign-ups from your network: try again tomorrow.",
+    "SIGN_UP_FULL": "Sign-up is momentarily full: try again later.",
+    "SIGN_UP_UNAVAILABLE": "Sign-up is momentarily unavailable: try again in a few minutes.",
     "ONLY_OWNER_MANAGES_OWNERS": "Only an owner can appoint, change or remove an owner.",
     "ORGANIZATION_ALREADY_EXISTS": "An organisation already uses this identifier.",
     "ORGANIZATION_SLUG_ALREADY_TAKEN": "An organisation already uses this identifier.",
@@ -686,7 +712,10 @@
     "TWO_FACTOR_NOT_ENABLED": "This member has no two-factor authentication to reset.",
     "ACCOUNT_MANAGED_ELSEWHERE": "This account is also used outside this organization: this action would affect its other access. Only the instance administrator can do it.",
     "RESET_LINK_NOT_SENT": "The reset link could not be sent. Try again later.",
-    "MEMBER_ACTION_FAILED": "The action did not go through. Try again."
+    "MEMBER_ACTION_FAILED": "The action did not go through. Try again.",
+    "SIGN_UP_LINK_INVALID": "This link is no longer valid. If it has already been used, sign in; otherwise, request another one.",
+    "SIGN_UP_ACCOUNT_EXISTS": "This address already has an account: sign in.",
+    "SIGN_UP_NOT_ELIGIBLE": "This account cannot create an organization."
   },
   "executions": {
     "title": "Script runs",
@@ -1381,7 +1410,7 @@
     },
     "create": {
       "title": "Add a device",
-      "description": "Create an enrollment token, then run the installation command on the Windows device.",
+      "description": "Create an enrollment token, then run the installation command on the device. You will choose its operating system in the next step.",
       "doneDescription": "Token created. Copy it now, then run the command on the device.",
       "submit": "Create token",
       "close": "I have copied the token",
@@ -3583,5 +3612,75 @@
     },
     "continue": "Go to the console",
     "signOut": "Sign out"
+  },
+  "signup": {
+    "title": "Create your account",
+    "subtitle": "Enter your address: you will receive a link to choose your password.",
+    "fields": {
+      "email": "Work email address",
+      "organization": "Organization name",
+      "country": "Country",
+      "chooseCountry": "Choose a country"
+    },
+    "validation": {
+      "organization": "Enter your organization name.",
+      "country": "Choose a country.",
+      "terms": "Accept the terms to continue.",
+      "privacy": "Accept these documents to continue.",
+      "refused": "This value is not accepted: please correct it."
+    },
+    "consents": {
+      "legend": "Your agreements",
+      "terms": "I accept the {cgu} and the {cgv}.",
+      "privacy": "I accept the {privacy} and the {dpa}.",
+      "newsletter": "I would like to receive news by email (optional)."
+    },
+    "documents": {
+      "cgu": "terms of use",
+      "cgv": "terms of sale",
+      "privacy": "privacy policy",
+      "dpa": "data processing addendum"
+    },
+    "submit": "Get the link",
+    "checking": "Anti-bot check…",
+    "haveAccount": "Already have an account?",
+    "signIn": "Sign in",
+    "sent": {
+      "title": "Check your inbox",
+      "subtitle": "If {email} can receive a sign-up, a link has just been sent to it. It is valid for 24 hours.",
+      "existing": "Nothing received? Check your spam folder. A link received earlier stays valid until it expires.",
+      "resend": "Request another link",
+      "hold": "You can request another link in a minute."
+    },
+    "privacy": "How we process your data: {privacy}.",
+    "complete": {
+      "title": "Choose your password",
+      "subtitle": "Your address is confirmed. All that remains is to create your account.",
+      "submit": "Create my account",
+      "again": "Request a new link"
+    },
+    "organization": {
+      "title": "Create your organization",
+      "subtitle": "It brings together your devices and the people you invite.",
+      "submit": "Create my organization"
+    }
+  },
+  "start": {
+    "title": "Add your first device",
+    "subtitle": "Your organization is ready. All it needs is a device.",
+    "steps": {
+      "token": "Create an enrollment token with the button below.",
+      "install": "Choose the device’s operating system, then follow the installation instructions. For an Android phone, a QR code is enough.",
+      "done": "The device appears in the console as soon as it is enrolled."
+    },
+    "help": "Open the help",
+    "waiting": "Waiting for the first device…",
+    "askAdmin": "Ask an administrator of your organization to add a device.",
+    "noOrganization": {
+      "title": "No active organization",
+      "text": "Your account has no active organization. Ask an administrator of your organization for an invitation, then sign in again.",
+      "action": "Sign in again"
+    },
+    "crumb": "Get started"
   }
 }

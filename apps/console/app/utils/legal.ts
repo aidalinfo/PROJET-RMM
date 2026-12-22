@@ -3,6 +3,8 @@
 // docs/exploitation/pages-juridiques.md), jamais d'une adresse écrite dans le code. Vide, ou invalide : aucun
 // lien. Une installation auto-hébergée n'affiche donc pas les conditions du service hébergé de l'éditeur.
 
+import { parseLegalBaseUrl } from '#shared/legal-links'
+
 /** `runtimeConfig.public.legal`. */
 export interface LegalPublicConfig {
   baseUrl?: string
@@ -23,25 +25,12 @@ export const LEGAL_PATHS: Record<LegalPage, string> = {
   sales: 'juridique/cgv.html',
 }
 
-function isLoopback(hostname: string): boolean {
-  return hostname === 'localhost' || hostname.endsWith('.localhost') || hostname === '[::1]' || /^127(?:\.\d{1,3}){3}$/.test(hostname)
-}
-
 /**
  * Liens à afficher pour une URL de base : `https://` (ou `http://` en boucle locale, pour l'aperçu), sans
  * identifiants, requête ni fragment. Toute autre valeur donne une liste vide plutôt qu'un lien douteux.
  */
 export function legalLinks(config: LegalPublicConfig | undefined): LegalLink[] {
-  const raw = config?.baseUrl?.trim()
-  if (!raw) return []
-  let base: URL
-  try {
-    base = new URL(raw)
-  } catch {
-    return []
-  }
-  const secure = base.protocol === 'https:' || (base.protocol === 'http:' && isLoopback(base.hostname))
-  if (!secure || base.username || base.password || base.search || base.hash) return []
-  if (!base.pathname.endsWith('/')) base.pathname = `${base.pathname}/`
+  const base = parseLegalBaseUrl(config?.baseUrl)
+  if (!base) return []
   return (Object.keys(LEGAL_PATHS) as LegalPage[]).map((page) => ({ page, href: new URL(LEGAL_PATHS[page], base).toString() }))
 }

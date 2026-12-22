@@ -34,6 +34,7 @@ import type { Pool, PoolClient } from 'pg'
 
 import type { AuditSink } from './audit'
 import { isInternalOrganization } from './billing'
+import { LEGAL_ACCEPTANCE_TABLE, SIGNUP_LEDGER_TABLE, SIGNUP_PENDING_TABLE } from './signup/schema'
 
 /** Rétention et échéances, lues dans l'environnement (mêmes variables que rmm-server). */
 export interface RetentionConfig {
@@ -113,6 +114,12 @@ export const AUTH_TABLE_FATES: Readonly<Record<string, AuthTableFate>> = {
   // Contrat signé et preuve de signature (décision du 19/12/2026) : gardés 5 ans après la fin du contrat,
   // JAMAIS supprimés avec l'organisation à J+30 (exclus de `purgeOrganizationAccounts`).
   structureContractArchive: 'archive',
+  // Preuve des consentements d'une inscription libre (ADR 0035 § 4.4) : preuve de contrat, gardée 5 ans après
+  // la fin du contrat. Elle survit au compte et à l'organisation.
+  [LEGAL_ACCEPTANCE_TABLE]: 'archive',
+  // Inscription libre : adresse à vérifier (validité du lien) et registre des plafonds (24 heures).
+  [SIGNUP_PENDING_TABLE]: 'expired',
+  [SIGNUP_LEDGER_TABLE]: 'expired',
 }
 
 /** Conservation du contrat signé et de sa preuve, après la fin du contrat (décision du 19/12/2026). */
@@ -390,6 +397,12 @@ export interface ConsoleRetentionReport {
   dryRun: boolean
   expiredSessions: number
   expiredVerifications: number
+  /** Demandes d'inscription dont le lien a expiré, supprimées (ADR 0035). */
+  expiredSignups: number
+  /** Lignes du registre des plafonds d'inscription, supprimées après 24 heures. */
+  signupLedger: number
+  /** Preuves de consentement dont la conservation (5 ans après la fin du contrat) est échue. */
+  expiredAcceptances: number
   /** Onboardings de structure jamais aboutis supprimés (issue #253). */
   abandonedOnboardings: number
   /** Archives de contrat signé dont la conservation (5 ans après la fin du contrat) est échue. */
@@ -400,6 +413,10 @@ export interface ConsoleRetentionReport {
 
 export interface RetentionDeps extends ContractDeps {
   config: RetentionConfig
+}
+
+async function hasAcceptances(authPool: Pool): Promise<boolean> {
+  return (await authPool.query<{ ok: boolean }>(`select to_regclass($1) is not null as ok`, [`"${LEGAL_ACCEPTANCE_TABLE}"`])).rows[0]?.ok === true
 }
 
 /** Verrou consultatif du passage de la console (une seule réplique à la fois). */
@@ -419,7 +436,7 @@ export async function runConsoleRetention(deps: RetentionDeps): Promise<ConsoleR
     const got = await lock.query<{ ok: boolean }>('select pg_try_advisory_lock($1) as ok', [RETENTION_LOCK_KEY])
     if (!got.rows[0]?.ok) return null
     try {
-      const report: ConsoleRetentionReport = { dryRun, expiredSessions: 0, expiredVerifications: 0, abandonedOnboardings: 0, expiredArchives: 0, organizations: [], errors: 0 }
+      const report: ConsoleRetentionReport = { dryRun, expiredSessions: 0, expiredVerifications: 0, expiredSignups: 0, signupLedger: 0, expiredAcceptances: 0, abandonedOnboardings: 0, expiredArchives: 0, organizations: [], errors: 0 }
 
       const sessions = `from "session" where "expiresAt" < now() - make_interval(days => $1)`
       const verifications = `from "verification" where "expiresAt" < now()`
@@ -449,6 +466,30 @@ export async function runConsoleRetention(deps: RetentionDeps): Promise<ConsoleR
           : ((await deps.authPool.query(`delete ${archives}`)).rowCount ?? 0)
       }
 
+      // Inscription libre (ADR 0035), même fermée depuis. La table n'existe pas avant sa migration.
+      if (await hasAcceptances(deps.authPool)) {
+        const pending = `from "${SIGNUP_PENDING_TABLE}" where "expiresAt" < now()`
+        report.expiredSignups = dryRun
+          ? Number((await deps.authPool.query<{ n: string }>(`select count(*) as n ${pending}`)).rows[0]?.n ?? 0)
+          : ((await deps.authPool.query(`delete ${pending}`)).rowCount ?? 0)
+        // Le registre ne sert qu'aux plafonds sur 24 heures.
+        const ledger = `from "${SIGNUP_LEDGER_TABLE}" where "createdAt" < now() - interval '24 hours'`
+        report.signupLedger = dryRun
+          ? Number((await deps.authPool.query<{ n: string }>(`select count(*) as n ${ledger}`)).rows[0]?.n ?? 0)
+          : ((await deps.authPool.query(`delete ${ledger}`)).rowCount ?? 0)
+        // Organisation supprimée sans fin de contrat (par son propriétaire) : la conservation court dès maintenant.
+        if (!dryRun) {
+          await deps.authPool.query(
+            `update "${LEGAL_ACCEPTANCE_TABLE}" a set "retainUntil" = now() + make_interval(years => ${CONTRACT_ARCHIVE_YEARS})
+              where a."retainUntil" is null and not exists (select 1 from "organization" o where o."id" = a."acceptedFor")`,
+          )
+        }
+        const acceptances = `from "${LEGAL_ACCEPTANCE_TABLE}" where "retainUntil" is not null and "retainUntil" < now()`
+        report.expiredAcceptances = dryRun
+          ? Number((await deps.authPool.query<{ n: string }>(`select count(*) as n ${acceptances}`)).rows[0]?.n ?? 0)
+          : ((await deps.authPool.query(`delete ${acceptances}`)).rowCount ?? 0)
+      }
+
       const present = await deps.dataPool.query<{ ok: boolean }>(`select to_regclass($1) is not null as ok`, [`${schema}.organization_contracts`])
       const pending = present.rows[0]?.ok
         ? (await deps.dataPool.query<{ id: string }>(`select organization_id as id from ${schema}.organization_contracts where data_purged_at is not null and accounts_purged_at is null order by data_purged_at`)).rows
@@ -462,7 +503,7 @@ export async function runConsoleRetention(deps: RetentionDeps): Promise<ConsoleR
         }
       }
 
-      if (report.expiredSessions > 0 || report.expiredVerifications > 0 || report.abandonedOnboardings > 0 || report.expiredArchives > 0 || report.organizations.length > 0 || report.errors > 0) {
+      if (report.expiredSessions > 0 || report.expiredVerifications > 0 || report.expiredSignups > 0 || report.signupLedger > 0 || report.expiredAcceptances > 0 || report.abandonedOnboardings > 0 || report.expiredArchives > 0 || report.organizations.length > 0 || report.errors > 0) {
         await deps.audit.record({
           occurredAt: new Date().toISOString(),
           action: 'instance.retention.purge',
@@ -476,6 +517,9 @@ export async function runConsoleRetention(deps: RetentionDeps): Promise<ConsoleR
             dryRun: String(dryRun),
             expiredSessions: String(report.expiredSessions),
             expiredVerifications: String(report.expiredVerifications),
+            expiredSignups: String(report.expiredSignups),
+            signupLedger: String(report.signupLedger),
+            expiredAcceptances: String(report.expiredAcceptances),
             abandonedOnboardings: String(report.abandonedOnboardings),
             expiredArchives: String(report.expiredArchives),
             organizations: report.organizations.map((o) => o.organizationId).join(',') || null,
@@ -510,13 +554,17 @@ async function purgeEndedOrganization(deps: RetentionDeps, organizationId: strin
   if (!dryRun) {
     // Fin de conservation de l'archive du contrat signé : fin du contrat + 5 ans, posée AVANT la suppression
     // de l'organisation (l'archive lui survit). Table absente avant sa migration : rien à faire.
-    const hasArchives = (await deps.authPool.query<{ ok: boolean }>(`select to_regclass('"structureContractArchive"') is not null as ok`)).rows[0]?.ok
-    if (hasArchives) {
+    // Même règle pour la preuve des consentements d'une inscription libre (ADR 0035).
+    const archives: string[] = []
+    if ((await deps.authPool.query<{ ok: boolean }>(`select to_regclass('"structureContractArchive"') is not null as ok`)).rows[0]?.ok) archives.push('structureContractArchive')
+    if (await hasAcceptances(deps.authPool)) archives.push(LEGAL_ACCEPTANCE_TABLE)
+    if (archives.length > 0) {
       const ended = await deps.dataPool.query<{ endedAt: Date }>(`select ended_at as "endedAt" from ${schema}.organization_contracts where organization_id = $1`, [organizationId])
       const endedAt = ended.rows[0]?.endedAt
-      if (endedAt) {
+        for (const table of endedAt ? archives : []) {
+        const owner = table === LEGAL_ACCEPTANCE_TABLE ? 'acceptedFor' : 'organizationId'
         await deps.authPool.query(
-          `update "structureContractArchive" set "retainUntil" = $2::timestamptz + make_interval(years => ${CONTRACT_ARCHIVE_YEARS}) where "organizationId" = $1 and "retainUntil" is null`,
+          `update ${quoted(table)} set "retainUntil" = $2::timestamptz + make_interval(years => ${CONTRACT_ARCHIVE_YEARS}) where ${quoted(owner)} = $1 and "retainUntil" is null`,
           [organizationId, endedAt],
         )
       }

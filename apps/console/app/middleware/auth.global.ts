@@ -1,11 +1,11 @@
-// Garde de navigation : les pages publiques (connexion, mot de passe, invitation, page de téléchargement de
+// Garde de navigation : les pages publiques (connexion, mot de passe, invitation, inscription, page de téléchargement de
 // l'agent Android `/d/<identifiant>`, ADR 0027) sont accessibles sans session ; toutes les autres l'exigent.
 
 import { ACCOUNT_SETUP_PATH, pendingAccountRequirements, type RequirementFields } from '#shared/account-requirements'
 
 import { authClient } from '~/utils/auth-client'
 
-const PUBLIC_PREFIXES = ['/login', '/forgot-password', '/reset-password', '/invitation/', '/d/']
+const PUBLIC_PREFIXES = ['/login', '/forgot-password', '/reset-password', '/invitation/', '/inscription', '/d/']
 
 export default defineNuxtRouteMiddleware(async (to) => {
   // Page de téléchargement : ouverte depuis un téléphone hors de la liste d'IP de l'instance, dont elle est
