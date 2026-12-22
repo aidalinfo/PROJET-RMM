@@ -79,13 +79,23 @@ if rmm-agent install --server-url wss://127.0.0.1:9/agent --pin x --token secret
 fi
 grep -q 'jamais en argument' /tmp/refus.txt || fail "message de refus attendu"
 
+step "un contenu qui n'est pas un jeton est refusé avant toute écriture"
+if printf 'x\n' | rmm-agent install --server-url wss://h/agent --pin "$(printf 'ab%.0s' $(seq 32))" \
+  --enrollment-token-file - --no-start 2>/tmp/refus.txt; then
+  fail "jeton mal formé accepté"
+fi
+grep -q "jeton d'enrôlement invalide" /tmp/refus.txt || fail "message de refus attendu"
+[ ! -e /etc/rmm-agent/agent.toml ] || fail "configuration écrite malgré le refus"
+
 step "rmm-agent install (jeton sur l'entrée standard, --no-start)"
 pin=$(printf 'ab%.0s' $(seq 32))
-printf 'jeton-essai-42\n' | rmm-agent install --server-url wss://127.0.0.1:9/agent --pin "$pin" \
+# Jeton fictif au format du serveur (« rmm_enr_ » + 43 caractères), seul accepté par l'installeur.
+token="rmm_enr_essai$(printf '0%.0s' $(seq 38))"
+printf '%s\n' "$token" | rmm-agent install --server-url wss://127.0.0.1:9/agent --pin "$pin" \
   --enrollment-token-file - --no-start
 [ "$(mode_owner /etc/rmm-agent/agent.toml)" = "600 root" ] || fail "configuration : $(mode_owner /etc/rmm-agent/agent.toml)"
-grep -q 'jeton-essai-42' /etc/rmm-agent/agent.toml || fail "jeton absent de la configuration"
-if printf 'x\n' | rmm-agent install --server-url wss://h/agent --pin "$pin" --enrollment-token-file - --no-start; then
+grep -q "$token" /etc/rmm-agent/agent.toml || fail "jeton absent de la configuration"
+if printf '%s\n' "$token" | rmm-agent install --server-url wss://h/agent --pin "$pin" --enrollment-token-file - --no-start; then
   fail "seconde installation acceptée"
 fi
 
@@ -98,7 +108,7 @@ cat /tmp/run.log
 [ "$rc" = 124 ] || fail "l'agent s'est arrêté seul (code $rc) au lieu de retenter la connexion"
 [ "$(mode_owner /var/lib/rmm-agent/agent.key)" = "600 root" ] || fail "clé : $(mode_owner /var/lib/rmm-agent/agent.key)"
 [ "$(wc -c < /var/lib/rmm-agent/agent.key)" = 32 ] || fail "clé de 32 octets attendue"
-if grep -q 'jeton-essai-42' /tmp/run.log; then fail "le jeton apparaît dans le journal"; fi
+if grep -q "$token" /tmp/run.log; then fail "le jeton apparaît dans le journal"; fi
 
 step "installation d'un paquet par l'agent (vrai $kind)"
 if rmm-agent install-package --file "$test_package" --sha256 "$(printf '00%.0s' $(seq 32))"; then
