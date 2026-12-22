@@ -762,3 +762,14 @@ test('les pages anglaises ne lient jamais la version française du site (issue #
   assert.equal(lienInstallation('en'), '/en/docs/installation/')
   assert.equal(lienInstallation('fr'), '/documentation/installation/')
 })
+
+test('boutons : sur mobile, un libellé long passe à la ligne au lieu de dépasser (#332)', () => {
+  // La liste d'attente SaaS sortait de l'écran entre 320 et 430 px : nowrap et hauteur fixe du style commun
+  for (const file of ['site.css', 'index.html', 'en/index.html']) {
+    const css = read(file)
+    const mobile = css.match(/@media \(max-width:640px\)\{\.btn\{([^}]*)\}/)
+    assert.ok(mobile, `${file} : règle mobile des boutons absente`)
+    for (const decl of ['white-space:normal', 'height:auto', 'max-width:100%']) assert.ok(mobile[1].includes(decl), `${file} : ${decl}`)
+    assert.ok(css.indexOf(mobile[0]) > css.indexOf('\n.btn-sm{'), `${file} : la règle mobile doit suivre .btn et .btn-sm`)
+  }
+})
