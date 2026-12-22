@@ -17,13 +17,16 @@
 // - Toute action sensible produit une entrée d'audit (S8), réussite comme échec ; un échec visant une
 //   organisation dont l'acteur n'est pas membre va au journal de l'instance (C5).
 
+import { AsyncLocalStorage } from 'node:async_hooks'
+
 import { oauthProvider, verifyOAuthQueryParams } from '@better-auth/oauth-provider'
 import { betterAuth, type BetterAuthOptions } from 'better-auth'
 import { APIError, createAuthMiddleware, getSessionFromCtx, isAPIError } from 'better-auth/api'
 import { admin, jwt, organization, twoFactor } from 'better-auth/plugins'
 import type { Pool } from 'pg'
 
-import { ac, assignableRoles, CREATOR_ROLE, isInstanceAdmin, roles } from '../../shared/access'
+import { ac, assignableRoles, CREATOR_ROLE, hasRole, isInstanceAdmin, roles } from '../../shared/access'
+import { pendingAccountRequirements, type RequirementFields } from '../../shared/account-requirements'
 import { PRODUCT_NAME } from '../../shared/brand'
 import { AI_SESSION_REFUSAL_CODES, describeAiSessionRefusal, describeAuthAction, describeConsentIpRefusal, isAuditedAdminAction, type AuditResult, type AuditSink } from './audit'
 import { billingPlugins, billingReference, billingSchemaPlugin, isOrganizationBillingPath, noteAuthLog, noteBillingFailure, runInWebhookScope, sameRmmMarker, type BillingRuntime } from './billing'
@@ -167,12 +170,59 @@ async function userEmail(pool: Pool, userId: string): Promise<string | null> {
   return res.rows[0]?.email ?? null
 }
 
-async function firstOrganization(pool: Pool, userId: string): Promise<string | null> {
-  const res = await pool.query<{ organizationId: string }>(
-    `select "organizationId" from "member" where "userId" = $1 order by "createdAt" asc limit 1`,
+/**
+ * Rôle d'un membre ACTIF (appartenance non désactivée, issue #315) : celui que porte le jeton de la
+ * couture. Une appartenance désactivée ne donne aucun rôle, donc aucun droit côté services Rust.
+ */
+async function activeMemberRole(pool: Pool, userId: string, organizationId: string): Promise<string | null> {
+  const res = await pool.query<{ role: string }>(
+    `select "role" from "member" where "userId" = $1 and "organizationId" = $2 and "disabledAt" is null limit 1`,
+    [userId, organizationId],
+  )
+  return res.rows[0]?.role ?? null
+}
+
+/** Appartenance désactivée par un administrateur de l'organisation (issue #315). */
+async function isMembershipDisabled(pool: Pool, userId: string, organizationId: string): Promise<boolean> {
+  const res = await pool.query(`select 1 from "member" where "userId" = $1 and "organizationId" = $2 and "disabledAt" is not null limit 1`, [userId, organizationId])
+  return (res.rowCount ?? 0) > 0
+}
+
+/**
+ * Organisation active d'une nouvelle session : la première appartenance NON désactivée. Toutes les
+ * appartenances désactivées : `disabled` (connexion refusée) ; aucune appartenance : `null` (administrateur
+ * de l'instance sans organisation, compte tout juste invité).
+ */
+async function firstOrganization(pool: Pool, userId: string): Promise<{ organizationId: string | null; disabled: boolean }> {
+  const res = await pool.query<{ organizationId: string; disabled: boolean }>(
+    `select "organizationId", ("disabledAt" is not null) as "disabled" from "member" where "userId" = $1 order by "createdAt" asc`,
     [userId],
   )
-  return res.rows[0]?.organizationId ?? null
+  const active = res.rows.find((r) => !r.disabled)
+  return { organizationId: active?.organizationId ?? null, disabled: res.rows.length > 0 && !active }
+}
+
+/** Rôle d'instance du compte (`admin` = administrateur de l'instance). */
+async function instanceRoleOf(pool: Pool, userId: string): Promise<string | null> {
+  const res = await pool.query<{ role: string | null }>(`select "role" from "user" where "id" = $1`, [userId])
+  return res.rows[0]?.role ?? null
+}
+
+/**
+ * Issue #315 : l'opération de Better Auth retirerait-elle le dernier propriétaire ACTIF de l'organisation ?
+ * Better Auth compte aussi les propriétaires désactivés : sans ce contrôle, un propriétaire qui en a
+ * désactivé un autre pourrait partir ou se rétrograder et laisser l'organisation sans propriétaire actif.
+ * `target` désigne le membre par identifiant, par adresse (retrait) ou par compte (départ).
+ */
+async function removesLastActiveOwner(pool: Pool, organizationId: string, target: { memberIdOrEmail?: string | null; userId?: string | null }): Promise<boolean> {
+  const res = await pool.query<{ id: string; userId: string; email: string; role: string; disabledAt: Date | null }>(
+    `select m."id", m."userId", lower(u."email") as "email", m."role", m."disabledAt" from "member" m join "user" u on u."id" = m."userId" where m."organizationId" = $1`,
+    [organizationId],
+  )
+  const key = target.memberIdOrEmail?.toLowerCase() ?? null
+  const member = res.rows.find((m) => (target.userId ? m.userId === target.userId : m.id === target.memberIdOrEmail || m.email === key))
+  if (!member || member.disabledAt !== null || !hasRole(member.role, 'owner')) return false
+  return !res.rows.some((m) => m.id !== member.id && m.disabledAt === null && hasRole(m.role, 'owner'))
 }
 
 function text(value: unknown): string | null {
@@ -244,6 +294,12 @@ export function sessionAuthTime(session: { createdAt?: unknown; stepUpAt?: unkno
  */
 export const STEP_UP_MAX_FAILURES = 5
 
+/**
+ * Âge maximal de la preuve d'identité (`sessionAuthTime`) pour une action d'administration sensible sur un
+ * membre (issue #315, #68) : la fenêtre de rmm-server pour valider une action d'agent IA.
+ */
+export const MEMBER_ADMIN_REAUTH_SECONDS = 15 * 60
+
 /** Compte banni (plugin admin), bannissement non échu. */
 export function isBanned(user: { banned?: unknown; banExpires?: unknown }): boolean {
   if (user.banned !== true) return false
@@ -283,6 +339,29 @@ const OAUTH_REVOKING_PATHS: Record<string, 'body.userId' | 'session' | 'session-
  * de 14 jours, non lié à la session.
  */
 const IMPERSONATION_FORBIDDEN_PATHS: ReadonlySet<string> = new Set(['/token', '/oauth2/authorize', '/oauth2/consent', '/oauth2/continue'])
+
+/**
+ * Chemins ouverts à un compte qui a une exigence en attente (issue #315) : ceux qui la remplissent
+ * (changer le mot de passe, activer la 2FA), lire sa session, se connecter ou se déconnecter, couper ses
+ * sessions, réinitialiser son mot de passe, finir une usurpation. Tout le reste : `ACCOUNT_SETUP_REQUIRED`.
+ */
+export const ACCOUNT_SETUP_PATHS: ReadonlySet<string> = new Set([
+  '/get-session',
+  '/sign-in/email',
+  '/sign-out',
+  '/change-password',
+  '/two-factor/enable',
+  '/two-factor/get-totp-uri',
+  '/two-factor/verify-totp',
+  '/two-factor/verify-backup-code',
+  '/request-password-reset',
+  '/reset-password',
+  '/reset-password/:token',
+  '/revoke-session',
+  '/revoke-sessions',
+  '/revoke-other-sessions',
+  '/admin/stop-impersonating',
+])
 
 /** Session d'usurpation : l'administrateur réel (`impersonatedBy`), sinon `null`. */
 function impersonatorOf(session: { impersonatedBy?: unknown } | null | undefined): string | null {
@@ -429,6 +508,86 @@ export function buildAuthOptions(deps: AuthDeps) {
     }
   }
 
+  /**
+   * Issue #315 (ADR 0038), avant l'endpoint :
+   * - exigence en attente sur le compte (mot de passe à changer, 2FA à activer) : seuls les chemins qui
+   *   la remplissent, la session et la déconnexion restent ouverts (`ACCOUNT_SETUP_PATHS`), 403
+   *   `ACCOUNT_SETUP_REQUIRED` sinon. Le jeton de la couture ne porte alors aucune organisation ;
+   * - 2FA exigée : la désactiver est refusé (`TWO_FACTOR_REQUIRED`) ;
+   * - appartenance désactivée : l'organisation ne se rend pas active (`MEMBERSHIP_DISABLED`) ;
+   * - retrait d'un membre : preuve d'identité de moins de 15 minutes (`REAUTH_REQUIRED`, issue #68).
+   * Seulement pour une requête HTTP portant une session : les appels internes (`auth.api.*`) n'en ont pas.
+   */
+  async function guardMemberAdministration(ctx: HookCtx, body: Record<string, unknown>): Promise<void> {
+    const path = ctx.path ?? ''
+    if (!ctx.request || ACCOUNT_SETUP_PATHS.has(path)) return
+    const session = await sessionOf(ctx)
+    if (!session) return
+    if (pendingAccountRequirements(session.user as RequirementFields).length > 0) {
+      throw new APIError('FORBIDDEN', { code: 'ACCOUNT_SETUP_REQUIRED', message: 'Secure your account first: change your password or set up two-factor authentication' })
+    }
+    if (path === '/two-factor/disable' && (session.user as RequirementFields).twoFactorRequired === true) {
+      throw new APIError('FORBIDDEN', { code: 'TWO_FACTOR_REQUIRED', message: 'An administrator of your organization requires two-factor authentication on your account' })
+    }
+    if (path === '/organization/set-active') {
+      const organizationId = text(body.organizationId) ?? (text(body.organizationSlug) ? await organizationIdBySlug(pool, text(body.organizationSlug) as string) : null)
+      if (organizationId && (await isMembershipDisabled(pool, session.user.id, organizationId))) {
+        throw new APIError('FORBIDDEN', { code: 'MEMBERSHIP_DISABLED', message: 'Your access to this organization has been disabled by one of its administrators' })
+      }
+    }
+    const active = activeOrganizationOf(session)
+    // Défense en profondeur : une appartenance désactivée ne fait plus rien dans son organisation, même par
+    // une session qui y serait encore active (les requêtes n'agissent que sur l'organisation active, S14).
+    if (path.startsWith('/organization/') && path !== '/organization/set-active' && active && (await isMembershipDisabled(pool, session.user.id, active))) {
+      throw new APIError('FORBIDDEN', { code: 'MEMBERSHIP_DISABLED', message: 'Your access to this organization has been disabled by one of its administrators' })
+    }
+    if (path === '/organization/remove-member') {
+      const authTime = sessionAuthTime(session.session as { createdAt?: unknown; stepUpAt?: unknown })
+      if (authTime === null || Math.floor(Date.now() / 1000) - authTime > MEMBER_ADMIN_REAUTH_SECONDS) {
+        throw new APIError('FORBIDDEN', { code: 'REAUTH_REQUIRED', message: 'Confirm your identity (sign in again or enter a two-factor code) to remove a member' })
+      }
+    }
+  }
+
+  /**
+   * Nouveau mot de passe exigé par un administrateur (issue #315) : le mot de passe en vigueur n'en est pas un.
+   * Comparé au condensat du compte, AVANT l'endpoint : ni l'exigence ni le jeton de réinitialisation ne sont
+   * consommés. Sans exigence, le comportement de Better Auth est inchangé.
+   */
+  async function refuseUnchangedPassword(ctx: HookCtx, userId: string, newPassword: unknown): Promise<void> {
+    // Au-delà de la longueur maximale, l'endpoint refuse de lui-même : rien à condenser.
+    if (typeof newPassword !== 'string' || newPassword.length > ctx.context.password.config.maxPasswordLength) return
+    const res = await pool.query<{ password: string | null }>(
+      `select a."password" from "user" u join "account" a on a."userId" = u."id" and a."providerId" = 'credential' where u."id" = $1 and u."passwordChangeRequired" is true`,
+      [userId],
+    )
+    const hash = res.rows[0]?.password
+    if (hash && (await ctx.context.password.verify({ hash, password: newPassword }))) {
+      throw new APIError('BAD_REQUEST', { code: 'PASSWORD_UNCHANGED', message: 'Choose a password different from the current one' })
+    }
+  }
+
+  /**
+   * Issue #315 : l'organisation garde au moins un propriétaire ACTIF (départ, retrait, rétrogradation).
+   * Appelée en DERNIER par `guard` : l'organisation visée est alors l'active, la référence du membre n'est
+   * pas ambiguë (#21) et l'acteur a le droit de toucher un propriétaire ; ces refus passent d'abord.
+   */
+  async function guardLastActiveOwner(ctx: HookCtx, body: Record<string, unknown>): Promise<void> {
+    const path = ctx.path ?? ''
+    const leaving = path === '/organization/leave'
+    const removing = path === '/organization/remove-member'
+    const changingRole = path === '/organization/update-member-role'
+    if (!leaving && !removing && !changingRole) return
+    if (changingRole && requestedRoles(body.role).includes('owner')) return
+    const session = await sessionOf(ctx)
+    const active = activeOrganizationOf(session)
+    if (!session || !active) return
+    const target = leaving ? { userId: session.user.id } : { memberIdOrEmail: text(removing ? body.memberIdOrEmail : body.memberId) }
+    if (await removesLastActiveOwner(pool, active, target)) {
+      throw new APIError('BAD_REQUEST', { code: 'LAST_OWNER', message: 'The organization must keep at least one active owner' })
+    }
+  }
+
   async function guard(ctx: HookCtx): Promise<{ context: { body: Record<string, unknown> } } | undefined> {
     const body = (ctx.body && typeof ctx.body === 'object' ? ctx.body : {}) as Record<string, unknown>
     const query = (ctx.query && typeof ctx.query === 'object' ? ctx.query : {}) as Record<string, unknown>
@@ -436,11 +595,21 @@ export function buildAuthOptions(deps: AuthDeps) {
     // Avant tout le reste : une session d'agent IA ouverte pour la personne gèle sa console (issue #105).
     await refuseWhileAiSession(ctx)
 
+    // Actions d'administration sur les membres (issue #315).
+    await guardMemberAdministration(ctx, body)
+    if (ctx.path === '/change-password') {
+      const session = await sessionOf(ctx)
+      if (session) await refuseUnchangedPassword(ctx, session.user.id, body.newPassword)
+    }
+
     // Réinitialisation du mot de passe : le compte visé, pour couper ses accès OAuth après (crochet `after`).
     if (ctx.path === '/reset-password') {
       const token = text(body.token) ?? text(query.token)
       const verification = token ? await ctx.context.internalAdapter.findVerificationValue(`reset-password:${token}`) : null
-      if (token && verification && typeof verification.value === 'string') resetTargets.set(token, verification.value)
+      if (token && verification && typeof verification.value === 'string') {
+        await refuseUnchangedPassword(ctx, verification.value, body.newPassword)
+        resetTargets.set(token, verification.value)
+      }
       return undefined
     }
 
@@ -594,6 +763,7 @@ export function buildAuthOptions(deps: AuthDeps) {
         throw new APIError('FORBIDDEN', { code: 'ONLY_OWNER_MANAGES_OWNERS', message: 'Only an owner can grant, change or remove the owner role' })
       }
     }
+    await guardLastActiveOwner(ctx, body)
     return undefined
   }
 
@@ -727,6 +897,24 @@ export function buildAuthOptions(deps: AuthDeps) {
     }
   }
 
+  /**
+   * Changement de mot de passe exigé par un administrateur (issue #315) : levé par un changement
+   * (`/change-password`) ou une réinitialisation (`/reset-password`, compte lu AVANT par la garde) réussis.
+   * Avant `revokeOAuthAfter`, qui oublie le compte de la réinitialisation.
+   */
+  async function clearPasswordRequirementAfter(ctx: HookCtx, returned: unknown) {
+    if (ctx.path !== '/change-password' && ctx.path !== '/reset-password') return
+    if (returned === undefined || isAPIError(returned)) return
+    let userId: string | null = null
+    if (ctx.path === '/change-password') userId = (await sessionOf(ctx))?.user.id ?? text((returned as { user?: { id?: unknown } } | null)?.user?.id)
+    else {
+      const body = (ctx.body && typeof ctx.body === 'object' ? ctx.body : {}) as Record<string, unknown>
+      const token = text(body.token) ?? text((ctx.query as Record<string, unknown> | undefined)?.token)
+      userId = token ? (resetTargets.get(token) ?? null) : null
+    }
+    if (userId) await pool.query(`update "user" set "passwordChangeRequired" = false where "id" = $1 and "passwordChangeRequired" is true`, [userId])
+  }
+
   /** Codes TOTP faux par session ouverte (mémoire du processus, une seule instance : voir `RATE_LIMIT`). */
   const stepUpFailures = new Map<string, number>()
 
@@ -790,7 +978,9 @@ export function buildAuthOptions(deps: AuthDeps) {
       resetPasswordTokenExpiresIn: RESET_TTL_SECONDS,
       revokeSessionsOnPasswordReset: true,
       sendResetPassword: async ({ user, url }, request) => {
-        await mailer.send(resetPasswordMail(localeFromHeaders(request?.headers), user.email, user.name, url))
+        const delivery = resetDelivery.getStore()
+        await mailer.send(resetPasswordMail(localeFromHeaders(request?.headers ?? delivery?.headers), user.email, user.name, url))
+        if (delivery) delivery.sent = true
       },
     },
     emailVerification: {
@@ -805,6 +995,14 @@ export function buildAuthOptions(deps: AuthDeps) {
     session: {
       // Dernière confirmation de la session par un code TOTP (`stepUpAfter`) ; jamais saisie par le client.
       additionalFields: { stepUpAt: { type: 'date', required: false, input: false } },
+    },
+    user: {
+      // Exigences posées par un administrateur d'organisation (issue #315, shared/account-requirements.ts) ;
+      // jamais saisies par le client, lues dans la session par la garde et par la console.
+      additionalFields: {
+        passwordChangeRequired: { type: 'boolean', required: false, input: false },
+        twoFactorRequired: { type: 'boolean', required: false, input: false },
+      },
     },
     databaseHooks: {
       verification: {
@@ -852,11 +1050,19 @@ export function buildAuthOptions(deps: AuthDeps) {
         create: {
           // Toute session porte une organisation active dès la connexion (le jeton de la couture en
           // dépend, C1) : la première organisation dont l'utilisateur est membre.
+          // Une appartenance désactivée n'est jamais choisie ; si toutes le sont, la connexion est refusée
+          // (issue #315).
           before: async (session) => {
             const current = (session as { activeOrganizationId?: string | null }).activeOrganizationId
-            if (current) return { data: session }
-            const organizationId = await firstOrganization(pool, session.userId)
-            return { data: { ...session, activeOrganizationId: organizationId } }
+            if (current && !(await isMembershipDisabled(pool, session.userId, current))) return { data: session }
+            const first = await firstOrganization(pool, session.userId)
+            if (first.disabled) {
+              // L'administrateur de l'instance garde son accès à l'instance : un propriétaire d'organisation ne
+              // le verrouille pas dehors. Sa session n'a alors aucune organisation active.
+              if (isInstanceAdmin({ role: await instanceRoleOf(pool, session.userId) })) return { data: { ...session, activeOrganizationId: null } }
+              throw new APIError('FORBIDDEN', { code: 'ACCOUNT_DISABLED', message: 'Your access has been disabled by an administrator of your organization' })
+            }
+            return { data: { ...session, activeOrganizationId: first.organizationId } }
           },
         },
       },
@@ -883,7 +1089,7 @@ export function buildAuthOptions(deps: AuthDeps) {
         // Chaque étape s'exécute même si une précédente échoue (un audit impossible ne doit pas laisser
         // les accès OAuth d'un compte banni) ; la première erreur remonte ensuite.
         let firstError: unknown = null
-        for (const step of [recordAudit, revokeOAuthAfter, stepUpAfter]) {
+        for (const step of [recordAudit, clearPasswordRequirementAfter, revokeOAuthAfter, stepUpAfter]) {
           try {
             await step(ctx, ctx.context.returned)
           } catch (error) {
@@ -903,6 +1109,8 @@ export function buildAuthOptions(deps: AuthDeps) {
         allowUserToCreateOrganization: async (user) => isInstanceAdmin(user as { role?: string | null }),
         invitationExpiresIn: INVITATION_TTL_SECONDS,
         cancelPendingInvitationsOnReInvite: true,
+        // Appartenance désactivée par un administrateur de l'organisation (issue #315, member-admin.ts).
+        schema: { member: { additionalFields: { disabledAt: { type: 'date', required: false, input: false } } } },
         sendInvitationEmail: async (data, request) => {
           // La clé n'est que dans ce lien : elle prouve la réception du courriel (invitation-key.ts).
           const url = `${config.baseUrl}/invitation/${data.id}?k=${invitationKey(config.secret, data.id)}`
@@ -929,12 +1137,19 @@ export function buildAuthOptions(deps: AuthDeps) {
             if (impersonatorOf(session as { impersonatedBy?: unknown })) {
               return { email: user.email, role: null, org_id: null, org_role: null, auth_time: null }
             }
+            // Exigence en attente (mot de passe à changer, 2FA à activer, issue #315) : jeton sans
+            // organisation ni rôle, refusé partout par les services Rust, jusqu'à ce qu'elle soit remplie.
+            if (pendingAccountRequirements(user as RequirementFields).length > 0) {
+              return { email: user.email, role: null, org_id: null, org_role: null, auth_time: null }
+            }
             const organizationId = (session as { activeOrganizationId?: string | null }).activeOrganizationId ?? null
+            // Appartenance désactivée : aucun rôle (issue #315).
+            const orgRole = organizationId ? await activeMemberRole(pool, user.id, organizationId) : null
             return {
               email: user.email,
               role: (user as { role?: string | null }).role ?? null,
-              org_id: organizationId,
-              org_role: organizationId ? await memberRole(pool, user.id, organizationId) : null,
+              org_id: orgRole ? organizationId : null,
+              org_role: orgRole,
               auth_time: sessionAuthTime(session as { createdAt?: unknown; stepUpAt?: unknown }),
             }
           },
@@ -966,6 +1181,9 @@ export function buildAuthOptions(deps: AuthDeps) {
           // Compte banni : aucun jeton, ni à l'échange du code ni au rafraîchissement (le fournisseur ne
           // regarde pas `banned`). Erreur OAuth `invalid_grant` : le client doit refaire l'autorisation.
           if (isBanned(user as { banned?: unknown; banExpires?: unknown })) throw new APIError('BAD_REQUEST', { error: 'invalid_grant', error_description: 'user is banned' })
+          // Compte à sécuriser (issue #315) : comme le jeton de la couture, un jeton sans organisation ni rôle.
+          // La connexion de l'agent n'est pas perdue : le rafraîchissement suivant les rend, une fois fait.
+          if (pendingAccountRequirements(user as RequirementFields).length > 0) return { email: user.email, role: null, orgs: [] }
           const orgs = await aiAccess.enabledOrganizations(user.id)
           return {
             email: user.email,
@@ -979,6 +1197,20 @@ export function buildAuthOptions(deps: AuthDeps) {
       onboardingSchemaPlugin(),
     ],
   } satisfies BetterAuthOptions
+}
+
+/** Envoi en cours d'un lien demandé par un administrateur : en-têtes (langue) et résultat réel. */
+const resetDelivery = new AsyncLocalStorage<{ headers: Headers; sent: boolean }>()
+
+/**
+ * Lien de réinitialisation envoyé à la demande d'un administrateur (issue #315). `requestPasswordReset` répond
+ * la même chose que le courriel soit parti ou non (il ne doit rien dire à un anonyme) et journalise seulement
+ * l'échec d'envoi : le résultat est relevé par `sendResetPassword`, dans la portée de cet appel.
+ */
+export async function sendPasswordResetLink(auth: Auth, email: string, headers: Headers): Promise<boolean> {
+  const delivery = { headers, sent: false }
+  await resetDelivery.run(delivery, () => auth.api.requestPasswordReset({ body: { email, redirectTo: '/reset-password' }, headers }))
+  return delivery.sent
 }
 
 export function createAuth(deps: AuthDeps) {

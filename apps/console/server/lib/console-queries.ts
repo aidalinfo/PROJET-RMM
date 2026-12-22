@@ -20,11 +20,18 @@ export interface MemberRow {
   joinedAt: string
   lastSignInAt: string | null
   /**
-   * Compte désactivé (banni par le plugin admin, bannissement non échu ; même règle que `isBanned`).
+   * Accès désactivé : appartenance désactivée par un administrateur de l'organisation (issue #315), ou
+   * compte banni par l'administrateur de l'instance (plugin admin, bannissement non échu ; même règle que
+   * `isBanned`).
    * Seul qui gère les membres le voit (#125, arbitrage de la designeuse) : pour les autres, les comptes
    * désactivés ne sont pas rendus et ce champ vaut toujours `false`.
    */
   disabled: boolean
+  /** Appartenance désactivée par l'organisation : seule cause que « Réactiver l'accès » lève (pas un bannissement de l'instance). */
+  membershipDisabled: boolean
+  /** Exigences posées sur le compte (issue #315) : `null` pour qui ne gère pas les membres. */
+  twoFactorRequired: boolean | null
+  passwordChangeRequired: boolean | null
 }
 
 export class NotAMemberError extends Error {
@@ -44,12 +51,17 @@ export async function listOrganizationMembers(pool: Pool, viewerUserId: string, 
     joinedAt: Date
     lastSignInAt: Date | null
     disabled: boolean
+    membershipDisabled: boolean
+    twoFactorRequired: boolean | null
+    passwordChangeRequired: boolean | null
     viewerRole: string | null
   }>(
     `select m."id" as "memberId", u."id" as "userId", u."name", u."email", u."image", m."role",
             u."twoFactorEnabled", m."createdAt" as "joinedAt",
             (select max(s."createdAt") from "session" s where s."userId" = u."id") as "lastSignInAt",
-            (u."banned" is true and (u."banExpires" is null or u."banExpires" > now())) as "disabled",
+            (m."disabledAt" is not null or (u."banned" is true and (u."banExpires" is null or u."banExpires" > now()))) as "disabled",
+            (m."disabledAt" is not null) as "membershipDisabled",
+            u."twoFactorRequired", u."passwordChangeRequired",
             (select v."role" from "member" v where v."organizationId" = $1 and v."userId" = $2 limit 1) as "viewerRole"
        from "member" m
        join "user" u on u."id" = m."userId"
@@ -74,6 +86,9 @@ export async function listOrganizationMembers(pool: Pool, viewerUserId: string, 
     joinedAt: r.joinedAt.toISOString(),
     lastSignInAt: r.lastSignInAt ? r.lastSignInAt.toISOString() : null,
     disabled: r.disabled === true,
+    membershipDisabled: r.membershipDisabled === true,
+    twoFactorRequired: seesTwoFactor ? r.twoFactorRequired === true : null,
+    passwordChangeRequired: seesTwoFactor ? r.passwordChangeRequired === true : null,
   }))
 }
 

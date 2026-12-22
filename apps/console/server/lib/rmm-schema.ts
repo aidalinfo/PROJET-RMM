@@ -189,7 +189,7 @@ export function createAiAccessReader(authPool: Pool, schema = 'rmm', dataPool: P
         `select m."organizationId" as "id", o."name", m."role"
            from "member" m
            join "organization" o on o."id" = m."organizationId"
-          where m."userId" = $1
+          where m."userId" = $1 and m."disabledAt" is null
           order by m."createdAt" asc, m."organizationId" asc`,
         [userId],
       )

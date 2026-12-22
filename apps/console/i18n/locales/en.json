@@ -55,6 +55,51 @@
       "organization": "Organisation",
       "action": "Accept the invitation",
       "validity": "This invitation is valid for 7 days."
+    },
+    "account": {
+      "by": "{actor}, an administrator of {organization},",
+      "action": "Open the console",
+      "unexpected": "Don’t recognise this action? Contact an administrator of {organization}.",
+      "disabled": {
+        "subject": "Your access to {organization} has been disabled",
+        "preheader": "An administrator disabled your access.",
+        "eyebrow": "Account security",
+        "title": "Access disabled",
+        "intro": "{by} disabled your access to the {organization} organization.",
+        "next": "You can no longer sign in to this organization until an administrator enables it again. Your other organizations are not affected."
+      },
+      "enabled": {
+        "subject": "Your access to {organization} has been restored",
+        "preheader": "You can sign in again.",
+        "eyebrow": "Account security",
+        "title": "Access restored",
+        "intro": "{by} enabled your access to the {organization} organization again.",
+        "next": "You can sign in to the console again."
+      },
+      "twoFactorRequired": {
+        "subject": "Two-factor authentication required",
+        "preheader": "Set up an authenticator app at your next sign-in.",
+        "eyebrow": "Account security",
+        "title": "Set up two-factor authentication",
+        "intro": "{by} requires two-factor authentication on your account.",
+        "next": "At your next sign-in, the console will ask you to set up an authenticator app before anything else."
+      },
+      "twoFactorReset": {
+        "subject": "Your two-factor authentication has been reset",
+        "preheader": "Enrol a new authenticator app.",
+        "eyebrow": "Account security",
+        "title": "Two-factor authentication reset",
+        "intro": "{by} reset the two-factor authentication of your account: the former app and backup codes no longer work, and your sessions have been closed.",
+        "next": "Sign in again with your password: the console will ask you to enrol a new authenticator app."
+      },
+      "passwordChangeRequired": {
+        "subject": "Password change required",
+        "preheader": "Choose a new password at your next sign-in.",
+        "eyebrow": "Account security",
+        "title": "Change your password",
+        "intro": "{by} requires you to change your password.",
+        "next": "At your next sign-in, the console will ask you to choose a new password before anything else."
+      }
     }
   },
   "languages": {
@@ -411,7 +456,71 @@
       "remove": "Remove from organisation",
       "removeTitle": "Remove {name}?",
       "removeDescription": "This person immediately loses access to {organization}. Their account is not deleted.",
-      "removed": "{name} was removed from the organisation"
+      "removed": "{name} was removed from the organisation",
+      "actions": {
+        "title": "Administration actions",
+        "disable": "Disable access",
+        "enable": "Enable access",
+        "requireTwoFactor": "Require two-factor authentication",
+        "resetTwoFactor": "Reset two-factor authentication",
+        "requirePasswordChange": "Require a new password",
+        "sendPasswordReset": "Send a reset link",
+        "revokeSessions": "Sign out all sessions",
+        "hint": "Each action is written to the audit log. The person is notified by email, except when signing out sessions.",
+        "selfLocked": "These actions do not apply to your own account.",
+        "ownerLocked": "Only an owner can act on an owner.",
+        "confirm": {
+          "disable": {
+            "title": "Disable {name}’s access?",
+            "description": "This person can no longer use {organization}: their sessions open on the organization are closed immediately, and their ongoing access to the services ends within 5 minutes at most. Their other organizations are not affected. You can enable their access again."
+          },
+          "enable": {
+            "title": "Enable {name}’s access?",
+            "description": "This person gets their role in {organization} back and can sign in again."
+          },
+          "require-two-factor": {
+            "title": "Require two-factor authentication for {name}?",
+            "description": "At their next sign-in, this person must set up an authenticator app before anything else, and can no longer turn it off."
+          },
+          "reset-two-factor": {
+            "title": "Reset {name}’s two-factor authentication?",
+            "description": "Use it when a phone is lost. The current app and backup codes stop working, all of the person’s sessions are closed, and they must enrol a new app at their next sign-in."
+          },
+          "require-password-change": {
+            "title": "Require a new password for {name}?",
+            "description": "At their next sign-in, this person must choose a new password before anything else. You never see or choose this password."
+          },
+          "send-password-reset": {
+            "title": "Send a reset link to {name}?",
+            "description": "The person receives by email a link, valid for 30 minutes, to choose a new password. You never see this link."
+          },
+          "revoke-sessions": {
+            "title": "Sign out all of {name}’s sessions?",
+            "description": "All their console sessions are closed and their AI agent connections are cut. They can sign in again."
+          }
+        },
+        "done": {
+          "disable": "{name}’s access disabled",
+          "enable": "{name}’s access enabled",
+          "require-two-factor": "Two-factor authentication required for {name}",
+          "reset-two-factor": "{name}’s two-factor authentication reset",
+          "require-password-change": "New password required for {name}",
+          "send-password-reset": "Reset link sent to {name}",
+          "revoke-sessions": "{name}’s sessions closed"
+        },
+        "notNotified": "The person could not be notified by email.",
+        "stepUp": {
+          "title": "Confirm your identity",
+          "description": "This action is sensitive: enter the code from your authenticator app.",
+          "confirm": "Confirm",
+          "reconnect": "Sign in again instead"
+        },
+        "reauth": "For this action, sign in again: you signed in more than 15 minutes ago.",
+        "reauthButton": "Sign in again",
+        "twoFactorRequired": "Required",
+        "passwordChangeRequired": "New password required",
+        "requirements": "Requirements"
+      }
     },
     "account": {
       "active": "Active",
@@ -536,6 +645,7 @@
     "INVALID_PASSWORD": "Incorrect password.",
     "PASSWORD_TOO_SHORT": "The password must be at least 12 characters long.",
     "PASSWORD_TOO_LONG": "The password is too long.",
+    "PASSWORD_UNCHANGED": "Choose a password different from your current one.",
     "INVALID_TOKEN": "This link is no longer valid.",
     "USER_ALREADY_EXISTS": "An account already exists for this address.",
     "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL": "An account already exists for this address.",
@@ -563,7 +673,20 @@
     "IMPERSONATION_FORBIDDEN": "Not available while you act as another account.",
     "AUDIT_WRITE_FAILED": "The action was applied but could not be written to the audit log. Notify the operator.",
     "AI_SESSION_OPEN": "An AI agent’s visual troubleshooting session is open for you: stop it before changing anything from the console. The agent controls the keyboard and mouse of a device, possibly this one.",
-    "AI_SESSION_STATE_UNAVAILABLE": "Unable to check whether an AI agent controls one of your devices: the action is refused as a precaution. Try again in a moment."
+    "AI_SESSION_STATE_UNAVAILABLE": "Unable to check whether an AI agent controls one of your devices: the action is refused as a precaution. Try again in a moment.",
+    "ACCOUNT_DISABLED": "Your access has been disabled by an administrator of your organization.",
+    "ACCOUNT_SETUP_REQUIRED": "Secure your account first: change your password or set up two-factor authentication.",
+    "TWO_FACTOR_REQUIRED": "An administrator of your organization requires two-factor authentication: it cannot be turned off.",
+    "MEMBERSHIP_DISABLED": "Your access to this organization has been disabled by one of its administrators.",
+    "REAUTH_REQUIRED": "Confirm your identity for this action: enter a two-factor code or sign in again.",
+    "CANNOT_ACT_ON_SELF": "You cannot do this on your own account.",
+    "LAST_OWNER": "This is the last active owner of the organization: appoint another owner first.",
+    "MEMBER_ALREADY_DISABLED": "This member’s access is already disabled.",
+    "MEMBER_NOT_DISABLED": "This member’s access is not disabled.",
+    "TWO_FACTOR_NOT_ENABLED": "This member has no two-factor authentication to reset.",
+    "ACCOUNT_MANAGED_ELSEWHERE": "This account is also used outside this organization: this action would affect its other access. Only the instance administrator can do it.",
+    "RESET_LINK_NOT_SENT": "The reset link could not be sent. Try again later.",
+    "MEMBER_ACTION_FAILED": "The action did not go through. Try again."
   },
   "executions": {
     "title": "Script runs",
@@ -1560,6 +1683,25 @@
       },
       "org_features": {
         "update": "Organization features changed"
+      },
+      "member": {
+        "disable": "Member access disabled",
+        "enable": "Member access enabled",
+        "remove": "Member removed",
+        "role": {
+          "update": "Member role changed"
+        },
+        "two_factor": {
+          "require": "Two-factor authentication required",
+          "reset": "Two-factor authentication reset"
+        },
+        "password": {
+          "require_change": "New password required",
+          "send_reset": "Reset link sent"
+        },
+        "sessions": {
+          "revoke": "Member sessions closed"
+        }
       }
     },
     "via": {
@@ -3417,5 +3559,29 @@
         "NOT_FOUND": "This declaration has already been handled: the list is reloaded."
       }
     }
+  },
+  "accountSetup": {
+    "title": "Secure your account",
+    "description": "An administrator of your organization requires the following settings before you can use the console.",
+    "password": {
+      "title": "Choose a new password",
+      "description": "Your current password must be replaced.",
+      "submit": "Change password",
+      "done": "Password changed"
+    },
+    "twoFactor": {
+      "title": "Set up two-factor authentication",
+      "description": "Add an authenticator app (Google Authenticator, Microsoft Authenticator, Bitwarden…).",
+      "password": "Confirm your password to start.",
+      "scan": "Scan this QR code with your app, or enter the key, then type the 6-digit code it shows.",
+      "key": "Key",
+      "codes": "Backup codes: keep them somewhere safe, each one works once if you lose your phone.",
+      "download": "Download the codes",
+      "done": "Two-factor authentication enabled",
+      "activate": "Enable",
+      "afterPassword": "Change your password above first: setting it up asks for it."
+    },
+    "continue": "Go to the console",
+    "signOut": "Sign out"
   }
 }

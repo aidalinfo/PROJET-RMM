@@ -27,6 +27,7 @@ import { createAuth, type Auth } from '../../server/lib/auth'
 import type { BillingPlan } from '../../server/lib/config'
 import { createInvitationHandler, createMembersHandler } from '../../server/lib/console-handlers'
 import { createInstanceInfoHandler } from '../../server/lib/instance-info'
+import { createMemberActionHandler, MEMBER_ACTIONS } from '../../server/lib/member-admin'
 import { createMcpClientRevokeHandler, createMcpClientsListHandler, createMcpConsentHandler } from '../../server/lib/mcp-handlers'
 import type { CompanyRecord } from '../../server/lib/onboarding/company-registry'
 import { createFakeESignProvider, OPENAPI_CALLBACK_SECRET_HEADER } from '../../server/lib/onboarding/esign'
@@ -157,6 +158,7 @@ beforeAll(async () => {
   // Routes Nitro de la console, montées comme dans `server/api/console/**` (mêmes fabriques).
   const router = createRouter()
   router.get('/api/console/members', createMembersHandler({ auth: () => auth, pool: () => pool }))
+  router.post('/api/console/members/:memberId/actions', createMemberActionHandler({ auth: () => auth, pool: () => pool, audit: () => createMemoryAuditSink(), mailer: () => createMemoryMailer(), baseUrl: () => BASE_URL }))
   router.get('/api/console/invitations/:id', createInvitationHandler({ pool: () => pool, secret: () => SECRET }))
   router.get('/api/console/mcp-clients', createMcpClientsListHandler({ auth: () => auth, pool: () => pool }))
   router.delete('/api/console/mcp-clients/:clientId', createMcpClientRevokeHandler({ auth: () => auth, pool: () => pool, audit: () => createMemoryAuditSink() }))
@@ -445,6 +447,22 @@ describe("C3 console : l'organisation A n'atteint aucune ressource de B", () => 
     const anonymous = new Client(auth)
     expect((await probeRoute(anonymous, 'console/members.get.ts', '/api/console/members')).status).toBe(401)
 
+    // Actions d'administration (issue #315) : A, propriétaire de son organisation, vise un membre de B par
+    // son identifiant ; la cible se résout dans l'organisation ACTIVE, donc introuvable, quelle que soit
+    // l'action. L'état de B est revérifié en fin de suite (`stateOfB`), ses drapeaux de compte ici.
+    const actionsRoute = 'console/members/[memberId]/actions.post.ts'
+    for (const action of MEMBER_ACTIONS) {
+      for (const memberId of [b.memberId, users['tech-b'] as string]) {
+        expectRefused(`${action} ${memberId}`, await probeRoute(alice, actionsRoute, `/api/console/members/${memberId}/actions`, 'POST', { action, organizationId: orgs.b }))
+      }
+    }
+    expect((await probeRoute(anonymous, actionsRoute, `/api/console/members/${b.memberId}/actions`, 'POST', { action: 'disable' })).status).toBe(401)
+    const flagsOfB = await pool.query(
+      `select u."twoFactorRequired", u."passwordChangeRequired", m."disabledAt" from "member" m join "user" u on u."id" = m."userId" where m."organizationId" = $1`,
+      [orgs.b],
+    )
+    expect(flagsOfB.rows.every((r: { twoFactorRequired: unknown; passwordChangeRequired: unknown; disabledAt: unknown }) => r.twoFactorRequired !== true && r.passwordChangeRequired !== true && r.disabledAt === null)).toBe(true)
+
     // Lien à capacité (destinataire non connecté) : une invitation de B annulée, inconnue ou mal formée
     // est introuvable, sans distinguer ces cas. Une invitation EN ATTENTE n'est lisible qu'avec la clé du
     // lien du courriel (`k`, invitation-key.ts) : l'identifiant seul, connu de celui qui invite, ne
@@ -601,6 +619,8 @@ const ENDPOINTS_WITHOUT_ORG_RESOURCE: Record<string, string> = {
 const ROUTES: Record<string, { probed: true } | { withoutOrgResource: string }> = {
   'auth/[...all].ts': { probed: true },
   'console/members.get.ts': { probed: true },
+  // Actions d'administration sur un membre (issue #315) : cible résolue dans l'organisation active.
+  'console/members/[memberId]/actions.post.ts': { probed: true },
   // Lien à capacité : lisible sans session par le destinataire d'une invitation EN ATTENTE ; les cas
   // close, inconnue et mal formée sont éprouvés ci-dessus.
   'console/invitations/[id].get.ts': { probed: true },

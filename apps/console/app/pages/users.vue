@@ -19,9 +19,16 @@ interface MemberRow {
   twoFactorEnabled: boolean | null
   joinedAt: string
   lastSignInAt: string | null
-  /** Compte désactivé (banni) ; absent d'une console plus ancienne que le serveur. */
+  /** Accès désactivé (appartenance désactivée ou compte banni) ; absent d'une console plus ancienne que le serveur. */
   disabled?: boolean
+  membershipDisabled?: boolean
+  /** Exigences posées sur le compte (issue #315) ; `null` pour qui ne gère pas les membres. */
+  twoFactorRequired?: boolean | null
+  passwordChangeRequired?: boolean | null
 }
+
+/** Actions d'administration sur un membre (server/lib/member-admin.ts). */
+type MemberAction = 'disable' | 'enable' | 'require-two-factor' | 'reset-two-factor' | 'require-password-change' | 'send-password-reset' | 'revoke-sessions'
 
 interface InvitationRow {
   id: string
@@ -186,6 +193,7 @@ function openMember(m: MemberRow) {
   selected.value = m
   selectedRole.value = m.role
   drawerError.value = null
+  reauth.value = false
 }
 
 const isSelf = computed(() => selected.value?.userId === user.value?.id)
@@ -222,6 +230,11 @@ async function removeMember() {
     const { error: err } = await authClient.organization.removeMember({ memberIdOrEmail: selected.value.memberId, organizationId: activeOrganizationId.value ?? undefined })
     confirmRemove.value = false
     if (err) {
+      // Retrait : preuve d'identité de moins de 15 minutes (issue #68).
+      if (err.code === 'REAUTH_REQUIRED') {
+        askIdentity(removeMember)
+        return
+      }
       drawerError.value = t(authErrorKey(err))
       return
     }
@@ -231,6 +244,127 @@ async function removeMember() {
   } finally {
     drawerPending.value = false
   }
+}
+
+// Actions d'administration (issue #315) : propriétaire et administrateur, jamais sur soi-même, un
+// propriétaire seulement par un propriétaire. Le serveur revérifie tout (règles, verrou, audit).
+const canActOnSelected = computed(() => canManage.value && !isSelf.value && (!selectedIsOwner.value || roleChoices.value.includes('owner')))
+const memberActions = computed<{ action: MemberAction; label: string; icon: string; danger?: boolean }[]>(() => {
+  const m = selected.value
+  if (!m) return []
+  const list: { action: MemberAction; label: string; icon: string; danger?: boolean }[] = []
+  if (!m.twoFactorRequired) list.push({ action: 'require-two-factor', label: t('users.member.actions.requireTwoFactor'), icon: 'phonelink-lock' })
+  if (m.twoFactorEnabled) list.push({ action: 'reset-two-factor', label: t('users.member.actions.resetTwoFactor'), icon: 'restart-alt', danger: true })
+  if (!m.passwordChangeRequired) list.push({ action: 'require-password-change', label: t('users.member.actions.requirePasswordChange'), icon: 'password' })
+  list.push({ action: 'send-password-reset', label: t('users.member.actions.sendPasswordReset'), icon: 'lock-reset' })
+  list.push({ action: 'revoke-sessions', label: t('users.member.actions.revokeSessions'), icon: 'logout' })
+  // Un compte banni par l'instance est « désactivé » sans que l'organisation puisse le réactiver.
+  list.push(m.membershipDisabled ? { action: 'enable', label: t('users.member.actions.enable'), icon: 'check-circle' } : { action: 'disable', label: t('users.member.actions.disable'), icon: 'block', danger: true })
+  return list
+})
+
+const pendingAction = ref<MemberAction | null>(null)
+const confirmActionOpen = computed({
+  get: () => pendingAction.value !== null,
+  set: (v) => {
+    if (!v) pendingAction.value = null
+  },
+})
+// Textes de la fenêtre : la dernière action choisie, pour qu'ils restent affichés pendant sa fermeture.
+const shownAction = ref<MemberAction>('disable')
+const shownItem = ref<{ label: string; icon: string; danger?: boolean } | null>(null)
+function askAction(item: { action: MemberAction; label: string; icon: string; danger?: boolean }) {
+  shownAction.value = item.action
+  shownItem.value = item
+  reauth.value = false
+  pendingAction.value = item.action
+}
+
+function errorCodeOf(error: unknown): string | undefined {
+  return (error as { data?: { data?: { code?: string } } })?.data?.data?.code
+}
+
+async function runMemberAction(action: MemberAction | null = pendingAction.value) {
+  const m = selected.value
+  if (!m || !action) return
+  drawerPending.value = true
+  drawerError.value = null
+  try {
+    const res = await $fetch<{ ok: boolean; notified: boolean | null }>(`/api/console/members/${encodeURIComponent(m.memberId)}/actions`, { method: 'POST', body: { action } })
+    pendingAction.value = null
+    toast.add({ title: t(`users.member.actions.done.${action}`, { name: m.name }), description: res.notified !== false ? undefined : t('users.member.actions.notNotified'), icon: 'i-material-symbols-check-circle-outline-rounded' })
+    await refresh()
+    selected.value = (members.value ?? []).find((x) => x.memberId === m.memberId) ?? null
+  } catch (error) {
+    const code = errorCodeOf(error)
+    if (code === 'REAUTH_REQUIRED') {
+      // La confirmation se ferme : le bandeau « Me reconnecter » ou la saisie du code ne reste pas derrière elle.
+      pendingAction.value = null
+      askIdentity(() => runMemberAction(action))
+      return
+    }
+    pendingAction.value = null
+    drawerError.value = t(authErrorKey({ code: code ?? 'MEMBER_ACTION_FAILED' }))
+  } finally {
+    drawerPending.value = false
+  }
+}
+
+// Preuve d'identité de l'administrateur (issue #68) : code TOTP s'il a la double authentification (la
+// session est reconfirmée, puis l'action repart), sinon nouvelle connexion.
+const twoFactorEnabled = computed(() => (user.value as { twoFactorEnabled?: boolean | null } | null)?.twoFactorEnabled === true)
+const stepUpOpen = ref(false)
+const stepUpCode = ref('')
+const stepUpError = ref<string | null>(null)
+const stepUpBusy = ref(false)
+const reauth = ref(false)
+// Bandeau et erreur sont en bas de la fiche, sous le bord visible d'une fenêtre peu haute : on y défile.
+const drawerNotice = ref<HTMLElement | null>(null)
+watch([reauth, drawerError], ([asked, message]) => {
+  if (asked || message) drawerNotice.value?.scrollIntoView?.({ block: 'nearest' })
+}, { flush: 'post' })
+const stepUpDigits = computed(() => stepUpCode.value.replace(/\D/g, ''))
+let retryAfterStepUp: (() => Promise<void>) | null = null
+
+function askIdentity(retry: () => Promise<void>) {
+  if (!twoFactorEnabled.value) {
+    reauth.value = true
+    return
+  }
+  retryAfterStepUp = retry
+  stepUpCode.value = ''
+  stepUpError.value = null
+  stepUpOpen.value = true
+}
+
+async function confirmStepUp() {
+  if (stepUpDigits.value.length !== 6 || stepUpBusy.value) return
+  stepUpBusy.value = true
+  stepUpError.value = null
+  try {
+    const { error: err } = await authClient.twoFactor.verifyTotp({ code: stepUpDigits.value })
+    if (err) {
+      // Session fermée après trop de codes faux (ou expirée) : seule la reconnexion reste.
+      if (err.code !== 'INVALID_CODE' && err.status !== 429) {
+        await reconnect()
+        return
+      }
+      stepUpError.value = t(authErrorKey(err))
+      stepUpCode.value = ''
+      return
+    }
+    stepUpOpen.value = false
+  } finally {
+    stepUpBusy.value = false
+  }
+  const retry = retryAfterStepUp
+  retryAfterStepUp = null
+  if (retry) await retry()
+}
+
+async function reconnect() {
+  await authClient.signOut()
+  await navigateTo({ path: '/login', query: { redirect: '/users' } })
 }
 </script>
 
@@ -349,7 +483,8 @@ async function removeMember() {
             <div class="flex-1 min-w-0 flex flex-col gap-1">
               <h2 class="rmm-h2 text-section!">{{ selected.name }}</h2>
               <span class="text-ui text-(--text-2)">{{ selected.email }}</span>
-              <span class="self-start mt-1 rmm-pill bg-(--ok-soft) text-(--ok)"><span class="size-1.5 rounded-full bg-current" />{{ $t('users.member.active') }}</span>
+              <span v-if="selected.disabled" class="self-start mt-1 rmm-pill" :class="ACCOUNT_PILL.disabled" data-test="drawer-account-state"><span class="size-1.5 rounded-full bg-current" />{{ $t('users.account.disabled') }}</span>
+              <span v-else class="self-start mt-1 rmm-pill bg-(--ok-soft) text-(--ok)" data-test="drawer-account-state"><span class="size-1.5 rounded-full bg-current" />{{ $t('users.member.active') }}</span>
             </div>
             <button type="button" class="rmm-icon-btn grid place-items-center rounded-(--radius-sm) bg-transparent text-(--text-2) cursor-pointer hover:bg-(--surface-2)" :title="$t('common.close')" @click="selected = null">
               <RmmIcon name="close" />
@@ -369,11 +504,38 @@ async function removeMember() {
             </div>
             <div class="flex flex-col gap-1.5">
               <span class="rmm-section-title mb-1.5">{{ $t('users.member.security') }}</span>
-              <div class="flex justify-between gap-4 py-2.5"><span class="text-(--text-2)">{{ $t('users.columns.twoFactor') }}</span><span>{{ $t(twoFactorKey(selected.twoFactorEnabled)) }}</span></div>
+              <div class="flex justify-between gap-4 py-2.5"><span class="text-(--text-2)">{{ $t('users.columns.twoFactor') }}</span><span>{{ $t(twoFactorKey(selected.twoFactorEnabled)) }}<template v-if="selected.twoFactorRequired"> · {{ $t('users.member.actions.twoFactorRequired') }}</template></span></div>
+              <div v-if="selected.passwordChangeRequired" class="flex justify-between gap-4 py-2.5 border-t border-(--border)" data-test="drawer-password-required"><span class="text-(--text-2)">{{ $t('users.member.actions.requirements') }}</span><span>{{ $t('users.member.actions.passwordChangeRequired') }}</span></div>
               <div class="flex justify-between gap-4 py-2.5 border-t border-(--border)"><span class="text-(--text-2)">{{ $t('users.columns.lastSignIn') }}</span><span>{{ fmt(selected.lastSignInAt) }}</span></div>
               <div class="flex justify-between gap-4 py-2.5 border-t border-(--border)"><span class="text-(--text-2)">{{ $t('users.member.since') }}</span><span>{{ fmt(selected.joinedAt) }}</span></div>
             </div>
-            <FormError :message="drawerError" />
+            <div v-if="canManage" class="flex flex-col gap-2" data-test="member-actions">
+              <span class="rmm-section-title mb-1.5">{{ $t('users.member.actions.title') }}</span>
+              <template v-if="canActOnSelected">
+                <button
+                  v-for="a in memberActions"
+                  :key="a.action"
+                  type="button"
+                  class="rmm-btn justify-start!"
+                  :class="a.danger ? 'text-(--err)! hover:bg-(--err-soft)!' : ''"
+                  :disabled="drawerPending"
+                  :data-test="`member-action-${a.action}`"
+                  @click="askAction(a)"
+                >
+                  <RmmIcon :name="a.icon" :size="18" />{{ a.label }}
+                </button>
+                <span class="text-small text-(--text-3)">{{ $t('users.member.actions.hint') }}</span>
+              </template>
+              <span v-else class="text-small text-(--text-3)">{{ isSelf ? $t('users.member.actions.selfLocked') : $t('users.member.actions.ownerLocked') }}</span>
+            </div>
+            <div v-if="reauth || drawerError" ref="drawerNotice" class="flex flex-col gap-3" data-test="drawer-notice">
+              <div v-if="reauth" role="alert" class="flex items-center gap-3 flex-wrap px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-ui" data-test="member-reauth">
+                <RmmIcon name="lock" :size="18" class="text-(--warn)" />
+                <span class="flex-1 min-w-[200px]">{{ $t('users.member.actions.reauth') }}</span>
+                <button type="button" class="rmm-btn rmm-btn--primary" data-test="member-reauth-button" @click="reconnect"><RmmIcon name="logout" :size="18" />{{ $t('users.member.actions.reauthButton') }}</button>
+              </div>
+              <FormError :message="drawerError" />
+            </div>
           </div>
           <div class="flex justify-between items-center gap-3 px-6 py-4 border-t border-(--border)">
             <button v-if="canRemoveSelected" type="button" class="rmm-btn rmm-btn--ghost text-(--err)! hover:bg-(--err-soft)!" @click="confirmRemove = true">{{ $t('users.member.remove') }}</button>
@@ -398,5 +560,35 @@ async function removeMember() {
       :primary-disabled="drawerPending"
       @primary="removeMember"
     />
+
+    <RmmModal
+      v-model:open="confirmActionOpen"
+      :icon="shownItem?.icon ?? 'person'"
+      :danger="shownItem?.danger === true"
+      width="460px"
+      :title="$t(`users.member.actions.confirm.${shownAction}.title`, { name: selected?.name ?? '' })"
+      :description="$t(`users.member.actions.confirm.${shownAction}.description`, { name: selected?.name ?? '', organization: activeOrganization.data?.name ?? '' })"
+      :primary-label="shownItem?.label ?? ''"
+      :primary-disabled="drawerPending"
+      @primary="runMemberAction()"
+    />
+
+    <RmmModal
+      v-model:open="stepUpOpen"
+      icon="phonelink-lock"
+      width="460px"
+      :title="$t('users.member.actions.stepUp.title')"
+      :description="$t('users.member.actions.stepUp.description')"
+      :primary-label="$t('users.member.actions.stepUp.confirm')"
+      :primary-disabled="stepUpBusy || stepUpDigits.length !== 6"
+      @primary="confirmStepUp"
+    >
+      <label class="flex flex-col gap-1.5">
+        <span class="rmm-label">{{ $t('auth.twoFactor.codeLabel') }}</span>
+        <input v-model="stepUpCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code" autofocus :placeholder="$t('auth.twoFactor.codePlaceholder')" class="rmm-input font-mono" data-test="member-step-up-code">
+      </label>
+      <FormError :message="stepUpError" />
+      <button type="button" class="self-start bg-transparent border-0 p-0 text-ui text-(--accent-strong) cursor-pointer hover:underline" data-test="member-step-up-reconnect" @click="reconnect">{{ $t('users.member.actions.stepUp.reconnect') }}</button>
+    </RmmModal>
   </div>
 </template>
