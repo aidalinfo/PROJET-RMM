@@ -651,7 +651,7 @@ Les appareils reçoivent l’agent depuis la console : à l’enrôlement, elle
 
 - Hébergement : Hébergement en France prévu ; le fournisseur et le périmètre des données seront confirmés avant l’ouverture.
 
-- Disponibilité : Pas encore ouverte : liste d’attente ; tarifs prévus dès 1,50 € HT par appareil et par mois (Tarifs)
+- Disponibilité : Pas encore ouverte : liste d’attente ; tarifs prévus dès 2,29 € HT par appareil et par mois (Tarifs)
 
 - Commande : Sur devis, pour les clients professionnels ; pas de souscription en ligne
 
@@ -674,13 +674,13 @@ C’est le même logiciel des deux côtés. En fin de contrat hébergé, les con
 # Gratuit chez vous dès maintenant, en SaaS bientôt.
 URL: {{SITE_URL}}/tarifs/
 
-PALMI auto-hébergé, sous licence AGPL-3.0, est disponible dès maintenant : gratuit, illimité, toutes les fonctions incluses. Le SaaS, dont l’hébergement en France par Pulse myIT est prévu, n’est pas encore ouvert ; ses tarifs prévus partent de 1,50 € HT par appareil et par mois. Une liste d’attente est ouverte.
+PALMI auto-hébergé, sous licence AGPL-3.0, est disponible dès maintenant : gratuit, illimité, toutes les fonctions incluses. Le SaaS, dont l’hébergement en France par Pulse myIT est prévu, n’est pas encore ouvert ; ses tarifs prévus partent de 2,29 € HT par appareil et par mois. Une liste d’attente est ouverte.
 
 ## Qu’est-ce qui est disponible maintenant ?
 
 - Libre (auto-hébergé) : Gratuit : Illimité, sur votre serveur, licence AGPL-3.0, toutes les fonctions
 
-- Support du libre : 49 € ou 99 € par mois et par instance : Pour une instance auto-hébergée (contenu des deux niveaux)
+- Support du libre : 79 € ou 159 € par mois et par instance : Pour une instance auto-hébergée (contenu des deux niveaux)
 
 Le libre s’installe sans nous : voir le guide d’installation et la page Hébergement.
 
@@ -688,7 +688,7 @@ Le libre s’installe sans nous : voir le guide d’installation et la page Hé
 
 Le logiciel reste gratuit et complet sans support.
 
-Essentiel : 49 € HT par mois et par instance
+Essentiel : 79 € HT par mois et par instance
 
 - Contact : E-mail
 
@@ -698,7 +698,7 @@ Essentiel : 49 € HT par mois et par instance
 
 - Mises à jour : Questions et diagnostic
 
-Pro : 99 € HT par mois et par instance
+Pro : 159 € HT par mois et par instance
 
 - Contact : E-mail et visio
 
@@ -714,13 +714,11 @@ Support du lundi au vendredi, de 9 h à 18 h (heure de Paris), hors jours féri�
 
 ## Tarifs prévus à l’ouverture du SaaS
 
-- SaaS : 1,50 € par appareil et par mois : Dès 1 appareil, sans minimum
+- SaaS : 2,29 € par appareil et par mois : Dès 1 appareil, sans minimum
 
-- SaaS, paiement annuel : 1,25 € par appareil et par mois : 2 mois offerts
+- SaaS, paiement annuel : 2,09 € par appareil et par mois : Montant par mois, avec paiement annuel
 
-- SaaS, de 101 à 500 appareils : 1,00 € par appareil et par mois ; 0,85 € en paiement annuel : Pour chaque appareil au-delà du 100e (progressif) ; sur devis au-delà de 500
-
-- Prix fondateur : 1,00 € par appareil et par mois : Pour les 50 premières organisations, garanti 24 mois
+- SaaS, de 101 à 500 appareils : 1,59 € par appareil et par mois ; 1,45 € en paiement annuel : Pour chaque appareil au-delà du 100e (progressif) ; sur devis au-delà de 500
 
 Le SaaS n’est pas encore ouvert : ces prix sont ceux prévus à son ouverture, hors taxes. Migration, installation des agents, formation et assistance particulière restent sur devis.
 
@@ -738,15 +736,15 @@ Serveur MCP et agents IA inclus, sans supplément par utilisateur ni par connexi
 
 ## Combien pour mon parc, en SaaS ?
 
-- 5 : 7,50 € : 6,25 €
+- 5 : 11,45 € : 10,45 €
 
-- 25 : 37,50 € : 31,25 €
+- 25 : 57,25 € : 52,25 €
 
-- 100 : 150 € : 125 €
+- 100 : 229 € : 209 €
 
-- 250 : 300 € : 252,50 €
+- 250 : 467,50 € : 426,50 €
 
-Calcul : les 100 premiers appareils à 1,50 € (1,25 € en annuel), chacun des suivants à 1,00 € (0,85 € en annuel).
+Calcul : les 100 premiers appareils à 2,29 € (2,09 € en annuel), chacun des suivants à 1,59 € (1,45 € en annuel).
 
 ## Comment être prévenu de l’ouverture ?
 
@@ -815,7 +813,7 @@ Sur un serveur Linux avec Docker : le script install.sh tire les images publiqu
 
 ### PALMI est-il gratuit ?
 
-Le logiciel est libre, sous AGPL-3.0, et s’héberge soi-même gratuitement, sans limite, sans fonction payante ni compte tiers. Le SaaS, dont l’hébergement en France par Pulse myIT est prévu, n’est pas encore ouvert : ses tarifs prévus partent de 1,50 € HT par appareil et par mois, avec une liste d’attente. Le support du libre et les prestations (migration, installation, formation) sont payants.
+Le logiciel est libre, sous AGPL-3.0, et s’héberge soi-même gratuitement, sans limite, sans fonction payante ni compte tiers. Le SaaS, dont l’hébergement en France par Pulse myIT est prévu, n’est pas encore ouvert : ses tarifs prévus partent de 2,29 € HT par appareil et par mois, avec une liste d’attente. Le support du libre et les prestations (migration, installation, formation) sont payants.
 
 ### Qu’est-ce que PALMI ne fait pas ?
 
@@ -2030,7 +2028,7 @@ Conditions
 
 - Offre hébergée en France : Prévue (Pulse myIT), pas encore ouverte : liste d’attente : Offre « Hosted » de l'éditeur ; lieu d'hébergement non indiqué dans les pages consultées
 
-- Prix : Auto-hébergé sans frais de licence ; hébergé prévu : 1,50 € HT/appareil/mois : Auto-hébergé : parrainage de 55 à 850 $/mois ; hébergé (« Hosted ») : de 65 à 280 $/mois ; taxes non précisées
+- Prix : Auto-hébergé sans frais de licence ; hébergé prévu : 2,29 € HT/appareil/mois : Auto-hébergé : parrainage de 55 à 850 $/mois ; hébergé (« Hosted ») : de 65 à 280 $/mois ; taxes non précisées
 
 - Systèmes administrés : Windows, Linux, macOS, Android : Windows 7, 8.1, 10 et 11, Server 2008 R2, 2012 R2, 2016, 2019, 2022 et 2025 ; Linux (systemd) et macOS dès le premier palier de parrainage
 
@@ -2193,7 +2191,7 @@ Tactical RMM Non vérifié
 
 ## En quoi PALMI et Tactical RMM diffèrent-ils ?
 
-- Prix : Offre hébergée PALMI (SaaS), pas encore ouverte ; tarifs prévus à l'ouverture : 1,50 € HT par appareil et par mois dès un appareil, sans minimum ; ou 1,25 € HT par appareil et par mois avec paiement annuel. De 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,00 € HT par mois, ou 0,85 € HT par mois avec paiement annuel ; les 100 premiers restent à 1,50 € HT (ou 1,25 € HT en annuel). Exemple pour 250 appareils : 300 € HT par mois en mensuel, 252,50 € HT par mois en annuel. Au-delà de 500 : sur devis. Liste d'attente SaaS. Auto-hébergé : disponible dès maintenant, sans frais de licence (AGPL-3.0). : Auto-hébergé : parrainage (« sponsorship ») en 7 paliers, de 55 $/mois (600 $/an, palier suggéré pour moins de 200 agents) à 850 $/mois ; le premier palier est le palier minimum requis pour les agents Windows signés, les agents Linux et macOS et le SSO. Hébergé (offre « Hosted ») : Starter 65 $/mois ou 715 $/an (0 à 100 appareils), Essentials 80 $/mois ou 880 $/an (101 à 250), Professional 150 $/mois ou 1650 $/an (251 à 600), Business 280 $/mois ou 3080 $/an (nombre d'appareils sur demande). Les pages consultées ne précisent pas si les taxes sont incluses : https://docs.tacticalrmm.com/sponsor/ et https://tacticalrmm.com/pricing/ (vérifiée le 19/12/2026)
+- Prix : Offre hébergée PALMI (SaaS), pas encore ouverte ; tarifs prévus à l'ouverture : 2,29 € HT par appareil et par mois dès un appareil, sans minimum ; ou 2,09 € HT par appareil et par mois avec paiement annuel. De 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,59 € HT par mois, ou 1,45 € HT par mois avec paiement annuel ; les 100 premiers restent à 2,29 € HT (ou 2,09 € HT en annuel). Exemple pour 250 appareils : 467,50 € HT par mois en mensuel, 426,50 € HT par mois en annuel. Au-delà de 500 : sur devis. Liste d'attente SaaS. Auto-hébergé : disponible dès maintenant, sans frais de licence (AGPL-3.0). : Auto-hébergé : parrainage (« sponsorship ») en 7 paliers, de 55 $/mois (600 $/an, palier suggéré pour moins de 200 agents) à 850 $/mois ; le premier palier est le palier minimum requis pour les agents Windows signés, les agents Linux et macOS et le SSO. Hébergé (offre « Hosted ») : Starter 65 $/mois ou 715 $/an (0 à 100 appareils), Essentials 80 $/mois ou 880 $/an (101 à 250), Professional 150 $/mois ou 1650 $/an (251 à 600), Business 280 $/mois ou 3080 $/an (nombre d'appareils sur demande). Les pages consultées ne précisent pas si les taxes sont incluses : https://docs.tacticalrmm.com/sponsor/ et https://tacticalrmm.com/pricing/ (vérifiée le 19/12/2026)
 
 - Licence : AGPL-3.0 (open source) : Tactical RMM License Version 1.0 : « not an open-source software license » ; la licence autorise l'hébergement et l'usage pour gérer des réseaux internes ou clients, mais exige l'accord écrit préalable d'AmidaWare pour tout usage commercial ou à but lucratif (« all commercial use and/or for-profit service use ») et n'autorise pas son usage dans un autre service commercial ou à but lucratif, notamment le SaaS, l'hébergement géré, les services d'installation ou de configuration et la vente de services ou de produits ; vérifiez ses conditions directement auprès du concédant : https://docs.tacticalrmm.com/license/
 
@@ -2243,7 +2241,7 @@ Non. PALMI ne propose pas de supervision ni d'alertes dans la version examinée.
 
 ### PALMI est-il vraiment gratuit ?
 
-Le logiciel est publié sous AGPL-3.0 et s'auto-héberge dès maintenant, sans frais de licence . L'offre hébergée (hébergement en France prévu), pas encore ouverte, sera payante ; tarifs prévus à l'ouverture : 1,50 € HT par appareil et par mois dès un appareil, sans minimum, ou 1,25 € HT avec paiement annuel ; de 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,00 € HT par mois, ou 0,85 € HT avec paiement annuel (exemple pour 250 appareils : 300 € HT par mois en mensuel, 252,50 € HT par mois en annuel). Inscrivez-vous sur la liste d'attente SaaS pour être prévenu de l'ouverture.
+Le logiciel est publié sous AGPL-3.0 et s'auto-héberge dès maintenant, sans frais de licence . L'offre hébergée (hébergement en France prévu), pas encore ouverte, sera payante ; tarifs prévus à l'ouverture : 2,29 € HT par appareil et par mois dès un appareil, sans minimum, ou 2,09 € HT avec paiement annuel ; de 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,59 € HT par mois, ou 1,45 € HT avec paiement annuel (exemple pour 250 appareils : 467,50 € HT par mois en mensuel, 426,50 € HT par mois en annuel). Inscrivez-vous sur la liste d'attente SaaS pour être prévenu de l'ouverture.
 
 ### Puis-je proposer PALMI hébergé à mes propres clients ?
 
@@ -2318,7 +2316,7 @@ Conditions
 
 - Offre hébergée en France : Prévue (Pulse myIT), pas encore ouverte : liste d’attente : Non vérifié
 
-- Prix : Auto-hébergé sans frais de licence ; hébergé prévu : 1,50 € HT/appareil/mois : 15,90 € à 164,90 € HT par mois, facturés annuellement ; Tensor : prix non affiché
+- Prix : Auto-hébergé sans frais de licence ; hébergé prévu : 2,29 € HT/appareil/mois : 15,90 € à 164,90 € HT par mois, facturés annuellement ; Tensor : prix non affiché
 
 - Systèmes administrés : Windows, Linux, macOS, Android : Windows, macOS, Linux, Android, iOS (iOS : partage d’écran)
 
@@ -2490,7 +2488,7 @@ TeamViewer propose des solutions d'assistance à distance, dont les fonctions va
 
 ## En quoi PALMI et TeamViewer diffèrent-ils ?
 
-- Prix : Offre hébergée PALMI (SaaS), pas encore ouverte ; tarifs prévus à l'ouverture : 1,50 € HT par appareil et par mois dès un appareil, sans minimum ; ou 1,25 € HT par appareil et par mois avec paiement annuel. De 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,00 € HT par mois, ou 0,85 € HT par mois avec paiement annuel ; les 100 premiers restent à 1,50 € HT (ou 1,25 € HT en annuel). Exemple pour 250 appareils : 300 € HT par mois en mensuel, 252,50 € HT par mois en annuel. Au-delà de 500 : sur devis. Liste d'attente SaaS. Auto-hébergé : disponible dès maintenant, sans frais de licence (AGPL-3.0). Serveur MCP et agents IA inclus, sans supplément par utilisateur ni par connexion d’agent IA. L’abonnement au fournisseur d’IA reste à la charge du client. : Prix mensuels HT de la page tarifs France, facturés annuellement, renouvellement automatique tous les 12 mois : Remote Access 15,90 € (1 utilisateur, 3 appareils gérés), Business 35,90 € (1 utilisateur, 200 appareils gérés), Premium 76,90 € (15 utilisateurs, 1 canal, 300 appareils), Corporate 164,90 € (30 utilisateurs, 3 canaux, 500 appareils) ; Tensor : licence personnalisée, prix non affiché (contacter les ventes) : https://www.teamviewer.com/fr/pricing/overview/
+- Prix : Offre hébergée PALMI (SaaS), pas encore ouverte ; tarifs prévus à l'ouverture : 2,29 € HT par appareil et par mois dès un appareil, sans minimum ; ou 2,09 € HT par appareil et par mois avec paiement annuel. De 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,59 € HT par mois, ou 1,45 € HT par mois avec paiement annuel ; les 100 premiers restent à 2,29 € HT (ou 2,09 € HT en annuel). Exemple pour 250 appareils : 467,50 € HT par mois en mensuel, 426,50 € HT par mois en annuel. Au-delà de 500 : sur devis. Liste d'attente SaaS. Auto-hébergé : disponible dès maintenant, sans frais de licence (AGPL-3.0). Serveur MCP et agents IA inclus, sans supplément par utilisateur ni par connexion d’agent IA. L’abonnement au fournisseur d’IA reste à la charge du client. : Prix mensuels HT de la page tarifs France, facturés annuellement, renouvellement automatique tous les 12 mois : Remote Access 15,90 € (1 utilisateur, 3 appareils gérés), Business 35,90 € (1 utilisateur, 200 appareils gérés), Premium 76,90 € (15 utilisateurs, 1 canal, 300 appareils), Corporate 164,90 € (30 utilisateurs, 3 canaux, 500 appareils) ; Tensor : licence personnalisée, prix non affiché (contacter les ventes) : https://www.teamviewer.com/fr/pricing/overview/
 
 - Licence : AGPL-3.0 (open source) : Propriétaire (CLUF) : https://www.teamviewer.com/fr/legal/eula/ (lien « CLUF » de la page tarifs)
 
@@ -2609,7 +2607,7 @@ Conditions
 
 - Offre hébergée en France : Prévue (Pulse myIT), pas encore ouverte : liste d’attente : Non vérifié
 
-- Prix : Auto-hébergé sans frais de licence ; hébergé prévu : 1,50 € HT/appareil/mois : Logiciel libre, sans frais de licence
+- Prix : Auto-hébergé sans frais de licence ; hébergé prévu : 2,29 € HT/appareil/mois : Logiciel libre, sans frais de licence
 
 - Systèmes administrés : Windows, Linux, macOS, Android : Windows, Linux, macOS (11 et plus), Android
 
@@ -2767,7 +2765,7 @@ MeshCentral Non vérifié
 
 ## En quoi PALMI et MeshCentral diffèrent-ils ?
 
-- Prix : Offre hébergée PALMI (SaaS), pas encore ouverte ; tarifs prévus à l'ouverture : 1,50 € HT par appareil et par mois dès un appareil, sans minimum ; ou 1,25 € HT par appareil et par mois avec paiement annuel. De 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,00 € HT par mois, ou 0,85 € HT par mois avec paiement annuel ; les 100 premiers restent à 1,50 € HT (ou 1,25 € HT en annuel). Exemple pour 250 appareils : 300 € HT par mois en mensuel, 252,50 € HT par mois en annuel. Au-delà de 500 : sur devis. Liste d'attente SaaS. Auto-hébergé : disponible dès maintenant, sans frais de licence (AGPL-3.0). : Logiciel libre sous Apache-2.0, sans frais de licence : https://github.com/Ylianst/MeshCentral
+- Prix : Offre hébergée PALMI (SaaS), pas encore ouverte ; tarifs prévus à l'ouverture : 2,29 € HT par appareil et par mois dès un appareil, sans minimum ; ou 2,09 € HT par appareil et par mois avec paiement annuel. De 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,59 € HT par mois, ou 1,45 € HT par mois avec paiement annuel ; les 100 premiers restent à 2,29 € HT (ou 2,09 € HT en annuel). Exemple pour 250 appareils : 467,50 € HT par mois en mensuel, 426,50 € HT par mois en annuel. Au-delà de 500 : sur devis. Liste d'attente SaaS. Auto-hébergé : disponible dès maintenant, sans frais de licence (AGPL-3.0). : Logiciel libre sous Apache-2.0, sans frais de licence : https://github.com/Ylianst/MeshCentral
 
 - Licence : AGPL-3.0 : Apache-2.0 : https://github.com/Ylianst/MeshCentral
 
@@ -2809,7 +2807,7 @@ Les agents PALMI 0.17.0 sont téléchargeables publiquement, sans compte, avec l
 
 ### Les deux sont-ils gratuits ?
 
-Les deux logiciels s'auto-hébergent sans frais de licence . PALMI prévoit en plus une offre hébergée payante en France, pas encore ouverte (liste d'attente SaaS) ; tarifs prévus à l'ouverture : à partir de 1,50 € HT par appareil et par mois (1,25 € HT avec paiement annuel ; de 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,00 € HT par mois, ou 0,85 € HT en annuel ; exemple pour 250 appareils : 300 € HT par mois en mensuel, 252,50 € HT par mois en annuel).
+Les deux logiciels s'auto-hébergent sans frais de licence . PALMI prévoit en plus une offre hébergée payante en France, pas encore ouverte (liste d'attente SaaS) ; tarifs prévus à l'ouverture : à partir de 2,29 € HT par appareil et par mois (2,09 € HT avec paiement annuel ; de 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,59 € HT par mois, ou 1,45 € HT en annuel ; exemple pour 250 appareils : 467,50 € HT par mois en mensuel, 426,50 € HT par mois en annuel).
 
 Comparaison réalisée par Pulse myIT. Versions, offres, périmètres et sources indiqués ci-dessus ; dernière vérification des sources : 19/12/2026. Les caractéristiques et tarifs peuvent évoluer. Les noms de produits cités servent à les identifier ; Pulse myIT n'est affilié à aucun des éditeurs cités. Signaler une erreur : hello@pulsemyit.fr.
 
@@ -2880,7 +2878,7 @@ Conditions
 
 - Offre hébergée en France : Prévue (Pulse myIT), pas encore ouverte : liste d’attente : Non vérifié
 
-- Prix : Auto-hébergé sans frais de licence ; hébergé prévu : 1,50 € HT/appareil/mois : Serveur libre 0 $ ; Server Pro dès 11,88 $/mois, facturé à l'année
+- Prix : Auto-hébergé sans frais de licence ; hébergé prévu : 2,29 € HT/appareil/mois : Serveur libre 0 $ ; Server Pro dès 11,88 $/mois, facturé à l'année
 
 - Systèmes administrés : Windows, Linux, macOS, Android : Windows, macOS, Linux, Android ; iOS non contrôlable à distance
 
@@ -3036,7 +3034,7 @@ RustDesk Partiel Journal d'audit dans les offres payantes Server Pro
 
 ## En quoi PALMI et RustDesk diffèrent-ils ?
 
-- Prix : Offre hébergée PALMI (SaaS), pas encore ouverte ; tarifs prévus à l'ouverture : 1,50 € HT par appareil et par mois dès un appareil, sans minimum ; ou 1,25 € HT par appareil et par mois avec paiement annuel. De 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,00 € HT par mois, ou 0,85 € HT par mois avec paiement annuel ; les 100 premiers restent à 1,50 € HT (ou 1,25 € HT en annuel). Exemple pour 250 appareils : 300 € HT par mois en mensuel, 252,50 € HT par mois en annuel. Au-delà de 500 : sur devis. Liste d'attente SaaS. Auto-hébergé : disponible dès maintenant, sans frais de licence (AGPL-3.0). : Serveur libre : 0 $. Server Pro (auto-hébergé, « NOT a SaaS subscription ») : Individual 11,88 $/mois (1 utilisateur, 20 appareils), Basic 23,88 $/mois (10 utilisateurs, 100 appareils) ; offres « Customized » : +1,20 $ par utilisateur et +0,12 $ par appareil ; facturation annuelle : https://rustdesk.com/pricing
+- Prix : Offre hébergée PALMI (SaaS), pas encore ouverte ; tarifs prévus à l'ouverture : 2,29 € HT par appareil et par mois dès un appareil, sans minimum ; ou 2,09 € HT par appareil et par mois avec paiement annuel. De 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,59 € HT par mois, ou 1,45 € HT par mois avec paiement annuel ; les 100 premiers restent à 2,29 € HT (ou 2,09 € HT en annuel). Exemple pour 250 appareils : 467,50 € HT par mois en mensuel, 426,50 € HT par mois en annuel. Au-delà de 500 : sur devis. Liste d'attente SaaS. Auto-hébergé : disponible dès maintenant, sans frais de licence (AGPL-3.0). : Serveur libre : 0 $. Server Pro (auto-hébergé, « NOT a SaaS subscription ») : Individual 11,88 $/mois (1 utilisateur, 20 appareils), Basic 23,88 $/mois (10 utilisateurs, 100 appareils) ; offres « Customized » : +1,20 $ par utilisateur et +0,12 $ par appareil ; facturation annuelle : https://rustdesk.com/pricing
 
 - Licence : AGPL-3.0 : Client et serveur OSS sous AGPL-3.0 ; Server Pro : offre payante : https://github.com/rustdesk/rustdesk, https://github.com/rustdesk/rustdesk-server et https://rustdesk.com/pricing
 
@@ -3153,7 +3151,7 @@ Conditions
 
 - Offre hébergée en France : Prévue (Pulse myIT), pas encore ouverte : liste d’attente : Non vérifié
 
-- Prix : Auto-hébergé sans frais de licence ; hébergé prévu : 1,50 € HT/appareil/mois : Sur devis ; dès 1,50 $ par appareil et par mois à 10 000 appareils
+- Prix : Auto-hébergé sans frais de licence ; hébergé prévu : 2,29 € HT/appareil/mois : Sur devis ; dès 1,50 $ par appareil et par mois à 10 000 appareils
 
 - Systèmes administrés : Windows, Linux, macOS, Android : Windows, macOS, Linux ; Android et Apple via MDM
 
@@ -3320,7 +3318,7 @@ NinjaOne Non vérifié
 
 ## En quoi PALMI et NinjaOne diffèrent-ils ?
 
-- Prix : Offre hébergée PALMI (SaaS), pas encore ouverte ; tarifs prévus à l'ouverture : 1,50 € HT par appareil et par mois dès un appareil, sans minimum ; ou 1,25 € HT par appareil et par mois avec paiement annuel. De 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,00 € HT par mois, ou 0,85 € HT par mois avec paiement annuel ; les 100 premiers restent à 1,50 € HT (ou 1,25 € HT en annuel). Exemple pour 250 appareils : 300 € HT par mois en mensuel, 252,50 € HT par mois en annuel. Au-delà de 500 : sur devis. Liste d'attente SaaS. Auto-hébergé : disponible dès maintenant, sans frais de licence (AGPL-3.0). Serveur MCP et agents IA inclus, sans supplément par utilisateur ni par connexion d’agent IA. L’abonnement au fournisseur d’IA reste à la charge du client. : Grille complète non publiée (« we don't publicly list our full pricing »). « As low as » 1,50 $ par appareil et par mois à 10 000 appareils, 3,75 $ à 50 appareils ou moins ; varie selon la région et les produits ; instance commerciale hors FedRAMP. Essai gratuit de 14 jours : https://www.ninjaone.com/pricing/
+- Prix : Offre hébergée PALMI (SaaS), pas encore ouverte ; tarifs prévus à l'ouverture : 2,29 € HT par appareil et par mois dès un appareil, sans minimum ; ou 2,09 € HT par appareil et par mois avec paiement annuel. De 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,59 € HT par mois, ou 1,45 € HT par mois avec paiement annuel ; les 100 premiers restent à 2,29 € HT (ou 2,09 € HT en annuel). Exemple pour 250 appareils : 467,50 € HT par mois en mensuel, 426,50 € HT par mois en annuel. Au-delà de 500 : sur devis. Liste d'attente SaaS. Auto-hébergé : disponible dès maintenant, sans frais de licence (AGPL-3.0). Serveur MCP et agents IA inclus, sans supplément par utilisateur ni par connexion d’agent IA. L’abonnement au fournisseur d’IA reste à la charge du client. : Grille complète non publiée (« we don't publicly list our full pricing »). « As low as » 1,50 $ par appareil et par mois à 10 000 appareils, 3,75 $ à 50 appareils ou moins ; varie selon la région et les produits ; instance commerciale hors FedRAMP. Essai gratuit de 14 jours : https://www.ninjaone.com/pricing/
 
 - Mode de fourniture : Disponible dès maintenant, sans frais de licence (AGPL-3.0) : serveur et agents PALMI téléchargeables publiquement (Windows, Linux, macOS, Android ; l'agent macOS n'est pas notarisé par Apple). Offre hébergée par Pulse myIT en France prévue, pas encore ouverte (liste d'attente SaaS). : Plateforme SaaS (« SaaS-native platform ») : https://www.ninjaone.com/patch-management/ et https://www.ninjaone.com/msp/
 
@@ -3370,7 +3368,7 @@ Non. PALMI ne propose pas de supervision ni d'alertes dans la version examinée,
 
 ### Combien coûte PALMI pour 100 appareils ?
 
-Aux tarifs prévus à l'ouverture de l'offre hébergée (pas encore ouvert, liste d'attente SaaS), à titre d'exemple, 100 appareils à 1,50 € HT par appareil et par mois représentent 150 € HT par mois ; à 1,25 € HT par appareil et par mois en paiement annuel, 1 500 € HT par an, hors éventuels frais explicités dans l'offre. Au-delà, de 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,00 € HT par mois, ou 0,85 € HT en paiement annuel : 250 appareils représentent ainsi 300 € HT par mois en mensuel, ou 252,50 € HT par mois en annuel. L'auto-hébergement est disponible dès maintenant, sans frais de licence (AGPL-3.0). Pour 100 appareils, demandez un devis NinjaOne correspondant au pays et aux modules souhaités.
+Aux tarifs prévus à l'ouverture de l'offre hébergée (pas encore ouvert, liste d'attente SaaS), à titre d'exemple, 100 appareils à 2,29 € HT par appareil et par mois représentent 229 € HT par mois ; à 2,09 € HT par appareil et par mois en paiement annuel, 2 508 € HT par an, hors éventuels frais explicités dans l'offre. Au-delà, de 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,59 € HT par mois, ou 1,45 € HT en paiement annuel : 250 appareils représentent ainsi 467,50 € HT par mois en mensuel, ou 426,50 € HT par mois en annuel. L'auto-hébergement est disponible dès maintenant, sans frais de licence (AGPL-3.0). Pour 100 appareils, demandez un devis NinjaOne correspondant au pays et aux modules souhaités.
 
 ### Où sont hébergées les données PALMI ?
 
@@ -4029,7 +4027,7 @@ Devices get the agent from the console: at enrollment, it offers the file and in
 
 - Hosting : Hosting in France is planned; the provider and data scope will be confirmed before launch.
 
-- Availability : Not open yet: waitlist; planned pricing from €1.50 per device per month excluding VAT (Pricing)
+- Availability : Not open yet: waitlist; planned pricing from €2.29 per device per month excluding VAT (Pricing)
 
 - Ordering : On quotation, for business customers; no online sign-up
 
@@ -4052,13 +4050,13 @@ It is the same software on both sides. At the end of a hosted contract, the term
 # Free on your server now, as SaaS soon.
 URL: {{SITE_URL}}/en/pricing/
 
-Self-hosted PALMI, under the AGPL-3.0 license, is available right now: free, unlimited, every feature included. The SaaS, whose hosting in France by Pulse myIT is planned, is not open yet; its planned pricing starts at €1.50 per device per month excluding VAT. A waitlist is open.
+Self-hosted PALMI, under the AGPL-3.0 license, is available right now: free, unlimited, every feature included. The SaaS, whose hosting in France by Pulse myIT is planned, is not open yet; its planned pricing starts at €2.29 per device per month excluding VAT. A waitlist is open.
 
 ## What is available now?
 
 - Open source (self-hosted) : Free : Unlimited, on your server, AGPL-3.0 license, every feature
 
-- Open-source support : €49 or €99 per month per instance : For a self-hosted instance (what each level includes)
+- Open-source support : €79 or €159 per month per instance : For a self-hosted instance (what each level includes)
 
 The open-source edition installs without us: see the installation guide and the Hosting page.
 
@@ -4066,7 +4064,7 @@ The open-source edition installs without us: see the installation guide and the 
 
 The software stays free and complete without support.
 
-Essential: €49 per month per instance, excluding VAT
+Essential: €79 per month per instance, excluding VAT
 
 - Contact: Email
 
@@ -4076,7 +4074,7 @@ Essential: €49 per month per instance, excluding VAT
 
 - Updates: Questions and diagnosis
 
-Pro: €99 per month per instance, excluding VAT
+Pro: €159 per month per instance, excluding VAT
 
 - Contact: Email and video call
 
@@ -4092,13 +4090,11 @@ Support Monday to Friday, 9 am to 6 pm (Paris time), excluding public holidays. 
 
 ## Planned pricing at SaaS launch
 
-- SaaS : €1.50 per device per month : From 1 device, no minimum
+- SaaS : €2.29 per device per month : From 1 device, no minimum
 
-- SaaS, annual payment : €1.25 per device per month : 2 months free
+- SaaS, annual payment : €2.09 per device per month : Amount per month, with annual payment
 
-- SaaS, 101 to 500 devices : €1.00 per device per month; €0.85 with annual payment : For each device beyond the 100th (progressive); on quotation beyond 500
-
-- Founder price : €1.00 per device per month : For the first 50 organizations, guaranteed for 24 months
+- SaaS, 101 to 500 devices : €1.59 per device per month; €1.45 with annual payment : For each device beyond the 100th (progressive); on quotation beyond 500
 
 The SaaS is not open yet: these are the prices planned at launch, excluding VAT. Migration, agent installation, training and specific assistance remain on quotation.
 
@@ -4116,15 +4112,15 @@ MCP server and AI agents included, at no extra charge per user or per AI agent c
 
 ## How much for my fleet, as SaaS?
 
-- 5 : €7.50 : €6.25
+- 5 : €11.45 : €10.45
 
-- 25 : €37.50 : €31.25
+- 25 : €57.25 : €52.25
 
-- 100 : €150 : €125
+- 100 : €229 : €209
 
-- 250 : €300 : €252.50
+- 250 : €467.50 : €426.50
 
-Calculation: the first 100 devices at €1.50 (€1.25 annually), each further device at €1.00 (€0.85 annually).
+Calculation: the first 100 devices at €2.29 (€2.09 annually), each further device at €1.59 (€1.45 annually).
 
 ## How do you hear when it opens?
 
@@ -4193,7 +4189,7 @@ On a Linux server with Docker: the install.sh script pulls the public images, st
 
 ### Is PALMI free?
 
-The software is open source, under AGPL-3.0, and can be self-hosted for free, with no limit, no paid feature and no third-party account. The SaaS, whose hosting in France by Pulse myIT is planned, is not open yet: its planned pricing starts at €1.50 per device per month excluding VAT, with a waitlist. Open-source support and services (migration, installation, training) are paid.
+The software is open source, under AGPL-3.0, and can be self-hosted for free, with no limit, no paid feature and no third-party account. The SaaS, whose hosting in France by Pulse myIT is planned, is not open yet: its planned pricing starts at €2.29 per device per month excluding VAT, with a waitlist. Open-source support and services (migration, installation, training) are paid.
 
 ### What does PALMI not do?
 
@@ -5408,7 +5404,7 @@ Terms
 
 - Hosted offer in France : Planned (Pulse myIT), not open yet: waitlist : Publisher's "Hosted" plans; hosting location not stated in the pages consulted
 
-- Price : Self-hosted, no license fee; hosted planned: €1.50/device/month excl. VAT : Self-hosted: sponsorship from $55 to $850/month; hosted ("Hosted"): from $65 to $280/month; taxes not stated
+- Price : Self-hosted, no license fee; hosted planned: €2.29/device/month excl. VAT : Self-hosted: sponsorship from $55 to $850/month; hosted ("Hosted"): from $65 to $280/month; taxes not stated
 
 - Managed systems : Windows, Linux, macOS, Android : Windows 7, 8.1, 10 and 11, Server 2008 R2, 2012 R2, 2016, 2019, 2022 and 2025; Linux (systemd) and macOS from the first sponsorship tier
 
@@ -5574,7 +5570,7 @@ Tactical RMM Not verified
 
 ## How do PALMI and Tactical RMM differ?
 
-- Price : PALMI hosted offer (SaaS), not yet open; prices planned at launch: €1.50 excl. VAT per device per month from one device, with no minimum; or €1.25 excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed €1.00 excl. VAT per month, or €0.85 excl. VAT per month when billed annually; the first 100 stay at €1.50 excl. VAT (or €1.25 excl. VAT billed annually). Example for 250 devices: €300 excl. VAT per month billed monthly, €252.50 excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: available now, with no license fee (AGPL-3.0). : Self-hosted: sponsorship in 7 tiers, from $55/month ($600/year, suggested for fewer than 200 agents) to $850/month; the first tier is the minimum tier required for code-signed Windows agents, Linux and macOS agents and SSO. Hosted ("Hosted" plans): Starter $65/month or $715/year (0 to 100 endpoints), Essentials $80/month or $880/year (101 to 250), Professional $150/month or $1650/year (251 to 600), Business $280/month or $3080/year (number of endpoints on request). The pages consulted do not state whether taxes are included : https://docs.tacticalrmm.com/sponsor/ and https://tacticalrmm.com/pricing/ (checked 19/12/2026)
+- Price : PALMI hosted offer (SaaS), not yet open; prices planned at launch: €2.29 excl. VAT per device per month from one device, with no minimum; or €2.09 excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed €1.59 excl. VAT per month, or €1.45 excl. VAT per month when billed annually; the first 100 stay at €2.29 excl. VAT (or €2.09 excl. VAT billed annually). Example for 250 devices: €467.50 excl. VAT per month billed monthly, €426.50 excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: available now, with no license fee (AGPL-3.0). : Self-hosted: sponsorship in 7 tiers, from $55/month ($600/year, suggested for fewer than 200 agents) to $850/month; the first tier is the minimum tier required for code-signed Windows agents, Linux and macOS agents and SSO. Hosted ("Hosted" plans): Starter $65/month or $715/year (0 to 100 endpoints), Essentials $80/month or $880/year (101 to 250), Professional $150/month or $1650/year (251 to 600), Business $280/month or $3080/year (number of endpoints on request). The pages consulted do not state whether taxes are included : https://docs.tacticalrmm.com/sponsor/ and https://tacticalrmm.com/pricing/ (checked 19/12/2026)
 
 - License : AGPL-3.0 (open source) : Tactical RMM License Version 1.0: "not an open-source software license"; the license permits hosting and use to manage in-house or customer networks, but requires AmidaWare's prior written approval for "all commercial use and/or for-profit service use" and does not allow its use as part of any other commercial or for-profit service, including SaaS, managed hosting, installation or configuration services and the sale of services or products; check its terms directly with the licensor : https://docs.tacticalrmm.com/license/
 
@@ -5624,7 +5620,7 @@ No. PALMI does not provide monitoring or alerts in the version reviewed. It cove
 
 ### Is PALMI really free?
 
-The software is released under AGPL-3.0 and can be self-hosted now, with no license fee. The hosted offer (hosting in France planned), not yet open, will be paid; prices planned at launch: €1.50 excl. VAT per device per month from one device, with no minimum, or €1.25 excl. VAT when billed annually; from 101 to 500 devices, each device beyond the 100th is billed €1.00 excl. VAT per month, or €0.85 excl. VAT when billed annually (example for 250 devices: €300 excl. VAT per month billed monthly, €252.50 excl. VAT per month billed annually). Join the SaaS waiting list to be told when it opens.
+The software is released under AGPL-3.0 and can be self-hosted now, with no license fee. The hosted offer (hosting in France planned), not yet open, will be paid; prices planned at launch: €2.29 excl. VAT per device per month from one device, with no minimum, or €2.09 excl. VAT when billed annually; from 101 to 500 devices, each device beyond the 100th is billed €1.59 excl. VAT per month, or €1.45 excl. VAT when billed annually (example for 250 devices: €467.50 excl. VAT per month billed monthly, €426.50 excl. VAT per month billed annually). Join the SaaS waiting list to be told when it opens.
 
 ### Can I offer hosted PALMI to my own customers?
 
@@ -5699,7 +5695,7 @@ Terms
 
 - Hosted offer in France : Planned (Pulse myIT), not open yet: waitlist : Not verified
 
-- Price : Self-hosted, no license fee; hosted planned: €1.50/device/month excl. VAT : €15.90 to €164.90 per month excl. VAT, billed annually; Tensor: price not shown
+- Price : Self-hosted, no license fee; hosted planned: €2.29/device/month excl. VAT : €15.90 to €164.90 per month excl. VAT, billed annually; Tensor: price not shown
 
 - Managed systems : Windows, Linux, macOS, Android : Windows, macOS, Linux, Android, iOS (iOS: screen sharing)
 
@@ -5874,7 +5870,7 @@ TeamViewer offers remote-support solutions; the features available depend on the
 
 ## How do PALMI and TeamViewer differ?
 
-- Price : PALMI hosted offer (SaaS), not yet open; prices planned at launch: €1.50 excl. VAT per device per month from one device, with no minimum; or €1.25 excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed €1.00 excl. VAT per month, or €0.85 excl. VAT per month when billed annually; the first 100 stay at €1.50 excl. VAT (or €1.25 excl. VAT billed annually). Example for 250 devices: €300 excl. VAT per month billed monthly, €252.50 excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: available now, with no license fee (AGPL-3.0). MCP server and AI agents included, at no extra charge per user or per AI agent connection. The subscription to the AI provider remains the customer’s own cost. : Monthly prices excl. VAT billed annually, auto-renewed every 12 months: Remote Access €15.90 (1 user, 3 managed devices), Business €35.90 (1 user, 200 managed devices), Premium €76.90 (15 users, 1 channel, 300 devices), Corporate €164.90 (30 users, 3 channels, 500 devices); Tensor: custom license, price not shown (contact sales) (French price page) : https://www.teamviewer.com/fr/pricing/overview/
+- Price : PALMI hosted offer (SaaS), not yet open; prices planned at launch: €2.29 excl. VAT per device per month from one device, with no minimum; or €2.09 excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed €1.59 excl. VAT per month, or €1.45 excl. VAT per month when billed annually; the first 100 stay at €2.29 excl. VAT (or €2.09 excl. VAT billed annually). Example for 250 devices: €467.50 excl. VAT per month billed monthly, €426.50 excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: available now, with no license fee (AGPL-3.0). MCP server and AI agents included, at no extra charge per user or per AI agent connection. The subscription to the AI provider remains the customer’s own cost. : Monthly prices excl. VAT billed annually, auto-renewed every 12 months: Remote Access €15.90 (1 user, 3 managed devices), Business €35.90 (1 user, 200 managed devices), Premium €76.90 (15 users, 1 channel, 300 devices), Corporate €164.90 (30 users, 3 channels, 500 devices); Tensor: custom license, price not shown (contact sales) (French price page) : https://www.teamviewer.com/fr/pricing/overview/
 
 - License : AGPL-3.0 (open source) : Proprietary (EULA) : https://www.teamviewer.com/fr/legal/eula/ ("CLUF" link on the price page)
 
@@ -5993,7 +5989,7 @@ Terms
 
 - Hosted offer in France : Planned (Pulse myIT), not open yet: waitlist : Not verified
 
-- Price : Self-hosted, no license fee; hosted planned: €1.50/device/month excl. VAT : Open-source software, no license fee
+- Price : Self-hosted, no license fee; hosted planned: €2.29/device/month excl. VAT : Open-source software, no license fee
 
 - Managed systems : Windows, Linux, macOS, Android : Windows, Linux, macOS (11 and later), Android
 
@@ -6154,7 +6150,7 @@ MeshCentral Not verified
 
 ## How do PALMI and MeshCentral differ?
 
-- Price : PALMI hosted offer (SaaS), not yet open; prices planned at launch: €1.50 excl. VAT per device per month from one device, with no minimum; or €1.25 excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed €1.00 excl. VAT per month, or €0.85 excl. VAT per month when billed annually; the first 100 stay at €1.50 excl. VAT (or €1.25 excl. VAT billed annually). Example for 250 devices: €300 excl. VAT per month billed monthly, €252.50 excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: available now, with no license fee (AGPL-3.0). : Open-source software under Apache-2.0, no license fee : https://github.com/Ylianst/MeshCentral
+- Price : PALMI hosted offer (SaaS), not yet open; prices planned at launch: €2.29 excl. VAT per device per month from one device, with no minimum; or €2.09 excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed €1.59 excl. VAT per month, or €1.45 excl. VAT per month when billed annually; the first 100 stay at €2.29 excl. VAT (or €2.09 excl. VAT billed annually). Example for 250 devices: €467.50 excl. VAT per month billed monthly, €426.50 excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: available now, with no license fee (AGPL-3.0). : Open-source software under Apache-2.0, no license fee : https://github.com/Ylianst/MeshCentral
 
 - License : AGPL-3.0 : Apache-2.0 : https://github.com/Ylianst/MeshCentral
 
@@ -6196,7 +6192,7 @@ PALMI 0.17.0 agents are publicly downloadable, with no account, with the SHA-256
 
 ### Are both free?
 
-Both can be self-hosted with no license fee. PALMI also plans a paid hosted service in France, not yet open (SaaS waiting list); prices planned at launch: from €1.50 excl. VAT per device per month (€1.25 excl. VAT billed annually; from 101 to 500 devices, each device beyond the 100th is billed €1.00 excl. VAT per month, or €0.85 excl. VAT billed annually; example for 250 devices: €300 excl. VAT per month billed monthly, €252.50 excl. VAT per month billed annually).
+Both can be self-hosted with no license fee. PALMI also plans a paid hosted service in France, not yet open (SaaS waiting list); prices planned at launch: from €2.29 excl. VAT per device per month (€2.09 excl. VAT billed annually; from 101 to 500 devices, each device beyond the 100th is billed €1.59 excl. VAT per month, or €1.45 excl. VAT billed annually; example for 250 devices: €467.50 excl. VAT per month billed monthly, €426.50 excl. VAT per month billed annually).
 
 Comparison prepared by Pulse myIT. Versions, plans, scope and sources are identified above; sources last checked on 19 December 2026. Features and prices may change. Product names are used for identification; Pulse myIT is not affiliated with any of the vendors named. Report an error: hello@pulsemyit.fr.
 
@@ -6267,7 +6263,7 @@ Terms
 
 - Hosted offer in France : Planned (Pulse myIT), not open yet: waitlist : Not verified
 
-- Price : Self-hosted, no license fee; hosted planned: €1.50/device/month excl. VAT : Open-source server $0; Server Pro from $11.88/month, billed annually
+- Price : Self-hosted, no license fee; hosted planned: €2.29/device/month excl. VAT : Open-source server $0; Server Pro from $11.88/month, billed annually
 
 - Managed systems : Windows, Linux, macOS, Android : Windows, macOS, Linux, Android; iOS cannot be controlled remotely
 
@@ -6426,7 +6422,7 @@ RustDesk Partial Audit log in paid Server Pro plans
 
 ## How do PALMI and RustDesk differ?
 
-- Price : PALMI hosted offer (SaaS), not yet open; prices planned at launch: €1.50 excl. VAT per device per month from one device, with no minimum; or €1.25 excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed €1.00 excl. VAT per month, or €0.85 excl. VAT per month when billed annually; the first 100 stay at €1.50 excl. VAT (or €1.25 excl. VAT billed annually). Example for 250 devices: €300 excl. VAT per month billed monthly, €252.50 excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: available now, with no license fee (AGPL-3.0). : OSS server: $0. Server Pro (self-hosted, "NOT a SaaS subscription"): Individual $11.88/month (1 user, 20 devices), Basic $23.88/month (10 users, 100 devices); "Customized" plans: +$1.20 per user and +$0.12 per device; annual billing : https://rustdesk.com/pricing
+- Price : PALMI hosted offer (SaaS), not yet open; prices planned at launch: €2.29 excl. VAT per device per month from one device, with no minimum; or €2.09 excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed €1.59 excl. VAT per month, or €1.45 excl. VAT per month when billed annually; the first 100 stay at €2.29 excl. VAT (or €2.09 excl. VAT billed annually). Example for 250 devices: €467.50 excl. VAT per month billed monthly, €426.50 excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: available now, with no license fee (AGPL-3.0). : OSS server: $0. Server Pro (self-hosted, "NOT a SaaS subscription"): Individual $11.88/month (1 user, 20 devices), Basic $23.88/month (10 users, 100 devices); "Customized" plans: +$1.20 per user and +$0.12 per device; annual billing : https://rustdesk.com/pricing
 
 - License : AGPL-3.0 : Client and OSS server under AGPL-3.0; Server Pro: paid offer : https://github.com/rustdesk/rustdesk, https://github.com/rustdesk/rustdesk-server and https://rustdesk.com/pricing
 
@@ -6543,7 +6539,7 @@ Terms
 
 - Hosted offer in France : Planned (Pulse myIT), not open yet: waitlist : Not verified
 
-- Price : Self-hosted, no license fee; hosted planned: €1.50/device/month excl. VAT : Quote-based; from $1.50 per device per month at 10,000 endpoints
+- Price : Self-hosted, no license fee; hosted planned: €2.29/device/month excl. VAT : Quote-based; from $1.50 per device per month at 10,000 endpoints
 
 - Managed systems : Windows, Linux, macOS, Android : Windows, macOS, Linux; Android and Apple via MDM
 
@@ -6713,7 +6709,7 @@ NinjaOne Not verified
 
 ## How do PALMI and NinjaOne differ?
 
-- Price : PALMI hosted offer (SaaS), not yet open; prices planned at launch: €1.50 excl. VAT per device per month from one device, with no minimum; or €1.25 excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed €1.00 excl. VAT per month, or €0.85 excl. VAT per month when billed annually; the first 100 stay at €1.50 excl. VAT (or €1.25 excl. VAT billed annually). Example for 250 devices: €300 excl. VAT per month billed monthly, €252.50 excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: available now, with no license fee (AGPL-3.0). MCP server and AI agents included, at no extra charge per user or per AI agent connection. The subscription to the AI provider remains the customer’s own cost. : Full price list not published ("we don't publicly list our full pricing"). "As low as" $1.50 per device per month at 10,000 endpoints, $3.75 at 50 or fewer; varies by region and products; commercial non-FedRAMP instance. 14-day free trial : https://www.ninjaone.com/pricing/
+- Price : PALMI hosted offer (SaaS), not yet open; prices planned at launch: €2.29 excl. VAT per device per month from one device, with no minimum; or €2.09 excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed €1.59 excl. VAT per month, or €1.45 excl. VAT per month when billed annually; the first 100 stay at €2.29 excl. VAT (or €2.09 excl. VAT billed annually). Example for 250 devices: €467.50 excl. VAT per month billed monthly, €426.50 excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: available now, with no license fee (AGPL-3.0). MCP server and AI agents included, at no extra charge per user or per AI agent connection. The subscription to the AI provider remains the customer’s own cost. : Full price list not published ("we don't publicly list our full pricing"). "As low as" $1.50 per device per month at 10,000 endpoints, $3.75 at 50 or fewer; varies by region and products; commercial non-FedRAMP instance. 14-day free trial : https://www.ninjaone.com/pricing/
 
 - Delivery model : Available now, with no license fee (AGPL-3.0): PALMI server and agents publicly downloadable (Windows, Linux, macOS, Android; the macOS agent is not notarized by Apple). Service hosted by Pulse myIT in France planned, not yet open (SaaS waiting list). : SaaS platform ("SaaS-native platform") : https://www.ninjaone.com/patch-management/ and https://www.ninjaone.com/msp/
 
@@ -6763,7 +6759,7 @@ No. PALMI does not provide monitoring or alerts in the version reviewed, nor man
 
 ### How much does PALMI cost for 100 devices?
 
-At the prices planned for the launch of the hosted offer (not yet open, SaaS waiting list), for example, 100 devices at €1.50 excl. VAT per device per month total €150 excl. VAT per month; at €1.25 excl. VAT per device per month on annual billing, €1,500 excl. VAT per year, excluding any fees stated in the offer. From 101 to 500 devices, each device beyond the 100th is billed €1.00 excl. VAT per month, or €0.85 excl. VAT on annual billing, so 250 devices total €300 excl. VAT per month billed monthly, or €252.50 excl. VAT per month billed annually. Self-hosting is available now, with no license fee (AGPL-3.0). For 100 devices, request a NinjaOne quote for the relevant country and modules.
+At the prices planned for the launch of the hosted offer (not yet open, SaaS waiting list), for example, 100 devices at €2.29 excl. VAT per device per month total €229 excl. VAT per month; at €2.09 excl. VAT per device per month on annual billing, €2,508 excl. VAT per year, excluding any fees stated in the offer. From 101 to 500 devices, each device beyond the 100th is billed €1.59 excl. VAT per month, or €1.45 excl. VAT on annual billing, so 250 devices total €467.50 excl. VAT per month billed monthly, or €426.50 excl. VAT per month billed annually. Self-hosting is available now, with no license fee (AGPL-3.0). For 100 devices, request a NinjaOne quote for the relevant country and modules.
 
 ### Where is PALMI data hosted?
 

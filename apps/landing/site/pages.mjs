@@ -46,9 +46,9 @@ const STRUCTURE = [
   { key: 'msp', parent: 'accueil', icon: 'i-apartment', voir: ['comparatifs'] },
   { key: 'securite', parent: 'accueil', icon: 'i-vpn-key', maj: '2026-12-17' },
   { key: 'open-source', parent: 'accueil', icon: 'i-check-circle', maj: '2026-12-17' },
-  { key: 'hebergement', parent: 'accueil', icon: 'i-dns', maj: '2026-12-17' },
+  { key: 'hebergement', parent: 'accueil', icon: 'i-dns', maj: '2026-12-22' },
   { key: 'tarifs', parent: 'accueil', icon: 'i-receipt-long', maj: '2026-12-22', voir: ['comparatifs'] },
-  { key: 'faq', parent: 'accueil', icon: 'i-check-circle', maj: '2026-12-17' },
+  { key: 'faq', parent: 'accueil', icon: 'i-check-circle', maj: '2026-12-22' },
   // documentation d'auto-hébergement (issue #211) : docs-commun.mjs, docs-fr.mjs, docs-en.mjs
   ...STRUCTURE_DOCS,
   ...COMPARATIFS,

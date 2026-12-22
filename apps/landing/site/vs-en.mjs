@@ -3,6 +3,7 @@
 // adresses nues), rendu par vs.mjs. Source : issue #212 (commentaires).
 import { mentionMcp, versionPubliee } from './agents.mjs'
 import { GEO } from './vs-geo.mjs'
+import { prixDans } from './tarifs.mjs'
 
 const BRUT_EN = [
   {
@@ -29,7 +30,7 @@ const BRUT_EN = [
             "rows": [
               [
                 "Price",
-                "PALMI hosted offer (SaaS), not yet open; prices planned at launch: €1.50 excl. VAT per device per month from one device, with no minimum; or €1.25 excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed €1.00 excl. VAT per month, or €0.85 excl. VAT per month when billed annually; the first 100 stay at €1.50 excl. VAT (or €1.25 excl. VAT billed annually). Example for 250 devices: €300 excl. VAT per month billed monthly, €252.50 excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: available now, with no license fee (AGPL-3.0).",
+                "PALMI hosted offer (SaaS), not yet open; prices planned at launch: {{P:mensuel}} excl. VAT per device per month from one device, with no minimum; or {{P:annuel}} excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed {{P:palier}} excl. VAT per month, or {{P:palierAnnuel}} excl. VAT per month when billed annually; the first 100 stay at {{P:mensuel}} excl. VAT (or {{P:annuel}} excl. VAT billed annually). Example for 250 devices: {{P:exemple}} excl. VAT per month billed monthly, {{P:exempleAnnuel}} excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: available now, with no license fee (AGPL-3.0).",
                 "Self-hosted: sponsorship in 7 tiers, from $55/month ($600/year, suggested for fewer than 200 agents) to $850/month; the first tier is the minimum tier required for code-signed Windows agents, Linux and macOS agents and SSO. Hosted (\"Hosted\" plans): Starter $65/month or $715/year (0 to 100 endpoints), Essentials $80/month or $880/year (101 to 250), Professional $150/month or $1650/year (251 to 600), Business $280/month or $3080/year (number of endpoints on request). The pages consulted do not state whether taxes are included",
                 "https://docs.tacticalrmm.com/sponsor/ and https://tacticalrmm.com/pricing/ (checked 19/12/2026)"
               ],
@@ -150,7 +151,7 @@ const BRUT_EN = [
       {
         "q": "Is PALMI really free?",
         "a": [
-          "The software is released under AGPL-3.0 and can be self-hosted now, with no license fee. The hosted offer (hosting in France planned), not yet open, will be paid; prices planned at launch: €1.50 excl. VAT per device per month from one device, with no minimum, or €1.25 excl. VAT when billed annually; from 101 to 500 devices, each device beyond the 100th is billed €1.00 excl. VAT per month, or €0.85 excl. VAT when billed annually (example for 250 devices: €300 excl. VAT per month billed monthly, €252.50 excl. VAT per month billed annually). Join the SaaS waiting list to be told when it opens."
+          "The software is released under AGPL-3.0 and can be self-hosted now, with no license fee. The hosted offer (hosting in France planned), not yet open, will be paid; prices planned at launch: {{P:mensuel}} excl. VAT per device per month from one device, with no minimum, or {{P:annuel}} excl. VAT when billed annually; from 101 to 500 devices, each device beyond the 100th is billed {{P:palier}} excl. VAT per month, or {{P:palierAnnuel}} excl. VAT when billed annually (example for 250 devices: {{P:exemple}} excl. VAT per month billed monthly, {{P:exempleAnnuel}} excl. VAT per month billed annually). Join the SaaS waiting list to be told when it opens."
         ]
       },
       {
@@ -195,7 +196,7 @@ const BRUT_EN = [
             "rows": [
               [
                 "Price",
-                "PALMI hosted offer (SaaS), not yet open; prices planned at launch: €1.50 excl. VAT per device per month from one device, with no minimum; or €1.25 excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed €1.00 excl. VAT per month, or €0.85 excl. VAT per month when billed annually; the first 100 stay at €1.50 excl. VAT (or €1.25 excl. VAT billed annually). Example for 250 devices: €300 excl. VAT per month billed monthly, €252.50 excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: available now, with no license fee (AGPL-3.0). MCP server and AI agents included, with no additional charge per user or per AI-agent connection. The AI provider subscription remains the customer's responsibility.",
+                "PALMI hosted offer (SaaS), not yet open; prices planned at launch: {{P:mensuel}} excl. VAT per device per month from one device, with no minimum; or {{P:annuel}} excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed {{P:palier}} excl. VAT per month, or {{P:palierAnnuel}} excl. VAT per month when billed annually; the first 100 stay at {{P:mensuel}} excl. VAT (or {{P:annuel}} excl. VAT billed annually). Example for 250 devices: {{P:exemple}} excl. VAT per month billed monthly, {{P:exempleAnnuel}} excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: available now, with no license fee (AGPL-3.0). MCP server and AI agents included, with no additional charge per user or per AI-agent connection. The AI provider subscription remains the customer's responsibility.",
                 "Monthly prices excl. VAT billed annually, auto-renewed every 12 months: Remote Access €15.90 (1 user, 3 managed devices), Business €35.90 (1 user, 200 managed devices), Premium €76.90 (15 users, 1 channel, 300 devices), Corporate €164.90 (30 users, 3 channels, 500 devices); Tensor: custom license, price not shown (contact sales) (French price page)",
                 "https://www.teamviewer.com/fr/pricing/overview/"
               ],
@@ -335,7 +336,7 @@ const BRUT_EN = [
             "rows": [
               [
                 "Price",
-                "PALMI hosted offer (SaaS), not yet open; prices planned at launch: €1.50 excl. VAT per device per month from one device, with no minimum; or €1.25 excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed €1.00 excl. VAT per month, or €0.85 excl. VAT per month when billed annually; the first 100 stay at €1.50 excl. VAT (or €1.25 excl. VAT billed annually). Example for 250 devices: €300 excl. VAT per month billed monthly, €252.50 excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: available now, with no license fee (AGPL-3.0).",
+                "PALMI hosted offer (SaaS), not yet open; prices planned at launch: {{P:mensuel}} excl. VAT per device per month from one device, with no minimum; or {{P:annuel}} excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed {{P:palier}} excl. VAT per month, or {{P:palierAnnuel}} excl. VAT per month when billed annually; the first 100 stay at {{P:mensuel}} excl. VAT (or {{P:annuel}} excl. VAT billed annually). Example for 250 devices: {{P:exemple}} excl. VAT per month billed monthly, {{P:exempleAnnuel}} excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: available now, with no license fee (AGPL-3.0).",
                 "Open-source software under Apache-2.0, no license fee",
                 "https://github.com/Ylianst/MeshCentral"
               ],
@@ -440,7 +441,7 @@ const BRUT_EN = [
       {
         "q": "Are both free?",
         "a": [
-          "Both can be self-hosted with no license fee. PALMI also plans a paid hosted service in France, not yet open (SaaS waiting list); prices planned at launch: from €1.50 excl. VAT per device per month (€1.25 excl. VAT billed annually; from 101 to 500 devices, each device beyond the 100th is billed €1.00 excl. VAT per month, or €0.85 excl. VAT billed annually; example for 250 devices: €300 excl. VAT per month billed monthly, €252.50 excl. VAT per month billed annually)."
+          "Both can be self-hosted with no license fee. PALMI also plans a paid hosted service in France, not yet open (SaaS waiting list); prices planned at launch: from {{P:mensuel}} excl. VAT per device per month ({{P:annuel}} excl. VAT billed annually; from 101 to 500 devices, each device beyond the 100th is billed {{P:palier}} excl. VAT per month, or {{P:palierAnnuel}} excl. VAT billed annually; example for 250 devices: {{P:exemple}} excl. VAT per month billed monthly, {{P:exempleAnnuel}} excl. VAT per month billed annually)."
         ]
       }
     ],
@@ -470,7 +471,7 @@ const BRUT_EN = [
             "rows": [
               [
                 "Price",
-                "PALMI hosted offer (SaaS), not yet open; prices planned at launch: €1.50 excl. VAT per device per month from one device, with no minimum; or €1.25 excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed €1.00 excl. VAT per month, or €0.85 excl. VAT per month when billed annually; the first 100 stay at €1.50 excl. VAT (or €1.25 excl. VAT billed annually). Example for 250 devices: €300 excl. VAT per month billed monthly, €252.50 excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: available now, with no license fee (AGPL-3.0).",
+                "PALMI hosted offer (SaaS), not yet open; prices planned at launch: {{P:mensuel}} excl. VAT per device per month from one device, with no minimum; or {{P:annuel}} excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed {{P:palier}} excl. VAT per month, or {{P:palierAnnuel}} excl. VAT per month when billed annually; the first 100 stay at {{P:mensuel}} excl. VAT (or {{P:annuel}} excl. VAT billed annually). Example for 250 devices: {{P:exemple}} excl. VAT per month billed monthly, {{P:exempleAnnuel}} excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: available now, with no license fee (AGPL-3.0).",
                 "OSS server: $0. Server Pro (self-hosted, \"NOT a SaaS subscription\"): Individual $11.88/month (1 user, 20 devices), Basic $23.88/month (10 users, 100 devices); \"Customized\" plans: +$1.20 per user and +$0.12 per device; annual billing",
                 "https://rustdesk.com/pricing"
               ],
@@ -609,7 +610,7 @@ const BRUT_EN = [
             "rows": [
               [
                 "Price",
-                "PALMI hosted offer (SaaS), not yet open; prices planned at launch: €1.50 excl. VAT per device per month from one device, with no minimum; or €1.25 excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed €1.00 excl. VAT per month, or €0.85 excl. VAT per month when billed annually; the first 100 stay at €1.50 excl. VAT (or €1.25 excl. VAT billed annually). Example for 250 devices: €300 excl. VAT per month billed monthly, €252.50 excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: available now, with no license fee (AGPL-3.0). MCP server and AI agents included, with no additional charge per user or per AI-agent connection. The AI provider subscription remains the customer's responsibility.",
+                "PALMI hosted offer (SaaS), not yet open; prices planned at launch: {{P:mensuel}} excl. VAT per device per month from one device, with no minimum; or {{P:annuel}} excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed {{P:palier}} excl. VAT per month, or {{P:palierAnnuel}} excl. VAT per month when billed annually; the first 100 stay at {{P:mensuel}} excl. VAT (or {{P:annuel}} excl. VAT billed annually). Example for 250 devices: {{P:exemple}} excl. VAT per month billed monthly, {{P:exempleAnnuel}} excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: available now, with no license fee (AGPL-3.0). MCP server and AI agents included, with no additional charge per user or per AI-agent connection. The AI provider subscription remains the customer's responsibility.",
                 "Full price list not published (\"we don't publicly list our full pricing\"). \"As low as\" $1.50 per device per month at 10,000 endpoints, $3.75 at 50 or fewer; varies by region and products; commercial non-FedRAMP instance. 14-day free trial",
                 "https://www.ninjaone.com/pricing/"
               ],
@@ -730,7 +731,7 @@ const BRUT_EN = [
       {
         "q": "How much does PALMI cost for 100 devices?",
         "a": [
-          "At the prices planned for the launch of the hosted offer (not yet open, SaaS waiting list), for example, 100 devices at €1.50 excl. VAT per device per month total €150 excl. VAT per month; at €1.25 excl. VAT per device per month on annual billing, €1,500 excl. VAT per year, excluding any fees stated in the offer. From 101 to 500 devices, each device beyond the 100th is billed €1.00 excl. VAT per month, or €0.85 excl. VAT on annual billing, so 250 devices total €300 excl. VAT per month billed monthly, or €252.50 excl. VAT per month billed annually. Self-hosting is available now, with no license fee (AGPL-3.0). For 100 devices, request a NinjaOne quote for the relevant country and modules."
+          "At the prices planned for the launch of the hosted offer (not yet open, SaaS waiting list), for example, 100 devices at {{P:mensuel}} excl. VAT per device per month total {{P:cent}} excl. VAT per month; at {{P:annuel}} excl. VAT per device per month on annual billing, {{P:centParAn}} excl. VAT per year, excluding any fees stated in the offer. From 101 to 500 devices, each device beyond the 100th is billed {{P:palier}} excl. VAT per month, or {{P:palierAnnuel}} excl. VAT on annual billing, so 250 devices total {{P:exemple}} excl. VAT per month billed monthly, or {{P:exempleAnnuel}} excl. VAT per month billed annually. Self-hosting is available now, with no license fee (AGPL-3.0). For 100 devices, request a NinjaOne quote for the relevant country and modules."
         ]
       },
       {
@@ -766,7 +767,7 @@ const BRUT_EN = [
             "rows": [
               [
                 "Price",
-                "PALMI hosted offer (SaaS), not yet open; prices planned at launch: €1.50 excl. VAT per device per month from one device, with no minimum; or €1.25 excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed €1.00 excl. VAT per month, or €0.85 excl. VAT per month when billed annually; the first 100 stay at €1.50 excl. VAT (or €1.25 excl. VAT billed annually). Example for 250 devices: €300 excl. VAT per month billed monthly, €252.50 excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: available now, with no license fee (AGPL-3.0). MCP server and AI agents included, with no additional charge per user or per AI-agent connection. The AI provider subscription remains the customer's responsibility.",
+                "PALMI hosted offer (SaaS), not yet open; prices planned at launch: {{P:mensuel}} excl. VAT per device per month from one device, with no minimum; or {{P:annuel}} excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed {{P:palier}} excl. VAT per month, or {{P:palierAnnuel}} excl. VAT per month when billed annually; the first 100 stay at {{P:mensuel}} excl. VAT (or {{P:annuel}} excl. VAT billed annually). Example for 250 devices: {{P:exemple}} excl. VAT per month billed monthly, {{P:exempleAnnuel}} excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: available now, with no license fee (AGPL-3.0). MCP server and AI agents included, with no additional charge per user or per AI-agent connection. The AI provider subscription remains the customer's responsibility.",
                 "Per technician, unlimited devices (\"Pay-per-technician for unlimited endpoints\"). MSP: Pro €129/month billed annually (€139 monthly), Growth €159 (€189), Power €209 (€249), Superpower: contact sales. VAT not stated on the page. 30-day free trial, no credit card",
                 "https://www.atera.com/msp-pricing/"
               ],
@@ -889,7 +890,7 @@ const BRUT_EN = [
 ]
 
 // La version citée (0.16.0 dans le texte relu le 17/12/2026) suit la version publiée, voir agents.mjs.
-const TOUS_EN = mentionMcp(versionPubliee(BRUT_EN), 'en')
+const TOUS_EN = prixDans(mentionMcp(versionPubliee(BRUT_EN), 'en'), 'en')
 
 // Aucun comparatif reporté (Atera remis le 18/12/2026 : relevé manuel de ses sources). Liste prévue pour un report futur.
 // Atera reporté (décision de Killian, 18/12/2026) : texte conservé, non publié.

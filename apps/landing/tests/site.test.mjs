@@ -351,16 +351,13 @@ test('sitemap.xml : une date de modification par adresse, celle du manifeste (#2
 })
 
 test('tarifs : une seule source, exemples justes, boutons configurables (#201)', () => {
-  // exemples de la décision du 17/12/2026 : 5 appareils = 7,50 €, 25 = 37,50 €, 100 = 150 € par mois
-  assert.deepEqual(TARIFS.exemples.map((n) => mensuelCloud(n)), [750, 3750, 15000, 30000])
-  assert.deepEqual(TARIFS.exemples.map((n) => eur(mensuelCloud(n), 'fr')), ['7,50\u00a0€', '37,50\u00a0€', '150\u00a0€', '300\u00a0€'])
-  // tranche progressive (17/12/2026) : 250 appareils = 100 × 1,50 + 150 × 1,00 ; en annuel 100 × 1,25 + 150 × 0,85
-  assert.equal(mensuelCloud(250), 100 * 150 + 150 * 100)
-  assert.equal(mensuelCloud(250, true), 25250)
-  assert.equal(eur(mensuelCloud(250, true), 'fr'), '252,50\u00a0€')
-  assert.equal(mensuelCloud(101), 100 * 150 + 100)
+  // exemples écrits dans l'issue #328 (mensuel / annuel), jamais recalculés ici
+  assert.deepEqual(TARIFS.exemples.map((n) => eur(mensuelCloud(n), 'fr')), ['11,45\u00a0€', '57,25\u00a0€', '229\u00a0€', '467,50\u00a0€'])
+  assert.deepEqual(TARIFS.exemples.map((n) => eur(mensuelCloud(n, true), 'fr')), ['10,45\u00a0€', '52,25\u00a0€', '209\u00a0€', '426,50\u00a0€'])
+  // tranche progressive : 101e appareil au prix de la tranche
+  assert.equal(mensuelCloud(101), 100 * 229 + 159)
   assert.throws(() => mensuelCloud(501), /devis/)
-  assert.equal(eur(TARIFS.cloud.mensuel, 'en'), '€1.50')
+  assert.equal(eur(TARIFS.cloud.mensuel, 'en'), '€2.29')
   // aucun montant écrit ailleurs que dans tarifs.mjs, sauf le texte validé des comparatifs (prix des concurrents ; ceux de PALMI sont comparés à tarifs.mjs par comparatifs.test.mjs) et juridique.mjs (capital social des mentions légales, pas un prix)
   for (const f of readdirSync(join(ROOT, 'site')).filter((x) => x.endsWith('.mjs') && x !== 'tarifs.mjs' && !['vs-fr.mjs', 'vs-en.mjs', 'juridique.mjs'].includes(x))) {
     assert.ok(!/\d\s*€|€\s*\d|\bEUR\b/.test(read(`site/${f}`)), `site/${f} écrit un prix`)
@@ -368,7 +365,7 @@ test('tarifs : une seule source, exemples justes, boutons configurables (#201)',
   for (const l of LANGS) {
     const html = read(fileOf('tarifs', l))
     for (const n of TARIFS.exemples) assert.ok(html.includes(`<td>${eur(mensuelCloud(n), l)}</td><td>${eur(mensuelCloud(n, true), l)}</td>`), `tarifs/${l} : exemple ${n}`)
-    assert.ok(html.includes(eur(TARIFS.fondateur.prix, l)) && html.includes(eur(TARIFS.support[1].prix, l)), `tarifs/${l} : grille`)
+    assert.ok(html.includes(eur(TARIFS.support[1].prix, l)), `tarifs/${l} : grille`)
     // boutons : vers les sections des formulaires (#205), jamais de script tiers
     assert.ok(html.includes(`href="${bouton('listeAttente', l)}"`), `tarifs/${l} : bouton liste d’attente`)
     assert.ok(html.includes(`href="${lienInstallation(l)}"`), `tarifs/${l} : installer chez soi`)
@@ -389,20 +386,20 @@ test('tarifs : une seule source, exemples justes, boutons configurables (#201)',
 })
 
 test('support du libre : les deux niveaux, leur contenu exact et les limites, depuis tarifs.mjs (#325)', () => {
-  assert.deepEqual(TARIFS.support.map((n) => n.prix), [4900, 9900])
+  assert.deepEqual(TARIFS.support.map((n) => n.prix), [7900, 15900])
   const attendu = {
     fr: {
       cartes: [
-        ['Essentiel : 49 € HT par mois et par instance', 'Contact : E-mail', 'Première réponse visée : 2 jours ouvrés', 'Temps inclus : 1 h par mois', 'Mises à jour : Questions et diagnostic'],
-        ['Pro : 99 € HT par mois et par instance', 'Contact : E-mail et visio', 'Première réponse visée : 1 jour ouvré', 'Temps inclus : 2 h par mois', 'Mises à jour : Questions et diagnostic, et une mise à jour accompagnée par trimestre (1 h maximum, prise sur le temps inclus)']
+        ['Essentiel : 79 € HT par mois et par instance', 'Contact : E-mail', 'Première réponse visée : 2 jours ouvrés', 'Temps inclus : 1 h par mois', 'Mises à jour : Questions et diagnostic'],
+        ['Pro : 159 € HT par mois et par instance', 'Contact : E-mail et visio', 'Première réponse visée : 1 jour ouvré', 'Temps inclus : 2 h par mois', 'Mises à jour : Questions et diagnostic, et une mise à jour accompagnée par trimestre (1 h maximum, prise sur le temps inclus)']
       ],
       devis: 'Pour le support de PALMI auto-hébergé ou une prestation ponctuelle, contactez-nous pour obtenir un devis, sans souscription en ligne. L’annexe « Support PALMI » jointe au devis de support précise les services inclus et leurs conditions.',
       autour: ['Le logiciel reste gratuit et complet sans support.', 'Au-delà du temps inclus : sur devis. Les délais sont des objectifs, pas des garanties.', 'Support du lundi au vendredi, de 9 h à 18 h (heure de Paris), hors jours fériés. Le temps non utilisé ne se reporte pas. Astreinte, développement et administration du serveur ou des appareils non compris. Contrat mensuel, résiliable avant chaque échéance.']
     },
     en: {
       cartes: [
-        ['Essential: €49 per month per instance, excluding VAT', 'Contact: Email', 'Target first response: 2 business days', 'Included time: 1 h per month', 'Updates: Questions and diagnosis'],
-        ['Pro: €99 per month per instance, excluding VAT', 'Contact: Email and video call', 'Target first response: 1 business day', 'Included time: 2 h per month', 'Updates: Questions and diagnosis, and one assisted update per quarter (1 h maximum, taken from the included time)']
+        ['Essential: €79 per month per instance, excluding VAT', 'Contact: Email', 'Target first response: 2 business days', 'Included time: 1 h per month', 'Updates: Questions and diagnosis'],
+        ['Pro: €159 per month per instance, excluding VAT', 'Contact: Email and video call', 'Target first response: 1 business day', 'Included time: 2 h per month', 'Updates: Questions and diagnosis, and one assisted update per quarter (1 h maximum, taken from the included time)']
       ],
       devis: 'For self-hosted PALMI support or a one-off service, contact us for a quote. Online sign-up is unavailable. The “Support PALMI” annex attached to your support quote sets out what’s included and the terms that apply.',
       autour: ['The software stays free and complete without support.', 'Beyond the included time: on quotation. Response times are targets, not guarantees.', 'Support Monday to Friday, 9 am to 6 pm (Paris time), excluding public holidays. Unused time does not carry over. On-call duty, development and administration of the server or devices are not included. Monthly contract, cancellable before each renewal date.']
@@ -455,6 +452,23 @@ test('boutons liste d’attente et contact : formulaires Brevo de la page Tarifs
       assert.ok(!/<a class="btn[^"]*" href="mailto:/.test(read(file)), `${file} : bouton vers un courriel`)
     }
   }
+})
+
+test('aucun ancien prix PALMI, prix fondateur ni « mois offerts » dans les pages ni llms*.txt (#328)', () => {
+  // la devise est collée au nombre : « 1,50 $ » (NinjaOne) et « 150 $ » (Tactical RMM) sont des prix de concurrents et restent
+  const anciens = {
+    euroApres: /(?<![\d,.])(?<!\d )(1,50|1,25|1,00|0,85|7,50|6,25|37,50|31,25|150|125|300|252,50|1 500|49|99) ?€/,
+    euroAvant: /€ ?(1\.50|1\.25|1\.00|0\.85|7\.50|6\.25|37\.50|31\.25|150|125|300|252\.50|1,500|49|99)(?![\d]|[.,]\d)/,
+    fondateur: /fondateur|founder|mois offerts|months free/i
+  }
+  const fichiers = [...htmlFiles().filter((f) => !f.startsWith('juridique/')), 'llms.txt', 'llms-full.txt']
+  for (const f of fichiers) {
+    const texte = read(f)
+    for (const [nom, re] of Object.entries(anciens)) assert.equal(texte.match(re)?.[0], undefined, `${f} : ${nom}`)
+  }
+  // témoins : les prix des concurrents sont toujours là
+  assert.ok(read(fileOf('palmi-vs-ninjaone', 'fr')).includes('1,50 $'), 'prix NinjaOne')
+  assert.ok(read(fileOf('palmi-vs-tactical-rmm', 'fr')).includes('150 $'), 'prix Tactical RMM')
 })
 
 test('SaaS pas encore ouvert : aucun essai promis comme disponible (#201)', () => {

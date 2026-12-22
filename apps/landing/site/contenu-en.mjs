@@ -777,9 +777,8 @@ export const EN = {
         id: 'saas',
         body: table(['Offer', 'Planned price excl. VAT', 'Planned terms'], [
           ['SaaS', `${eur(T.cloud.mensuel, L)} per device per month`, 'From 1 device, no minimum'],
-          ['SaaS, annual payment', `${eur(T.cloud.annuel, L)} per device per month`, `${T.cloud.moisOfferts} months free`],
-          [`SaaS, ${T.cloud.palier.de} to ${T.cloud.palier.a} devices`, `${eur(T.cloud.palier.mensuel, L)} per device per month; ${eur(T.cloud.palier.annuel, L)} with annual payment`, `For each device beyond the ${T.cloud.palier.de - 1}th (progressive); on quotation beyond ${T.cloud.devisAuDela}`],
-          ['Founder price', `${eur(T.fondateur.prix, L)} per device per month`, `For the first ${T.fondateur.organisations} organizations, guaranteed for ${T.fondateur.moisGarantis} months`]
+          ['SaaS, annual payment', `${eur(T.cloud.annuel, L)} per device per month`, 'Amount per month, with annual payment'],
+          [`SaaS, ${T.cloud.palier.de} to ${T.cloud.palier.a} devices`, `${eur(T.cloud.palier.mensuel, L)} per device per month; ${eur(T.cloud.palier.annuel, L)} with annual payment`, `For each device beyond the ${T.cloud.palier.de - 1}th (progressive); on quotation beyond ${T.cloud.devisAuDela}`]
         ], 'Planned SaaS pricing, prices excluding VAT') + prose('<p>The SaaS is not open yet: these are the prices planned at launch, excluding VAT. Migration, agent installation, training and specific assistance remain on quotation.</p>')
       },
       {

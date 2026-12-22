@@ -3,6 +3,7 @@
 // adresses nues), rendu par vs.mjs. Source : issue #212 (commentaires).
 import { mentionMcp, versionPubliee } from './agents.mjs'
 import { GEO } from './vs-geo.mjs'
+import { prixDans } from './tarifs.mjs'
 
 const BRUT_FR = [
   {
@@ -29,7 +30,7 @@ const BRUT_FR = [
             "rows": [
               [
                 "Prix",
-                "Offre hébergée PALMI (SaaS), pas encore ouverte ; tarifs prévus à l'ouverture : 1,50 € HT par appareil et par mois dès un appareil, sans minimum ; ou 1,25 € HT par appareil et par mois avec paiement annuel. De 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,00 € HT par mois, ou 0,85 € HT par mois avec paiement annuel ; les 100 premiers restent à 1,50 € HT (ou 1,25 € HT en annuel). Exemple pour 250 appareils : 300 € HT par mois en mensuel, 252,50 € HT par mois en annuel. Au-delà de 500 : sur devis. Liste d'attente SaaS. Auto-hébergé : disponible dès maintenant, sans frais de licence (AGPL-3.0).",
+                "Offre hébergée PALMI (SaaS), pas encore ouverte ; tarifs prévus à l'ouverture : {{P:mensuel}} HT par appareil et par mois dès un appareil, sans minimum ; ou {{P:annuel}} HT par appareil et par mois avec paiement annuel. De 101 à 500 appareils, chaque appareil au-delà du 100e est facturé {{P:palier}} HT par mois, ou {{P:palierAnnuel}} HT par mois avec paiement annuel ; les 100 premiers restent à {{P:mensuel}} HT (ou {{P:annuel}} HT en annuel). Exemple pour 250 appareils : {{P:exemple}} HT par mois en mensuel, {{P:exempleAnnuel}} HT par mois en annuel. Au-delà de 500 : sur devis. Liste d'attente SaaS. Auto-hébergé : disponible dès maintenant, sans frais de licence (AGPL-3.0).",
                 "Auto-hébergé : parrainage (« sponsorship ») en 7 paliers, de 55 $/mois (600 $/an, palier suggéré pour moins de 200 agents) à 850 $/mois ; le premier palier est le palier minimum requis pour les agents Windows signés, les agents Linux et macOS et le SSO. Hébergé (offre « Hosted ») : Starter 65 $/mois ou 715 $/an (0 à 100 appareils), Essentials 80 $/mois ou 880 $/an (101 à 250), Professional 150 $/mois ou 1650 $/an (251 à 600), Business 280 $/mois ou 3080 $/an (nombre d'appareils sur demande). Les pages consultées ne précisent pas si les taxes sont incluses",
                 "https://docs.tacticalrmm.com/sponsor/ et https://tacticalrmm.com/pricing/ (vérifiée le 19/12/2026)"
               ],
@@ -150,7 +151,7 @@ const BRUT_FR = [
       {
         "q": "PALMI est-il vraiment gratuit ?",
         "a": [
-          "Le logiciel est publié sous AGPL-3.0 et s'auto-héberge dès maintenant, sans frais de licence . L'offre hébergée (hébergement en France prévu), pas encore ouverte, sera payante ; tarifs prévus à l'ouverture : 1,50 € HT par appareil et par mois dès un appareil, sans minimum, ou 1,25 € HT avec paiement annuel ; de 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,00 € HT par mois, ou 0,85 € HT avec paiement annuel (exemple pour 250 appareils : 300 € HT par mois en mensuel, 252,50 € HT par mois en annuel). Inscrivez-vous sur la liste d'attente SaaS pour être prévenu de l'ouverture."
+          "Le logiciel est publié sous AGPL-3.0 et s'auto-héberge dès maintenant, sans frais de licence . L'offre hébergée (hébergement en France prévu), pas encore ouverte, sera payante ; tarifs prévus à l'ouverture : {{P:mensuel}} HT par appareil et par mois dès un appareil, sans minimum, ou {{P:annuel}} HT avec paiement annuel ; de 101 à 500 appareils, chaque appareil au-delà du 100e est facturé {{P:palier}} HT par mois, ou {{P:palierAnnuel}} HT avec paiement annuel (exemple pour 250 appareils : {{P:exemple}} HT par mois en mensuel, {{P:exempleAnnuel}} HT par mois en annuel). Inscrivez-vous sur la liste d'attente SaaS pour être prévenu de l'ouverture."
         ]
       },
       {
@@ -195,7 +196,7 @@ const BRUT_FR = [
             "rows": [
               [
                 "Prix",
-                "Offre hébergée PALMI (SaaS), pas encore ouverte ; tarifs prévus à l'ouverture : 1,50 € HT par appareil et par mois dès un appareil, sans minimum ; ou 1,25 € HT par appareil et par mois avec paiement annuel. De 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,00 € HT par mois, ou 0,85 € HT par mois avec paiement annuel ; les 100 premiers restent à 1,50 € HT (ou 1,25 € HT en annuel). Exemple pour 250 appareils : 300 € HT par mois en mensuel, 252,50 € HT par mois en annuel. Au-delà de 500 : sur devis. Liste d'attente SaaS. Auto-hébergé : disponible dès maintenant, sans frais de licence (AGPL-3.0). Serveur MCP et agents IA inclus, sans supplément par utilisateur ni par connexion d'agent IA. L'abonnement au fournisseur d'IA reste à la charge du client.",
+                "Offre hébergée PALMI (SaaS), pas encore ouverte ; tarifs prévus à l'ouverture : {{P:mensuel}} HT par appareil et par mois dès un appareil, sans minimum ; ou {{P:annuel}} HT par appareil et par mois avec paiement annuel. De 101 à 500 appareils, chaque appareil au-delà du 100e est facturé {{P:palier}} HT par mois, ou {{P:palierAnnuel}} HT par mois avec paiement annuel ; les 100 premiers restent à {{P:mensuel}} HT (ou {{P:annuel}} HT en annuel). Exemple pour 250 appareils : {{P:exemple}} HT par mois en mensuel, {{P:exempleAnnuel}} HT par mois en annuel. Au-delà de 500 : sur devis. Liste d'attente SaaS. Auto-hébergé : disponible dès maintenant, sans frais de licence (AGPL-3.0). Serveur MCP et agents IA inclus, sans supplément par utilisateur ni par connexion d'agent IA. L'abonnement au fournisseur d'IA reste à la charge du client.",
                 "Prix mensuels HT de la page tarifs France, facturés annuellement, renouvellement automatique tous les 12 mois : Remote Access 15,90 € (1 utilisateur, 3 appareils gérés), Business 35,90 € (1 utilisateur, 200 appareils gérés), Premium 76,90 € (15 utilisateurs, 1 canal, 300 appareils), Corporate 164,90 € (30 utilisateurs, 3 canaux, 500 appareils) ; Tensor : licence personnalisée, prix non affiché (contacter les ventes)",
                 "https://www.teamviewer.com/fr/pricing/overview/"
               ],
@@ -335,7 +336,7 @@ const BRUT_FR = [
             "rows": [
               [
                 "Prix",
-                "Offre hébergée PALMI (SaaS), pas encore ouverte ; tarifs prévus à l'ouverture : 1,50 € HT par appareil et par mois dès un appareil, sans minimum ; ou 1,25 € HT par appareil et par mois avec paiement annuel. De 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,00 € HT par mois, ou 0,85 € HT par mois avec paiement annuel ; les 100 premiers restent à 1,50 € HT (ou 1,25 € HT en annuel). Exemple pour 250 appareils : 300 € HT par mois en mensuel, 252,50 € HT par mois en annuel. Au-delà de 500 : sur devis. Liste d'attente SaaS. Auto-hébergé : disponible dès maintenant, sans frais de licence (AGPL-3.0).",
+                "Offre hébergée PALMI (SaaS), pas encore ouverte ; tarifs prévus à l'ouverture : {{P:mensuel}} HT par appareil et par mois dès un appareil, sans minimum ; ou {{P:annuel}} HT par appareil et par mois avec paiement annuel. De 101 à 500 appareils, chaque appareil au-delà du 100e est facturé {{P:palier}} HT par mois, ou {{P:palierAnnuel}} HT par mois avec paiement annuel ; les 100 premiers restent à {{P:mensuel}} HT (ou {{P:annuel}} HT en annuel). Exemple pour 250 appareils : {{P:exemple}} HT par mois en mensuel, {{P:exempleAnnuel}} HT par mois en annuel. Au-delà de 500 : sur devis. Liste d'attente SaaS. Auto-hébergé : disponible dès maintenant, sans frais de licence (AGPL-3.0).",
                 "Logiciel libre sous Apache-2.0, sans frais de licence",
                 "https://github.com/Ylianst/MeshCentral"
               ],
@@ -440,7 +441,7 @@ const BRUT_FR = [
       {
         "q": "Les deux sont-ils gratuits ?",
         "a": [
-          "Les deux logiciels s'auto-hébergent sans frais de licence . PALMI prévoit en plus une offre hébergée payante en France, pas encore ouverte (liste d'attente SaaS) ; tarifs prévus à l'ouverture : à partir de 1,50 € HT par appareil et par mois (1,25 € HT avec paiement annuel ; de 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,00 € HT par mois, ou 0,85 € HT en annuel ; exemple pour 250 appareils : 300 € HT par mois en mensuel, 252,50 € HT par mois en annuel)."
+          "Les deux logiciels s'auto-hébergent sans frais de licence . PALMI prévoit en plus une offre hébergée payante en France, pas encore ouverte (liste d'attente SaaS) ; tarifs prévus à l'ouverture : à partir de {{P:mensuel}} HT par appareil et par mois ({{P:annuel}} HT avec paiement annuel ; de 101 à 500 appareils, chaque appareil au-delà du 100e est facturé {{P:palier}} HT par mois, ou {{P:palierAnnuel}} HT en annuel ; exemple pour 250 appareils : {{P:exemple}} HT par mois en mensuel, {{P:exempleAnnuel}} HT par mois en annuel)."
         ]
       }
     ],
@@ -470,7 +471,7 @@ const BRUT_FR = [
             "rows": [
               [
                 "Prix",
-                "Offre hébergée PALMI (SaaS), pas encore ouverte ; tarifs prévus à l'ouverture : 1,50 € HT par appareil et par mois dès un appareil, sans minimum ; ou 1,25 € HT par appareil et par mois avec paiement annuel. De 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,00 € HT par mois, ou 0,85 € HT par mois avec paiement annuel ; les 100 premiers restent à 1,50 € HT (ou 1,25 € HT en annuel). Exemple pour 250 appareils : 300 € HT par mois en mensuel, 252,50 € HT par mois en annuel. Au-delà de 500 : sur devis. Liste d'attente SaaS. Auto-hébergé : disponible dès maintenant, sans frais de licence (AGPL-3.0).",
+                "Offre hébergée PALMI (SaaS), pas encore ouverte ; tarifs prévus à l'ouverture : {{P:mensuel}} HT par appareil et par mois dès un appareil, sans minimum ; ou {{P:annuel}} HT par appareil et par mois avec paiement annuel. De 101 à 500 appareils, chaque appareil au-delà du 100e est facturé {{P:palier}} HT par mois, ou {{P:palierAnnuel}} HT par mois avec paiement annuel ; les 100 premiers restent à {{P:mensuel}} HT (ou {{P:annuel}} HT en annuel). Exemple pour 250 appareils : {{P:exemple}} HT par mois en mensuel, {{P:exempleAnnuel}} HT par mois en annuel. Au-delà de 500 : sur devis. Liste d'attente SaaS. Auto-hébergé : disponible dès maintenant, sans frais de licence (AGPL-3.0).",
                 "Serveur libre : 0 $. Server Pro (auto-hébergé, « NOT a SaaS subscription ») : Individual 11,88 $/mois (1 utilisateur, 20 appareils), Basic 23,88 $/mois (10 utilisateurs, 100 appareils) ; offres « Customized » : +1,20 $ par utilisateur et +0,12 $ par appareil ; facturation annuelle",
                 "https://rustdesk.com/pricing"
               ],
@@ -609,7 +610,7 @@ const BRUT_FR = [
             "rows": [
               [
                 "Prix",
-                "Offre hébergée PALMI (SaaS), pas encore ouverte ; tarifs prévus à l'ouverture : 1,50 € HT par appareil et par mois dès un appareil, sans minimum ; ou 1,25 € HT par appareil et par mois avec paiement annuel. De 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,00 € HT par mois, ou 0,85 € HT par mois avec paiement annuel ; les 100 premiers restent à 1,50 € HT (ou 1,25 € HT en annuel). Exemple pour 250 appareils : 300 € HT par mois en mensuel, 252,50 € HT par mois en annuel. Au-delà de 500 : sur devis. Liste d'attente SaaS. Auto-hébergé : disponible dès maintenant, sans frais de licence (AGPL-3.0). Serveur MCP et agents IA inclus, sans supplément par utilisateur ni par connexion d'agent IA. L'abonnement au fournisseur d'IA reste à la charge du client.",
+                "Offre hébergée PALMI (SaaS), pas encore ouverte ; tarifs prévus à l'ouverture : {{P:mensuel}} HT par appareil et par mois dès un appareil, sans minimum ; ou {{P:annuel}} HT par appareil et par mois avec paiement annuel. De 101 à 500 appareils, chaque appareil au-delà du 100e est facturé {{P:palier}} HT par mois, ou {{P:palierAnnuel}} HT par mois avec paiement annuel ; les 100 premiers restent à {{P:mensuel}} HT (ou {{P:annuel}} HT en annuel). Exemple pour 250 appareils : {{P:exemple}} HT par mois en mensuel, {{P:exempleAnnuel}} HT par mois en annuel. Au-delà de 500 : sur devis. Liste d'attente SaaS. Auto-hébergé : disponible dès maintenant, sans frais de licence (AGPL-3.0). Serveur MCP et agents IA inclus, sans supplément par utilisateur ni par connexion d'agent IA. L'abonnement au fournisseur d'IA reste à la charge du client.",
                 "Grille complète non publiée (« we don't publicly list our full pricing »). « As low as » 1,50 $ par appareil et par mois à 10 000 appareils, 3,75 $ à 50 appareils ou moins ; varie selon la région et les produits ; instance commerciale hors FedRAMP. Essai gratuit de 14 jours",
                 "https://www.ninjaone.com/pricing/"
               ],
@@ -730,7 +731,7 @@ const BRUT_FR = [
       {
         "q": "Combien coûte PALMI pour 100 appareils ?",
         "a": [
-          "Aux tarifs prévus à l'ouverture de l'offre hébergée (pas encore ouvert, liste d'attente SaaS), à titre d'exemple, 100 appareils à 1,50 € HT par appareil et par mois représentent 150 € HT par mois ; à 1,25 € HT par appareil et par mois en paiement annuel, 1 500 € HT par an, hors éventuels frais explicités dans l'offre. Au-delà, de 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,00 € HT par mois, ou 0,85 € HT en paiement annuel : 250 appareils représentent ainsi 300 € HT par mois en mensuel, ou 252,50 € HT par mois en annuel. L'auto-hébergement est disponible dès maintenant, sans frais de licence (AGPL-3.0). Pour 100 appareils, demandez un devis NinjaOne correspondant au pays et aux modules souhaités."
+          "Aux tarifs prévus à l'ouverture de l'offre hébergée (pas encore ouvert, liste d'attente SaaS), à titre d'exemple, 100 appareils à {{P:mensuel}} HT par appareil et par mois représentent {{P:cent}} HT par mois ; à {{P:annuel}} HT par appareil et par mois en paiement annuel, {{P:centParAn}} HT par an, hors éventuels frais explicités dans l'offre. Au-delà, de 101 à 500 appareils, chaque appareil au-delà du 100e est facturé {{P:palier}} HT par mois, ou {{P:palierAnnuel}} HT en paiement annuel : 250 appareils représentent ainsi {{P:exemple}} HT par mois en mensuel, ou {{P:exempleAnnuel}} HT par mois en annuel. L'auto-hébergement est disponible dès maintenant, sans frais de licence (AGPL-3.0). Pour 100 appareils, demandez un devis NinjaOne correspondant au pays et aux modules souhaités."
         ]
       },
       {
@@ -766,7 +767,7 @@ const BRUT_FR = [
             "rows": [
               [
                 "Prix",
-                "Offre hébergée PALMI (SaaS), pas encore ouverte ; tarifs prévus à l'ouverture : 1,50 € HT par appareil et par mois dès un appareil, sans minimum ; ou 1,25 € HT par appareil et par mois avec paiement annuel. De 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,00 € HT par mois, ou 0,85 € HT par mois avec paiement annuel ; les 100 premiers restent à 1,50 € HT (ou 1,25 € HT en annuel). Exemple pour 250 appareils : 300 € HT par mois en mensuel, 252,50 € HT par mois en annuel. Au-delà de 500 : sur devis. Liste d'attente SaaS. Auto-hébergé : disponible dès maintenant, sans frais de licence (AGPL-3.0). Serveur MCP et agents IA inclus, sans supplément par utilisateur ni par connexion d'agent IA. L'abonnement au fournisseur d'IA reste à la charge du client.",
+                "Offre hébergée PALMI (SaaS), pas encore ouverte ; tarifs prévus à l'ouverture : {{P:mensuel}} HT par appareil et par mois dès un appareil, sans minimum ; ou {{P:annuel}} HT par appareil et par mois avec paiement annuel. De 101 à 500 appareils, chaque appareil au-delà du 100e est facturé {{P:palier}} HT par mois, ou {{P:palierAnnuel}} HT par mois avec paiement annuel ; les 100 premiers restent à {{P:mensuel}} HT (ou {{P:annuel}} HT en annuel). Exemple pour 250 appareils : {{P:exemple}} HT par mois en mensuel, {{P:exempleAnnuel}} HT par mois en annuel. Au-delà de 500 : sur devis. Liste d'attente SaaS. Auto-hébergé : disponible dès maintenant, sans frais de licence (AGPL-3.0). Serveur MCP et agents IA inclus, sans supplément par utilisateur ni par connexion d'agent IA. L'abonnement au fournisseur d'IA reste à la charge du client.",
                 "Par technicien, appareils illimités (« Pay-per-technician for unlimited endpoints »). MSP : Pro 129 €/mois en annuel (139 € en mensuel), Growth 159 € (189 €), Power 209 € (249 €), Superpower : contact commercial. TVA non précisée sur la page. Essai gratuit de 30 jours sans carte bancaire",
                 "https://www.atera.com/msp-pricing/"
               ],
@@ -889,7 +890,7 @@ const BRUT_FR = [
 ]
 
 // La version citée (0.16.0 dans le texte relu le 17/12/2026) suit la version publiée, voir agents.mjs.
-const TOUS_FR = mentionMcp(versionPubliee(BRUT_FR), 'fr')
+const TOUS_FR = prixDans(mentionMcp(versionPubliee(BRUT_FR), 'fr'), 'fr')
 
 // Aucun comparatif reporté (Atera remis le 18/12/2026 : relevé manuel de ses sources). Liste prévue pour un report futur.
 // Atera reporté (décision de Killian, 18/12/2026) : texte conservé, non publié.
