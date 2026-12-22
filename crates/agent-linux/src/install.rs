@@ -26,6 +26,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command as Process, Stdio};
 use std::time::Duration;
 
+use rmm_protocol::enrollment::is_enrollment_token;
 use zeroize::Zeroizing;
 
 use crate::fsutil::{self, FsError};
@@ -116,8 +117,22 @@ struct Options {
     no_start: bool,
 }
 
+/// Refus d'un jeton passé en argument.
+const TOKEN_AS_ARGUMENT: &str = "le jeton d'enrôlement ne se passe jamais en argument (il serait visible de tous \
+     les comptes du poste) : utilisez --enrollment-token-file <fichier> ou \
+     --enrollment-token-file - (entrée standard)";
+
 /// Analyse les arguments (sans le nom du programme).
 pub fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Command, UsageError> {
+    let args: Vec<String> = args.into_iter().collect();
+    // Un jeton mis à la place d'une autre valeur (nom de fichier, commande…) serait répété par le
+    // message d'erreur : refusé avant toute analyse, sans le citer.
+    if args
+        .iter()
+        .any(|arg| arg.split('=').any(|part| is_enrollment_token(part.trim())))
+    {
+        return Err(usage(TOKEN_AS_ARGUMENT));
+    }
     let mut args = args.into_iter();
     let Some(command) = args.next() else {
         return Err(usage("commande attendue"));
@@ -131,11 +146,7 @@ pub fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Command, Usa
             _ => (arg.clone(), None),
         };
         if FORBIDDEN_TOKEN_OPTIONS.contains(&name.as_str()) {
-            return Err(usage(
-                "le jeton d'enrôlement ne se passe jamais en argument (il serait visible de tous \
-                 les comptes du poste) : utilisez --enrollment-token-file <fichier> ou \
-                 --enrollment-token-file - (entrée standard)",
-            ));
+            return Err(usage(TOKEN_AS_ARGUMENT));
         }
         let mut value = || -> Result<String, UsageError> {
             match &inline {
@@ -249,7 +260,9 @@ pub enum ConfigError {
     #[error("jeton d'enrôlement vide")]
     EmptyToken,
     #[error(
-        "jeton d'enrôlement invalide (une seule ligne, sans caractère de contrôle, 4 Kio au plus)"
+        "jeton d'enrôlement invalide : attendu « rmm_enr_ » suivi de 43 caractères (lettres, \
+         chiffres, « - » ou « _ »), seul sur une ligne, en UTF-8 sans BOM. Le fichier ou l'entrée standard \
+         doit contenir le jeton affiché à sa création dans la console, pas la commande d'installation"
     )]
     InvalidToken,
     #[error(
@@ -300,7 +313,11 @@ pub fn read_token(reader: impl Read) -> Result<Zeroizing<String>, ReadTokenError
     reader
         .take(MAX_TOKEN_BYTES + 1)
         .read_to_string(&mut text)
-        .map_err(|error| ReadTokenError::Io(error.to_string()))?;
+        .map_err(|error| match error.kind() {
+            // Contenu qui n'est pas de l'UTF-8 (fichier en UTF-16 de PowerShell 5.1, binaire).
+            std::io::ErrorKind::InvalidData => ReadTokenError::Config(ConfigError::InvalidToken),
+            _ => ReadTokenError::Io(error.to_string()),
+        })?;
     if text.len() as u64 > MAX_TOKEN_BYTES {
         return Err(ReadTokenError::Config(ConfigError::InvalidToken));
     }
@@ -313,7 +330,7 @@ fn validate_token(token: &str) -> Result<(), ConfigError> {
     if token.is_empty() {
         return Err(ConfigError::EmptyToken);
     }
-    if token.chars().any(char::is_control) {
+    if !is_enrollment_token(token) {
         return Err(ConfigError::InvalidToken);
     }
     Ok(())
@@ -640,6 +657,8 @@ mod tests {
     }
 
     const PIN: &str = "AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01AB01";
+    /// Jeton fictif au format du serveur.
+    const TOKEN: &str = "rmm_enr_Ab1-_Ab1-_Ab1-_Ab1-_Ab1-_Ab1-_Ab1-_Ab1-_xyz";
 
     fn args(list: &[&str]) -> Vec<String> {
         list.iter().map(|s| (*s).to_owned()).collect()
@@ -766,26 +785,81 @@ mod tests {
     }
 
     #[test]
-    fn le_jeton_est_lu_sans_ses_blancs_et_borne() {
-        let token = read_token("  abc.DEF-123\r\n".as_bytes()).expect("jeton");
-        assert_eq!(token.as_str(), "abc.DEF-123");
+    fn le_jeton_est_lu_sans_ses_blancs() {
+        for content in [
+            TOKEN.to_owned(),
+            format!("{TOKEN}\n"),
+            format!("  {TOKEN}\r\n"),
+        ] {
+            let token = read_token(content.as_bytes()).expect("jeton");
+            assert_eq!(token.as_str(), TOKEN);
+        }
+    }
+
+    #[test]
+    fn un_fichier_en_utf_16_est_refuse_comme_jeton_invalide() {
+        let utf16: Vec<u8> = [0xFF, 0xFE]
+            .into_iter()
+            .chain(TOKEN.encode_utf16().flat_map(u16::to_le_bytes))
+            .collect();
         assert_eq!(
-            read_token("\n\n".as_bytes()),
-            Err(ReadTokenError::Config(ConfigError::EmptyToken))
-        );
-        assert_eq!(
-            read_token("ab\ncd".as_bytes()),
-            Err(ReadTokenError::Config(ConfigError::InvalidToken))
-        );
-        assert_eq!(
-            read_token("a".repeat(5000).as_bytes()),
+            read_token(utf16.as_slice()),
             Err(ReadTokenError::Config(ConfigError::InvalidToken))
         );
     }
 
     #[test]
+    fn un_jeton_en_argument_n_est_jamais_repete() {
+        let inline = format!("--enrollment-token-file={TOKEN}");
+        for arguments in [
+            vec!["install", "--enrollment-token-file", TOKEN],
+            vec!["install", inline.as_str()],
+            vec!["install", TOKEN],
+            vec![TOKEN],
+        ] {
+            let error = parse_args(args(&arguments)).expect_err("refus");
+            assert!(error.0.contains("jamais en argument"), "{error}");
+            assert!(!error.0.contains(TOKEN), "{error}");
+        }
+    }
+
+    #[test]
+    fn un_fichier_de_jeton_vide_est_refuse() {
+        for content in ["", "\n\n", "  \r\n"] {
+            assert_eq!(
+                read_token(content.as_bytes()),
+                Err(ReadTokenError::Config(ConfigError::EmptyToken))
+            );
+        }
+    }
+
+    #[test]
+    fn un_contenu_qui_n_est_pas_un_jeton_est_refuse_sans_etre_affiche() {
+        // La commande de déploiement scripté collée à la place du jeton (issue #336).
+        let command = format!(
+            "try {{ .\\rmm-agent.exe install --server-url 'wss://h/agent' --pin '{PIN}' \
+             --enrollment-token-file 'C:\\ProgramData\\rmm-enrollment.token' }} finally {{ }}"
+        );
+        for content in [
+            command,
+            // Trop long : un caractère de plus, deux jetons, plus que la taille lue.
+            format!("{TOKEN}A"),
+            format!("{TOKEN}\n{TOKEN}"),
+            "a".repeat(5000),
+            TOKEN[..TOKEN.len() - 1].to_owned(),
+            format!("\u{FEFF}{TOKEN}"),
+        ] {
+            let error = read_token(content.as_bytes()).expect_err("refus");
+            assert_eq!(error, ReadTokenError::Config(ConfigError::InvalidToken));
+            let message = format!("{error} {error:?}");
+            assert!(!message.contains(&TOKEN[8..]), "{message}");
+            assert!(!message.contains("wss://"), "{message}");
+        }
+    }
+
+    #[test]
     fn la_configuration_ecrite_est_du_toml_valide_et_echappe() {
-        let token = "jeton\"avec\\caractères";
+        let token = TOKEN;
         let text = render_agent_config(
             "wss://rmm.example.com/agent",
             PIN,
@@ -855,7 +929,7 @@ mod tests {
             state_dir: dir.path().join("var/lib/rmm-agent"),
         };
         let token_file = dir.path().join("jeton");
-        std::fs::write(&token_file, "jeton-secret-42\n").expect("jeton");
+        std::fs::write(&token_file, format!("{TOKEN}\n")).expect("jeton");
         let options = InstallOptions {
             server_url: "wss://rmm.example.com/agent".into(),
             pin: PIN.into(),
@@ -875,7 +949,7 @@ mod tests {
         assert_eq!(mode(layout.config_path.parent().expect("parent")), 0o700);
         assert_eq!(mode(&layout.state_dir), 0o700);
         let text = std::fs::read_to_string(&layout.config_path).expect("lecture");
-        assert!(text.contains("jeton-secret-42"));
+        assert!(text.contains(TOKEN));
 
         // Une seconde installation est refusée, sans toucher au fichier.
         assert!(matches!(
@@ -927,18 +1001,18 @@ mod tests {
         // Un jeton fourni quand même est écrit (sans effet pour une clé connue du serveur).
         std::fs::remove_file(&layout.config_path).expect("suppression");
         let token_file = dir.path().join("jeton");
-        std::fs::write(&token_file, "jeton-42\n").expect("jeton");
+        std::fs::write(&token_file, format!("{TOKEN}\n")).expect("jeton");
         options.token_source = Some(TokenSource::File(token_file));
         install(&options, &layout, &FakeSystemd::default()).expect("réinstallation");
         let text = std::fs::read_to_string(&layout.config_path).expect("lecture");
-        assert!(text.contains("jeton-42"), "{text}");
+        assert!(text.contains(TOKEN), "{text}");
     }
 
     #[test]
     fn sans_systemd_ou_avec_no_start_le_service_n_est_pas_demarre() {
         let dir = tempfile::tempdir().expect("répertoire");
         let token_file = dir.path().join("jeton");
-        std::fs::write(&token_file, "j").expect("jeton");
+        std::fs::write(&token_file, TOKEN).expect("jeton");
         let layout = |name: &str| Layout {
             config_path: dir.path().join(name).join("agent.toml"),
             state_dir: dir.path().join(name).join("etat"),
@@ -971,7 +1045,7 @@ mod tests {
     fn une_configuration_invalide_n_ecrit_rien() {
         let dir = tempfile::tempdir().expect("répertoire");
         let token_file = dir.path().join("jeton");
-        std::fs::write(&token_file, "j").expect("jeton");
+        std::fs::write(&token_file, TOKEN).expect("jeton");
         let layout = Layout {
             config_path: dir.path().join("etc/agent.toml"),
             state_dir: dir.path().join("etat"),

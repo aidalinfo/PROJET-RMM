@@ -453,6 +453,8 @@ mod tests {
         assert_ne!(a, b);
         assert!(a.starts_with(TOKEN_PREFIX));
         assert_eq!(a.len(), TOKEN_PREFIX.len() + 43);
+        // Les installeurs des agents refusent tout jeton d'une autre forme (issue #336).
+        assert!(rmm_protocol::enrollment::is_enrollment_token(&a));
         assert_eq!(token_hash(&a).len(), 32);
     }
 

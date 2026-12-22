@@ -21,6 +21,7 @@ pub mod codec;
 pub mod command;
 pub mod desktop;
 mod encoding;
+pub mod enrollment;
 pub mod eventlog;
 pub mod files;
 pub mod handshake;
