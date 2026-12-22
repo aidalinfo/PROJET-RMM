@@ -29,6 +29,12 @@ impl Frame {
         }
     }
 
+    /// Vrai si tous les pixels sont noirs. Le quatrième octet est ignoré : GDI le laisse à 0, DXGI
+    /// le met à 255.
+    pub fn is_black(&self) -> bool {
+        lit_pixels(&self.data).next().is_none()
+    }
+
     pub fn stride(&self) -> usize {
         self.width as usize * 4
     }
@@ -86,6 +92,14 @@ impl Frame {
         }
         out
     }
+}
+
+/// Pixels non noirs d'une suite de pixels BGRA (quatrième octet ignoré).
+pub fn lit_pixels(bgra: &[u8]) -> impl Iterator<Item = &[u8; 4]> {
+    bgra.as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|px| px[0] | px[1] | px[2] != 0)
 }
 
 /// Convertit une image BGRA de dimensions paires en NV12 : plan Y (`width * height` octets), puis
@@ -174,6 +188,18 @@ mod tests {
         // Rouge pur : Y 82, U 90, V 240.
         bgra_to_nv12(&solid(2, 2, [0, 0, 255, 255]), &mut out);
         assert_eq!(out, vec![82, 82, 82, 82, 90, 240]);
+    }
+
+    #[test]
+    fn une_image_noire_l_est_quel_que_soit_son_quatrieme_octet() {
+        assert!(solid(4, 2, [0, 0, 0, 0]).is_black(), "GDI");
+        assert!(solid(4, 2, [0, 0, 0, 255]).is_black(), "DXGI");
+        for channel in 0..3 {
+            let mut frame = solid(4, 2, [0, 0, 0, 255]);
+            frame.data[7 * 4 + channel] = 1;
+            assert!(!frame.is_black());
+            assert_eq!(lit_pixels(&frame.data).count(), 1);
+        }
     }
 
     #[test]

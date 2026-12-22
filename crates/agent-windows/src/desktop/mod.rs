@@ -31,6 +31,7 @@
 //! « Check Windows » de la CI.
 
 pub mod consent;
+pub mod dxgi_retry;
 pub mod h264;
 pub mod input;
 pub mod keymap;

@@ -178,6 +178,48 @@ le binaire : ces cas se jouent sur de vraies VM, **avant** la publication des ag
 
 Résultats : à reporter ici (date, build de Windows, version de l'agent).
 
+### Écran noir sur Server Core sans GPU (issue #334) : diagnostic
+
+**Cause non établie.** Sur Server 2022 Core (20348.587) en VM sans GPU, la visionneuse reste noire. L'agent
+journalise désormais de quoi la trouver ; cette recette ne valide pas une correction de l'image.
+
+VM Server 2022 Core (build 20348), affichage VGA standard, **sans GPU ni `Server-Media-Foundation`**. Le serveur
+RMM doit être au moins à la version de l'agent installé : la passerelle refuse un agent plus récent.
+
+1. Récupérer le binaire : `seve ci download <run agent-windows> -n agent-windows -D out` ; copier
+   `out/x86_64-pc-windows-msvc/rmm-agent.exe` sur la VM, dans `C:\recette\`. Un artefact est gardé 30 jours.
+2. Agent déjà présent : `C:\recette\rmm-agent.exe uninstall`, **sans** `--purge` (l'identité est gardée).
+   Installer ensuite, vers le même serveur :
+   `C:\recette\rmm-agent.exe install --server-url <wss://…> --pin <empreinte SHA-256>`. Sur une VM vierge,
+   ajouter `--enrollment-token-file <fichier>`.
+3. Ouvrir une session sur la console de la VM (noVNC), invite de commandes visible, et taper `cls`.
+4. `del C:\ProgramData\rmm\logs\desktop-helper.log`
+5. Ouvrir la prise en main depuis la console RMM, la garder 3 minutes, puis la fermer.
+6. Dans noVNC, taper `dir C:\Windows\System32` pour remplir l'écran. Rouvrir la prise en main 10 s.
+7. Relever `type C:\ProgramData\rmm\logs\desktop-helper.log` et `tasklist /fi "imagename eq dwm.exe"`, et
+   noter ce que montre la visionneuse.
+8. Prise en main ouverte, dans PowerShell : `Set-DisplayResolution -Width 1024 -Height 768 -Force`, attendre
+   10 s, relever de nouveau le journal.
+9. `Install-WindowsFeature Server-Media-Foundation`, puis refaire les étapes 3 à 7 (H.264).
+
+| À vérifier | Attendu |
+|---|---|
+| tentatives DXGI (étape 7) | **une** ligne INFO « duplication DXGI indisponible : capture GDI » par session, avec `0x887a0004`, et non une toutes les 5 s |
+| relevé | **une** ligne INFO « relevé de la capture GDI » par session, environ 2 s après l'ouverture |
+| écran entièrement noir | **une** ligne WARN « image clé entièrement noire » par session |
+| capture refusée par Windows | **une** ligne WARN « capture d'écran en échec » avec la fonction et le code (`0x00000000` : GDI n'a pas donné de code) |
+| changement de résolution (étape 8) | une nouvelle ligne INFO DXGI (même code, ou « écran introuvable parmi les sorties ») : la tentative repart aussitôt |
+
+Lecture des relevés (`non_noirs_*` = nombre de pixels non noirs, jamais leur contenu) :
+
+| Relevé | Conclusion |
+|---|---|
+| `session` différent de `console`, `station` autre que `WinSta0`, ou `bureau` autre que celui affiché | l'assistant ne lit pas le bon bureau |
+| `non_noirs_captureblt` à 0, une autre variante > 0 et plus grande après l'étape 6 | cette variante lit l'écran : l'adopter pour ce cas |
+| toutes les variantes à 0 | GDI ne voit pas l'affichage : chercher une autre source d'image. L'absence de `dwm.exe` est un indice, pas une preuve |
+| `non_noirs_captureblt` > 0 mais identique avant et après l'étape 6 | capture figée ou partielle (fenêtres absentes) |
+| `non_noirs_captureblt` nettement plus grand après l'étape 6, visionneuse noire | la capture fonctionne : chercher après elle (encodeur, relais, visionneuse) |
+
 ## Défauts trouvés
 
 | Défaut | Constat | Suite |
