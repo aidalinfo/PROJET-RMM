@@ -15,6 +15,7 @@
 //! Ce module décrit ce qui se calcule sans le système (lignes de commande, encodage du script,
 //! descendance d'un processus) ; `native` (Windows seulement) exécute.
 
+pub mod decode;
 pub mod environment;
 #[cfg(windows)]
 mod native;

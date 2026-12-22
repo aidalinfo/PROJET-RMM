@@ -67,6 +67,8 @@ pub enum Command {
     /// et sous son compte (jamais à la main) : états sur l'entrée standard, demandes sur la sortie.
     TrayHelper,
     Help,
+    /// Affiche la version du binaire, sans droits particuliers ni écriture.
+    Version,
 }
 
 /// Options d'installation.
@@ -94,6 +96,7 @@ pub const USAGE: &str = "usage :
   rmm-agent recover        (réservé au gestionnaire de services : retour arrière après une mise à jour)
   rmm-agent desktop-helper --pipe <tube>   (réservé au service : bureau distant)
   rmm-agent tray-helper    (réservé au service : icône des sessions dans la session de l'utilisateur)
+  rmm-agent --version
 
 Le jeton d'enrôlement se lit dans un fichier ou sur l'entrée standard (-), jamais en argument.
 Il est obligatoire, sauf pour réinstaller un agent dont l'identité a été gardée (uninstall sans --purge).";
@@ -163,7 +166,7 @@ pub fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Command, Usa
     options.into_command(&command)
 }
 
-#[derive(Default)]
+#[derive(Default, PartialEq)]
 struct Options {
     server_url: Option<String>,
     pin: Option<String>,
@@ -178,6 +181,12 @@ impl Options {
         let unexpected = |what: &str| usage(format!("{what} : sans objet pour « {command} »"));
         match command {
             "help" | "-h" | "--help" => Ok(Command::Help),
+            "--version" => {
+                if self != Self::default() {
+                    return Err(unexpected("option"));
+                }
+                Ok(Command::Version)
+            }
             "desktop-helper" => {
                 let only_pipe = self.server_url.is_none()
                     && self.pin.is_none()
@@ -661,6 +670,14 @@ mod tests {
         );
         assert_eq!(parse_args(args(&["help"])), Ok(Command::Help));
         assert_eq!(parse_args(args(&["run", "--help"])), Ok(Command::Help));
+    }
+
+    #[test]
+    fn version_se_demande_seule() {
+        assert_eq!(parse_args(args(&["--version"])), Ok(Command::Version));
+        assert!(parse_args(args(&["--version", "--purge"])).is_err());
+        assert!(parse_args(args(&["--version", "--config", "D:\\a.toml"])).is_err());
+        assert!(parse_args(args(&["run", "--version"])).is_err());
     }
 
     #[test]

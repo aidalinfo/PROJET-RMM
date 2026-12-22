@@ -17,6 +17,7 @@ use time::OffsetDateTime;
 use windows::Win32::Foundation::{
     HANDLE, HANDLE_FLAG_INHERIT, HANDLE_FLAGS, HLOCAL, SetHandleInformation, WAIT_OBJECT_0,
 };
+use windows::Win32::Globalization::{CP_OEMCP, MULTI_BYTE_TO_WIDE_CHAR_FLAGS, MultiByteToWideChar};
 use windows::Win32::Security::Authorization::ConvertSidToStringSidW;
 use windows::Win32::Security::{GetTokenInformation, SECURITY_ATTRIBUTES, TOKEN_USER, TokenUser};
 use windows::Win32::System::Diagnostics::ToolHelp::{
@@ -41,6 +42,7 @@ use windows::Win32::System::Threading::{
 };
 use windows::core::{BOOL, Owned, PCWSTR, PWSTR};
 
+use super::decode::Utf8Normalizer;
 use super::{
     CancelFlag, CommandLine, CommandStatus, ExecContext, ExecOutcome, ExecRequest, Interpreter,
     OutputStream, ProcessEnd, READ_CHUNK, descendants, environment, exit_code, script_file_name,
@@ -73,14 +75,39 @@ pub fn run(
 ) -> ExecOutcome {
     let started_at = OffsetDateTime::now_utc();
     let start = Instant::now();
-    let status = match execute(request, cancel, on_output, start) {
+    // Sortie ramenée en UTF-8 : ce que `ping` écrit en page OEM compris (#340).
+    let mut utf8 = Utf8Normalizer::new(oem_text);
+    let status = match execute(
+        request,
+        cancel,
+        &mut |stream, bytes| on_output(stream, &utf8.push(stream, bytes)),
+        start,
+    ) {
         Ok(status) => status,
         Err(reason) => CommandStatus::Failed { reason },
     };
+    for stream in [OutputStream::Stdout, OutputStream::Stderr] {
+        on_output(stream, &utf8.finish(stream));
+    }
     ExecOutcome {
         status,
         started_at,
         duration: start.elapsed(),
+    }
+}
+
+/// Texte d'octets écrits dans la page de code OEM du poste. En cas d'échec de la conversion,
+/// les caractères illisibles sont remplacés.
+fn oem_text(bytes: &[u8]) -> String {
+    let flags = MULTI_BYTE_TO_WIDE_CHAR_FLAGS(0);
+    // SAFETY : tranche d'entrée valide ; sans tampon de sortie, seule la taille est rendue.
+    let needed = unsafe { MultiByteToWideChar(CP_OEMCP, flags, bytes, None) };
+    let mut wide = vec![0u16; usize::try_from(needed).unwrap_or(0)];
+    // SAFETY : entrée et sortie sont des tranches valides, de longueurs transmises à l'API.
+    let written = unsafe { MultiByteToWideChar(CP_OEMCP, flags, bytes, Some(&mut wide)) };
+    match usize::try_from(written) {
+        Ok(written) if written > 0 => String::from_utf16_lossy(&wide[..written.min(wide.len())]),
+        _ => String::from_utf8_lossy(bytes).into_owned(),
     }
 }
 

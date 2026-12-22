@@ -168,7 +168,7 @@ le binaire : ces cas se jouent sur de vraies VM, **avant** la publication des ag
 
 | Cas | Attendu |
 |---|---|
-| Server 2022 Core (et 2019 Core) vierge, **sans** `Server-Media-Foundation` : `rmm-agent.exe --version` | la version s'affiche (code 0) |
+| Server 2022 Core (et 2019 Core) vierge, **sans** `Server-Media-Foundation` : `rmm-agent.exe --version`, sous un **compte standard** (non administrateur), avant toute installation | `rmm-agent <version>` sur une ligne, code 0 (`echo %ERRORLEVEL%`), `C:\ProgramData\rmm` toujours absent. Option ajoutée par #335 : absente des agents 0.17.16 et antérieurs |
 | même VM : installation avec un jeton d'enrôlement | service créé, machine en ligne dans la console, inventaire remonté |
 | même VM : prise en main à distance | image en **tuiles JPEG** (encodeur « JPEG » dans la console), journal de l'assistant : « Media Foundation absente (Server Core, Windows N) : repli JPEG » |
 | même VM : bouton Ctrl+Alt+Suppr | rien n'est envoyé ; la console affiche « Ctrl+Alt+Suppr indisponible sur cet appareil : Windows sans sas.dll (Windows Server Core) » et grise le bouton ; journal du service : « Ctrl+Alt+Suppr indisponible sur ce poste » |
