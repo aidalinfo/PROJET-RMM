@@ -234,6 +234,7 @@ pub mod need {
         ManagePackages => Some(Capability::ManagePackages);
         InstallPatches => Some(Capability::InstallPatches);
         TransferFiles => Some(Capability::TransferFiles);
+        ManageBilling => Some(Capability::ManageBilling);
         ManageAiAccess => Some(Capability::ManageAiAccess);
         ManageTerminalRecording => Some(Capability::ManageTerminalRecording);
         ManageDownloadPage => Some(Capability::ManageDownloadPage);

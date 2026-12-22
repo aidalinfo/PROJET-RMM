@@ -139,6 +139,8 @@ services:
       # Purges en mode test : comptées et journalisées, rien n'est supprimé (docs/exploitation/conservation.md).
       RMM_RETENTION_DRY_RUN: ${RMM_RETENTION_DRY_RUN:-false}
       RMM_LOG: ${RMM_LOG:-info}
+      # Mode d'exploitation, le même que la console : self-hosted (défaut) ou hosted (service facturé).
+      RMM_HOSTING_MODE: ${RMM_HOSTING_MODE:-self-hosted}
       # Serveur MCP (ADR 0018, POST /mcp sur l'écouteur opérateur, routé par Caddy) : lecture du parc par
       # un agent IA (Claude, ChatGPT…), jetons d'accès OAuth émis par la console. Chaque organisation
       # reste fermée aux agents IA tant qu'un owner ou un admin ne l'a pas ouverte (« Accès des agents
@@ -220,6 +222,7 @@ services:
       RMM_RETENTION_DRY_RUN: ${RMM_RETENTION_DRY_RUN:-false}
       BETTER_AUTH_URL: ${RMM_CONSOLE_URL:-https://${RMM_CONSOLE_HOST:-console.${RMM_DOMAIN:?RMM_DOMAIN manquant}}}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?BETTER_AUTH_SECRET manquant (generate-secrets.sh)}
+      RMM_HOSTING_MODE: ${RMM_HOSTING_MODE:-self-hosted}
       # Facturation configurée : les membres ajoutés par la CLI mettent aussi les sièges à jour.
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
@@ -291,7 +294,8 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_SECURE: ${SMTP_SECURE:-}
       SMTP_FROM: ${SMTP_FROM:-}
-      # Facturation SaaS (lot 12), facultative : les trois ensemble ou aucune (docs/exploitation/facturation.md).
+      # Facturation SaaS (lot 12), mode hébergé seulement : les trois sont alors exigées (docs/exploitation/facturation.md).
+      RMM_HOSTING_MODE: ${RMM_HOSTING_MODE:-self-hosted}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
       RMM_BILLING_PLANS: ${RMM_BILLING_PLANS:-}

@@ -10,7 +10,7 @@ use common::{database, owner, random_org};
 use rmm_server_core::repo::packages::{NewPackage, NewPackageVersion, PackageKind};
 use rmm_server_core::{Database, OrgScope, PackageVersionId};
 
-const TABLES: [&str; 32] = [
+const TABLES: [&str; 34] = [
     "agent_download_links",
     "agent_download_pages",
     "agent_releases",
@@ -23,6 +23,7 @@ const TABLES: [&str; 32] = [
     "deployment_events",
     "deployment_targets",
     "deployments",
+    "device_usage_daily",
     "enrollment_tokens",
     "instance_audit_log",
     "ip_allowlist_entries",
@@ -36,6 +37,7 @@ const TABLES: [&str; 32] = [
     "org_ai_access",
     "org_features",
     "org_terminal_recording",
+    "organization_billing",
     "organization_contracts",
     "package_versions",
     "packages",
@@ -53,7 +55,7 @@ async fn les_migrations_s_annulent_et_se_rejouent() {
         Database::embedded_migration_versions(),
         vec![
             1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 25, 26,
-            27, 28, 29, 30
+            27, 28, 29, 30, 31, 32
         ]
     );
     assert_eq!(db.schema_tables().await.expect("tables"), TABLES);

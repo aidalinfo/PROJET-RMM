@@ -12,6 +12,7 @@
 //! | `RMM_AGENT_HEARTBEAT_SECS` | `30` | intervalle des `Ping` aux agents |
 //! | `RMM_AGENT_HANDSHAKE_TIMEOUT_SECS` | `15` | délai maximal d'une poignée de main |
 //! | `RMM_AGENT_MAX_CONCURRENT_HANDSHAKES` | `32` | poignées de main menées en parallèle |
+//! | `RMM_HOSTING_MODE` | `self-hosted` | mode d'exploitation : `hosted` active le relevé quotidien des appareils facturables et sa route de lecture ; la console lit la même variable (ADR 0035) |
 //! | `RMM_LOG` | `info` | niveau des journaux (syntaxe `EnvFilter`) |
 //! | `RMM_CONSOLE_JWKS_URL` | **obligatoire** sauf API désactivée | JWKS de la console (`https://<console>/api/auth/jwks`) ; absent : démarrage refusé. `http://` admis seulement vers une adresse de bouclage, privée ou un nom sans point (réseau compose : `http://console:3000/api/auth/jwks`) |
 //! | `RMM_CONSOLE_JWKS_ALLOW_HTTP` | `false` | `true` : admet un JWKS en `http://` vers une adresse publique (déconseillé : un JWKS falsifié en chemin fait accepter de faux jetons) |
@@ -43,8 +44,9 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use rmm_server_auth::{JWKS_ALLOW_PUBLIC_HTTP_ENV, check_jwks_url};
-use rmm_server_core::ServerConfig;
+use rmm_server_core::hosting::HOSTING_MODE_ENV;
 use rmm_server_core::ip::{IpNet, parse_cidr};
+use rmm_server_core::{HostingMode, ServerConfig};
 use rmm_server_gateway::{GatewayConfig, IdentityFiles};
 use rmm_server_tasks::SchedulerConfig;
 
@@ -87,6 +89,8 @@ pub struct AppConfig {
     pub api: Option<ApiSettings>,
     pub packages: PackagesSettings,
     pub scheduler: SchedulerConfig,
+    /// Mode d'exploitation (`RMM_HOSTING_MODE`), auto-hébergé par défaut.
+    pub hosting: HostingMode,
 }
 
 /// Dépôt de paquets (lot 5).
@@ -405,6 +409,7 @@ impl AppConfig {
             api,
             packages,
             scheduler,
+            hosting: hosting_from_lookup(&lookup)?,
         })
     }
 }
@@ -491,6 +496,20 @@ fn packages_from_lookup(
         download_rate: number(lookup, "RMM_PACKAGES_DOWNLOAD_RATE", 20 << 20)?,
         max_downloads_per_org,
     })
+}
+
+/// Mode d'exploitation. Une valeur inconnue est refusée : prise pour le défaut, elle arrêterait le
+/// relevé d'un service hébergé sans bruit.
+fn hosting_from_lookup(
+    lookup: &impl Fn(&str) -> Option<String>,
+) -> Result<HostingMode, AppConfigError> {
+    match value(lookup, HOSTING_MODE_ENV) {
+        None => Ok(HostingMode::default()),
+        Some(text) => HostingMode::parse(&text).ok_or(AppConfigError::Invalid {
+            name: HOSTING_MODE_ENV,
+            reason: "self-hosted ou hosted attendu".into(),
+        }),
+    }
 }
 
 fn scheduler_from_lookup(
@@ -643,6 +662,22 @@ mod tests {
             ("RMM_JWT_ISSUER", "https://console.example"),
         ]);
         assert!(both.is_err(), "configuration contradictoire refusée");
+    }
+
+    #[test]
+    fn le_mode_heberge_est_explicite() {
+        for unset in [&[][..], &[("RMM_HOSTING_MODE", "  ")][..]] {
+            let vars = [&[("DATABASE_URL", URL)], unset].concat();
+            assert_eq!(
+                config(&vars).expect("config").hosting,
+                HostingMode::SelfHosted
+            );
+        }
+        for mode in [HostingMode::SelfHosted, HostingMode::Hosted] {
+            let cfg = config(&[("DATABASE_URL", URL), ("RMM_HOSTING_MODE", mode.as_str())]);
+            assert_eq!(cfg.expect("config").hosting, mode);
+        }
+        assert!(config(&[("DATABASE_URL", URL), ("RMM_HOSTING_MODE", "saas")]).is_err());
     }
 
     #[test]

@@ -6,7 +6,7 @@ import { createLogAuditSink, type AuditSink } from '../lib/audit'
 import { createClosedOrganizationReader, type ClosedOrganizationReader } from '../lib/conservation'
 import { createAuth, type Auth } from '../lib/auth'
 import { createBillingRuntime } from '../lib/billing'
-import { loadConfig, type ConsoleConfig } from '../lib/config'
+import { ignoredBillingVariables, loadConfig, type ConsoleConfig } from '../lib/config'
 import { createDataPool, createPool } from '../lib/db'
 import { createMailer } from '../lib/mailer'
 import { createAiAccessReader, createAiSessionReader, createRmmAuditSink, createRmmOrgIpAllowlist, type AiAccessReader, type AiSessionReader } from '../lib/rmm-schema'
@@ -20,7 +20,11 @@ let aiAccess: AiAccessReader | undefined
 
 /** Configuration du serveur, lue une fois dans l'environnement. */
 export function serverConfig(): ConsoleConfig {
-  config ??= loadConfig()
+  if (!config) {
+    config = loadConfig()
+    const ignored = ignoredBillingVariables()
+    if (ignored.length) console.warn(`[facturation] ${ignored.join(', ')} ignorée(s) : instance auto-hébergée. Poser RMM_HOSTING_MODE=hosted pour activer la facturation`)
+  }
   return config
 }
 
@@ -66,7 +70,7 @@ export function serverAuth(): Auth {
     const config = serverConfig()
     auth = createAuth({
       config,
-      // Facturation SaaS (lot 12) : seulement si la configuration Stripe est présente.
+      // Facturation SaaS (lot 12) : en mode hébergé seulement (`RMM_HOSTING_MODE`).
       billing: createBillingRuntime(config.billing),
       pool: serverPool(),
       dataPool: serverDataPool(),

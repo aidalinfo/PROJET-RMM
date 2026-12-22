@@ -33,7 +33,7 @@ export interface BillingPlan {
   trialDays?: number
 }
 
-/** Facturation SaaS : présente seulement si Stripe est configuré (O3, O6 : rien par défaut). */
+/** Facturation SaaS : présente en mode hébergé seulement (O3, O6 : rien par défaut). */
 /** Mode du compte Stripe : clés réelles (`live`) ou de test (`test`). */
 export type StripeMode = 'live' | 'test'
 
@@ -174,7 +174,7 @@ export function parseMcpRedirectOrigins(raw: string | undefined): string[] {
   return [...new Set(values)]
 }
 
-/** Variables de la facturation : toutes présentes, ou aucune. */
+/** Variables de la facturation : toutes exigées en mode hébergé, ignorées sinon. */
 export const BILLING_ENV = ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'RMM_BILLING_PLANS'] as const
 
 const PLAN_NAME = /^[a-z0-9][a-z0-9-]{0,31}$/
@@ -256,16 +256,34 @@ function stripeModeOf(env: Env, key: string): StripeMode {
   return mode
 }
 
+/** Mode d'exploitation de l'instance (ADR 0035 § 7, issue #107), mêmes valeurs que rmm-server. */
+export type HostingMode = 'self-hosted' | 'hosted'
+
+/** `RMM_HOSTING_MODE`, auto-hébergé par défaut. Une valeur inconnue est une erreur, jamais le défaut. */
+export function loadHostingMode(env: Env = process.env): HostingMode {
+  const mode = env.RMM_HOSTING_MODE?.trim() || 'self-hosted'
+  if (mode !== 'self-hosted' && mode !== 'hosted') throw new ConfigError('RMM_HOSTING_MODE doit valoir self-hosted ou hosted')
+  return mode
+}
+
 /**
- * Facturation SaaS (lot 12) : `null` sans aucune variable Stripe — l'auto-hébergement fonctionne alors
- * complètement, sans route ni écran de facturation. Une configuration partielle est une erreur : une
- * clé sans secret de webhook ne doit pas désactiver la facturation en silence.
+ * Variables Stripe posées sur une instance auto-hébergée : ignorées, mais signalées au démarrage (noms
+ * seulement, jamais une valeur). Vide en mode hébergé.
+ */
+export function ignoredBillingVariables(env: Env = process.env): string[] {
+  return loadHostingMode(env) === 'hosted' ? [] : BILLING_ENV.filter((name) => env[name]?.trim())
+}
+
+/**
+ * Facturation SaaS (lot 12) : `null` en mode auto-hébergé — la console fonctionne alors complètement,
+ * sans route ni écran de facturation, quelles que soient les variables Stripe. En mode hébergé, la
+ * configuration est complète ou la console ne démarre pas : une clé sans secret de webhook ne doit pas
+ * désactiver la facturation en silence.
  */
 export function loadBillingConfig(env: Env = process.env): BillingConfig | null {
-  const present = BILLING_ENV.filter((name) => env[name]?.trim())
-  if (present.length === 0) return null
+  if (loadHostingMode(env) === 'self-hosted') return null
   const missing = BILLING_ENV.filter((name) => !env[name]?.trim())
-  if (missing.length) throw new ConfigError(`facturation partiellement configurée : ${missing.join(', ')} manquante(s)`)
+  if (missing.length) throw new ConfigError(`mode hébergé (RMM_HOSTING_MODE=hosted), facturation incomplète : ${missing.join(', ')} manquante(s)`)
   const stripeSecretKey = (env.STRIPE_SECRET_KEY as string).trim()
   const stripeMode = stripeModeOf(env, stripeSecretKey)
   return {

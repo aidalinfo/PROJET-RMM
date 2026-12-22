@@ -145,6 +145,9 @@ pub async fn run_with_listeners(
 ) -> Result<(), RunError> {
     telemetry::mark_started();
     config.core.log_summary();
+    if config.hosting.is_hosted() {
+        tracing::info!("mode hébergé : relevé quotidien des appareils facturables actif");
+    }
     let db = Database::connect(&config.core.database).await?;
     tracing::info!("base de données prête, migrations appliquées");
     let reset = db.mark_all_machines_offline().await?;
@@ -218,6 +221,7 @@ pub async fn run_with_listeners(
                 }),
                 server_cert_provided: identity.certificate_provided(),
                 metrics_enabled: config.metrics_listen.is_some(),
+                hosting: config.hosting,
                 ..ApiConfig::default()
             };
             tracing::info!("API de la console montée sous /api/v1");
@@ -301,7 +305,9 @@ pub async fn run_with_listeners(
         } else {
             PurgeMode::Apply
         })
-        .with_package_store(store.clone()),
+        .with_package_store(store.clone())
+        // Relevé des appareils facturables, mode hébergé seulement (ADR 0035).
+        .with_hosting(config.hosting),
     );
     let scheduler_task = tokio::spawn(Arc::clone(&scheduler).run(shutdown.clone()));
     // Dépôt des binaires : servi par l'écouteur agents, même nom, même port, même certificat

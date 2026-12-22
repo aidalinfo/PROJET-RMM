@@ -22,6 +22,7 @@ mod denials;
 pub mod dto;
 pub mod dto_agent_updates;
 pub mod dto_ai_actions;
+pub mod dto_billing;
 pub mod dto_download_pages;
 pub mod dto_features;
 pub mod dto_files;
@@ -83,9 +84,9 @@ impl Modify for BearerAuth {
 
 fn api_router() -> OpenApiRouter<ApiState> {
     use routes::{
-        agent_updates, ai_access, ai_actions, deployments, desktop, download_pages, features,
-        files, instance, maintenance, packages, scheduled_tasks, scripts, software, terminal,
-        terminal_recordings, windows_updates,
+        agent_updates, ai_access, ai_actions, billing, deployments, desktop, download_pages,
+        features, files, instance, maintenance, packages, scheduled_tasks, scripts, software,
+        terminal, terminal_recordings, windows_updates,
     };
     use routes::{audit, enrollment, eventlogs, executions, groups, ip_allowlist, machines, me};
     OpenApiRouter::with_openapi(ApiDoc::openapi())
@@ -173,6 +174,8 @@ fn api_router() -> OpenApiRouter<ApiState> {
         .routes(routes!(ai_access::get_ai_access, ai_access::set_ai_access))
         // Interrupteurs des fonctionnalités de l'organisation (ADR 0026).
         .routes(routes!(features::get_features, features::set_features))
+        // Usage facturable, mode hébergé seulement (ADR 0035).
+        .routes(routes!(billing::get_billing_usage))
         // Actions des agents IA validées par un humain (ADR 0022).
         .routes(routes!(ai_actions::list_ai_actions))
         .routes(routes!(ai_actions::get_ai_action))

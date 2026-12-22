@@ -1225,6 +1225,70 @@
         }
       }
     },
+    "/billing/usage": {
+      "get": {
+        "tags": [
+          "facturation"
+        ],
+        "summary": "Appareils facturables de l'organisation : compte courant et relevés quotidiens. Mode hébergé\nseulement (`404` en auto-hébergement).",
+        "operationId": "get_billing_usage",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "description": "Jours d'historique, aujourd'hui compris (1 à 400, 31 par défaut).",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingUsageDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/deployments": {
       "get": {
         "tags": [
@@ -7329,6 +7393,38 @@
           }
         }
       },
+      "BillingUsageDto": {
+        "type": "object",
+        "description": "Usage facturable de l'organisation. Une mesure : elle ne limite rien.",
+        "required": [
+          "tracked",
+          "history"
+        ],
+        "properties": {
+          "current": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DeviceUsageDto",
+                "description": "Compte à l'instant de la requête, non enregistré."
+              }
+            ]
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailyDeviceUsageDto"
+            },
+            "description": "Relevés quotidiens, du plus ancien au plus récent. Un jour absent n'a pas été relevé."
+          },
+          "tracked": {
+            "type": "boolean",
+            "description": "L'organisation entre-t-elle dans le relevé facturable ? Faux pour l'organisation interne et\npour une organisation sans facturation : `current` est alors absent et `history` vide."
+          }
+        }
+      },
       "CampaignCountsDto": {
         "type": "object",
         "description": "Décompte des machines d'une campagne.",
@@ -7734,6 +7830,39 @@
               "format": "uuid"
             },
             "description": "Machines dont l'agent, trop ancien, ne sait pas recevoir les paramètres : rien ne leur a été\nenvoyé (résultat en échec)."
+          }
+        }
+      },
+      "DailyDeviceUsageDto": {
+        "type": "object",
+        "description": "Relevé d'un jour.",
+        "required": [
+          "day",
+          "devices",
+          "by_os"
+        ],
+        "properties": {
+          "by_os": {
+            "type": "object",
+            "description": "Répartition par système (`windows`, `linux`, `macos`, `android`, `unknown`).",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "description": "Jour du relevé (UTC), `AAAA-MM-JJ`."
+          },
+          "devices": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
           }
         }
       },
@@ -8176,6 +8305,33 @@
           },
           "viewer": {
             "$ref": "#/components/schemas/ViewerAccessDto"
+          }
+        }
+      },
+      "DeviceUsageDto": {
+        "type": "object",
+        "description": "Nombre d'appareils facturables : machines du parc ni supprimées ni désactivées.",
+        "required": [
+          "devices",
+          "by_os"
+        ],
+        "properties": {
+          "by_os": {
+            "type": "object",
+            "description": "Répartition par système (`windows`, `linux`, `macos`, `android`, `unknown`).",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "devices": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
           }
         }
       },

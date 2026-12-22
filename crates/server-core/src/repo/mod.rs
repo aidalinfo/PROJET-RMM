@@ -63,6 +63,7 @@ pub mod scheduled_tasks;
 pub mod scripts;
 pub mod terminal_recordings;
 pub mod updates;
+pub mod usage;
 
 use rmm_protocol::command::{ExecContext, Shell};
 use rmm_protocol::handshake::{Arch, OsFamily};

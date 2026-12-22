@@ -1,6 +1,6 @@
 // Facturation SaaS par organisation (CDC lot 12, §10.1, §11.3) : plugin `@better-auth/stripe`.
 //
-// - Activée seulement si la configuration Stripe est présente (`loadBillingConfig`) : sans elle, aucune
+// - Activée seulement en mode hébergé (`RMM_HOSTING_MODE=hosted`, `loadBillingConfig`) : sinon, aucune
 //   route de facturation n'est montée et la console ne montre aucun écran de facturation (O3, O6).
 // - Logiciel libre auto-hébergé ; hébergement et prestations de support éventuels selon l'offre et la commande (décision mise à jour par Killian le 19/12/2026, canal Palmi) : aucune fonction du produit ne dépend d'un abonnement (N6). Ce module
 //   ne fournit aucune vérification « abonné ? » aux autres modules, et ne doit jamais en fournir.

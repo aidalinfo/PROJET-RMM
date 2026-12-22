@@ -9,7 +9,7 @@ use std::time::Duration;
 use rmm_server_auth::{AuthError, Claims, JwksFetcher, JwksVerifier, McpClaims};
 use rmm_server_core::ip::TrustedProxies;
 use rmm_server_core::store::PackageStore;
-use rmm_server_core::{AgentHub, Database};
+use rmm_server_core::{AgentHub, Database, HostingMode};
 use rmm_server_relay::Relay;
 use time::OffsetDateTime;
 
@@ -83,6 +83,8 @@ pub struct ApiConfig {
     pub server_cert_provided: bool,
     /// Écouteur des métriques Prometheus activé (`RMM_METRICS_LISTEN`).
     pub metrics_enabled: bool,
+    /// Mode d'exploitation (`RMM_HOSTING_MODE`) : l'usage facturable n'est servi qu'en mode hébergé.
+    pub hosting: HostingMode,
 }
 
 /// Période de validité d'un certificat.
@@ -108,6 +110,7 @@ impl Default for ApiConfig {
             server_cert_validity: None,
             server_cert_provided: false,
             metrics_enabled: false,
+            hosting: HostingMode::default(),
         }
     }
 }

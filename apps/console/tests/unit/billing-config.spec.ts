@@ -4,21 +4,40 @@ import { describe, expect, it } from 'vitest'
 
 import { describeAuthAction } from '../../server/lib/audit'
 import { isInternalOrganization, planChangeItems, planLineItems } from '../../server/lib/billing'
-import { ConfigError, loadBillingConfig, loadConfig, parseBillingPlans } from '../../server/lib/config'
+import { ConfigError, ignoredBillingVariables, loadBillingConfig, loadConfig, loadHostingMode, parseBillingPlans } from '../../server/lib/config'
 
 const base = { DATABASE_URL: 'postgres://x', BETTER_AUTH_URL: 'https://console.example.test/', BETTER_AUTH_SECRET: 'x'.repeat(32) }
 // Valeurs factices : aucune clé Stripe, même de test, dans le dépôt.
-const billingEnv = {
+const stripeEnv = {
   STRIPE_SECRET_KEY: 'rk_test_factice',
   STRIPE_WEBHOOK_SECRET: 'factice-secret',
   RMM_BILLING_PLANS: JSON.stringify([{ name: 'standard', label: 'Standard', priceId: 'prix-standard', seatPriceId: 'prix-siege', trialDays: 14 }]),
 }
+const billingEnv = { RMM_HOSTING_MODE: 'hosted', ...stripeEnv }
 
 describe('configuration de la facturation', () => {
   it('sans aucune variable Stripe : facturation absente, la console démarre', () => {
     expect(loadBillingConfig({})).toBeNull()
     expect(loadConfig(base).billing).toBeNull()
     expect(loadConfig({ ...base, STRIPE_SECRET_KEY: '  ', RMM_BILLING_PLANS: '' }).billing).toBeNull()
+  })
+
+  it('mode d’exploitation : auto-hébergé par défaut, valeur inconnue refusée', () => {
+    expect(loadHostingMode({})).toBe('self-hosted')
+    expect(loadHostingMode({ RMM_HOSTING_MODE: ' ' })).toBe('self-hosted')
+    expect(loadHostingMode({ RMM_HOSTING_MODE: 'hosted' })).toBe('hosted')
+    expect(() => loadConfig({ ...base, RMM_HOSTING_MODE: 'saas' })).toThrow(/self-hosted ou hosted/)
+  })
+
+  it('auto-hébergé : variables Stripe ignorées, complètes ou non, et signalées par leur seul nom', () => {
+    for (const mode of [{}, { RMM_HOSTING_MODE: 'self-hosted' }]) {
+      expect(loadConfig({ ...base, ...mode }).billing).toBeNull()
+      expect(ignoredBillingVariables({ ...base, ...mode })).toEqual([])
+      expect(loadConfig({ ...base, ...stripeEnv, ...mode }).billing).toBeNull()
+      expect(ignoredBillingVariables({ ...stripeEnv, ...mode })).toEqual(['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'RMM_BILLING_PLANS'])
+      expect(loadConfig({ ...base, ...mode, STRIPE_SECRET_KEY: 'factice-cle' }).billing).toBeNull()
+    }
+    expect(ignoredBillingVariables(billingEnv)).toEqual([])
   })
 
   it('complète : offres lues depuis la configuration', () => {
@@ -56,10 +75,11 @@ describe('configuration de la facturation', () => {
     }
   })
 
-  it('partielle : refusée (jamais désactivée en silence)', () => {
-    expect(() => loadBillingConfig({ STRIPE_SECRET_KEY: 'factice-cle' })).toThrow(/STRIPE_WEBHOOK_SECRET, RMM_BILLING_PLANS/)
+  it('hébergé, partielle ou absente : refusée (jamais désactivée en silence)', () => {
+    expect(() => loadBillingConfig({ RMM_HOSTING_MODE: 'hosted' })).toThrow(/STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, RMM_BILLING_PLANS/)
+    expect(() => loadBillingConfig({ RMM_HOSTING_MODE: 'hosted', STRIPE_SECRET_KEY: 'factice-cle' })).toThrow(/STRIPE_WEBHOOK_SECRET, RMM_BILLING_PLANS/)
     expect(() => loadBillingConfig({ ...billingEnv, STRIPE_WEBHOOK_SECRET: '' })).toThrow(ConfigError)
-    expect(() => loadConfig({ ...base, RMM_BILLING_PLANS: billingEnv.RMM_BILLING_PLANS })).toThrow(ConfigError)
+    expect(() => loadConfig({ ...base, RMM_HOSTING_MODE: 'hosted', RMM_BILLING_PLANS: billingEnv.RMM_BILLING_PLANS })).toThrow(ConfigError)
   })
 
   it('offres invalides refusées', () => {
