@@ -30,6 +30,7 @@ use crate::DesktopError;
 use crate::geometry::{CaptureArea, Screen, capture_area};
 use crate::pixels::Frame;
 use crate::rate::{Pacer, RateControl};
+use crate::watch::{BlackEpisode, FailureEpisode};
 
 /// Période des mesures envoyées aux spectateurs.
 pub const STATS_PERIOD: Duration = Duration::from_secs(2);
@@ -84,6 +85,11 @@ pub trait ScreenSource<E = DesktopError>: Send {
     fn capture(&mut self, area: &CaptureArea, frame: &mut Frame) -> Result<Captured, E>;
     /// Bureau Windows affiché ; la source bascule dessus s'il a changé.
     fn desktop(&mut self) -> DesktopKind;
+    /// Relevé technique d'une capture de `area` restée noire, pour le journal ; jamais de contenu
+    /// d'écran. `None` : rien à ajouter.
+    fn diagnose(&mut self, _area: &CaptureArea) -> Option<String> {
+        None
+    }
 }
 
 /// Mesures de la fenêtre en cours.
@@ -114,6 +120,8 @@ pub struct Pipeline<E = DesktopError> {
     window: Window,
     frames_encoded: u64,
     capture_failures: u32,
+    failure: FailureEpisode,
+    black: BlackEpisode,
 }
 
 impl<E: From<DesktopError> + std::fmt::Display> Pipeline<E> {
@@ -159,6 +167,8 @@ impl<E: From<DesktopError> + std::fmt::Display> Pipeline<E> {
             },
             frames_encoded: 0,
             capture_failures: 0,
+            failure: FailureEpisode::default(),
+            black: BlackEpisode::default(),
         })
     }
 
@@ -268,18 +278,35 @@ impl<E: From<DesktopError> + std::fmt::Display> Pipeline<E> {
         }
         let Some(area) = self.area else {
             self.refresh_screens();
-            return self.capture_failed(DesktopError::other("capture", "aucun écran").into());
+            return self.capture_failed(now, DesktopError::other("capture", "aucun écran").into());
         };
         let (width, height) = area.encoded_size();
         self.frame.resize(width * area.scale, height * area.scale);
-        match self.source.capture(&area, &mut self.frame) {
-            Ok(Captured::New) => self.capture_failures = 0,
-            Ok(Captured::Unchanged) if !self.force_keyframe => return Ok(()),
-            Ok(Captured::Unchanged) => {}
+        let new = match self.source.capture(&area, &mut self.frame) {
+            Ok(captured) => captured == Captured::New,
             Err(error) => {
                 self.refresh_screens();
-                return self.capture_failed(error);
+                return self.capture_failed(now, error);
             }
+        };
+        self.capture_failures = 0;
+        // Avant le retour « rien n'a changé » : un écran noir ne change pas.
+        let frame = &self.frame;
+        if self
+            .black
+            .captured(now, new, self.force_keyframe, || frame.is_black())
+        {
+            let details = self.source.diagnose(&area).unwrap_or_default();
+            tracing::warn!(
+                width = self.frame.width,
+                height = self.frame.height,
+                desktop = ?self.desktop,
+                %details,
+                "image clé entièrement noire : la capture réussit mais ne rend aucun pixel visible"
+            );
+        }
+        if !new && !self.force_keyframe {
+            return Ok(());
         }
         let half;
         let image = if area.scale > 1 {
@@ -344,8 +371,11 @@ impl<E: From<DesktopError> + std::fmt::Display> Pipeline<E> {
         Ok(())
     }
 
-    fn capture_failed(&mut self, error: E) -> Result<(), E> {
+    fn capture_failed(&mut self, now: Instant, error: E) -> Result<(), E> {
         self.capture_failures += 1;
+        if self.failure.failed(now) {
+            tracing::warn!(%error, "capture d'écran en échec (signalée une fois par épisode)");
+        }
         if self.capture_failures >= MAX_CAPTURE_FAILURES {
             return Err(error);
         }
@@ -414,6 +444,7 @@ mod tests {
         next: Result<Captured, DesktopError>,
         desktop: DesktopKind,
         captured: Vec<(Option<u8>, u32, u32)>,
+        diagnosed: u32,
     }
 
     impl ScreenSource for FakeSource {
@@ -448,6 +479,11 @@ mod tests {
 
         fn desktop(&mut self) -> DesktopKind {
             self.state.lock().expect("état").desktop
+        }
+
+        fn diagnose(&mut self, _area: &CaptureArea) -> Option<String> {
+            self.state.lock().expect("état").diagnosed += 1;
+            None
         }
     }
 
@@ -499,6 +535,7 @@ mod tests {
             next: Ok(Captured::New),
             desktop: DesktopKind::Default,
             captured: Vec::new(),
+            diagnosed: 0,
         }));
         let fail = Arc::new(Mutex::new(false));
         let calls = Arc::new(Mutex::new(Vec::new()));
@@ -741,6 +778,32 @@ mod tests {
             })
             .expect("mesures");
         assert_eq!(stats, (25, 50, 42));
+    }
+
+    #[test]
+    fn un_ecran_noir_immobile_est_diagnostique_une_seule_fois() {
+        let mut h = harness();
+        // Comme GDI dans l'issue #334 : tampon noir, donc « inchangé » dès la première capture.
+        h.source.lock().expect("état").next = Ok(Captured::Unchanged);
+        assert!(videos(&step(&mut h, 0, true))[0].keyframe);
+        assert!(videos(&step(&mut h, 500, true)).is_empty());
+        assert_eq!(h.source.lock().expect("état").diagnosed, 0);
+        for i in 1..5 {
+            h.pipeline.handle(&DesktopControl::RequestKeyframe);
+            step(&mut h, i * 1000, true);
+        }
+        assert_eq!(h.source.lock().expect("état").diagnosed, 1);
+    }
+
+    #[test]
+    fn des_echecs_isoles_sur_un_ecran_immobile_ne_coupent_pas_la_session() {
+        let mut h = harness();
+        for i in 0..u64::from(MAX_CAPTURE_FAILURES) + 10 {
+            h.source.lock().expect("état").next = Err(DesktopError::other("capture", "refus"));
+            step(&mut h, i * 80, true);
+            h.source.lock().expect("état").next = Ok(Captured::Unchanged);
+            step(&mut h, i * 80 + 40, true);
+        }
     }
 
     #[test]

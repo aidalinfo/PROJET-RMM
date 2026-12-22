@@ -27,20 +27,42 @@ use windows::Win32::Graphics::Dxgi::{
 use windows::Win32::Graphics::Gdi::{
     BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BitBlt, CAPTUREBLT, CreateCompatibleDC, CreateDIBSection,
     DIB_RGB_COLORS, DeleteDC, DeleteObject, EnumDisplayMonitors, GdiFlush, GetDC, GetMonitorInfoW,
-    HBITMAP, HDC, HGDIOBJ, HMONITOR, MONITORINFO, MONITORINFOEXW, ReleaseDC, SRCCOPY, SelectObject,
+    HBITMAP, HDC, HGDIOBJ, HMONITOR, MONITORINFO, MONITORINFOEXW, ROP_CODE, ReleaseDC, SRCCOPY,
+    SelectObject,
 };
-use windows::Win32::UI::WindowsAndMessaging::MONITORINFOF_PRIMARY;
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetSystemMetrics, MONITORINFOF_PRIMARY, SM_CMONITORS, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN,
+    SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
+};
 use windows::core::{BOOL, Interface};
 
 use super::input_desktop::InputDesktop;
+use super::probe;
 use crate::SystemError;
+use crate::desktop::dxgi_retry::DxgiRetry;
 use crate::desktop::geometry::{CaptureArea, Rect, Screen, number_screens};
 use crate::desktop::pipeline::{Captured, ScreenSource};
 use crate::desktop::pixels::Frame;
 use crate::wide::from_wide;
 
-/// Après un échec de DXGI, délai avant de le retenter (GDI en attendant).
-const DXGI_RETRY: Duration = Duration::from_secs(5);
+/// Délai du relevé de contrôle d'une session en GDI : le bureau est alors affiché.
+const GDI_REPORT_AFTER: Duration = Duration::from_secs(2);
+
+/// Affichage sur lequel DXGI a échoué : zone capturée, nombre d'écrans et bureau virtuel.
+type Display = (Rect, [i32; 5]);
+
+fn display_of(area: &CaptureArea) -> Display {
+    let metrics = [
+        SM_CMONITORS,
+        SM_XVIRTUALSCREEN,
+        SM_YVIRTUALSCREEN,
+        SM_CXVIRTUALSCREEN,
+        SM_CYVIRTUALSCREEN,
+    ]
+    // SAFETY : aucun pointeur.
+    .map(|index| unsafe { GetSystemMetrics(index) });
+    (area.rect, metrics)
+}
 
 fn rect_of(r: &RECT) -> Rect {
     Rect::new(
@@ -96,7 +118,7 @@ fn screens() -> Result<Vec<Screen>, SystemError> {
 // ---------------------------------------------------------------- GDI
 
 /// Section DIB 32 bits de haut en bas, sélectionnée dans un contexte mémoire.
-struct Dib {
+pub(super) struct Dib {
     dc: HDC,
     bitmap: HBITMAP,
     previous: HGDIOBJ,
@@ -106,7 +128,7 @@ struct Dib {
 }
 
 impl Dib {
-    fn new(width: u32, height: u32) -> Result<Self, SystemError> {
+    pub(super) fn new(width: u32, height: u32) -> Result<Self, SystemError> {
         // SAFETY : contexte compatible avec l'écran, détruit par `Drop`.
         let dc = unsafe { CreateCompatibleDC(None) };
         if dc.is_invalid() {
@@ -152,7 +174,38 @@ impl Dib {
         })
     }
 
-    fn pixels(&self) -> &[u8] {
+    /// Copie dans la section la zone de `source` qui commence en `(x, y)`.
+    pub(super) fn copy_from(
+        &self,
+        source: HDC,
+        x: i32,
+        y: i32,
+        rop: ROP_CODE,
+    ) -> Result<(), SystemError> {
+        // SAFETY : deux contextes valides ; la section a la taille annoncée.
+        let copied = unsafe {
+            BitBlt(
+                self.dc,
+                0,
+                0,
+                self.width as i32,
+                self.height as i32,
+                Some(source),
+                x,
+                y,
+                rop,
+            )
+        }
+        // L'erreur du fil est relevée ici, avant tout autre appel.
+        .map_err(|error| SystemError::from_windows("BitBlt", &error));
+        // SAFETY : aucun pointeur ; les dessins en attente finissent avant la lecture des pixels.
+        if !unsafe { GdiFlush() }.as_bool() {
+            tracing::trace!("GdiFlush");
+        }
+        copied
+    }
+
+    pub(super) fn pixels(&self) -> &[u8] {
         // SAFETY : section de `width * height` pixels de 4 octets, vivante tant que `self`.
         unsafe {
             std::slice::from_raw_parts(self.bits, self.width as usize * self.height as usize * 4)
@@ -200,29 +253,10 @@ impl Gdi {
         if screen.is_invalid() {
             return Err(SystemError::last("GetDC"));
         }
-        // SAFETY : deux contextes valides ; rectangle dans le bureau virtuel.
-        let copied = unsafe {
-            BitBlt(
-                dib.dc,
-                0,
-                0,
-                width as i32,
-                height as i32,
-                Some(screen),
-                area.rect.x,
-                area.rect.y,
-                SRCCOPY | CAPTUREBLT,
-            )
-        };
-        // SAFETY : contexte obtenu ci-dessus, rendu une fois ; puis les dessins GDI en attente
-        // sont terminés avant la lecture des pixels.
-        unsafe {
-            ReleaseDC(None, screen);
-            if !GdiFlush().as_bool() {
-                tracing::trace!("GdiFlush");
-            }
-        }
-        copied.map_err(|error| SystemError::from_windows("BitBlt", &error))?;
+        let copied = dib.copy_from(screen, area.rect.x, area.rect.y, SRCCOPY | CAPTUREBLT);
+        // SAFETY : contexte obtenu ci-dessus, rendu une fois.
+        unsafe { ReleaseDC(None, screen) };
+        copied?;
         let pixels = dib.pixels();
         if frame.data.as_slice() == pixels {
             return Ok(Captured::Unchanged);
@@ -420,7 +454,9 @@ pub(crate) struct DesktopSource {
     kind: DesktopKind,
     gdi: Gdi,
     dxgi: Option<Duplication>,
-    dxgi_failed_at: Option<Instant>,
+    dxgi_retry: DxgiRetry<Display>,
+    started: Instant,
+    gdi_reported: bool,
 }
 
 // SAFETY : la source est créée et utilisée par le seul fil de capture (les objets GDI et la
@@ -438,7 +474,9 @@ impl DesktopSource {
             kind: DesktopKind::Default,
             gdi: Gdi::default(),
             dxgi: None,
-            dxgi_failed_at: None,
+            dxgi_retry: DxgiRetry::default(),
+            started: Instant::now(),
+            gdi_reported: false,
         }
     }
 
@@ -446,10 +484,8 @@ impl DesktopSource {
         if area.screen.is_none() || area.scale != 1 {
             return None;
         }
-        if self
-            .dxgi_failed_at
-            .is_some_and(|at| at.elapsed() < DXGI_RETRY)
-        {
+        let display = display_of(area);
+        if !self.dxgi_retry.ready(Instant::now(), &display) {
             return None;
         }
         if self.dxgi.as_ref().is_none_or(|d| d.rect != area.rect) {
@@ -457,23 +493,36 @@ impl DesktopSource {
             match Duplication::open(area.rect) {
                 Ok(duplication) => self.dxgi = Some(duplication),
                 Err(error) => {
-                    tracing::info!(%error, "duplication DXGI indisponible : capture GDI");
-                    self.dxgi_failed_at = Some(Instant::now());
+                    self.dxgi_failed(display, &error);
                     return None;
                 }
             }
         }
         let duplication = self.dxgi.as_mut()?;
         match duplication.capture(frame) {
-            Ok(captured) => Some(captured),
+            Ok(captured) => {
+                self.dxgi_retry.reset();
+                Some(captured)
+            }
             Err(error) => {
                 if error.code != DXGI_ERROR_ACCESS_LOST.0 as u32 {
-                    self.dxgi_failed_at = Some(Instant::now());
+                    self.dxgi_failed(display, &error);
                 }
                 tracing::debug!(%error, "duplication DXGI perdue : recréée à la prochaine image");
                 self.dxgi = None;
                 None
             }
+        }
+    }
+
+    /// Retient l'échec ; une même erreur n'est journalisée en INFO qu'à sa première apparition.
+    fn dxgi_failed(&mut self, display: Display, error: &SystemError) {
+        let next = self.dxgi_retry.failed(Instant::now(), display, error.code);
+        let retry_in_secs = next.delay.as_secs();
+        if next.first {
+            tracing::info!(%error, retry_in_secs, "duplication DXGI indisponible : capture GDI");
+        } else {
+            tracing::debug!(%error, retry_in_secs, "duplication DXGI toujours indisponible");
         }
     }
 }
@@ -487,7 +536,13 @@ impl ScreenSource<SystemError> for DesktopSource {
         if let Some(captured) = self.try_dxgi(area, frame) {
             return Ok(captured);
         }
-        self.gdi.capture(area, frame)
+        let captured = self.gdi.capture(area, frame)?;
+        if !self.gdi_reported && self.started.elapsed() >= GDI_REPORT_AFTER {
+            self.gdi_reported = true;
+            // Même si l'écran n'est pas noir : une capture figée ou partielle se voit ici.
+            tracing::info!(details = %probe::report(area), "relevé de la capture GDI");
+        }
+        Ok(captured)
     }
 
     fn desktop(&mut self) -> DesktopKind {
@@ -496,7 +551,7 @@ impl ScreenSource<SystemError> for DesktopSource {
                 if changed {
                     // La duplication appartenait à l'ancien bureau.
                     self.dxgi = None;
-                    self.dxgi_failed_at = None;
+                    self.dxgi_retry.reset();
                 }
                 self.kind = kind;
                 kind
@@ -507,5 +562,10 @@ impl ScreenSource<SystemError> for DesktopSource {
                 self.kind
             }
         }
+    }
+
+    fn diagnose(&mut self, area: &CaptureArea) -> Option<String> {
+        let source = if self.dxgi.is_some() { "DXGI" } else { "GDI" };
+        Some(format!("source={source} {}", probe::report(area)))
     }
 }

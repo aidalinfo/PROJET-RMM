@@ -1,7 +1,7 @@
 //! Partie Windows du bureau distant : lancement de l'assistant par le service ([`service`]),
 //! assistant ([`helper`]) et ses briques : bureau d'entrée ([`input_desktop`]), capture
 //! ([`capture`]), encodeur Media Foundation ([`encoder`]), injection ([`inject`]), presse-papiers
-//! ([`clipboard`]), charge CPU ([`cpu`]).
+//! ([`clipboard`]), charge CPU ([`cpu`]), relevé d'une capture noire ([`probe`]).
 
 mod capture;
 mod clipboard;
@@ -10,6 +10,7 @@ mod encoder;
 mod helper;
 mod inject;
 mod input_desktop;
+mod probe;
 mod service;
 
 pub use helper::run_helper;

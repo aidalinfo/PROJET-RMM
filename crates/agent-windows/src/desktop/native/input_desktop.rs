@@ -36,13 +36,14 @@ pub(crate) struct InputDesktop {
 // que par son propriétaire (cette structure, à sa destruction).
 unsafe impl Send for InputDesktop {}
 
-fn desktop_name(desktop: HDESK) -> Result<String, SystemError> {
+/// Nom d'un bureau ou d'une station de fenêtres.
+pub(super) fn object_name(object: HANDLE) -> Result<String, SystemError> {
     let mut buffer = [0u16; 256];
     let mut needed = 0u32;
     // SAFETY : tampon local de la taille annoncée (en octets) ; sortie locale.
     unsafe {
         GetUserObjectInformationW(
-            HANDLE(desktop.0),
+            object,
             UOI_NAME,
             Some(buffer.as_mut_ptr().cast()),
             (buffer.len() * 2) as u32,
@@ -66,7 +67,7 @@ impl InputDesktop {
             )
         }
         .map_err(|error| SystemError::from_windows("OpenInputDesktop", &error))?;
-        let name = match desktop_name(desktop) {
+        let name = match object_name(HANDLE(desktop.0)) {
             Ok(name) => name,
             Err(error) => {
                 // SAFETY : handle ouvert ci-dessus, fermé une fois.
