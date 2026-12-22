@@ -12,7 +12,8 @@
 //! n'attendent la fin de l'image en cours (défaut L1 de la recette du lot 9).
 //!
 //! Ce qui dépend du système est derrière deux traits : [`Injector`] (clavier, souris, molette) et
-//! [`Clipboard`] (texte du presse-papiers, facultatif : absent sous X11).
+//! [`Clipboard`] (texte du presse-papiers, facultatif : absent sous X11 ; relais et journal :
+//! [`crate::clipboard`]).
 
 use std::io::{Read, Write};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -20,11 +21,12 @@ use std::sync::mpsc::{self, RecvTimeoutError, SyncSender};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use rmm_protocol::desktop::{DesktopControl, HelperStartup, MAX_CLIPBOARD_BYTES};
+use rmm_protocol::desktop::{DesktopControl, HelperStartup};
 use rmm_protocol::messages::DisplayFailure;
 use rmm_protocol::relay::{LegRole, RelayFrame};
 
 use crate::DesktopError;
+use crate::clipboard::{self, Clipboard, ClipboardRelay};
 use crate::framing::{read_frame, write_frame};
 use crate::geometry::CaptureArea;
 use crate::pipeline::Pipeline;
@@ -74,15 +76,6 @@ pub trait Injector: Send + 'static {
     fn last_seq(&self) -> u32;
     /// Relâche tout ce qui est enfoncé (fin de session).
     fn release_all(&mut self) -> Result<(), DesktopError>;
-}
-
-/// Presse-papiers texte du poste. Vit sur le fil du presse-papiers.
-pub trait Clipboard: Send + 'static {
-    /// Compteur de modifications (change à chaque copie sur le poste) ; `None` : illisible.
-    fn sequence(&mut self) -> Option<i64>;
-    /// Texte du presse-papiers (`None` : pas de texte).
-    fn read_text(&mut self) -> Result<Option<String>, DesktopError>;
-    fn write_text(&mut self, text: &str) -> Result<(), DesktopError>;
 }
 
 /// Envoie une trame au service sans jamais bloquer la capture : `false` si la file est pleine.
@@ -243,45 +236,20 @@ pub fn serve(
     }
 
     // Presse-papiers : dans les deux sens, automatique (comme sous Windows).
-    if let Some(mut clipboard) = clipboard {
+    if let Some(clipboard) = clipboard {
         let outgoing = outgoing.clone();
         let stop = Arc::clone(&stop);
         std::thread::Builder::new()
             .name("bureau-presse-papiers".into())
             .spawn(move || {
-                let mut seen = clipboard.sequence();
-                let mut last_set: Option<String> = None;
-                while !stop.load(Ordering::SeqCst) {
-                    match clipboard_rx.recv_timeout(CLIPBOARD_POLL) {
-                        Ok(text) => {
-                            match clipboard.write_text(&text) {
-                                Ok(()) => last_set = Some(text),
-                                Err(error) => tracing::debug!(%error, "presse-papiers non écrit"),
-                            }
-                            seen = clipboard.sequence();
-                            continue;
-                        }
-                        Err(RecvTimeoutError::Timeout) => {}
-                        Err(RecvTimeoutError::Disconnected) => break,
-                    }
-                    let now = clipboard.sequence();
-                    if now == seen {
-                        continue;
-                    }
-                    seen = now;
-                    match clipboard.read_text() {
-                        Ok(Some(text)) if should_announce(&text, last_set.as_deref()) => {
-                            let control = DesktopControl::Clipboard { text };
-                            if let Some(frame) = control_frame(&control)
-                                && !offer(&outgoing, &frame)
-                            {
-                                tracing::debug!("copie du poste non relayée (file pleine)");
-                            }
-                        }
-                        Ok(_) => {}
-                        Err(error) => tracing::debug!(%error, "presse-papiers illisible"),
-                    }
-                }
+                let send = |control: &DesktopControl| {
+                    control_frame(control).is_some_and(|frame| offer(&outgoing, &frame))
+                };
+                ClipboardRelay::new(clipboard, send, clipboard::log).run(
+                    &clipboard_rx,
+                    &stop,
+                    CLIPBOARD_POLL,
+                );
             })
             .map_err(thread_error)?;
     }
@@ -318,12 +286,6 @@ pub fn serve(
     result
 }
 
-/// Une copie faite sur le poste part vers les spectateurs, sauf si c'est le texte qu'ils viennent
-/// d'y déposer (pas d'écho) ou s'il dépasse la taille admise par le protocole.
-pub fn should_announce(text: &str, last_set: Option<&str>) -> bool {
-    !text.is_empty() && last_set != Some(text) && text.len() <= MAX_CLIPBOARD_BYTES
-}
-
 #[cfg(test)]
 mod tests {
     use rmm_protocol::desktop::MouseButton;
@@ -357,14 +319,5 @@ mod tests {
             ),
             Route::Input
         );
-    }
-
-    #[test]
-    fn une_copie_du_poste_n_est_pas_renvoyee_en_echo() {
-        assert!(should_announce("bonjour", None));
-        assert!(should_announce("bonjour", Some("autre")));
-        assert!(!should_announce("bonjour", Some("bonjour")));
-        assert!(!should_announce("", None));
-        assert!(!should_announce(&"x".repeat(MAX_CLIPBOARD_BYTES + 1), None));
     }
 }
