@@ -4,7 +4,7 @@
 // Chaque page s'ouvre sur une réponse directe (lede), puis le détail en listes et tableaux.
 import { cards, esc, points, prose, table } from './composants.mjs'
 import { LIENS } from './textes.mjs'
-import { TARIFS as T, bouton, boutonsAttente, eur, MENTION_MCP, formulaireTarifs, mensuelCloud } from './tarifs.mjs'
+import { TARIFS as T, bouton, boutonsAttente, eur, MENTION_MCP, formulaireTarifs, mensuelCloud, niveauxSupport, SUPPORT } from './tarifs.mjs'
 
 const L = 'fr'
 const a = (href, text) => href.startsWith('http') ? `<a href="${href}" rel="noopener">${text}</a>` : `<a href="${href}">${text}</a>`
@@ -768,8 +768,13 @@ export const FR = {
         title: 'Qu’est-ce qui est disponible maintenant ?',
         body: table(['Offre', 'Prix HT', 'Conditions'], [
           ['Libre (auto-hébergé)', 'Gratuit', 'Illimité, sur votre serveur, licence AGPL-3.0, toutes les fonctions'],
-          ['Support du libre', `${T.support.map((c) => eur(c, L)).join(' ou ')} par mois et par instance`, 'Pour une instance auto-hébergée']
+          ['Support du libre', `${T.support.map((n) => eur(n.prix, L)).join(' ou ')} par mois et par instance`, 'Pour une instance auto-hébergée (<a href="#support">contenu des deux niveaux</a>)']
         ], 'Offres disponibles') + prose(`<p>Le libre s’installe sans nous : voir le ${a(LIENS.installation, 'guide d’installation')} et la page <a href="/hebergement/">Hébergement</a>.</p>`)
+      },
+      {
+        title: 'Que contient le support du libre ?',
+        id: 'support',
+        body: prose(`<p>${SUPPORT.fr.gratuit}</p>`) + niveauxSupport(L) + prose(`<p>${SUPPORT.fr.limites}</p>`) + `\n<p class="vsnote">${SUPPORT.fr.note}</p>`
       },
       {
         title: 'Tarifs prévus à l’ouverture du SaaS',
@@ -802,7 +807,7 @@ export const FR = {
       {
         title: 'Une question, un devis ?',
         id: 'nous-contacter',
-        body: prose('<p>Pour le support du libre ou une prestation, écrivez-nous ; la commande se fait sur devis, sans souscription en ligne, selon les <a href="/juridique/cgv.html">conditions générales de vente</a>.</p>') + formulaireTarifs('contact', L)
+        body: prose('<p>Pour le support de PALMI auto-hébergé ou une prestation ponctuelle, contactez-nous pour obtenir un devis, sans souscription en ligne. L’annexe « Support PALMI » jointe au devis de support précise les services inclus et leurs conditions.</p>') + formulaireTarifs('contact', L)
       }
     ]
   },

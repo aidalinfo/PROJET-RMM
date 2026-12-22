@@ -195,6 +195,7 @@ code{font-family:var(--mono);font-size:.9em}
 .tbl tbody th{font-weight:600;color:var(--t1);width:32%}
 .tbl td{color:var(--t2)}
 .tbl+.prose{margin-top:20px}
+.verdict+.prose{margin-top:20px}
 .tbl-scroll+.prose{margin-top:20px}
 
 /* Comparatifs (#212) : tableau à quatre colonnes, défilant sur tablette ; au téléphone, chaque cellule porte l'étiquette de sa colonne. */

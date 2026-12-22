@@ -2,7 +2,7 @@
 // Same rule: no invented fact. Paths are translated; each page pairs with its French twin through hreflang.
 import { cards, esc, points, prose, table } from './composants.mjs'
 import { LIENS, lienInstallation } from './textes.mjs'
-import { TARIFS as T, bouton, boutonsAttente, eur, MENTION_MCP, formulaireTarifs, mensuelCloud } from './tarifs.mjs'
+import { TARIFS as T, bouton, boutonsAttente, eur, MENTION_MCP, formulaireTarifs, mensuelCloud, niveauxSupport, SUPPORT } from './tarifs.mjs'
 
 const L = 'en'
 const a = (href, text) => href.startsWith('http') ? `<a href="${href}" rel="noopener">${text}</a>` : `<a href="${href}">${text}</a>`
@@ -764,8 +764,13 @@ export const EN = {
         title: 'What is available now?',
         body: table(['Offer', 'Price excl. VAT', 'Terms'], [
           ['Open source (self-hosted)', 'Free', 'Unlimited, on your server, AGPL-3.0 license, every feature'],
-          ['Open-source support', `${T.support.map((c) => eur(c, L)).join(' or ')} per month per instance`, 'For a self-hosted instance']
+          ['Open-source support', `${T.support.map((n) => eur(n.prix, L)).join(' or ')} per month per instance`, 'For a self-hosted instance (<a href="#support">what each level includes</a>)']
         ], 'Offers available') + prose(`<p>The open-source edition installs without us: see the ${a(lienInstallation(L), 'installation guide')} and the <a href="/en/hosting/">Hosting</a> page.</p>`)
+      },
+      {
+        title: 'What does open-source support include?',
+        id: 'support',
+        body: prose(`<p>${SUPPORT.en.gratuit}</p>`) + niveauxSupport(L) + prose(`<p>${SUPPORT.en.limites}</p>`) + `\n<p class="vsnote">${SUPPORT.en.note}</p>`
       },
       {
         title: 'Planned pricing at SaaS launch',
@@ -798,7 +803,7 @@ export const EN = {
       {
         title: 'A question, a quotation?',
         id: 'nous-contacter',
-        body: prose('<p>For open-source support or a service, write to us; orders are placed on quotation, with no online sign-up, under the <a href="/juridique/cgv.html" hreflang="fr">terms of sale</a> (in French).</p>') + formulaireTarifs('contact', L)
+        body: prose('<p>For self-hosted PALMI support or a one-off service, contact us for a quote. Online sign-up is unavailable. The “Support PALMI” annex attached to your support quote sets out what’s included and the terms that apply.</p>') + formulaireTarifs('contact', L)
       }
     ]
   },

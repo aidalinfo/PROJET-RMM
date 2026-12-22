@@ -25,9 +25,10 @@ const VIEWPORTS = {
 
 /** Pages capturées : l'accueil dans les deux versions, puis les pages du gabarit (après seulement). */
 const PAGES = {
-  avant: [['accueil-fr', '/'], ['accueil-en', '/en/']],
+  avant: [['accueil-fr', '/'], ['accueil-en', '/en/'], ['tarifs', '/tarifs/'], ['en-pricing', '/en/pricing/']],
   apres: [
     ['accueil-fr', '/'], ['accueil-en', '/en/'],
+    ['tarifs', '/tarifs/'], ['en-pricing', '/en/pricing/'],
     ['fonctionnalites', '/fonctionnalites/'], ['bureau-a-distance', '/fonctionnalites/bureau-a-distance/'],
     ['faq', '/faq/'], ['404', '/page-absente/'], ['msp', '/msp/'], ['securite', '/securite/'],
     ['plan-du-site', '/plan-du-site/'], ['en-remote-desktop', '/en/features/remote-desktop/']

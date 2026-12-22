@@ -28,8 +28,22 @@ export const TARIFS = {
   fondateur: { prix: 100, organisations: 50, moisGarantis: 24 },
   /** Libre, auto-hébergé : gratuit et illimité. */
   libre: 0,
-  /** Support du libre : par mois et par instance. */
-  support: [4900, 9900],
+  /**
+   * Support du libre (#325, contenu validé le 22/12/2026) : prix par mois et par instance, puis une valeur par
+   * ligne de SUPPORT.lignes. Les délais sont des objectifs, pas des garanties ; n'y ajouter aucune promesse.
+   */
+  support: [
+    {
+      prix: 4900,
+      fr: { nom: 'Essentiel', contact: 'E-mail', reponse: '2 jours ouvrés', temps: '1 h par mois', misesAJour: 'Questions et diagnostic' },
+      en: { nom: 'Essential', contact: 'Email', reponse: '2 business days', temps: '1 h per month', misesAJour: 'Questions and diagnosis' }
+    },
+    {
+      prix: 9900,
+      fr: { nom: 'Pro', contact: 'E-mail et visio', reponse: '1 jour ouvré', temps: '2 h par mois', misesAJour: 'Questions et diagnostic, et une mise à jour accompagnée par trimestre (1 h maximum, prise sur le temps inclus)' },
+      en: { nom: 'Pro', contact: 'Email and video call', reponse: '1 business day', temps: '2 h per month', misesAJour: 'Questions and diagnosis, and one assisted update per quarter (1 h maximum, taken from the included time)' }
+    }
+  ],
   /** Exemples de facture mensuelle du SaaS, en nombre d'appareils (paiement mensuel et annuel). */
   exemples: [5, 25, 100, 250],
   /**
@@ -57,6 +71,40 @@ export const TARIFS = {
 export const MENTION_MCP = {
   fr: { inclus: 'Serveur MCP et agents IA inclus, sans supplément par utilisateur ni par connexion d’agent IA.', fournisseur: 'L’abonnement au fournisseur d’IA reste à la charge du client.' },
   en: { inclus: 'MCP server and AI agents included, at no extra charge per user or per AI agent connection.', fournisseur: 'The subscription to the AI provider remains the customer’s own cost.' }
+}
+
+/** Libellés communs aux deux niveaux de support (#325). */
+export const SUPPORT = {
+  fr: {
+    prix: (montant) => `${montant} HT par mois et par instance`,
+    lignes: { contact: 'Contact', reponse: 'Première réponse visée', temps: 'Temps inclus', misesAJour: 'Mises à jour' },
+    gratuit: 'Le logiciel reste gratuit et complet sans support.',
+    limites: 'Au-delà du temps inclus : sur devis. Les délais sont des objectifs, pas des garanties.',
+    note: 'Support du lundi au vendredi, de 9 h à 18 h (heure de Paris), hors jours fériés. Le temps non utilisé ne se reporte pas. Astreinte, développement et administration du serveur ou des appareils non compris. Contrat mensuel, résiliable avant chaque échéance.'
+  },
+  en: {
+    prix: (montant) => `${montant} per month per instance, excluding VAT`,
+    lignes: { contact: 'Contact', reponse: 'Target first response', temps: 'Included time', misesAJour: 'Updates' },
+    gratuit: 'The software stays free and complete without support.',
+    limites: 'Beyond the included time: on quotation. Response times are targets, not guarantees.',
+    note: 'Support Monday to Friday, 9 am to 6 pm (Paris time), excluding public holidays. Unused time does not carry over. On-call duty, development and administration of the server or devices are not included. Monthly contract, cancellable before each renewal date.'
+  }
+}
+
+/** Les deux niveaux de support côte à côte, empilés sous 900 px (cartes `.choix` des comparatifs). */
+export function niveauxSupport (lang) {
+  const s = SUPPORT[lang]
+  // l'anglais colle les deux-points au mot ; le français les précède d'une espace (rendue insécable au rendu)
+  const deuxPoints = lang === 'fr' ? ' : ' : ': '
+  const carte = (n) => `<div class="choix palmi">
+<h3>${n[lang].nom}${deuxPoints}${s.prix(eur(n.prix, lang))}</h3>
+<ul>
+${Object.entries(s.lignes).map(([cle, libelle]) => `<li><strong>${libelle}</strong>${deuxPoints}${n[lang][cle]}</li>`).join('\n')}
+</ul>
+</div>`
+  return `<div class="verdict">
+${TARIFS.support.map(carte).join('\n')}
+</div>`
 }
 
 /**
