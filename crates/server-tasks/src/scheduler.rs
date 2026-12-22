@@ -39,7 +39,7 @@ use rmm_protocol::messages::{AgentMessage, Correlation, ServerMessage};
 use rmm_protocol::package::{Artifact, InstallUpdates, PackageInstall, PackageSource};
 use rmm_server_core::repo::deployments::{
     Deployment, DeploymentKind, SchedulerDeployment, TargetCandidate, TargetClaim, TargetOutcome,
-    TargetStatus, is_deployment_result, new_download_token,
+    TargetStatus, UPDATES_NEVER_SCANNED_REASON, is_deployment_result, new_download_token,
 };
 use rmm_server_core::repo::packages::{PackageKind, PackageVersion};
 use rmm_server_core::repo::retention::PurgeMode;
@@ -720,7 +720,13 @@ impl Scheduler {
             Plan::Unservable(reason) => Ok(Prepared::Settle(TargetOutcome::failure(reason))),
             Plan::Updates => {
                 let update_ids = if deployment.update_ids.is_empty() {
-                    self.db.pending_update_ids(scope, machine).await?
+                    // Jamais relevé n'est pas « à jour » (issue #337) : échec explicite.
+                    let Some(pending) = self.db.pending_update_ids(scope, machine).await? else {
+                        return Ok(Prepared::Settle(TargetOutcome::failure(
+                            UPDATES_NEVER_SCANNED_REASON,
+                        )));
+                    };
+                    pending
                 } else {
                     deployment.update_ids.clone()
                 };

@@ -25,8 +25,8 @@ export function ok(data: unknown, status = 200): FakeResponse {
   return { data, response: new Response(null, { status }) }
 }
 
-export function fail(status: number, code: string): FakeResponse {
-  return { error: { code, message: code }, response: new Response(null, { status }) }
+export function fail(status: number, code: string, message = code): FakeResponse {
+  return { error: { code, message }, response: new Response(null, { status }) }
 }
 
 export function createFakeClient(routes: Record<string, Handler>) {

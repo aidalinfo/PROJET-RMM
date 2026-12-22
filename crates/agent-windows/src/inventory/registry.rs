@@ -50,8 +50,9 @@ impl Key {
         open(*self.handle, name, self.view)
     }
 
-    /// Noms des sous-clés.
-    pub(crate) fn subkey_names(&self) -> Vec<String> {
+    /// Noms des sous-clés, et l'erreur qui a interrompu l'énumération, s'il y en a une (les noms déjà
+    /// lus sont gardés).
+    pub(crate) fn subkey_names(&self) -> (Vec<String>, Option<SystemError>) {
         let mut names = Vec::new();
         for index in 0u32.. {
             let mut buffer = [0u16; MAX_KEY_NAME];
@@ -75,11 +76,14 @@ impl Key {
             if status == ERROR_SUCCESS {
                 names.push(from_wide(&buffer[..(len as usize).min(MAX_KEY_NAME)]));
             } else if status != ERROR_MORE_DATA {
-                break;
+                return (
+                    names,
+                    Some(SystemError::from_win32("RegEnumKeyExW", status.0)),
+                );
             }
             // `ERROR_MORE_DATA` : nom trop long pour une clé valide, on passe à la suivante.
         }
-        names
+        (names, None)
     }
 
     /// Valeur texte (`REG_SZ` ou `REG_EXPAND_SZ`, non développée).
@@ -116,6 +120,10 @@ impl Key {
                 Some(&mut size),
             )
         };
+        if status != ERROR_SUCCESS && status != ERROR_FILE_NOT_FOUND {
+            let error = SystemError::from_win32("RegQueryValueExW", status.0);
+            tracing::warn!(value = name, %error, "valeur du registre illisible");
+        }
         if status != ERROR_SUCCESS || size > MAX_VALUE_BYTES {
             return None;
         }

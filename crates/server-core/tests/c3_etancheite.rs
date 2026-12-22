@@ -2411,11 +2411,28 @@ async fn lot5_a_reaches_nothing_of_b(
             .await,
         "store_pending_updates",
     );
-    assert!(
-        db.pending_update_ids(a, machine_b)
-            .await
-            .expect("ids")
-            .is_empty()
+    // Le relevé tardif enregistré par la passerelle porte la portée de l'agent : ni la machine
+    // d'une autre organisation, ni (garde de l'agent) une machine que cet agent ne tient pas.
+    assert_not_found(
+        db.store_pending_updates(agent_a, machine_b, &[windows_update("pirate")], now)
+            .await,
+        "store_pending_updates (agent)",
+    );
+    let impostor = OrgScope::for_agent(a.org_id().clone(), agent_b);
+    assert_not_found(
+        db.store_pending_updates(&impostor, machine_a, &[windows_update("pirate")], now)
+            .await,
+        "store_pending_updates (autre agent)",
+    );
+    assert_not_found(
+        db.store_late_pending_updates(agent_a, machine_b, &[windows_update("pirate")], now)
+            .await,
+        "store_late_pending_updates",
+    );
+    // La machine de B a un relevé (« upd-b ») : A n'en apprend rien, pas même qu'il existe.
+    assert_eq!(
+        db.pending_update_ids(a, machine_b).await.expect("ids"),
+        None
     );
     db.remove_pending_updates(a, machine_b, &["upd-b".to_owned()])
         .await

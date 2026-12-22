@@ -1225,6 +1225,7 @@
       "search": "Name, publisher or version",
       "count": "{shown} of {total} programs",
       "empty": "No software reported by the inventory.",
+      "neverCollected": "No inventory received from this device: its software is unknown.",
       "noMatch": "No software matches this search.",
       "loadError": "Could not load the software.",
       "columns": {
@@ -2428,6 +2429,7 @@
       "agentTimeout": "no answer from the agent in time",
       "agentDisconnected": "agent connection closed before the answer",
       "notWindowsUpdates": "Windows updates: the device does not run Windows",
+      "updatesNeverScanned": "the device was never queried for updates: nothing was installed. Open its Updates tab, click Refresh, then retry the deployment",
       "notWindowsPackage": "Windows package: the device does not run Windows",
       "notLinuxPackage": "Linux package: the device does not run Linux",
       "debOnRpm": ".deb package: RPM-family distribution (Rocky Linux, AlmaLinux, Fedora)",
@@ -2465,7 +2467,7 @@
       "version": "Version",
       "chooseVersion": "Choose a version",
       "noReadyVersion": "No installable version: upload a version’s file first.",
-      "updatesNote": "Each device installs the updates pending at installation time. To pick specific updates, use a device’s “Updates” tab.",
+      "updatesNote": "Each device installs the updates pending at installation time. To pick specific updates, use a device’s “Updates” tab. A device that was never queried for updates will fail: open its “Updates” tab and click “Refresh” first.",
       "target": "Target",
       "targetMachines": "Devices",
       "targetGroup": "Group",
@@ -2664,7 +2666,9 @@
       "flags": "Notes"
     },
     "errors": {
-      "agent": "The agent could not query Windows Update on this device."
+      "agent": "The agent could not query Windows Update on this device.",
+      "agentCode": "The agent could not query Windows Update on this device (Windows code {code}).",
+      "timeout": "The device did not respond in time. If the search is running, it may still complete: reload the page in a few minutes, then refresh again if the result has not changed."
     }
   },
   "agentUpdates": {

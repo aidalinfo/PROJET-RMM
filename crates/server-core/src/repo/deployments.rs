@@ -63,6 +63,10 @@ pub const MAX_START_DELAY: time::Duration = time::Duration::days(365);
 pub const MAX_ACTIVE_DEPLOYMENTS_PER_ORG: i64 = 200;
 /// Délai d'installation par défaut des correctifs Windows.
 pub const DEFAULT_UPDATES_TIMEOUT_SECS: u32 = 4 * 3600;
+/// Motif d'une machine dont les correctifs en attente n'ont jamais été relevés : rien ne dit qu'elle
+/// est à jour, le déploiement ne peut donc pas y réussir. Traduit par la console
+/// (`utils/deployment-events.ts`).
+pub const UPDATES_NEVER_SCANNED_REASON: &str = "correctifs jamais relevés sur cette machine : rien n'a été installé, rafraîchissez ses correctifs puis relancez";
 /// Nombre maximal de correctifs nommés dans un déploiement.
 pub const MAX_UPDATE_IDS: usize = 500;
 /// Fin de journal d'installeur conservée par machine.
@@ -2178,12 +2182,25 @@ impl Database {
         refresh_status(&mut conn, scope.org_id(), id, now).await
     }
 
-    /// Identifiants des correctifs en attente relevés sur une machine de l'organisation.
+    /// Identifiants des correctifs en attente relevés sur une machine de l'organisation ; `None` si
+    /// aucun relevé n'a jamais été enregistré (ou si la machine n'est plus là), à ne pas confondre
+    /// avec un relevé vide (aucun correctif en attente).
     pub async fn pending_update_ids(
         &self,
         scope: &OrgScope,
         machine: MachineId,
-    ) -> Result<Vec<String>> {
+    ) -> Result<Option<Vec<String>>> {
+        let scanned: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM rmm.machines WHERE organization_id = $1 AND id = $2 \
+             AND deleted_at IS NULL AND updates_scanned_at IS NOT NULL)",
+        )
+        .bind(scope.org_id().as_str())
+        .bind(machine.0)
+        .fetch_one(self.pool())
+        .await?;
+        if !scanned {
+            return Ok(None);
+        }
         let ids = sqlx::query_scalar(
             "SELECT update_id FROM rmm.machine_pending_updates \
              WHERE organization_id = $1 AND machine_id = $2 ORDER BY update_id",
@@ -2192,7 +2209,7 @@ impl Database {
         .bind(machine.0)
         .fetch_all(self.pool())
         .await?;
-        Ok(ids)
+        Ok(Some(ids))
     }
 
     /// Retire du relevé d'une machine les correctifs installés (garde de l'agent si la portée est

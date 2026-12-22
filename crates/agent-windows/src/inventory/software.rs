@@ -8,6 +8,8 @@
 
 use rmm_protocol::inventory::InstalledSoftware;
 
+use crate::SystemError;
+
 /// Valeurs utiles d'une sous-clé `Uninstall`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct UninstallEntry {
@@ -18,6 +20,75 @@ pub struct UninstallEntry {
     pub system_component: Option<u32>,
     pub parent_key_name: Option<String>,
     pub release_type: Option<String>,
+}
+
+/// Lecture de la clé `Uninstall` d'une vue du registre.
+#[derive(Debug, Default)]
+pub struct ViewRead {
+    /// Une entrée par sous-clé, ou l'erreur de son ouverture.
+    pub entries: Vec<Result<UninstallEntry, SystemError>>,
+    /// Erreur qui a interrompu l'énumération des sous-clés.
+    pub interrupted: Option<SystemError>,
+}
+
+/// Ce qui n'a pas pu être lu dans une vue. Ni nom de logiciel ni nom de sous-clé : seulement la
+/// fonction, le code et le nombre.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReadFailure {
+    /// Vue concernée (« 64 bits », « 32 bits »).
+    pub view: &'static str,
+    /// Première erreur rencontrée.
+    pub error: SystemError,
+    /// Sous-clés illisibles ; 0 si c'est la clé elle-même ou son énumération qui a échoué.
+    pub unreadable: usize,
+}
+
+/// Logiciels des vues lues, et les échecs à journaliser : une vue ou une sous-clé illisible
+/// n'empêche pas les autres.
+pub fn software_from_views(
+    views: impl IntoIterator<Item = (&'static str, Result<ViewRead, SystemError>)>,
+) -> (Vec<InstalledSoftware>, Vec<ReadFailure>) {
+    let mut entries = Vec::new();
+    let mut failures = Vec::new();
+    for (view, read) in views {
+        let read = match read {
+            Ok(read) => read,
+            Err(error) => {
+                failures.push(ReadFailure {
+                    view,
+                    error,
+                    unreadable: 0,
+                });
+                continue;
+            }
+        };
+        if let Some(error) = read.interrupted {
+            failures.push(ReadFailure {
+                view,
+                error,
+                unreadable: 0,
+            });
+        }
+        let mut first = None;
+        let mut unreadable = 0;
+        for entry in read.entries {
+            match entry {
+                Ok(entry) => entries.push(entry),
+                Err(error) => {
+                    unreadable += 1;
+                    first.get_or_insert(error);
+                }
+            }
+        }
+        if let Some(error) = first {
+            failures.push(ReadFailure {
+                view,
+                error,
+                unreadable,
+            });
+        }
+    }
+    (installed_software(entries), failures)
 }
 
 /// Types de publication qui désignent une mise à jour et non un logiciel.
@@ -154,5 +225,63 @@ mod tests {
         assert_eq!(normalize_install_date("20241399"), "20241399");
         assert_eq!(normalize_install_date("31/01/2024"), "31/01/2024");
         assert_eq!(normalize_install_date(" 20240131 "), "2024-01-31");
+    }
+
+    fn denied(call: &'static str) -> SystemError {
+        SystemError {
+            call,
+            code: 0x8007_0005,
+            message: "Accès refusé.".into(),
+        }
+    }
+
+    #[test]
+    fn une_vue_illisible_n_empeche_pas_l_autre_et_son_code_est_rendu() {
+        let (list, failures) = software_from_views([
+            ("64 bits", Err(denied("RegOpenKeyExW"))),
+            (
+                "32 bits",
+                Ok(ViewRead {
+                    entries: vec![Ok(entry("7-Zip 26.06 (x64)", "26.06"))],
+                    interrupted: None,
+                }),
+            ),
+        ]);
+        assert_eq!(list.len(), 1);
+        assert_eq!(list[0].name, "7-Zip 26.06 (x64)");
+        assert_eq!(
+            failures,
+            vec![ReadFailure {
+                view: "64 bits",
+                error: denied("RegOpenKeyExW"),
+                unreadable: 0,
+            }]
+        );
+    }
+
+    #[test]
+    fn les_sous_cles_illisibles_sont_comptees_sans_perdre_les_autres() {
+        let (list, failures) = software_from_views([(
+            "64 bits",
+            Ok(ViewRead {
+                entries: vec![
+                    Err(denied("RegOpenKeyExW")),
+                    Ok(entry("7-Zip 26.06 (x64)", "26.06")),
+                    Err(denied("RegOpenKeyExW")),
+                ],
+                interrupted: Some(denied("RegEnumKeyExW")),
+            }),
+        )]);
+        assert_eq!(list.len(), 1);
+        assert_eq!(failures.len(), 2);
+        assert_eq!(failures[0].error.call, "RegEnumKeyExW");
+        assert_eq!(failures[1].unreadable, 2);
+    }
+
+    #[test]
+    fn un_poste_sans_logiciel_n_est_pas_un_echec() {
+        let (list, failures) = software_from_views([("64 bits", Ok(ViewRead::default()))]);
+        assert!(list.is_empty());
+        assert!(failures.is_empty());
     }
 }

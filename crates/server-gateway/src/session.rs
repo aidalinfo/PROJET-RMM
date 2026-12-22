@@ -35,16 +35,18 @@
 //! fois la session inscrite, avant l'envoi de l'acceptation. Une désactivation ou un retrait
 //! survenu pendant la poignée de main est donc vu ici, ou bien coupe la session déjà inscrite.
 
+use std::collections::HashMap;
 use std::net::IpAddr;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
 use rmm_protocol::codec;
 use rmm_protocol::handshake::{AgentCapability, AgentInfo, OsFamily, RejectReason, ServerAuth};
 use rmm_protocol::help::clean_help_message;
-use rmm_protocol::ids::AgentId;
+use rmm_protocol::ids::{AgentId, RequestId};
 use rmm_protocol::messages::{AgentMessage, Correlation, ServerMessage};
+use rmm_protocol::package::WindowsUpdate;
 use rmm_protocol::update::UpdateState;
 use rmm_server_core::metrics;
 use rmm_server_core::repo::enrollment::AgentLookup;
@@ -87,6 +89,9 @@ const AUDIT_RATE: f64 = 0.1;
 const MAX_INVALID_FRAMES: u32 = 32;
 /// Trames illisibles journalisées une à une ; les suivantes ne le sont plus.
 const LOGGED_INVALID_FRAMES: u32 = 4;
+/// Durée pendant laquelle la réponse à une recherche de correctifs est encore acceptée (l'agent
+/// abandonne la sienne au bout de 15 minutes).
+const SCAN_MEMORY: time::Duration = time::Duration::hours(1);
 /// Intervalle minimal entre deux inventaires non demandés enregistrés (l'agent n'en envoie qu'un,
 /// à la connexion).
 const MIN_INVENTORY_INTERVAL: Duration = Duration::from_secs(300);
@@ -283,6 +288,12 @@ struct Session<'a> {
     audit: Mutex<TokenBucket>,
     /// Instant du dernier inventaire enregistré.
     last_inventory: Mutex<Option<Instant>>,
+    /// Inventaire redemandé par la session après l'installation d'un paquet : sa réponse est
+    /// enregistrée même si le précédent date de moins de [`MIN_INVENTORY_INTERVAL`].
+    refresh_inventory: Mutex<Option<RequestId>>,
+    /// Recherches de correctifs envoyées à l'agent et sans réponse, avec l'instant de leur envoi. Vidé
+    /// à chaque fin d'installation de correctifs : leur résultat ne la verrait pas.
+    scans: Mutex<HashMap<RequestId, OffsetDateTime>>,
 }
 
 /// Relit l'état de la machine une fois la session inscrite (#17) : rend le refus à envoyer si
@@ -324,6 +335,8 @@ where
         scope: session.scope.with_source_ip(ctx.peer),
         audit: Mutex::new(TokenBucket::new(AUDIT_BURST, AUDIT_RATE, Instant::now())),
         last_inventory: Mutex::new(None),
+        refresh_inventory: Mutex::new(None),
+        scans: Mutex::new(HashMap::new()),
     };
     let registration = ctx
         .hub
@@ -502,6 +515,7 @@ impl Session<'_> {
                     let Some(outgoing) = outgoing else {
                         return SessionEnd::Replaced;
                     };
+                    self.note_scan(&outgoing);
                     if let Err(end) = send(ws, &outgoing).await {
                         return end;
                     }
@@ -660,9 +674,9 @@ impl Session<'_> {
     /// Enregistre ce qui doit survivre, remet une réponse attendue, puis diffuse.
     async fn on_message(&self, mut message: AgentMessage, size: usize, pending: &hub::PendingMap) {
         limits::clean_message(&mut message);
-        if let AgentMessage::Inventory { .. } = message {
+        if let AgentMessage::Inventory { request_id, .. } = message {
             // Ni diffusé ni, s'il n'est pas attendu, enregistré plus d'une fois par intervalle.
-            let awaited = hub::is_awaited(pending, &message);
+            let awaited = hub::is_awaited(pending, &message) || self.is_refresh(request_id);
             if awaited || self.inventory_due() {
                 self.persist(&message).await;
             } else {
@@ -672,7 +686,26 @@ impl Session<'_> {
             return;
         }
         self.persist(&message).await;
-        hub::deliver_reply(pending, &message);
+        let delivered = hub::deliver_reply(pending, &message);
+        match &message {
+            AgentMessage::WindowsUpdates {
+                request_id,
+                updates,
+            } => {
+                let requested_at = self.scans().remove(request_id);
+                if !delivered {
+                    self.store_late_scan(updates, requested_at).await;
+                }
+            }
+            // Des correctifs ont pu être installés, même en cas d'échec : une recherche commencée
+            // avant les rendrait encore « en attente ».
+            AgentMessage::WindowsUpdatesInstalled(_)
+            | AgentMessage::Error {
+                correlation: Correlation::Deployment(_),
+                ..
+            } => self.scans().clear(),
+            _ => {}
+        }
         // Taille de la trame reçue : borne la mémoire que retient la diffusion (#112).
         let published = self.ctx.hub.publish(
             AgentEvent {
@@ -696,6 +729,88 @@ impl Session<'_> {
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
         last.is_none_or(|at| at.elapsed() >= MIN_INVENTORY_INTERVAL)
+    }
+
+    /// Cet inventaire répond-il à la demande faite par la session ([`Self::request_inventory`]) ?
+    fn is_refresh(&self, request: Option<RequestId>) -> bool {
+        let mut expected = self
+            .refresh_inventory
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let matches = request.is_some() && *expected == request;
+        if matches {
+            *expected = None;
+        }
+        matches
+    }
+
+    /// Redemande l'inventaire après l'installation d'un paquet (issue #338) : l'agent ne l'envoie de
+    /// lui-même qu'à la connexion, le logiciel installé n'apparaîtrait qu'à la suivante.
+    fn request_inventory(&self) {
+        let request_id = RequestId::new_random();
+        *self
+            .refresh_inventory
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(request_id);
+        if let Err(error) = self
+            .ctx
+            .hub
+            .send(&self.agent, ServerMessage::InventoryRequest { request_id })
+        {
+            tracing::warn!(agent_id = %self.agent, %error, "inventaire non redemandé après l'installation");
+        }
+    }
+
+    fn scans(&self) -> MutexGuard<'_, HashMap<RequestId, OffsetDateTime>> {
+        self.scans.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Retient l'instant d'envoi d'une recherche de correctifs ; oublie celles restées sans réponse.
+    fn note_scan(&self, order: &ServerMessage) {
+        if let ServerMessage::ListWindowsUpdates { request_id } = order {
+            let now = OffsetDateTime::now_utc();
+            let mut scans = self.scans();
+            scans.retain(|_, sent_at| now - *sent_at < SCAN_MEMORY);
+            scans.insert(*request_id, now);
+        }
+    }
+
+    /// Relevé de correctifs que plus personne n'attend : la recherche Windows Update a duré plus
+    /// longtemps que la requête de l'API (5 minutes, contre 15 pour l'agent). Il est enregistré au
+    /// lieu d'être perdu (issue #337), dans la limite du débit d'audit de l'agent, sauf s'il est
+    /// périmé : relevé plus récent que `requested_at`, ou installation terminée depuis (`None`, comme
+    /// pour une recherche que la session n'a pas demandée).
+    async fn store_late_scan(
+        &self,
+        updates: &[WindowsUpdate],
+        requested_at: Option<OffsetDateTime>,
+    ) {
+        let Some(requested_at) = requested_at else {
+            tracing::info!(agent_id = %self.agent, "relevé tardif des correctifs périmé : écarté");
+            return;
+        };
+        if !self.audit_allowed("windows_updates.scan") {
+            return;
+        }
+        match self
+            .ctx
+            .db
+            .store_late_pending_updates(&self.scope, self.machine, updates, requested_at)
+            .await
+        {
+            Ok(true) => tracing::info!(
+                agent_id = %self.agent,
+                count = updates.len(),
+                "relevé tardif des correctifs enregistré"
+            ),
+            Ok(false) => tracing::info!(
+                agent_id = %self.agent,
+                "relevé tardif des correctifs écarté : un relevé plus récent existe"
+            ),
+            Err(error) => {
+                tracing::warn!(agent_id = %self.agent, %error, "relevé tardif des correctifs non enregistré");
+            }
+        }
     }
 
     /// L'agent peut-il encore faire écrire une entrée d'audit ? Au-delà de son seau, l'entrée est
@@ -893,6 +1008,9 @@ impl Session<'_> {
             .await?;
         if let Some(status) = recorded {
             tracing::debug!(agent_id = %self.agent, status = status.as_str(), "résultat de déploiement enregistré");
+            if status.is_success() && matches!(message, AgentMessage::PackageResult(_)) {
+                self.request_inventory();
+            }
         }
         Ok(())
     }

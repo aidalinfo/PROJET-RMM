@@ -27,6 +27,7 @@ use rmm_protocol::package::{
 use rmm_server_core::repo::commands::{NO_RESULT_REASON, NewCommandJob, ResultStatus};
 use rmm_server_core::repo::deployments::{
     DeploymentPayload, DeploymentStatus, DeploymentTargets, NewDeployment, TargetStatus,
+    UPDATES_NEVER_SCANNED_REASON,
 };
 use rmm_server_core::repo::maintenance::{NewMaintenanceWindow, WindowRule};
 use rmm_server_core::repo::packages::{NewPackage, NewPackageVersion, PackageKind};
@@ -517,6 +518,79 @@ async fn critere_4_les_correctifs_en_attente_sont_installes_sur_ordre() {
             .iter()
             .any(|e| e.action == "windows_updates.install")
     );
+}
+
+/// #337 : une machine dont les correctifs n'ont jamais été relevés n'est pas « à jour ». Avant : le
+/// déploiement finissait « réussi » sans que l'agent ait été interrogé.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn des_correctifs_jamais_releves_ne_finissent_pas_reussis() {
+    let db = database().await;
+    let hub = FakeHub::new();
+    let clock = clock_at(AFTERNOON);
+    let scheduler = scheduler(&db, &hub, &clock, config());
+    let fleet = fleet(&db, &hub, 2).await;
+    let (never, up_to_date) = (fleet.machines[0].id, fleet.machines[1].id);
+    db.store_pending_updates(&fleet.scope, up_to_date, &[], clock.now_for_test())
+        .await
+        .expect("relevé vide");
+    assert_eq!(
+        db.pending_update_ids(&fleet.scope, never)
+            .await
+            .expect("ids"),
+        None
+    );
+    assert_eq!(
+        db.pending_update_ids(&fleet.scope, up_to_date)
+            .await
+            .expect("ids"),
+        Some(Vec::new())
+    );
+
+    let request = |update_ids: Vec<String>, targets| NewDeployment {
+        name: "Correctifs".into(),
+        payload: DeploymentPayload::WindowsUpdates(update_ids),
+        targets,
+        start_at: None,
+        expires_at: None,
+        maintenance_window: None,
+        max_concurrency: None,
+        max_attempts: Some(1),
+        timeout_secs: None,
+    };
+    let deployment = db
+        .create_deployment(
+            &fleet.scope,
+            request(Vec::new(), DeploymentTargets::Group(fleet.group.id)),
+            clock.now_for_test(),
+        )
+        .await
+        .expect("déploiement");
+    assert_eq!(scheduler.tick().await.expect("passage").dispatched, 0);
+    let states = statuses(&db, &fleet, deployment.id).await;
+    assert_eq!(states[&never], TargetStatus::Failed);
+    assert_eq!(states[&up_to_date], TargetStatus::Succeeded);
+    let target = db
+        .get_deployment_target(&fleet.scope, deployment.id, never)
+        .await
+        .expect("cible");
+    assert_eq!(
+        target.failure_reason.as_deref(),
+        Some(UPDATES_NEVER_SCANNED_REASON)
+    );
+
+    // Des correctifs nommés partent quand même : l'agent les cherche lui-même.
+    db.create_deployment(
+        &fleet.scope,
+        request(
+            vec!["upd-1".into()],
+            DeploymentTargets::Machines(vec![never]),
+        ),
+        clock.now_for_test(),
+    )
+    .await
+    .expect("déploiement nommé");
+    assert_eq!(scheduler.tick().await.expect("passage").dispatched, 1);
 }
 
 // ------------------------------------------------------------------ critère 5 / P5

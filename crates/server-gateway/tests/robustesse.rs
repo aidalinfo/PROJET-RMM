@@ -13,11 +13,16 @@ mod common;
 
 use common::*;
 use futures_util::SinkExt;
+use rmm_agent::tls::WsStream;
 use rmm_protocol::codec;
 use rmm_protocol::command::{ExecContext, Shell};
-use rmm_protocol::ids::{DeploymentId, JobId};
-use rmm_protocol::messages::AgentMessage;
-use rmm_protocol::package::{InstallStatus, PackageResult};
+use rmm_protocol::handshake::{AgentInfo, OsFamily};
+use rmm_protocol::ids::{DeploymentId, JobId, RequestId};
+use rmm_protocol::inventory::Inventory;
+use rmm_protocol::messages::{AgentMessage, ServerMessage};
+use rmm_protocol::package::{
+    InstallStatus, InstallUpdatesResult, PackageResult, UpdateInstallResult, WindowsUpdate,
+};
 use rmm_server_core::repo::commands::{NewCommandJob, ResultStatus, SESSION_LOST_REASON};
 use rmm_server_core::repo::deployments::{
     DeploymentPayload, DeploymentTargets, NewDeployment, TargetClaim, TargetStatus,
@@ -70,13 +75,23 @@ async fn running_deployment(db: &Database, scope: &OrgScope, machine: MachineId)
     )
     .await
     .expect("fichier");
+    claimed_deployment(db, scope, machine, DeploymentPayload::Package(version.id)).await
+}
+
+/// Déploiement de `payload` en cours sur la machine.
+async fn claimed_deployment(
+    db: &Database,
+    scope: &OrgScope,
+    machine: MachineId,
+    payload: DeploymentPayload,
+) -> DeploymentId {
     let now = OffsetDateTime::now_utc();
     let deployment = db
         .create_deployment(
             scope,
             NewDeployment {
                 name: "Passerelle".into(),
-                payload: DeploymentPayload::Package(version.id),
+                payload,
                 targets: DeploymentTargets::Machines(vec![machine]),
                 start_at: None,
                 expires_at: None,
@@ -251,5 +266,291 @@ async fn couper_la_session_d_une_machine_ferme_la_connexion_et_la_passe_hors_lig
     .await;
     wait_command_closed(&db, &scope, job, machine).await;
     assert!(!hub.disconnect(&agent_id), "plus de session à couper");
+    gateway.stop().await;
+}
+
+fn inventory_with(software: &[&str]) -> Box<Inventory> {
+    let software: Vec<_> = software
+        .iter()
+        .map(|name| serde_json::json!({ "name": name }))
+        .collect();
+    Box::new(
+        serde_json::from_value(serde_json::json!({
+            "collected_at": "2026-12-22T10:00:00Z",
+            "hostname": "SRV-CORE",
+            "os": {
+                "family": "linux",
+                "name": "Debian GNU/Linux",
+                "version": "12",
+                "build": "6.1",
+                "arch": "x86_64"
+            },
+            "software": software,
+        }))
+        .expect("inventaire"),
+    )
+}
+
+/// #338 : l'agent n'envoie son inventaire qu'à la connexion ; un paquet installé ensuite restait
+/// invisible jusqu'à la suivante. La passerelle le redemande, et l'enregistre même si le précédent
+/// date de moins de cinq minutes.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn un_paquet_installe_apparait_dans_les_logiciels_sans_reconnexion() {
+    let db = database(5).await;
+    let dir = tempfile::tempdir().expect("répertoire");
+    let gateway = TestGateway::start(dir.path(), None).await;
+    let scope = system(&random_org());
+    let group = group(&db, &scope).await;
+    let secret = token(&db, &scope, &group, 1, time::Duration::hours(1)).await;
+    let agent = SimAgent::new("SRV-CORE");
+    let (mut ws, _) = agent
+        .connect(&gateway.url(), gateway.fingerprint, Some(&secret))
+        .await
+        .expect("connexion");
+    let machine = wait_online(&db, &agent).await;
+    let deployment = running_deployment(&db, &scope, machine).await;
+    // Inventaire de la connexion, puis fin de l'installation.
+    let first = AgentMessage::Inventory {
+        request_id: None,
+        inventory: inventory_with(&[]),
+    };
+    let installed = AgentMessage::PackageResult(PackageResult {
+        deployment_id: deployment,
+        status: InstallStatus::Succeeded {
+            reboot_required: false,
+        },
+        exit_code: Some(0),
+        started_at: OffsetDateTime::now_utc(),
+        duration_ms: 1_200,
+        log_tail: String::new(),
+        attempt: None,
+    });
+    for message in [first, installed] {
+        ws.send(Message::text(codec::encode(&message).expect("encodage")))
+            .await
+            .expect("envoi");
+    }
+    let ServerMessage::InventoryRequest { request_id } = next_order(&mut ws).await else {
+        panic!("inventaire non redemandé");
+    };
+    let reply = AgentMessage::Inventory {
+        request_id: Some(request_id),
+        inventory: inventory_with(&["7-Zip 26.06 (x64)"]),
+    };
+    ws.send(Message::text(codec::encode(&reply).expect("encodage")))
+        .await
+        .expect("envoi");
+    let (db_ref, scope_ref) = (&db, &scope);
+    eventually("logiciel installé visible", move || async move {
+        db_ref
+            .list_machine_software(scope_ref, machine, rmm_server_core::PageRequest::first(10))
+            .await
+            .expect("logiciels")
+            .items
+            .iter()
+            .any(|s| s.name == "7-Zip 26.06 (x64)")
+    })
+    .await;
+    gateway.stop().await;
+}
+
+fn pending(update_id: &str) -> WindowsUpdate {
+    WindowsUpdate {
+        update_id: update_id.into(),
+        revision: 1,
+        title: "Mise à jour cumulative".into(),
+        kb_article_ids: Vec::new(),
+        classification: None,
+        severity: None,
+        size_bytes: None,
+        is_downloaded: false,
+        reboot_required: true,
+    }
+}
+
+/// Recherche de correctifs que l'API abandonne avant la réponse ; rend l'identifiant reçu par l'agent.
+async fn abandoned_scan(gateway: &TestGateway, agent: &SimAgent, ws: &mut WsStream) -> RequestId {
+    let request_id = RequestId::new_random();
+    let abandoned = gateway
+        .hub
+        .request(
+            &agent.agent_id(),
+            ServerMessage::ListWindowsUpdates { request_id },
+            std::time::Duration::from_millis(50),
+        )
+        .await;
+    assert_eq!(abandoned, Err(rmm_server_core::DispatchError::Timeout));
+    let ServerMessage::ListWindowsUpdates { request_id: seen } = next_order(ws).await else {
+        panic!("recherche de correctifs attendue");
+    };
+    assert_eq!(seen, request_id);
+    request_id
+}
+
+async fn send_message(ws: &mut WsStream, message: &AgentMessage) {
+    ws.send(Message::text(codec::encode(message).expect("encodage")))
+        .await
+        .expect("envoi");
+}
+
+/// Attend que la passerelle ait traité tout ce qui précède : un inventaire spontané (le premier de la
+/// session est toujours enregistré) porte un logiciel témoin.
+async fn processed(db: &Database, scope: &OrgScope, machine: MachineId, ws: &mut WsStream) {
+    send_message(
+        ws,
+        &AgentMessage::Inventory {
+            request_id: None,
+            inventory: inventory_with(&["témoin"]),
+        },
+    )
+    .await;
+    eventually("messages traités", move || async move {
+        !db.list_machine_software(scope, machine, rmm_server_core::PageRequest::first(10))
+            .await
+            .expect("logiciels")
+            .items
+            .is_empty()
+    })
+    .await;
+}
+
+/// #337 : l'agent cherche jusqu'à 15 minutes, l'API n'attend que 5. Le relevé arrivé après elle
+/// était perdu ; la machine restait « jamais relevée ». Il est daté du début de la recherche.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn un_releve_de_correctifs_tardif_est_enregistre() {
+    let db = database(5).await;
+    let dir = tempfile::tempdir().expect("répertoire");
+    let gateway = TestGateway::start(dir.path(), None).await;
+    let scope = system(&random_org());
+    let group = group(&db, &scope).await;
+    let secret = token(&db, &scope, &group, 1, time::Duration::hours(1)).await;
+    let agent = SimAgent::new("SRV-LENT");
+    let (mut ws, _) = agent
+        .connect(&gateway.url(), gateway.fingerprint, Some(&secret))
+        .await
+        .expect("connexion");
+    let machine = wait_online(&db, &agent).await;
+    let request_id = abandoned_scan(&gateway, &agent, &mut ws).await;
+    let answered_at = OffsetDateTime::now_utc();
+    assert_eq!(
+        db.pending_update_ids(&scope, machine).await.expect("ids"),
+        None
+    );
+    let late = AgentMessage::WindowsUpdates {
+        request_id,
+        updates: vec![pending("upd-1")],
+    };
+    send_message(&mut ws, &late).await;
+    processed(&db, &scope, machine, &mut ws).await;
+    let stored = db.pending_updates(&scope, machine).await.expect("relevé");
+    assert_eq!(stored.updates, vec![pending("upd-1")]);
+    assert!(stored.collected_at.expect("date") <= answered_at);
+    gateway.stop().await;
+}
+
+/// Un relevé plus récent que le début de la recherche tardive n'est jamais remplacé par elle.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn un_releve_tardif_n_ecrase_pas_un_releve_plus_recent() {
+    let db = database(5).await;
+    let dir = tempfile::tempdir().expect("répertoire");
+    let gateway = TestGateway::start(dir.path(), None).await;
+    let scope = system(&random_org());
+    let group = group(&db, &scope).await;
+    let secret = token(&db, &scope, &group, 1, time::Duration::hours(1)).await;
+    let agent = SimAgent::new("SRV-LENT");
+    let (mut ws, _) = agent
+        .connect(&gateway.url(), gateway.fingerprint, Some(&secret))
+        .await
+        .expect("connexion");
+    let machine = wait_online(&db, &agent).await;
+    let request_id = abandoned_scan(&gateway, &agent, &mut ws).await;
+    // Relevé suivant, demandé après et déjà enregistré : « upd-1 » n'est plus en attente.
+    db.store_pending_updates(
+        &scope,
+        machine,
+        &[pending("upd-2")],
+        OffsetDateTime::now_utc(),
+    )
+    .await
+    .expect("relevé récent");
+    let recent = db.pending_updates(&scope, machine).await.expect("relevé");
+    let late = AgentMessage::WindowsUpdates {
+        request_id,
+        updates: vec![pending("upd-1"), pending("upd-2")],
+    };
+    send_message(&mut ws, &late).await;
+    processed(&db, &scope, machine, &mut ws).await;
+    assert_eq!(
+        db.pending_updates(&scope, machine).await.expect("relevé"),
+        recent
+    );
+    gateway.stop().await;
+}
+
+/// Des correctifs installés pendant la recherche tardive ne redeviennent pas « en attente ».
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn un_releve_tardif_n_efface_pas_une_installation_terminee_depuis() {
+    let db = database(5).await;
+    let dir = tempfile::tempdir().expect("répertoire");
+    let gateway = TestGateway::start(dir.path(), None).await;
+    let scope = system(&random_org());
+    let group = group(&db, &scope).await;
+    let secret = token(&db, &scope, &group, 1, time::Duration::hours(1)).await;
+    let agent = SimAgent::new("SRV-LENT");
+    // Poste Windows : le serveur refuse de déployer des correctifs ailleurs.
+    let info = AgentInfo {
+        os: OsFamily::Windows,
+        ..agent_info(&agent.hostname)
+    };
+    let (mut ws, _) = agent
+        .connect_with(&gateway.url(), gateway.fingerprint, Some(&secret), info)
+        .await
+        .expect("connexion");
+    let machine = wait_online(&db, &agent).await;
+    db.store_pending_updates(
+        &scope,
+        machine,
+        &[pending("upd-1"), pending("upd-2")],
+        OffsetDateTime::now_utc(),
+    )
+    .await
+    .expect("relevé");
+    let deployment = claimed_deployment(
+        &db,
+        &scope,
+        machine,
+        DeploymentPayload::WindowsUpdates(vec!["upd-1".into()]),
+    )
+    .await;
+    let request_id = abandoned_scan(&gateway, &agent, &mut ws).await;
+    let installed = AgentMessage::WindowsUpdatesInstalled(InstallUpdatesResult {
+        deployment_id: deployment,
+        results: vec![UpdateInstallResult {
+            update_id: "upd-1".into(),
+            status: InstallStatus::Succeeded {
+                reboot_required: false,
+            },
+            hresult: None,
+        }],
+        reboot_required: false,
+        started_at: OffsetDateTime::now_utc(),
+        duration_ms: 1_200,
+        attempt: None,
+    });
+    send_message(&mut ws, &installed).await;
+    let late = AgentMessage::WindowsUpdates {
+        request_id,
+        updates: vec![pending("upd-1"), pending("upd-2")],
+    };
+    send_message(&mut ws, &late).await;
+    processed(&db, &scope, machine, &mut ws).await;
+    assert_eq!(
+        db.pending_update_ids(&scope, machine).await.expect("ids"),
+        Some(vec!["upd-2".to_owned()])
+    );
     gateway.stop().await;
 }

@@ -1225,6 +1225,7 @@
       "search": "Nom, éditeur ou version",
       "count": "{shown} sur {total} logiciels",
       "empty": "Aucun logiciel remonté par l’inventaire.",
+      "neverCollected": "Aucun inventaire reçu de cet appareil : ses logiciels ne sont pas connus.",
       "noMatch": "Aucun logiciel ne correspond à cette recherche.",
       "loadError": "Impossible de charger les logiciels.",
       "columns": {
@@ -2428,6 +2429,7 @@
       "agentTimeout": "pas de réponse de l’agent dans le délai",
       "agentDisconnected": "connexion de l’agent fermée avant la réponse",
       "notWindowsUpdates": "correctifs Windows : l’appareil n’est pas sous Windows",
+      "updatesNeverScanned": "appareil jamais interrogé sur ses correctifs : rien n’a été installé. Ouvrez son onglet Correctifs, cliquez sur Rafraîchir, puis relancez le déploiement",
       "notWindowsPackage": "paquet Windows : l’appareil n’est pas sous Windows",
       "notLinuxPackage": "paquet Linux : l’appareil n’est pas sous Linux",
       "debOnRpm": "paquet .deb : distribution de la famille RPM (Rocky Linux, AlmaLinux, Fedora)",
@@ -2465,7 +2467,7 @@
       "version": "Version",
       "chooseVersion": "Choisir une version",
       "noReadyVersion": "Aucune version installable : déposez d’abord le fichier d’une version.",
-      "updatesNote": "Chaque appareil installe les correctifs en attente au moment de l’installation. Pour choisir des correctifs précis, passez par l’onglet « Correctifs » d’un appareil.",
+      "updatesNote": "Chaque appareil installe les correctifs en attente au moment de l’installation. Pour choisir des correctifs précis, passez par l’onglet « Correctifs » d’un appareil. Un appareil dont les correctifs n’ont jamais été relevés finira en échec : ouvrez d’abord son onglet « Correctifs » et cliquez sur « Rafraîchir ».",
       "target": "Cible",
       "targetMachines": "Appareils",
       "targetGroup": "Groupe",
@@ -2664,7 +2666,9 @@
       "flags": "Indications"
     },
     "errors": {
-      "agent": "L’agent n’a pas pu interroger Windows Update sur cet appareil."
+      "agent": "L’agent n’a pas pu interroger Windows Update sur cet appareil.",
+      "agentCode": "L’agent n’a pas pu interroger Windows Update sur cet appareil (code Windows {code}).",
+      "timeout": "L’appareil n’a pas répondu dans le délai. Si la recherche est en cours, elle peut encore aboutir : rechargez la page dans quelques minutes, puis rafraîchissez à nouveau si le relevé n’a pas changé."
     }
   },
   "agentUpdates": {

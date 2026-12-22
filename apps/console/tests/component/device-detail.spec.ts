@@ -533,4 +533,17 @@ describe('Détail d’un appareil', () => {
     await w.get('[data-test="software-search"]').setValue('introuvable')
     expect(w.get('[data-test="empty"]').text()).toBe('Aucun logiciel ne correspond à cette recherche.')
   })
+
+  it('onglet Logiciels : aucun logiciel et aucun inventaire reçu ne disent pas la même chose (#338)', async () => {
+    const show = async (inventory_at: string | null) => {
+      const fake = api()
+      fake.routes['GET /machines/{id}/software'] = () => ok({ items: [], next_offset: null })
+      h.client = fake.client
+      const w = await mount(SoftwareTab, { route: `/devices/${M.id}/software`, global: { provide: { [DEVICE_CONTEXT as symbol]: { machine: ref({ ...M, inventory_at }), reload: async () => {} } } } })
+      await waitFor(() => w.find('[data-test="empty"]').exists())
+      return w.get('[data-test="empty"]').text()
+    }
+    expect(await show('2026-11-27T09:00:00Z')).toBe('Aucun logiciel remonté par l’inventaire.')
+    expect(await show(null)).toBe('Aucun inventaire reçu de cet appareil : ses logiciels ne sont pas connus.')
+  })
 })

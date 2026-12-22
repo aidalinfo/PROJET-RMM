@@ -29,7 +29,7 @@ use time::OffsetDateTime;
 #[cfg(windows)]
 pub use native::run;
 #[cfg(windows)]
-pub(crate) use native::sessions;
+pub(crate) use native::try_sessions;
 #[cfg(windows)]
 pub(crate) use native::{Job, USER_DESKTOP, UserSession, kill_tree, run_process, system_directory};
 #[cfg(windows)]

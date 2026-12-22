@@ -7,9 +7,9 @@ use windows::Win32::System::Com::{
     CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize,
 };
 use windows::Win32::System::UpdateAgent::{
-    ICategoryCollection, IStringCollection, IUpdate, IUpdateCollection, IUpdateInstaller,
-    IUpdateInstaller2, IUpdateSession, UpdateCollection, UpdateSession, irbNeverReboots,
-    orcSucceeded, orcSucceededWithErrors,
+    ICategoryCollection, ISearchResult, IStringCollection, IUpdate, IUpdateCollection,
+    IUpdateInstaller, IUpdateInstaller2, IUpdateSession, UpdateCollection, UpdateSession,
+    irbNeverReboots, orcSucceeded, orcSucceededWithErrors,
 };
 use windows::core::{BSTR, Interface};
 
@@ -94,8 +94,29 @@ fn search(session: &IUpdateSession) -> Result<IUpdateCollection, SystemError> {
             format!("recherche terminée avec le code de résultat {}", code.0),
         ));
     }
+    if code == orcSucceededWithErrors {
+        // Liste rendue mais peut-être incomplète : les codes des avertissements vont au journal.
+        tracing::warn!(
+            codes = ?search_warnings(&result),
+            "recherche des correctifs terminée avec des erreurs : relevé peut-être incomplet"
+        );
+    }
     // SAFETY : résultat valide.
     unsafe { result.Updates() }.map_err(wua("ISearchResult::Updates"))
+}
+
+/// `HResult` des avertissements d'une recherche, en hexadécimal.
+fn search_warnings(result: &ISearchResult) -> Vec<String> {
+    // SAFETY : résultat valide ; indices dans les bornes de la collection.
+    unsafe {
+        let Ok(warnings) = result.Warnings() else {
+            return Vec::new();
+        };
+        (0..warnings.Count().unwrap_or(0))
+            .filter_map(|index| warnings.get_Item(index).ok()?.HResult().ok())
+            .map(hresult_text)
+            .collect()
+    }
 }
 
 fn update_id(update: &IUpdate) -> Result<(String, u32), SystemError> {
