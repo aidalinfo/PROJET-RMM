@@ -403,7 +403,9 @@ impl Database {
         let done = sqlx::query(
             "UPDATE rmm.machines SET deleted_at = now(), status = 'offline', capabilities = NULL, \
              logged_on_users = '{}', ip_addresses = '{}', inventory_at = NULL, \
-             updates_scanned_at = NULL \
+             updates_scanned_at = NULL, updates_scan_requested_at = NULL, \
+             updates_scan_request_id = NULL, updates_scan_failed_at = NULL, \
+             updates_scan_error = NULL \
              WHERE organization_id = $1 AND id = $2 AND deleted_at IS NULL",
         )
         .bind(org)

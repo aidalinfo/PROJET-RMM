@@ -62,6 +62,7 @@ pub mod retention;
 pub mod scheduled_tasks;
 pub mod scripts;
 pub mod terminal_recordings;
+pub mod update_scans;
 pub mod updates;
 pub mod usage;
 

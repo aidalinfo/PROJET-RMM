@@ -141,7 +141,7 @@ impl From<DispatchError> for ApiError {
                 "machine_offline",
                 "la machine est hors ligne : rien n'a été mis en file d'attente",
             ),
-            DispatchError::Timeout => Self::new(
+            DispatchError::Timeout | DispatchError::QueueFull => Self::new(
                 StatusCode::GATEWAY_TIMEOUT,
                 "agent_timeout",
                 "l'agent n'a pas répondu dans le délai",

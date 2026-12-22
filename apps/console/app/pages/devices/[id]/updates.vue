@@ -41,6 +41,14 @@ async function load() {
 watch(() => machine.value?.id, load, { immediate: true })
 
 const updates = computed(() => pending.value?.updates ?? [])
+// Dernier échec depuis le relevé (quotidien ou manuel, #346) : date et motif, à partir d'un code court.
+const lastFailure = computed(() => {
+  const at = pending.value?.last_failure_at
+  if (!at) return null
+  const code = pending.value?.last_failure_code ?? 'agent'
+  const reason = code.startsWith('0x') ? t('updates.failureReason.windows', { code }) : t(code === 'timeout' ? 'updates.failureReason.timeout' : 'updates.failureReason.agent')
+  return t('updates.lastFailure', { date: formatDateTime(at, locale.value), reason })
+})
 const canInstall = computed(() => can('install_patches'))
 
 // Rafraîchissement : la requête reste ouverte pendant la recherche de l'agent (jusqu'à 5 minutes).
@@ -164,7 +172,8 @@ const cols = 'grid-cols-[28px_minmax(260px,2fr)_120px_minmax(190px,1fr)_90px_min
         <div class="flex-1 min-w-[240px] flex flex-col gap-0.5">
           <h2 class="rmm-h2">{{ $t('updates.title') }}</h2>
           <span v-if="updates.length" class="rmm-pill self-start bg-(--warn-soft) text-(--warn)" data-test="pending-updates-status"><RmmIcon name="warning" :size="14" />{{ $t('updates.pendingStatus', { n: updates.length }, updates.length) }}</span>
-          <span class="text-ui text-(--text-2)" data-test="collected">{{ pending?.collected_at ? $t('updates.collectedAt', { date: formatDateTime(pending.collected_at, locale) }) : $t('updates.neverCollected') }}</span>
+          <span class="text-ui text-(--text-2)" data-test="collected">{{ pending?.collected_at ? $t('updates.collectedAt', { date: formatDateTime(pending.collected_at, locale) }) : $t(lastFailure ? 'updates.neverSucceeded' : 'updates.neverCollected') }}</span>
+          <span v-if="lastFailure" class="text-ui text-(--warn)" data-test="last-failure">{{ lastFailure }}</span>
         </div>
         <template v-if="canInstall">
           <NuxtLink v-if="machine" :to="deploymentLink([machine.id], { kind: 'windows_updates' })" class="rmm-btn no-underline hover:no-underline" data-test="plan-updates">

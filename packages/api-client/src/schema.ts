@@ -3288,6 +3288,13 @@ export interface components {
              * @description Date du relevé ; absente si la machine n'a jamais été interrogée.
              */
             collected_at?: string | null;
+            /**
+             * Format: date-time
+             * @description Date du dernier échec depuis ce relevé (quotidien ou manuel) ; absente s'il n'y en a pas eu.
+             */
+            last_failure_at?: string | null;
+            /** @description Motif de cet échec : `timeout` (pas de réponse), `agent`, ou un code Windows (`0x8024402C`). */
+            last_failure_code?: string | null;
             /** Format: uuid */
             machine_id: string;
             updates: components["schemas"]["WindowsUpdateDto"][];

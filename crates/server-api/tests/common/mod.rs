@@ -129,6 +129,7 @@ pub struct FakeHub {
     disconnected: Mutex<Vec<AgentId>>,
     /// Erreur rendue par les agents à une lecture de journal, à la place d'une page.
     event_log_error: Mutex<Option<AgentError>>,
+    updates_error: Mutex<Option<DispatchError>>,
     /// Agent qui ne joue pas le jeu à la lecture d'un journal (#114), à la place du journal servi.
     rogue_event_log: Mutex<Option<RogueEventLog>>,
     tx: broadcast::Sender<AgentEvent>,
@@ -144,6 +145,7 @@ impl FakeHub {
             updates: Mutex::new(Vec::new()),
             disconnected: Mutex::new(Vec::new()),
             event_log_error: Mutex::new(None),
+            updates_error: Mutex::new(None),
             rogue_event_log: Mutex::new(None),
             tx,
         })
@@ -184,6 +186,10 @@ impl FakeHub {
     }
 
     /// Les agents répondent `error` à toute lecture de journal (journal désactivé…).
+    pub fn set_windows_updates_error(&self, error: Option<DispatchError>) {
+        *self.updates_error.lock().expect("verrou") = error;
+    }
+
     pub fn set_event_log_error(&self, error: Option<AgentError>) {
         *self.event_log_error.lock().expect("verrou") = error;
     }
@@ -275,6 +281,9 @@ impl AgentHub for FakeHub {
                     })
                 }
                 ServerMessage::ListWindowsUpdates { request_id } => {
+                    if let Some(error) = self.updates_error.lock().expect("verrou").clone() {
+                        return Err(error);
+                    }
                     Ok(AgentMessage::WindowsUpdates {
                         request_id,
                         updates: self.updates.lock().expect("verrou").clone(),

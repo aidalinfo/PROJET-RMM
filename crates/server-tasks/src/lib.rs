@@ -13,6 +13,8 @@
 //!   passage que les déploiements : lots, arrêt automatique sur taux d'échecs.
 //! - [`scheduled`] : tâches planifiées (issue #98), scripts de la bibliothèque lancés à intervalle
 //!   régulier, rattrapage des machines hors ligne, dans le même passage.
+//! - [`update_scans`] : relevé quotidien des correctifs Windows de tout le parc (issue #346), étalé
+//!   et borné, sur son propre intervalle.
 //! - [`conservation`] : purges de conservation (historique, organisations résiliées à l'échéance
 //!   de leur fin de contrat, issue #234), au démarrage puis toutes les heures, mode test compris.
 //! - [`download`] : `GET /packages/{déploiement}/{machine}/{jeton}`, routeur servi par l'écouteur
@@ -29,6 +31,7 @@ pub mod download;
 pub mod scheduled;
 pub mod scheduler;
 pub mod throttle;
+pub mod update_scans;
 
 use std::sync::{Mutex, PoisonError};
 
@@ -43,6 +46,7 @@ pub use scheduler::{
 pub use throttle::{
     DEFAULT_MAX_DOWNLOADS_PER_ORG, MAX_DOWNLOADS_PER_ORG_LIMIT, MAX_DOWNLOADS_PER_TARGET, Throttle,
 };
+pub use update_scans::{UPDATE_SCANS_PERIOD, UpdateScanLimits, UpdateScanReport};
 
 /// Horloge du planificateur : injectable, pour que les tests fixent « 14 h » ou « 22 h 30 ».
 pub trait Clock: Send + Sync + 'static {

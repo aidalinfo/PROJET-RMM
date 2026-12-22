@@ -769,14 +769,22 @@ pub struct PendingUpdatesDto {
     /// Date du relevé ; absente si la machine n'a jamais été interrogée.
     #[serde(with = "time::serde::rfc3339::option")]
     pub collected_at: Option<OffsetDateTime>,
+    /// Date du dernier échec depuis ce relevé (quotidien ou manuel) ; absente s'il n'y en a pas eu.
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub last_failure_at: Option<OffsetDateTime>,
+    /// Motif de cet échec : `timeout` (pas de réponse), `agent`, ou un code Windows (`0x8024402C`).
+    pub last_failure_code: Option<String>,
     pub updates: Vec<WindowsUpdateDto>,
 }
 
 impl From<PendingUpdates> for PendingUpdatesDto {
     fn from(p: PendingUpdates) -> Self {
+        let (last_failure_at, last_failure_code) = p.last_failure.unzip();
         Self {
             machine_id: p.machine_id.0,
             collected_at: p.collected_at,
+            last_failure_at,
+            last_failure_code,
             updates: p.updates.into_iter().map(Into::into).collect(),
         }
     }
