@@ -28,8 +28,20 @@ use std::time::Duration;
 use rmm_protocol::handshake::Arch;
 use time::OffsetDateTime;
 
+use crate::SystemError;
+
 #[cfg(windows)]
 pub use native::{collect, describe, hostname, network};
+
+/// Valeur d'une source de l'inventaire, ou sa valeur vide si elle est illisible : l'échec est
+/// journalisé en WARN (fonction système et code), les autres sources sont lues quand même.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn read_or_default<T: Default>(source: &'static str, read: Result<T, SystemError>) -> T {
+    read.unwrap_or_else(|error| {
+        tracing::warn!(source, %error, "source de l'inventaire illisible");
+        T::default()
+    })
+}
 
 /// Premier build de Windows 11 : le registre y garde un `ProductName` « Windows 10 … ».
 const FIRST_WINDOWS_11_BUILD: u32 = 22_000;
@@ -178,6 +190,13 @@ pub fn cpu_topology(buffer: &[u8]) -> (u32, u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn une_source_illisible_rend_une_valeur_vide() {
+        let failed = Err(SystemError::other("GetLogicalDriveStringsW", "essai"));
+        assert!(read_or_default::<Vec<u8>>("disques", failed).is_empty());
+        assert_eq!(read_or_default("mémoire", Ok(42u64)), 42);
+    }
 
     #[test]
     fn windows_11_est_reconnu_malgre_le_registre() {

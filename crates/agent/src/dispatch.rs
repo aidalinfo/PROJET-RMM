@@ -99,6 +99,10 @@ pub(crate) struct Dispatcher {
 /// session, `busy`).
 pub(crate) const MAX_CHANNELS: usize = 16;
 
+/// Durée maximale d'une collecte d'inventaire : au-delà, l'échec est journalisé (et rendu au serveur
+/// s'il l'attend) au lieu de rester muet derrière un appel au système bloqué.
+const INVENTORY_TIMEOUT: Duration = Duration::from_secs(10 * 60);
+
 /// Délai laissé aux tâches pour finir proprement à l'arrêt de l'agent.
 const SHUTDOWN_GRACE: Duration = Duration::from_secs(10);
 
@@ -195,12 +199,16 @@ impl Dispatcher {
             ServerMessage::ListWindowsUpdates { request_id } => {
                 let platform = Arc::clone(&self.platform);
                 self.spawn_reply(Correlation::Request(request_id), async move {
-                    platform.list_windows_updates().await.map(|updates| {
-                        AgentMessage::WindowsUpdates {
+                    platform
+                        .list_windows_updates()
+                        .await
+                        .inspect_err(|failure| {
+                            warn_collection("correctifs Windows", failure);
+                        })
+                        .map(|updates| AgentMessage::WindowsUpdates {
                             request_id,
                             updates,
-                        }
-                    })
+                        })
                 });
                 None
             }
@@ -212,6 +220,13 @@ impl Dispatcher {
                     platform
                         .install_windows_updates(order, outbox)
                         .await
+                        .inspect_err(|failure| {
+                            tracing::warn!(
+                                code = ?failure.code,
+                                error = %failure,
+                                "installation de correctifs Windows en échec"
+                            );
+                        })
                         .map(AgentMessage::WindowsUpdatesInstalled)
                 });
                 None
@@ -341,7 +356,14 @@ impl Dispatcher {
         let platform = Arc::clone(&self.platform);
         let outbox = self.outbox.clone();
         self.spawn_cancellable(async move {
-            match platform.inventory().await {
+            let collected = tokio::time::timeout(INVENTORY_TIMEOUT, platform.inventory())
+                .await
+                .unwrap_or_else(|_| {
+                    Err(PlatformError::internal(
+                        "collecte de l'inventaire : délai dépassé",
+                    ))
+                });
+            match collected {
                 Ok(inventory) => send(
                     &outbox,
                     AgentMessage::Inventory {
@@ -349,10 +371,12 @@ impl Dispatcher {
                         inventory: Box::new(inventory),
                     },
                 ),
-                Err(failure) => match request_id {
-                    Some(id) => send(&outbox, error_from(Correlation::Request(id), &failure)),
-                    None => tracing::warn!(error = %failure, "inventaire spontané impossible"),
-                },
+                Err(failure) => {
+                    warn_collection("inventaire", &failure);
+                    if let Some(id) = request_id {
+                        send(&outbox, error_from(Correlation::Request(id), &failure));
+                    }
+                }
             }
         });
     }
@@ -604,6 +628,12 @@ fn error(correlation: Correlation, code: AgentErrorCode, message: &str) -> Agent
             message: message.to_owned(),
         },
     }
+}
+
+/// Échec d'une collecte, au journal du poste : le message porte la fonction système et son code, jamais
+/// de nom de poste ni d'utilisateur.
+fn warn_collection(collection: &'static str, failure: &PlatformError) {
+    tracing::warn!(collection, code = ?failure.code, error = %failure, "collecte en échec");
 }
 
 fn error_from(correlation: Correlation, failure: &PlatformError) -> AgentMessage {

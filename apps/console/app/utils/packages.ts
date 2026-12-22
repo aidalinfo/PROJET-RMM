@@ -216,7 +216,19 @@ export function inUseErrorKey(error: unknown, inUseKey: string): string {
 export function refreshErrorKey(error: unknown): string {
   const code = (error as { code?: unknown } | null | undefined)?.code
   if (code === 'agent_error') return 'updates.errors.agent'
+  // Délai dépassé (la recherche continue peut-être, son relevé sera enregistré) ou ordre jamais parti,
+  // file de l'agent pleine : l'API ne distingue pas les deux, le texte non plus (#337).
+  if (code === 'agent_timeout') return 'updates.errors.timeout'
   return apiErrorKey(error)
+}
+
+/** Code Windows (HRESULT) d'un échec rapporté par l'agent, ex. `0x80240438` ; `null` s'il n'en porte pas
+ *  (`0x00000000` : erreur sans code système). Le texte de l'agent, en français, n'est pas affiché. */
+export function windowsErrorCode(error: unknown): string | null {
+  const { code, message } = (error ?? {}) as { code?: unknown; message?: unknown }
+  if (code !== 'agent_error' || typeof message !== 'string') return null
+  const hex = /\bcode 0x([0-9a-f]{8})\b/i.exec(message)?.[1]
+  return hex && !/^0+$/.test(hex) ? `0x${hex.toUpperCase()}` : null
 }
 
 /** Saisie d'une version (création de paquet, « Ajouter une version »). */

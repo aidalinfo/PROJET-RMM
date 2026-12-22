@@ -55,6 +55,8 @@ const FIXED_REASONS: Readonly<Record<string, string>> = {
   "pas de réponse de l'agent dans le délai": 'agentTimeout',
   "connexion de l'agent fermée avant la réponse": 'agentDisconnected',
   "correctifs Windows : la machine n'est pas sous Windows": 'notWindowsUpdates',
+  // `UPDATES_NEVER_SCANNED_REASON` : aucun relevé n'est pas « aucun correctif en attente » (#337).
+  "correctifs jamais relevés sur cette machine : rien n'a été installé, rafraîchissez ses correctifs puis relancez": 'updatesNeverScanned',
   "paquet Windows : la machine n'est pas sous Windows": 'notWindowsPackage',
   "paquet Linux : la machine n'est pas sous Linux": 'notLinuxPackage',
   'paquet .deb : distribution de la famille RPM (Rocky Linux, AlmaLinux, Fedora)': 'debOnRpm',

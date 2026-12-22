@@ -194,6 +194,7 @@ describe('Nouveau déploiement', () => {
 
     const w2 = await mount(NewDeploymentPage, { route: `/deployments/new?machines=${M1.id}&kind=updates`, ...provide(fake.client) })
     await waitFor(() => w2.find('[data-test="updates-note"]').exists())
+    expect(w2.get('[data-test="updates-note"]').text()).toContain('Un appareil dont les correctifs n’ont jamais été relevés finira en échec')
     await waitFor(() => w2.findAll('[data-test="selected-machines"] [data-machine]').length === 1)
     await w2.get('form').trigger('submit')
     await waitFor(() => fake.callsTo('POST', '/windows-update-deployments').length === 1)
@@ -521,6 +522,30 @@ describe('Correctifs Windows d’un appareil', () => {
     await w.get('[data-test="refresh"]').trigger('click')
     await waitFor(() => w.find('[role="alert"]').exists())
     expect(w.get('[role="alert"]').text()).toContain('hors ligne')
+  })
+
+  it('recherche en échec : le code Windows est affiché, pas le texte de l’agent (#337)', async () => {
+    h.client = createFakeClient({
+      'GET /machines/{id}/windows-updates': () => ok({ machine_id: M.id, collected_at: null, updates: [] }),
+      'POST /machines/{id}/windows-updates/refresh': () => fail(502, 'agent_error', 'l’agent a refusé la demande : échec de IUpdateSearcher::Search : code 0x80240438 (essai)'),
+    }).client
+    const w = await mount(UpdatesTab, { route: `/devices/${M.id}/updates`, ...context() })
+    await waitFor(() => w.find('[data-test="refresh"]').exists())
+    await w.get('[data-test="refresh"]').trigger('click')
+    await waitFor(() => w.find('[role="alert"]').exists())
+    expect(w.get('[role="alert"]').text()).toContain('L’agent n’a pas pu interroger Windows Update sur cet appareil (code Windows 0x80240438).')
+  })
+
+  it('recherche plus longue que la requête : la console n’affirme pas qu’elle continue (#337)', async () => {
+    h.client = createFakeClient({
+      'GET /machines/{id}/windows-updates': () => ok({ machine_id: M.id, collected_at: null, updates: [] }),
+      'POST /machines/{id}/windows-updates/refresh': () => fail(504, 'agent_timeout'),
+    }).client
+    const w = await mount(UpdatesTab, { route: `/devices/${M.id}/updates`, ...context() })
+    await waitFor(() => w.find('[data-test="refresh"]').exists())
+    await w.get('[data-test="refresh"]').trigger('click')
+    await waitFor(() => w.find('[role="alert"]').exists())
+    expect(w.get('[role="alert"]').text()).toContain('L’appareil n’a pas répondu dans le délai. Si la recherche est en cours, elle peut encore aboutir')
   })
 
   it('sans install_patches : liste visible, ni rafraîchissement, ni sélection, ni installation', async () => {

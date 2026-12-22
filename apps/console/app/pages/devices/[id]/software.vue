@@ -86,7 +86,7 @@ function installDate(value: string | null | undefined): string {
             <span class="font-mono text-ui text-(--text-2) truncate" :data-label="$t('devices.software.columns.version')">{{ s.version }}</span>
             <span class="text-ui text-(--text-2)" :data-label="$t('devices.software.columns.installed')">{{ installDate(s.install_date) }}</span>
           </div>
-          <div v-if="filtered.length === 0" class="px-5 py-16 text-center text-(--text-2)" data-test="empty">{{ items.length ? $t('devices.software.noMatch') : $t('devices.software.empty') }}</div>
+          <div v-if="filtered.length === 0" class="px-5 py-16 text-center text-(--text-2)" data-test="empty">{{ items.length ? $t('devices.software.noMatch') : machine?.inventory_at ? $t('devices.software.empty') : $t('devices.software.neverCollected') }}</div>
         </template>
       </div>
     </div>

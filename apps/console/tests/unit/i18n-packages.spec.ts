@@ -51,6 +51,8 @@ const keys = [
   ...['package', 'kind', 'settings'].map((k) => `packages.wizard.help.${k}`),
   'maintenance.inUse',
   'updates.errors.agent',
+  'updates.errors.agentCode',
+  'updates.errors.timeout',
   'deployments.retry.windowDeleted',
   'deployments.detail.windowDeleted',
 ]

@@ -34,10 +34,10 @@ use windows::Win32::System::SystemInformation::{
 use windows::core::{PCWSTR, PWSTR};
 
 use super::registry::{Key, View};
-use super::software::{UninstallEntry, installed_software};
+use super::software::{UninstallEntry, ViewRead, software_from_views};
 use super::{
     boot_time, cpu_topology, current_arch, format_mac, os_build, os_name, os_version,
-    parse_sockaddr, qualified_user, smbios,
+    parse_sockaddr, qualified_user, read_or_default, smbios,
 };
 use crate::SystemError;
 use crate::wide::{from_wide, split_multi, to_wide};
@@ -62,15 +62,12 @@ pub fn collect() -> Result<Inventory, SystemError> {
     Ok(Inventory {
         collected_at: now,
         hostname: hostname()?,
-        domain: domain(),
+        domain: read_or_default("domaine", domain()),
         os: os_info(arch)?,
         hardware: hardware(),
-        disks: disks(),
-        network: network().unwrap_or_else(|error| {
-            tracing::warn!(%error, "interfaces réseau illisibles");
-            Vec::new()
-        }),
-        logged_on_users: logged_on_users(),
+        disks: read_or_default("disques", disks()),
+        network: read_or_default("interfaces réseau", network()),
+        logged_on_users: read_or_default("sessions", logged_on_users()),
         boot_time: boot_time(now, uptime),
         software: software(),
         mobile: None,
@@ -114,20 +111,23 @@ pub fn hostname() -> Result<String, SystemError> {
 }
 
 /// Domaine Active Directory ou groupe de travail.
-fn domain() -> Option<String> {
+fn domain() -> Result<Option<String>, SystemError> {
     let mut name = PWSTR::null();
     let mut status = NETSETUP_JOIN_STATUS::default();
     // SAFETY : poste local ; le nom rendu est libéré par `NetApiBufferFree` ci-dessous.
     let result = unsafe { NetGetJoinInformation(PCWSTR::null(), &mut name, &mut status) };
-    if result != NERR_Success || name.is_null() {
-        return None;
+    if result != NERR_Success {
+        return Err(SystemError::from_win32("NetGetJoinInformation", result));
+    }
+    if name.is_null() {
+        return Ok(None);
     }
     // SAFETY : chaîne terminée par un zéro rendue par le système.
     let text = unsafe { name.to_string() }.ok();
     // SAFETY : tampon alloué par NetGetJoinInformation, libéré une seule fois.
     unsafe { NetApiBufferFree(Some(name.0.cast_const().cast())) };
     let joined = status == NetSetupDomainName || status == NetSetupWorkgroupName;
-    text.filter(|text| joined && !text.trim().is_empty())
+    Ok(text.filter(|text| joined && !text.trim().is_empty()))
 }
 
 fn os_info(arch: rmm_protocol::handshake::Arch) -> Result<OsInfo, SystemError> {
@@ -155,18 +155,17 @@ fn os_info(arch: rmm_protocol::handshake::Arch) -> Result<OsInfo, SystemError> {
 }
 
 fn hardware() -> Option<HardwareInfo> {
-    let system = smbios_table()
+    let system = read_or_default("table SMBIOS", smbios_table().map(Some))
         .and_then(|raw| smbios::system_info(&raw))
         .unwrap_or_default();
-    let cpu_model = Key::local_machine(CPU_KEY, View::Bits64)
-        .ok()
-        .flatten()
+    let cpu_model = read_or_default("processeur", Key::local_machine(CPU_KEY, View::Bits64))
         .and_then(|key| key.string("ProcessorNameString"))
         .map(|name| name.split_whitespace().collect::<Vec<_>>().join(" "))
         .unwrap_or_default();
-    let (cpu_cores, cpu_threads) = processor_buffer()
-        .map(|buffer| cpu_topology(&buffer))
-        .unwrap_or_default();
+    let (cpu_cores, cpu_threads) = read_or_default(
+        "cœurs du processeur",
+        processor_buffer().map(|buffer| cpu_topology(&buffer)),
+    );
     Some(HardwareInfo {
         manufacturer: system.manufacturer,
         model: system.product,
@@ -174,32 +173,41 @@ fn hardware() -> Option<HardwareInfo> {
         cpu_model,
         cpu_cores,
         cpu_threads,
-        memory_bytes: total_memory().unwrap_or(0),
+        memory_bytes: read_or_default("mémoire", total_memory()),
     })
 }
 
-fn smbios_table() -> Option<Vec<u8>> {
+fn smbios_table() -> Result<Vec<u8>, SystemError> {
     // SAFETY : premier appel pour la taille.
     let size = unsafe { GetSystemFirmwareTable(RSMB, 0, None) };
     if size == 0 {
-        return None;
+        return Err(SystemError::last("GetSystemFirmwareTable"));
     }
     let mut buffer = vec![0u8; size as usize];
     // SAFETY : tampon local de `size` octets.
     let written = unsafe { GetSystemFirmwareTable(RSMB, 0, Some(&mut buffer)) };
-    if written == 0 || written > size {
-        return None;
+    if written == 0 {
+        return Err(SystemError::last("GetSystemFirmwareTable"));
+    }
+    if written > size {
+        return Err(SystemError::other(
+            "GetSystemFirmwareTable",
+            "taille de la table instable",
+        ));
     }
     buffer.truncate(written as usize);
-    Some(buffer)
+    Ok(buffer)
 }
 
-fn processor_buffer() -> Option<Vec<u8>> {
+fn processor_buffer() -> Result<Vec<u8>, SystemError> {
     let mut len = 0u32;
     // SAFETY : premier appel pour la taille (échec attendu).
     let sizing = unsafe { GetLogicalProcessorInformationEx(RelationProcessorCore, None, &mut len) };
-    if sizing.is_ok() || len == 0 {
-        return None;
+    if len == 0 {
+        return Err(match sizing {
+            Err(error) => SystemError::from_windows("GetLogicalProcessorInformationEx", &error),
+            Ok(()) => SystemError::other("GetLogicalProcessorInformationEx", "liste vide"),
+        });
     }
     // Tampon aligné sur 8 octets (la structure contient des champs 64 bits).
     let mut buffer = vec![0u64; (len as usize).div_ceil(8)];
@@ -211,47 +219,53 @@ fn processor_buffer() -> Option<Vec<u8>> {
             &mut len,
         )
     }
-    .ok()?;
+    .map_err(|error| SystemError::from_windows("GetLogicalProcessorInformationEx", &error))?;
     let bytes: Vec<u8> = buffer.iter().flat_map(|word| word.to_le_bytes()).collect();
-    Some(bytes[..(len as usize).min(bytes.len())].to_vec())
+    Ok(bytes[..(len as usize).min(bytes.len())].to_vec())
 }
 
-fn total_memory() -> Option<u64> {
+fn total_memory() -> Result<u64, SystemError> {
     let mut status = MEMORYSTATUSEX {
         dwLength: size_of::<MEMORYSTATUSEX>() as u32,
         ..Default::default()
     };
     // SAFETY : structure locale, `dwLength` renseigné.
-    unsafe { GlobalMemoryStatusEx(&mut status) }.ok()?;
-    Some(status.ullTotalPhys)
+    unsafe { GlobalMemoryStatusEx(&mut status) }
+        .map_err(|error| SystemError::from_windows("GlobalMemoryStatusEx", &error))?;
+    Ok(status.ullTotalPhys)
 }
 
-fn disks() -> Vec<DiskInfo> {
+fn disks() -> Result<Vec<DiskInfo>, SystemError> {
     // SAFETY : premier appel pour la taille.
     let needed = unsafe { GetLogicalDriveStringsW(None) };
     if needed == 0 {
-        return Vec::new();
+        return Err(SystemError::last("GetLogicalDriveStringsW"));
     }
     let mut buffer = vec![0u16; needed as usize + 1];
     // SAFETY : tampon local.
     let written = unsafe { GetLogicalDriveStringsW(Some(&mut buffer)) } as usize;
-    split_multi(&buffer[..written.min(buffer.len())])
+    if written == 0 {
+        return Err(SystemError::last("GetLogicalDriveStringsW"));
+    }
+    Ok(split_multi(&buffer[..written.min(buffer.len())])
         .into_iter()
-        .filter_map(|root| disk(&root))
-        .collect()
+        .filter_map(|root| read_or_default("disque", disk(&root)))
+        .collect())
 }
 
-fn disk(root: &str) -> Option<DiskInfo> {
+/// Disque fixe `root` ; `None` pour un autre type de lecteur.
+fn disk(root: &str) -> Result<Option<DiskInfo>, SystemError> {
     let wide = to_wide(root);
     let root_ptr = PCWSTR::from_raw(wide.as_ptr());
     // SAFETY : chaîne terminée par un zéro, vivante pendant les appels ci-dessous.
     if unsafe { GetDriveTypeW(root_ptr) } != DRIVE_FIXED {
-        return None;
+        return Ok(None);
     }
     let mut total = 0u64;
     let mut free = 0u64;
     // SAFETY : sorties locales.
-    unsafe { GetDiskFreeSpaceExW(root_ptr, None, Some(&mut total), Some(&mut free)) }.ok()?;
+    unsafe { GetDiskFreeSpaceExW(root_ptr, None, Some(&mut total), Some(&mut free)) }
+        .map_err(|error| SystemError::from_windows("GetDiskFreeSpaceExW", &error))?;
     let mut name = [0u16; 64];
     // SAFETY : tampon local ; autres sorties absentes.
     let file_system =
@@ -259,12 +273,12 @@ fn disk(root: &str) -> Option<DiskInfo> {
             .ok()
             .map(|()| from_wide(&name))
             .filter(|name| !name.is_empty());
-    Some(DiskInfo {
+    Ok(Some(DiskInfo {
         mount_point: root.trim_end_matches('\\').to_owned(),
         file_system,
         total_bytes: total,
         free_bytes: free,
-    })
+    }))
 }
 
 /// Interfaces réseau actives et leurs adresses.
@@ -340,16 +354,16 @@ unsafe fn read_adapters(first: *const IP_ADAPTER_ADDRESSES_LH) -> Vec<NetworkInt
 }
 
 /// Utilisateurs des sessions ouvertes (actives ou déconnectées), `DOMAINE\nom`, sans doublon.
-fn logged_on_users() -> Vec<String> {
+fn logged_on_users() -> Result<Vec<String>, SystemError> {
     let mut users = BTreeSet::new();
-    for (session, _) in crate::exec::sessions() {
+    for (session, _) in crate::exec::try_sessions()? {
         let user = session_text(session, WTSUserName).unwrap_or_default();
         let domain = session_text(session, WTSDomainName).unwrap_or_default();
         if let Some(name) = qualified_user(&domain, &user) {
             users.insert(name);
         }
     }
-    users.into_iter().collect()
+    Ok(users.into_iter().collect())
 }
 
 fn session_text(session: u32, class: WTS_INFO_CLASS) -> Option<String> {
@@ -376,32 +390,51 @@ fn session_text(session: u32, class: WTS_INFO_CLASS) -> Option<String> {
     text
 }
 
-/// Logiciels des vues 64 et 32 bits du registre.
+/// Logiciels des vues 64 et 32 bits du registre. Ce qui n'a pas pu être lu est journalisé, avec son
+/// code et sans nom de logiciel.
 fn software() -> Vec<InstalledSoftware> {
-    let mut entries = Vec::new();
-    for view in [View::Bits64, View::Bits32] {
-        let root = match Key::local_machine(UNINSTALL_KEY, view) {
-            Ok(Some(root)) => root,
-            Ok(None) => continue,
-            Err(error) => {
-                tracing::warn!(%error, ?view, "clé Uninstall illisible");
-                continue;
-            }
-        };
-        for name in root.subkey_names() {
-            let Ok(Some(key)) = root.open(&name) else {
-                continue;
-            };
-            entries.push(UninstallEntry {
-                display_name: key.string("DisplayName"),
-                display_version: key.string("DisplayVersion"),
-                publisher: key.string("Publisher"),
-                install_date: key.string("InstallDate"),
-                system_component: key.dword("SystemComponent"),
-                parent_key_name: key.string("ParentKeyName"),
-                release_type: key.string("ReleaseType"),
-            });
-        }
+    let (list, failures) = software_from_views([
+        ("64 bits", uninstall_view(View::Bits64)),
+        ("32 bits", uninstall_view(View::Bits32)),
+    ]);
+    for failure in failures {
+        tracing::warn!(
+            view = failure.view,
+            unreadable = failure.unreadable,
+            error = %failure.error,
+            "logiciels installés : lecture du registre en échec"
+        );
     }
-    installed_software(entries)
+    tracing::info!(count = list.len(), "logiciels installés relevés");
+    list
+}
+
+/// Entrées `Uninstall` d'une vue ; une clé absente donne une lecture vide.
+fn uninstall_view(view: View) -> Result<ViewRead, SystemError> {
+    let Some(root) = Key::local_machine(UNINSTALL_KEY, view)? else {
+        return Ok(ViewRead::default());
+    };
+    let (names, interrupted) = root.subkey_names();
+    let entries = names
+        .iter()
+        // Sous-clé retirée entre-temps (désinstallation) : ce n'est pas un échec.
+        .filter_map(|name| root.open(name).transpose())
+        .map(|opened| opened.map(|key| uninstall_entry(&key)))
+        .collect();
+    Ok(ViewRead {
+        entries,
+        interrupted,
+    })
+}
+
+fn uninstall_entry(key: &Key) -> UninstallEntry {
+    UninstallEntry {
+        display_name: key.string("DisplayName"),
+        display_version: key.string("DisplayVersion"),
+        publisher: key.string("Publisher"),
+        install_date: key.string("InstallDate"),
+        system_component: key.dword("SystemComponent"),
+        parent_key_name: key.string("ParentKeyName"),
+        release_type: key.string("ReleaseType"),
+    }
 }

@@ -8,7 +8,7 @@ import type { Schemas } from '@rmm/api-client'
 import { useDeviceContext } from '~/composables/useDeviceContext'
 import { apiErrorKey } from '~/utils/api-errors'
 import { formatBytes, formatDateTime } from '~/utils/parc-format'
-import { deploymentLink, refreshErrorKey } from '~/utils/packages'
+import { deploymentLink, refreshErrorKey, windowsErrorCode } from '~/utils/packages'
 import { classificationKey, isSecurityUpdate, SEVERITY_PILL, severityKey } from '~/utils/windows-updates'
 
 const { t, locale } = useI18n()
@@ -64,7 +64,8 @@ async function refresh() {
   try {
     const { data, error } = await api.POST('/machines/{id}/windows-updates/refresh', { params: { path: { id: m.id } }, signal: controller.signal })
     if (error || !data) {
-      refreshError.value = t(refreshErrorKey(error))
+      const code = windowsErrorCode(error)
+      refreshError.value = code ? t('updates.errors.agentCode', { code }) : t(refreshErrorKey(error))
       return
     }
     pending.value = data

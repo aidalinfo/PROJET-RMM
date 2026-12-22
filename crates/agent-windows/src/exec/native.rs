@@ -650,16 +650,18 @@ pub(crate) fn active_sessions() -> Vec<u32> {
 
 /// Sessions du poste : `(identifiant, active)`.
 pub(crate) fn sessions() -> Vec<(u32, bool)> {
+    try_sessions().unwrap_or_default()
+}
+
+/// Comme [`sessions`], avec l'erreur du système si l'énumération échoue.
+pub(crate) fn try_sessions() -> Result<Vec<(u32, bool)>, SystemError> {
     let mut list: *mut WTS_SESSION_INFOW = std::ptr::null_mut();
     let mut count = 0u32;
     // SAFETY : sorties locales ; le tableau rendu est libéré par `WTSFreeMemory` ci-dessous.
-    if unsafe {
-        WTSEnumerateSessionsW(Some(WTS_CURRENT_SERVER_HANDLE), 0, 1, &mut list, &mut count)
-    }
-    .is_err()
-        || list.is_null()
-    {
-        return Vec::new();
+    unsafe { WTSEnumerateSessionsW(Some(WTS_CURRENT_SERVER_HANDLE), 0, 1, &mut list, &mut count) }
+        .map_err(|error| SystemError::from_windows("WTSEnumerateSessionsW", &error))?;
+    if list.is_null() {
+        return Ok(Vec::new());
     }
     // SAFETY : tableau de `count` éléments rendu par le système, valide jusqu'à sa libération.
     let entries = unsafe { std::slice::from_raw_parts(list, count as usize) };
@@ -669,7 +671,7 @@ pub(crate) fn sessions() -> Vec<(u32, bool)> {
         .collect();
     // SAFETY : tableau alloué par WTSEnumerateSessionsW, libéré une seule fois.
     unsafe { WTSFreeMemory(list.cast()) };
-    result
+    Ok(result)
 }
 
 fn token_sid(token: &OwnedHandle) -> Result<String, SystemError> {

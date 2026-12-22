@@ -9,6 +9,7 @@ use crate::audit::AuditEvent;
 use crate::db::Database;
 use crate::error::{Error, Result};
 use crate::ids::MachineId;
+use crate::repo::agent_key;
 use crate::scope::OrgScope;
 
 /// Nombre maximal de correctifs conservés par relevé.
@@ -41,7 +42,8 @@ fn bounded(text: &str, max: usize) -> String {
 }
 
 impl Database {
-    /// Remplace le relevé des correctifs en attente d'une machine de l'organisation.
+    /// Remplace le relevé des correctifs en attente d'une machine de l'organisation. Un agent n'écrit
+    /// que le relevé de sa propre machine.
     pub async fn store_pending_updates(
         &self,
         scope: &OrgScope,
@@ -49,24 +51,61 @@ impl Database {
         updates: &[WindowsUpdate],
         collected_at: OffsetDateTime,
     ) -> Result<()> {
+        self.replace_pending_updates(scope, machine, updates, collected_at, false)
+            .await
+            .map(|_| ())
+    }
+
+    /// Enregistre un relevé arrivé après l'abandon de sa demande, daté du début de celle-ci
+    /// (`requested_at`) : il ne dit rien de ce qui s'est passé ensuite. Rend `false`, sans rien
+    /// écrire, si un relevé plus récent que ce début existe déjà.
+    pub async fn store_late_pending_updates(
+        &self,
+        scope: &OrgScope,
+        machine: MachineId,
+        updates: &[WindowsUpdate],
+        requested_at: OffsetDateTime,
+    ) -> Result<bool> {
+        self.replace_pending_updates(scope, machine, updates, requested_at, true)
+            .await
+    }
+
+    async fn replace_pending_updates(
+        &self,
+        scope: &OrgScope,
+        machine: MachineId,
+        updates: &[WindowsUpdate],
+        collected_at: OffsetDateTime,
+        keep_newer: bool,
+    ) -> Result<bool> {
         if updates.len() > MAX_UPDATES_PER_MACHINE {
             return Err(Error::Invalid(format!(
                 "{MAX_UPDATES_PER_MACHINE} correctifs au plus par relevé"
             )));
         }
         let mut tx = self.begin_write(scope).await?;
-        let known = sqlx::query(
-            "UPDATE rmm.machines SET updates_scanned_at = $3 WHERE organization_id = $1 AND id = $2 \
-             AND deleted_at IS NULL",
+        // La ligne reste verrouillée jusqu'au commit : deux relevés simultanés passent l'un après l'autre.
+        let scanned: Option<Option<OffsetDateTime>> = sqlx::query_scalar(
+            "SELECT updates_scanned_at FROM rmm.machines WHERE organization_id = $1 AND id = $2 \
+             AND deleted_at IS NULL AND ($3::bytea IS NULL OR agent_id = $3) FOR UPDATE",
+        )
+        .bind(scope.org_id().as_str())
+        .bind(machine.0)
+        .bind(agent_key(scope))
+        .fetch_optional(tx.conn())
+        .await?;
+        let last_scan = scanned.ok_or(Error::NotFound)?;
+        if keep_newer && last_scan.is_some_and(|last| last > collected_at) {
+            return Ok(false);
+        }
+        sqlx::query(
+            "UPDATE rmm.machines SET updates_scanned_at = $3 WHERE organization_id = $1 AND id = $2",
         )
         .bind(scope.org_id().as_str())
         .bind(machine.0)
         .bind(collected_at)
         .execute(tx.conn())
         .await?;
-        if known.rows_affected() == 0 {
-            return Err(Error::NotFound);
-        }
         sqlx::query(
             "DELETE FROM rmm.machine_pending_updates WHERE organization_id = $1 AND machine_id = $2",
         )
@@ -113,7 +152,8 @@ impl Database {
                 .target("machine", machine)
                 .details(json!({ "pending": seen.len() })),
         )
-        .await
+        .await?;
+        Ok(true)
     }
 
     /// Dernier relevé des correctifs en attente d'une machine de l'organisation.
