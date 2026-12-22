@@ -7,6 +7,12 @@
 # OCI nommée pour `docker load`. Scan Trivy informatif, bloquant sur CRITICAL au tag v* seulement (#41).
 # Hors gate du land (trop long).
 #
+# Mémoire (#323) : les `RUN` d'un docker-build tournent dans le BuildKit du runner, partagé, hors de la
+# réservation des jobs (`memory:` n'y peut rien). Six constructions simultanées l'épuisaient. D'où :
+# `max-parallel: 1` sur chaque matrice (une architecture à la fois), et `console` après `server` (`needs`,
+# avec `!cancelled()` : un échec de server ne saute pas console). Au plus une construction lourde (Rust ou
+# Nuxt) de ce run à la fois, Caddy (léger) à côté.
+#
 # Quand (règle du 2026-11-28, docs/exploitation/ci.md) : les artefacts sont gardés 30 jours et la CLI ne
 # sait pas les supprimer. Ils ne sont donc produits QUE lorsqu'on en a besoin :
 #   - à la demande, pour une recette ou une installation : `seve ci dispatch images.yml [--ref <branche>]` ;
@@ -38,6 +44,7 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         arch: [amd64, arm64]
     steps:
@@ -97,10 +104,13 @@ jobs:
             dist/rmm-server-linux-${{ matrix.arch }}.tar
 
   console:
+    needs: server
+    if: ${{ !cancelled() }}
     runs-on: [linux, docker, amd64]
     timeout-minutes: 60
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         arch: [amd64, arm64]
     steps:
@@ -164,6 +174,7 @@ jobs:
     timeout-minutes: 45
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         arch: [amd64, arm64]
     steps:
