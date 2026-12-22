@@ -143,7 +143,7 @@ pub const HISTORY_RULES: [HistoryRule; 7] = [
 /// cascade d'une table précédente (comptée seulement). Les parents passent avant leurs cibles
 /// (ordre des verrous, `repo/mod.rs`). Le test `db_fin_de_contrat` exige qu'elle couvre exactement
 /// les tables qui portent `organization_id` ou `org_id`, sauf [`KEPT_ORGANIZATION_TABLES`].
-pub const ORGANIZATION_TABLES: [(&str, &str, bool); 29] = [
+pub const ORGANIZATION_TABLES: [(&str, &str, bool); 31] = [
     ("terminal_recordings", "organization_id", true),
     ("terminal_recording_chunks", "organization_id", false),
     ("command_jobs", "organization_id", true),
@@ -172,6 +172,9 @@ pub const ORGANIZATION_TABLES: [(&str, &str, bool); 29] = [
     ("org_ai_access", "org_id", true),
     ("org_features", "organization_id", true),
     ("org_terminal_recording", "organization_id", true),
+    // Usage relevé avant la ligne de facturation qu'il référence (clé sans cascade).
+    ("device_usage_daily", "organization_id", true),
+    ("organization_billing", "organization_id", true),
     ("audit_log", "organization_id", true),
 ];
 
@@ -537,6 +540,7 @@ mod tests {
         assert!(at("scheduled_tasks") < at("scripts"));
         assert!(at("scheduled_tasks") < at("maintenance_windows"));
         assert!(at("enrollment_tokens") < at("machine_groups"));
+        assert!(at("device_usage_daily") < at("organization_billing"));
     }
 
     #[test]

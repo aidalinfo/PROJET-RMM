@@ -325,6 +325,13 @@ const ROUTES: &[(&str, &str, &str, Option<Capability>)] = &[
     // Accès des agents IA (serveur MCP, ADR 0018) : lu par tous, changé par owner et admin.
     ("GET", "/ai-access", "/ai-access", Some(ViewMachines)),
     ("PUT", "/ai-access", "/ai-access", Some(ManageAiAccess)),
+    // Usage facturable (ADR 0035) : propriétaire seul.
+    (
+        "GET",
+        "/billing/usage",
+        "/billing/usage",
+        Some(ManageBilling),
+    ),
     ("GET", "/features", "/features", Some(ViewMachines)),
     ("PUT", "/features", "/features", Some(ManageFeatures)),
     // Enregistrement des terminaux (ADR 0024) : réglage lu par tous, changé par owner et admin ;

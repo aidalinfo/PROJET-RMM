@@ -39,7 +39,7 @@ use rmm_server_core::repo::groups::{ConsentMode, MachineGroup};
 use rmm_server_core::repo::machines::{Machine, MachineStatus};
 use rmm_server_core::store::PackageStore;
 use rmm_server_core::{
-    AgentEvent, AgentHub, Database, DatabaseConfig, DispatchError, OrgId, OrgScope,
+    AgentEvent, AgentHub, Database, DatabaseConfig, DispatchError, HostingMode, OrgId, OrgScope,
 };
 use serde_json::{Value, json};
 use time::OffsetDateTime;
@@ -76,6 +76,27 @@ pub async fn database() -> Database {
     Database::connect(&config)
         .await
         .expect("connexion et migrations")
+}
+
+/// Inscrit l'organisation à la facturation (ce que fera la console), depuis avant-hier.
+pub async fn bill_organization(org: &OrgId) {
+    billing_sql(
+        "INSERT INTO rmm.organization_billing (organization_id, status, created_at, updated_by) \
+         VALUES ($1, 'active', now() - interval '2 days', 'system:test')",
+        org,
+    )
+    .await;
+}
+
+/// Exécute une instruction dont `$1` est l'organisation.
+pub async fn billing_sql(statement: &str, org: &OrgId) {
+    let url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
+    let pool = sqlx::PgPool::connect(&url).await.expect("connexion");
+    sqlx::query(statement)
+        .bind(org.as_str())
+        .execute(&pool)
+        .await
+        .expect("facturation de test");
 }
 
 pub fn ip(text: &str) -> IpAddr {
@@ -491,15 +512,25 @@ impl Resp {
     }
 }
 
+/// Mode hébergé : la seule route qui en dépend (usage facturable) existe, et C3 l'éprouve.
 pub async fn app() -> TestApp {
-    app_with(TrustedProxies::default()).await
+    app_with(TrustedProxies::default(), HostingMode::Hosted).await
+}
+
+/// Mode auto-hébergé, celui d'une instance sans `RMM_HOSTING_MODE`.
+pub async fn self_hosted_app() -> TestApp {
+    app_with(TrustedProxies::default(), HostingMode::default()).await
 }
 
 pub async fn app_with_proxy() -> TestApp {
-    app_with(TrustedProxies::parse(PROXY).expect("proxy")).await
+    app_with(
+        TrustedProxies::parse(PROXY).expect("proxy"),
+        HostingMode::Hosted,
+    )
+    .await
 }
 
-async fn app_with(trusted: TrustedProxies) -> TestApp {
+async fn app_with(trusted: TrustedProxies, hosting: HostingMode) -> TestApp {
     let db = database().await;
     let mut seed = [0u8; 32];
     getrandom::fill(&mut seed).expect("aléa");
@@ -531,6 +562,7 @@ async fn app_with(trusted: TrustedProxies) -> TestApp {
         export_max_concurrent: EXPORT_MAX_CONCURRENT,
         max_file_transfer_bytes: 1024 * 1024,
         started_at: Some(std::time::SystemTime::now()),
+        hosting,
         ..ApiConfig::default()
     };
     let store = PackageStore::open(

@@ -838,6 +838,37 @@ async fn c3_http_l_organisation_a_n_atteint_aucune_ressource_de_b() {
         "A a changé les interrupteurs de B"
     );
 
+    // --- Usage facturable (ADR 0035) : A ne lit que le sien, B a un relevé reconnaissable.
+    bill_organization(&b.org).await;
+    billing_sql(
+        "INSERT INTO rmm.device_usage_daily (organization_id, day, devices, by_os) \
+         VALUES ($1, (now() AT TIME ZONE 'UTC')::date, 987654, '{\"linux\": 987654}')",
+        &b.org,
+    )
+    .await;
+    let usage = probe
+        .hit(Method::GET, "/billing/usage", "/billing/usage", None)
+        .await;
+    usage.expect(StatusCode::OK);
+    assert_eq!(
+        usage.json(),
+        json!({ "tracked": false, "current": null, "history": [] }),
+        "A lit la facturation de B"
+    );
+    bill_organization(&a.org).await;
+    let usage = probe
+        .hit(
+            Method::GET,
+            "/billing/usage",
+            "/billing/usage?days=400",
+            None,
+        )
+        .await;
+    usage.expect(StatusCode::OK);
+    assert_eq!(usage.json()["tracked"], true);
+    assert_eq!(usage.json()["current"]["devices"], 1, "machine de A seule");
+    assert_eq!(usage.json()["history"], json!([]), "A lit le relevé de B");
+
     // --- Actions des agents IA : une demande de B ne se lit, ne se liste, ne se valide ni ne se
     // refuse depuis A.
     let request_b = app

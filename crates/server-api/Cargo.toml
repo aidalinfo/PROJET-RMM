@@ -49,6 +49,8 @@ rmm-desktop = { path = "../desktop" }
 ed25519-dalek = "3"
 getrandom = "0.3"
 http-body-util = "0.1"
+# Lignes de facturation posées par les tests : la console seule les écrit (ADR 0035).
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "postgres", "time"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
 tower = { version = "0.5", features = ["util"] }
 

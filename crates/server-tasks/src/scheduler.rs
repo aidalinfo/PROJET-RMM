@@ -44,7 +44,9 @@ use rmm_server_core::repo::deployments::{
 use rmm_server_core::repo::packages::{PackageKind, PackageVersion};
 use rmm_server_core::repo::retention::PurgeMode;
 use rmm_server_core::store::PackageStore;
-use rmm_server_core::{AgentEvent, AgentHub, Database, Error, MachineId, OrgId, OrgScope, metrics};
+use rmm_server_core::{
+    AgentEvent, AgentHub, Database, Error, HostingMode, MachineId, OrgId, OrgScope, metrics,
+};
 use time::OffsetDateTime;
 use tokio::sync::broadcast::error::RecvError;
 use tokio::time::Instant;
@@ -165,6 +167,10 @@ impl Rerun {
 /// des exécutions et des déploiements).
 pub const RETENTION_PURGE_PERIOD: Duration = Duration::from_secs(3600);
 
+/// Période des passages du relevé des appareils facturables (ADR 0035). Un seul écrit par jour : les
+/// autres ne trouvent rien à faire, et rattrapent un passage en échec ou un serveur arrêté à minuit.
+pub const DEVICE_USAGE_PERIOD: Duration = Duration::from_secs(3600);
+
 /// Bilan d'une purge de conservation (historique et organisations résiliées, issue #234).
 pub type RetentionReport = crate::conservation::ConservationReport;
 
@@ -182,6 +188,8 @@ pub struct Scheduler {
     retention_mode: PurgeMode,
     /// Dépôt des fichiers de paquets, pour retirer ceux d'une organisation supprimée.
     package_store: Option<PackageStore>,
+    /// Mode d'exploitation : le relevé des appareils facturables n'est fait qu'en mode hébergé.
+    hosting: HostingMode,
 }
 
 impl std::fmt::Debug for Scheduler {
@@ -334,6 +342,7 @@ impl Scheduler {
             retention_days: None,
             retention_mode: PurgeMode::Apply,
             package_store: None,
+            hosting: HostingMode::default(),
         }
     }
 
@@ -357,6 +366,22 @@ impl Scheduler {
     pub fn with_package_store(mut self, store: PackageStore) -> Self {
         self.package_store = Some(store);
         self
+    }
+
+    /// Mode d'exploitation (`RMM_HOSTING_MODE`) : hébergé, le relevé quotidien des appareils
+    /// facturables est fait au démarrage puis toutes les heures ([`DEVICE_USAGE_PERIOD`]).
+    pub fn with_hosting(mut self, hosting: HostingMode) -> Self {
+        self.hosting = hosting;
+        self
+    }
+
+    /// Relevé du jour des appareils facturables (ADR 0035). Rend le nombre d'organisations relevées ;
+    /// en mode auto-hébergé, rien n'est lu ni écrit.
+    pub async fn record_device_usage(&self) -> Result<u64, Error> {
+        if !self.hosting.is_hosted() {
+            return Ok(0);
+        }
+        self.db.record_daily_device_usage(self.clock.now()).await
     }
 
     /// Purge de conservation (maintenance système, toutes organisations) : historique, puis
@@ -813,6 +838,8 @@ impl Scheduler {
         let mut rerun = Rerun::default();
         let mut retention = tokio::time::interval(RETENTION_PURGE_PERIOD);
         retention.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        let mut usage = tokio::time::interval(DEVICE_USAGE_PERIOD);
+        usage.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         tracing::info!(
             tick_secs = self.config.tick.as_secs(),
             max_running = self.config.max_running,
@@ -862,6 +889,13 @@ impl Scheduler {
                         }
                         Ok(_) => {}
                         Err(error) => tracing::warn!(%error, "purge de conservation en échec"),
+                    }
+                }
+                _ = usage.tick(), if self.hosting.is_hosted() => {
+                    match self.record_device_usage().await {
+                        Ok(0) => {}
+                        Ok(organizations) => tracing::info!(organizations, "relevé des appareils facturables"),
+                        Err(error) => tracing::warn!(%error, "relevé des appareils facturables en échec : repris au passage suivant"),
                     }
                 }
             }

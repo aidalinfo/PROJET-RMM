@@ -329,6 +329,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/billing/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Appareils facturables de l'organisation : compte courant et relevés quotidiens. Mode hébergé
+         *     seulement (`404` en auto-hébergement).
+         */
+        get: operations["get_billing_usage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/deployments": {
         parameters: {
             query?: never;
@@ -1859,6 +1879,17 @@ export interface components {
             /** Format: int64 */
             last_30_days: number;
         };
+        /** @description Usage facturable de l'organisation. Une mesure : elle ne limite rien. */
+        BillingUsageDto: {
+            current?: null | components["schemas"]["DeviceUsageDto"];
+            /** @description Relevés quotidiens, du plus ancien au plus récent. Un jour absent n'a pas été relevé. */
+            history: components["schemas"]["DailyDeviceUsageDto"][];
+            /**
+             * @description L'organisation entre-t-elle dans le relevé facturable ? Faux pour l'organisation interne et
+             *     pour une organisation sans facturation : `current` est alors absent et `history` vide.
+             */
+            tracked: boolean;
+        };
         /** @description Décompte des machines d'une campagne. */
         CampaignCountsDto: {
             /** Format: int32 */
@@ -1997,6 +2028,20 @@ export interface components {
              *     envoyé (résultat en échec).
              */
             unsupported: string[];
+        };
+        /** @description Relevé d'un jour. */
+        DailyDeviceUsageDto: {
+            /** @description Répartition par système (`windows`, `linux`, `macos`, `android`, `unknown`). */
+            by_os: {
+                [key: string]: number;
+            };
+            /**
+             * Format: date
+             * @description Jour du relevé (UTC), `AAAA-MM-JJ`.
+             */
+            day: string;
+            /** Format: int64 */
+            devices: number;
         };
         /** @description Base PostgreSQL et pool de connexions. */
         DatabaseDto: {
@@ -2147,6 +2192,15 @@ export interface components {
              */
             view_only: boolean;
             viewer: components["schemas"]["ViewerAccessDto"];
+        };
+        /** @description Nombre d'appareils facturables : machines du parc ni supprimées ni désactivées. */
+        DeviceUsageDto: {
+            /** @description Répartition par système (`windows`, `linux`, `macos`, `android`, `unknown`). */
+            by_os: {
+                [key: string]: number;
+            };
+            /** Format: int64 */
+            devices: number;
         };
         /** @description Contenu d'un répertoire du poste. */
         DirectoryListingDto: {
@@ -4457,6 +4511,52 @@ export interface operations {
                 };
             };
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_billing_usage: {
+        parameters: {
+            query?: {
+                /** @description Jours d'historique, aujourd'hui compris (1 à 400, 31 par défaut). */
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillingUsageDto"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
