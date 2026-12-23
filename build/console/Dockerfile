@@ -13,7 +13,7 @@
 # Aucun secret n'est nécessaire ni copié (BETTER_AUTH_SECRET, DATABASE_URL… sont lus au démarrage).
 # Commandes de l'image (build/console/rmm-console.mjs) : `serve` (défaut), `db:migrate`, `db:seed`.
 
-ARG NODE_IMAGE=node:24.22.3-trixie-slim@sha256:4d00acb4bcc42c454c4eb801526f7ad7f772ea3bd4fd168c5cc2e384abcbb9d4
+ARG NODE_IMAGE=node:24.24.0-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6
 
 FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS builder
 
@@ -57,7 +57,7 @@ RUN --network=none set -eu; \
 
 # Étape finale : Node seul, sans shell, sans npm (moins de surface et de vulnérabilités), compte
 # « nonroot » (65532).
-FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:675c532423b908f9e56f9d60a4e62309b63cd2a3175acb90a46b96f7ee68e121 AS runtime
+FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:5fdb66b60fd1637afb585b529db7d4a3c58df77d6deecae93e6fb918844497fe AS runtime
 
 ARG GIT_COMMIT=unknown
 LABEL org.opencontainers.image.title="rmm-console" \

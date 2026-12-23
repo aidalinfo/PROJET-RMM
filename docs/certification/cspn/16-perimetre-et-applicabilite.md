@@ -30,7 +30,7 @@ Le dépôt produit les artefacts suivants. La colonne « Profil proposé » repr
 
 | ID | Composant | Artefact et cibles | Construction / publication | Privilèges à l'exécution | Profil proposé |
 | --- | --- | --- | --- | --- | --- |
-| C-01 | Console Nuxt 4 / Nitro / Better Auth | Image `rmm-console`, amd64 et arm64 | `build/console/Dockerfile` (base `node:24.22.3-trixie-slim`, finale `distroless/nodejs24-debian13:nonroot`, par empreinte) ; `nuxt build` sans réseau (`:42`) | Utilisateur 65532 (`:76`) | Inclus |
+| C-01 | Console Nuxt 4 / Nitro / Better Auth | Image `rmm-console`, amd64 et arm64 | `build/console/Dockerfile` (base `node:24.24.0-trixie-slim`, finale `distroless/nodejs24-debian13:nonroot`, par empreinte) ; `nuxt build` sans réseau (`:42`) | Utilisateur 65532 (`:76`) | Inclus |
 | C-02 | Serveur Rust `rmm-server` (gateway, API, relais, planificateur dans **un seul processus**) | Image `rmm-server`, amd64 et arm64 | `build/server/Dockerfile` (finale `distroless/cc-debian13:nonroot`) ; `crates/server/src/lib.rs:121-327` | Utilisateur 65532 (`build/server/Dockerfile:94`) | Inclus |
 | C-03 | Proxy Caddy 2.11.9 + module `caddy-l4` v0.1.3 | Image `rmm-caddy` | `deploy/compose/caddy/Dockerfile:16-31` (xcaddy, modules Go téléchargés au build) | root dans le conteneur (`docs/exploitation/installation.md:92`) | Dans l'inventaire ; frontière à décider (Q-04) |
 | C-04 | PostgreSQL 17.12 | Image publique épinglée par empreinte | `deploy/compose/docker-compose.yml:21` | Compte de l'image ; rôle applicatif `rmm` unique et propriétaire de la base (`postgres/10-rmm-role.sh:9-13`, #22) | Dans l'inventaire ; frontière à décider (Q-04) |
@@ -145,7 +145,7 @@ redémarrage, d'effacement ni de verrouillage.
 | Authentification | better-auth 1.7.28 et plugins `organization`, `admin`, `twoFactor`, `jwt`, `@better-auth/oauth-provider`, `@better-auth/stripe` | Code des bibliothèques non relu ici |
 | Vidéo | OpenH264 0.9.10 (C++, décodeur côté serveur) ; Media Foundation du système (encodeur, agent Windows) | Brevets H.264 : `NOTICE:34-40` |
 | Base | sqlx 0.8.6 ; `libsqlite3-sys`, `sqlx-mysql` et `quinn` présents dans `Cargo.lock` | Compilation effective dans `rmm-server` **non déterminée** (#74) |
-| Socles | Node 24.22.3, distroless Debian 13, PostgreSQL 17.12, Caddy 2.11.9 + caddy-l4 0.1.3 | Images de base épinglées par empreinte |
+| Socles | Node 24.24.0, distroless Debian 13, PostgreSQL 17.12, Caddy 2.11.9 + caddy-l4 0.1.3 | Images de base épinglées par empreinte |
 
 ### 4.2 Dépendances de construction et de distribution
 

@@ -22,7 +22,7 @@
 #   go get github.com/caddyserver/caddy/v2@v<version> github.com/mholt/caddy-l4@v<version> && go mod tidy
 # puis rapatrier go.mod et go.sum, et monter les images `caddy:<version>-builder` et `caddy:<version>`
 # ci-dessous (empreintes) à la même version de Caddy.
-FROM --platform=$BUILDPLATFORM caddy:2.11.9-builder@sha256:cda07fe9d82728c7ac44d844306d435e98131423dc7b114f05a8a8ecfff94707 AS builder
+FROM --platform=$BUILDPLATFORM caddy:2.11.9-builder@sha256:409a9e515de42fb07fda78ac23b0c37f75d6a039858c399cad3de5c1c97eeeeb AS builder
 ARG TARGETOS
 ARG TARGETARCH
 WORKDIR /src
@@ -31,7 +31,7 @@ RUN GOOS=${TARGETOS} GOARCH=${TARGETARCH} CGO_ENABLED=0 GOTOOLCHAIN=auto GOFLAGS
     go build -trimpath -ldflags '-s -w' -o /out/caddy . \
  && ls -l /out/caddy
 
-FROM caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b AS runtime
+FROM caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7 AS runtime
 COPY --from=builder /out/caddy /usr/bin/caddy
 COPY caddy/Caddyfile /etc/caddy/Caddyfile
 
