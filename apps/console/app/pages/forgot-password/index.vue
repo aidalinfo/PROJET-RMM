@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { authClient } from '~/utils/auth-client'
-import { authErrorKey } from '~/utils/auth-errors'
+import { authErrorKey, authExceptionKey } from '~/utils/auth-errors'
 import { emailProblem, focusFirstInvalid } from '~/utils/auth-validation'
 
 definePageMeta({ layout: 'auth' })
@@ -37,6 +37,8 @@ async function submit() {
       return
     }
     await navigateTo('/forgot-password/sent')
+  } catch (e) {
+    error.value = t(authExceptionKey(e))
   } finally {
     pending.value = false
   }

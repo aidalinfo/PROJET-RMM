@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Choix d'un nouveau mot de passe depuis le lien reçu (absent de la maquette : écart E5).
 import { authClient } from '~/utils/auth-client'
-import { authErrorKey } from '~/utils/auth-errors'
+import { authErrorKey, authExceptionKey } from '~/utils/auth-errors'
 import { confirmProblem, focusFirstInvalid, newPasswordProblem } from '~/utils/auth-validation'
 
 definePageMeta({ layout: 'auth' })
@@ -42,6 +42,8 @@ async function submit() {
       return
     }
     done.value = true
+  } catch (e) {
+    error.value = t(authExceptionKey(e))
   } finally {
     pending.value = false
   }

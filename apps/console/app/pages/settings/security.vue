@@ -4,7 +4,7 @@
 import { renderSVG } from 'uqr'
 
 import { authClient } from '~/utils/auth-client'
-import { authErrorKey } from '~/utils/auth-errors'
+import { authErrorKey, authExceptionKey } from '~/utils/auth-errors'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -50,6 +50,8 @@ async function changePassword() {
     }
     pwdOpen.value = false
     done('settings.security.password.changed')
+  } catch (e) {
+    pwdError.value = t(authExceptionKey(e))
   } finally {
     pwdPending.value = false
   }
@@ -146,6 +148,8 @@ async function twoFactorNext() {
     }
     tfStep.value = 'codes'
     done('settings.security.twoFactor.enabled')
+  } catch (e) {
+    tfError.value = t(authExceptionKey(e))
   } finally {
     tfPending.value = false
   }

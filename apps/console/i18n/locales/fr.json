@@ -657,6 +657,7 @@
   },
   "errors": {
     "generic": "Une erreur est survenue. Réessayez.",
+    "NETWORK": "Impossible de joindre le serveur. Vérifiez votre connexion réseau, puis réessayez.",
     "FORBIDDEN": "Vous n’avez pas le droit d’effectuer cette action.",
     "TOO_MANY_REQUESTS": "Trop de tentatives. Patientez quelques instants.",
     "INVALID_EMAIL_OR_PASSWORD": "Adresse e-mail ou mot de passe incorrect.",

@@ -123,6 +123,19 @@ describe('Journal d’audit', () => {
     await waitFor(() => fake.callsTo('GET', '/audit').at(-1)?.options.params?.query?.via === undefined)
   })
 
+  // ui-3e73f639 : le panneau est une colonne flex qui défile (`max-h`). Un enfant direct à hauteur fixe y rétrécit
+  // jusqu'à son texte dès que le contenu dépasse (à 390 px, moins de 44 px à toucher).
+  it('panneau « Filtres » : « Agents IA » garde sa hauteur quand le contenu dépasse', async () => {
+    h.client = createFakeClient({ 'GET /audit': () => ok({ items: [], next_offset: null }) }).client
+    const w = await mount(AuditPage, { route: '/audit' })
+    await waitFor(() => w.find('[data-test="empty"]').exists())
+    const panel = w.get('[data-test="filters-panel"]')
+    expect(panel.classes()).toEqual(expect.arrayContaining(['flex-col', 'overflow-y-auto', 'max-sm:max-h-[85vh]']))
+    const fixed = [...panel.element.children].filter((el) => /(^|\s)h-/.test(el.className))
+    expect(fixed.map((el) => el.getAttribute('data-test'))).toEqual(['via-mcp'])
+    for (const el of fixed) expect(el.classList.contains('shrink-0')).toBe(true)
+  })
+
   it('détail : le script intégral en chasse fixe, séparé des autres détails', async () => {
     const script = 'Restart-Service Spooler -Force\nGet-Service Spooler'
     const entry = {

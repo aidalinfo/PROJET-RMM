@@ -9,7 +9,7 @@ import { renderSVG } from 'uqr'
 import { pendingAccountRequirements, type RequirementFields } from '#shared/account-requirements'
 
 import { authClient } from '~/utils/auth-client'
-import { authErrorKey } from '~/utils/auth-errors'
+import { authErrorKey, authExceptionKey } from '~/utils/auth-errors'
 
 definePageMeta({ layout: 'auth' })
 
@@ -27,14 +27,26 @@ const pending = computed(() => pendingAccountRequirements(account.value))
 const needsPassword = computed(() => pending.value.includes('password'))
 const needsTwoFactor = computed(() => pending.value.includes('two-factor'))
 
+// Relecture du compte ou déconnexion sans réponse du serveur : dit au-dessus de « Me déconnecter ». Une relecture
+// manquée se rejoue, l'étape qui la précède étant déjà acquise côté serveur.
+const sessionError = ref<string | null>(null)
+const refreshFailed = ref(false)
+
 async function refreshSession() {
-  const { data } = await authClient.getSession()
-  if (!data) {
-    await navigateTo('/login')
-    return
+  sessionError.value = null
+  refreshFailed.value = false
+  try {
+    const { data } = await authClient.getSession()
+    if (!data) {
+      await navigateTo('/login')
+      return
+    }
+    account.value = data.user as RequirementFields
+    if (pending.value.length === 0) await navigateTo('/')
+  } catch (e) {
+    sessionError.value = t(authExceptionKey(e))
+    refreshFailed.value = true
   }
-  account.value = data.user as RequirementFields
-  if (pending.value.length === 0) await navigateTo('/')
 }
 
 // Mot de passe : actuel, nouveau, confirmation (mêmes règles que Paramètres › Sécurité).
@@ -63,6 +75,8 @@ async function changePassword() {
     Object.assign(pwd, { current: '', next: '', confirm: '' })
     toast.add({ title: t('accountSetup.password.done'), icon: 'i-material-symbols-check-circle-outline-rounded' })
     await refreshSession()
+  } catch (e) {
+    pwdError.value = t(authExceptionKey(e))
   } finally {
     pwdPending.value = false
   }
@@ -99,6 +113,8 @@ async function startTwoFactor() {
     tfCodes.value = data.backupCodes
     tfPassword.value = ''
     tfStep.value = 'scan'
+  } catch (e) {
+    tfError.value = t(authExceptionKey(e))
   } finally {
     tfPending.value = false
   }
@@ -117,6 +133,8 @@ async function verifyTwoFactor() {
     }
     tfStep.value = 'codes'
     toast.add({ title: t('accountSetup.twoFactor.done'), icon: 'i-material-symbols-check-circle-outline-rounded' })
+  } catch (e) {
+    tfError.value = t(authExceptionKey(e))
   } finally {
     tfPending.value = false
   }
@@ -132,8 +150,14 @@ function downloadCodes() {
 }
 
 async function signOut() {
-  await authClient.signOut()
-  await navigateTo('/login')
+  sessionError.value = null
+  refreshFailed.value = false
+  try {
+    await authClient.signOut()
+    await navigateTo('/login')
+  } catch (e) {
+    sessionError.value = t(authExceptionKey(e))
+  }
 }
 </script>
 
@@ -206,5 +230,8 @@ async function signOut() {
     </div>
   </section>
 
+  <!-- À l'étape des codes de secours, « Accéder à la console » est déjà le nouvel essai. -->
+  <ErrorState v-if="sessionError && refreshFailed && tfStep !== 'codes'" compact :title="sessionError" data-test="setup-refresh-error" @retry="refreshSession" />
+  <FormError v-else :message="sessionError" />
   <button type="button" class="self-start bg-transparent border-0 p-0 text-ui text-(--accent-strong) cursor-pointer hover:underline" data-test="setup-sign-out" @click="signOut">{{ $t('accountSetup.signOut') }}</button>
 </template>

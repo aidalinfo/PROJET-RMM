@@ -3,7 +3,7 @@
 // elle reprend l'autorisation : le client Better Auth joint la demande signée à la connexion, le serveur
 // rend l'URL suivante (écran de consentement, ou retour au client) et la page la suit.
 import { authClient, isOAuthSignatureError, oauthRedirectUrl, oauthRequestExpired, oauthSearch } from '~/utils/auth-client'
-import { authErrorKey } from '~/utils/auth-errors'
+import { authErrorKey, authExceptionKey } from '~/utils/auth-errors'
 import { emailProblem, focusFirstInvalid, passwordProblem } from '~/utils/auth-validation'
 
 definePageMeta({ layout: 'auth' })
@@ -62,6 +62,8 @@ async function submit() {
     }
     const next = oauthRedirectUrl(data)
     await navigateTo(next ?? redirectTarget(), next ? { external: true } : undefined)
+  } catch (e) {
+    error.value = t(authExceptionKey(e))
   } finally {
     pending.value = false
   }

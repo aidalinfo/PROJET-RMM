@@ -2,7 +2,7 @@
 // Second facteur. Pendant une autorisation OAuth du serveur MCP, la demande signée est dans l'adresse
 // (`?…&sig=…`) : le client Better Auth la joint à la vérification, et la page suit l'URL rendue.
 import { authClient, isOAuthSignatureError, oauthRedirectUrl, oauthRequestExpired } from '~/utils/auth-client'
-import { authErrorKey } from '~/utils/auth-errors'
+import { authErrorKey, authExceptionKey } from '~/utils/auth-errors'
 import { codeProblem, focusFirstInvalid } from '~/utils/auth-validation'
 
 definePageMeta({ layout: 'auth' })
@@ -57,6 +57,8 @@ async function submit() {
     }
     const r = route.query.redirect
     await navigateTo(typeof r === 'string' && r.startsWith('/') && !r.startsWith('//') ? r : '/')
+  } catch (e) {
+    error.value = t(authExceptionKey(e))
   } finally {
     pending.value = false
   }

@@ -80,6 +80,7 @@ describe('clés utilisées par la console', () => {
       ...[0, 1, 2, 3, 4].map((n) => `settings.security.password.levels.${n}`),
       ...KNOWN_ERROR_CODES.map((c) => `errors.${c}`),
       'errors.generic',
+      'errors.NETWORK',
       'errors.FORBIDDEN',
       'errors.TOO_MANY_REQUESTS',
     ]

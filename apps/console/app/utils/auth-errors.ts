@@ -70,3 +70,12 @@ export function authErrorKey(error: { code?: string; status?: number } | null | 
   if (error?.status === 403) return 'errors.FORBIDDEN'
   return 'errors.generic'
 }
+
+/**
+ * Clé du message d'un appel qui a REJETÉ, sans réponse du serveur : le client Better Auth ne rend pas la
+ * coupure dans `{ error }`, il relance l'exception de `fetch` (`TypeError` dans tous les navigateurs : réseau
+ * coupé, serveur injoignable). Ce message ne dépend pas de la saisie : il ne dit rien de l'existence d'un compte.
+ */
+export function authExceptionKey(error: unknown): string {
+  return error instanceof TypeError ? 'errors.NETWORK' : 'errors.generic'
+}

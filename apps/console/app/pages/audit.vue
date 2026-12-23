@@ -245,7 +245,7 @@ function hasDetails(e: Entry): boolean {
           type="button"
           :aria-pressed="filters.via === 'mcp'"
           :title="$t('audit.filters.via')"
-          class="self-start inline-flex items-center gap-1.5 h-11 min-[960px]:h-[34px] px-3.5 rounded-full border font-medium cursor-pointer whitespace-nowrap"
+          class="self-start shrink-0 inline-flex items-center gap-1.5 h-11 min-[960px]:h-[34px] px-3.5 rounded-full border font-medium cursor-pointer whitespace-nowrap"
           :class="filters.via === 'mcp' ? 'border-(--accent) bg-(--accent-soft) text-(--accent-strong)' : 'border-(--border) bg-(--surface) text-(--text-2)'"
           data-test="via-mcp"
           @click="update({ via: filters.via === 'mcp' ? '' : 'mcp' })"
