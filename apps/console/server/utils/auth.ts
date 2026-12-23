@@ -8,8 +8,14 @@ import { createAuth, type Auth } from '../lib/auth'
 import { createBillingRuntime } from '../lib/billing'
 import { ignoredBillingVariables, loadConfig, type ConsoleConfig } from '../lib/config'
 import { createDataPool, createPool } from '../lib/db'
+import { BREVO_CONTACTS_URL, brevoContactBody } from '../lib/lead'
 import { createMailer, type Mailer } from '../lib/mailer'
 import { createAiAccessReader, createAiSessionReader, createRmmAuditSink, createRmmOrgIpAllowlist, type AiAccessReader, type AiSessionReader } from '../lib/rmm-schema'
+import { verifyAltchaPayload } from '../lib/altcha'
+import { createPublicMailGate, type PublicMailGate } from '../lib/signup/mail-limit'
+import { createSignupService, type SignupRuntime, type SignupService } from '../lib/signup/service'
+import { usedChallenges } from './altcha-runtime'
+import { leadConfig } from './lead-runtime'
 
 let config: ConsoleConfig | undefined
 let pool: pg.Pool | undefined
@@ -76,6 +82,60 @@ export function serverMailer(): Mailer {
   return mailer
 }
 
+let signup: SignupRuntime | null | undefined
+
+/** Inscription libre (ADR 0035), ou `null` : fermée, valeur par défaut. */
+function serverSignup(): SignupRuntime | null {
+  if (signup !== undefined) return signup
+  const config = serverConfig().signup
+  if (!config) return (signup = null)
+  // Nouvelles par e-mail : la liste Brevo des formulaires du site, si elle est configurée.
+  const lead = leadConfig()
+  const listId = lead?.lists.newsletter
+  signup = {
+    config,
+    verifyAltcha: (payload) => verifyAltchaPayload(payload, config.altchaKey, usedChallenges, Date.now(), 'signup'),
+    ...(lead && listId !== undefined
+      ? {
+          subscribeNewsletter: async ({ email, organizationName }) => {
+            const res = await fetch(BREVO_CONTACTS_URL, {
+              method: 'POST',
+              headers: { 'api-key': lead.apiKey, 'content-type': 'application/json', accept: 'application/json' },
+              body: JSON.stringify(brevoContactBody({ form: 'newsletter', email, company: organizationName, source: 'inscription' }, listId)),
+              signal: AbortSignal.timeout(8000),
+            })
+            if (!res.ok) throw new Error(`Brevo : ${res.status}`)
+          },
+        }
+      : {}),
+  }
+  return signup
+}
+
+/** Plafond commun des courriels demandés sans session vers une même adresse. */
+function serverPublicMail(): PublicMailGate {
+  return createPublicMailGate(serverPool(), serverConfig().secret)
+}
+
+let signupService: SignupService | undefined
+
+/** Service de l'inscription libre, ou `null` : fermée. */
+export function serverSignupService(): SignupService | null {
+  const runtime = serverSignup()
+  if (!runtime) return null
+  signupService ??= createSignupService({
+    pool: serverPool(),
+    dataPool: serverDataPool(),
+    audit: serverAudit(),
+    mailer: serverMailer(),
+    publicMail: serverPublicMail(),
+    baseUrl: serverConfig().baseUrl,
+    hashPassword: async (password) => (await serverAuth().$context).password.hash(password),
+    runtime,
+  })
+  return signupService
+}
+
 export function serverAuth(): Auth {
   if (!auth) {
     const config = serverConfig()
@@ -83,6 +143,8 @@ export function serverAuth(): Auth {
       config,
       // Facturation SaaS (lot 12) : en mode hébergé seulement (`RMM_HOSTING_MODE`).
       billing: createBillingRuntime(config.billing),
+      // Inscription libre ouverte (ADR 0035) : plafond commun des courriels demandés sans session.
+      publicMail: serverSignup() ? serverPublicMail() : null,
       pool: serverPool(),
       dataPool: serverDataPool(),
       mailer: serverMailer(),

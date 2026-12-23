@@ -11,8 +11,9 @@
 // - `oauthProvider` (`@better-auth/oauth-provider`) : serveur d'autorisation OAuth 2.1 du serveur MCP
 //   (spec 2026-11-30-mcp-design §4.1). Jeton d'accès JWT signé par le plugin `jwt` (mêmes clés), `aud` =
 //   `<baseUrl>/mcp`, 5 minutes ; gardes de l'inscription et des routes de gestion dans `mcp-oauth.ts`.
-// - Pas d'inscription libre : un compte se crée par invitation à une organisation (identifiant de
-//   l'invitation exigé), ou par l'amorçage.
+// - Pas d'inscription libre ici : `/sign-up/email` exige toujours l'identifiant d'une invitation. L'inscription
+//   libre (ADR 0035, `signup/`), fermée par défaut, a ses propres routes et ne crée un compte qu'une fois
+//   l'adresse vérifiée.
 // - Une requête ne vise que l'organisation active (liste d'IP de l'organisation, S14).
 // - Toute action sensible produit une entrée d'audit (S8), réussite comme échec ; un échec visant une
 //   organisation dont l'acteur n'est pas membre va au journal de l'instance (C5).
@@ -41,6 +42,8 @@ import { assertConsentAddressAllowed, authorizationCodeUser, MCP_CONSENT_IP_REFU
 import { revokeOAuthTokensOfUser } from './mcp-tokens'
 import { assertMcpRegistration, isOpenOAuthPath, MCP_ACCESS_TOKEN_TTL_SECONDS, MCP_OAUTH_SCOPES, MCP_RATE_LIMITS, MCP_REFRESH_TOKEN_TTL_SECONDS, normalizeMcpRegistration } from './mcp-oauth'
 import { onboardingSchemaPlugin } from './onboarding/schema'
+import { sendPublicMail, type PublicMailGate } from './signup/mail-limit'
+import { signupSchemaPlugin } from './signup/schema'
 import { createAiAccessReader, createAiSessionReader, createOrgRemnantsReader, createRmmOrgIpAllowlist, type AiAccessReader, type AiSessionReader, type OrgRemnantsReader } from './rmm-schema'
 
 /** Nom Better Auth, émetteur TOTP et nom de la ressource MCP (« PALMI MCP ») : le nom affiché du produit. */
@@ -100,6 +103,11 @@ export interface AuthDeps {
   audit: AuditSink
   /** Facturation SaaS : absente (auto-hébergement) = aucune route ni écran de facturation. */
   billing?: BillingRuntime | null
+  /**
+   * Plafond des courriels demandés sans session vers une même adresse (signup/mail-limit.ts). Donné quand
+   * l'inscription libre est ouverte ; l'envoi n'est alors plus attendu par la réponse. Absent : aucun plafond.
+   */
+  publicMail?: PublicMailGate | null
 }
 
 /**
@@ -979,7 +987,13 @@ export function buildAuthOptions(deps: AuthDeps) {
       revokeSessionsOnPasswordReset: true,
       sendResetPassword: async ({ user, url }, request) => {
         const delivery = resetDelivery.getStore()
-        await mailer.send(resetPasswordMail(localeFromHeaders(request?.headers ?? delivery?.headers), user.email, user.name, url))
+        const message = resetPasswordMail(localeFromHeaders(request?.headers ?? delivery?.headers), user.email, user.name, url)
+        // Lien demandé par un administrateur : ni plafonné ni mis en arrière-plan, son résultat est relevé.
+        if (deps.publicMail && !delivery) {
+          sendPublicMail(deps.publicMail, 'reset', user.email, () => mailer.send(message))
+          return
+        }
+        await mailer.send(message)
         if (delivery) delivery.sent = true
       },
     },
@@ -989,7 +1003,9 @@ export function buildAuthOptions(deps: AuthDeps) {
       sendOnSignIn: true,
       autoSignInAfterVerification: true,
       sendVerificationEmail: async ({ user, url }, request) => {
-        await mailer.send(verifyEmailMail(localeFromHeaders(request?.headers), user.email, user.name, url))
+        const message = verifyEmailMail(localeFromHeaders(request?.headers), user.email, user.name, url)
+        if (deps.publicMail) sendPublicMail(deps.publicMail, 'verify', user.email, () => mailer.send(message))
+        else await mailer.send(message)
       },
     },
     session: {
@@ -1195,6 +1211,8 @@ export function buildAuthOptions(deps: AuthDeps) {
       ...billing,
       // Onboarding d'une structure (issue #253) : schéma seul, routes Nitro (server/lib/onboarding/handlers.ts).
       onboardingSchemaPlugin(),
+      // Inscription libre (ADR 0035) : schéma seul, identique que l'inscription soit ouverte ou fermée.
+      signupSchemaPlugin(),
     ],
   } satisfies BetterAuthOptions
 }

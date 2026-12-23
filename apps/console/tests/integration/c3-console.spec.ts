@@ -44,6 +44,8 @@ import {
   createOnboardingCancelHandler,
   createOpenapiCallbackHandler,
 } from '../../server/lib/onboarding/handlers'
+import { createSignupOrganizationHandler, createSignupOrganizationInfoHandler } from '../../server/lib/signup/handlers'
+import { createSignupService } from '../../server/lib/signup/service'
 import { createOnboardingService, type OnboardingService } from '../../server/lib/onboarding/service'
 import { isOpenOAuthPath } from '../../server/lib/mcp-oauth'
 import { invitationKey } from '../../server/lib/invitation-key'
@@ -194,6 +196,12 @@ beforeAll(async () => {
   router.get('/api/console/onboarding-reviews', createOnboardingReviewListHandler(onb))
   router.post('/api/console/onboarding-reviews/:id', createOnboardingReviewHandler(onb))
   router.post('/api/public/esign/openapi', createOpenapiCallbackHandler({ service: () => onboarding, callbackSecret: () => CALLBACK_SECRET }))
+  // Inscription libre (ADR 0035), ouverte ici : mêmes fabriques que server/api/console/signup/**.
+  const signupRuntime = { config: { altchaKey: 'k'.repeat(32), legalVersions: { cgu: '1', cgv: '1', privacy: '1', dpa: '1' }, legalUrls: { cgu: 'u', cgv: 'u', privacy: 'u', dpa: 'u' }, maxPerIpPerDay: 10, maxPerDay: 10, maxTrialOrgs: 10, blockedDomains: [] }, verifyAltcha: () => false }
+  const signupService = createSignupService({ pool, dataPool: pool, audit: createMemoryAuditSink(), mailer: createMemoryMailer(), publicMail: async () => false, baseUrl: BASE_URL, hashPassword: async () => 'x', runtime: signupRuntime })
+  const own = { auth: () => auth, service: () => signupService, baseUrl: () => BASE_URL }
+  router.get('/api/console/signup', createSignupOrganizationInfoHandler(own))
+  router.post('/api/console/signup', createSignupOrganizationHandler(own))
   const app = createApp()
   app.use(router)
   const web = toWebHandler(app)
@@ -463,6 +471,13 @@ describe("C3 console : l'organisation A n'atteint aucune ressource de B", () => 
     )
     expect(flagsOfB.rows.every((r: { twoFactorRequired: unknown; passwordChangeRequired: unknown; disabledAt: unknown }) => r.twoFactorRequired !== true && r.passwordChangeRequired !== true && r.disabledAt === null)).toBe(true)
 
+    // Inscription libre (ADR 0035) : la route ne crée que l'organisation de la personne, jamais en désigner une.
+    const intrusion = { organizationId: orgs.b, id: orgs.b, organizationName: 'Intrusion', country: 'FR', consents: { terms: true, privacy: true } }
+    expect((await probeRoute(alice, 'console/signup/index.get.ts', `/api/console/signup?organizationId=${orgs.b}`)).status).toBe(404)
+    expect((await probeRoute(alice, 'console/signup/index.post.ts', '/api/console/signup', 'POST', intrusion)).status).toBe(403)
+    expect((await probeRoute(anonymous, 'console/signup/index.get.ts', '/api/console/signup')).status).toBe(401)
+    expect((await probeRoute(anonymous, 'console/signup/index.post.ts', '/api/console/signup', 'POST', intrusion)).status).toBe(401)
+
     // Lien à capacité (destinataire non connecté) : une invitation de B annulée, inconnue ou mal formée
     // est introuvable, sans distinguer ces cas. Une invitation EN ATTENTE n'est lisible qu'avec la clé du
     // lien du courriel (`k`, invitation-key.ts) : l'identifiant seul, connu de celui qui invite, ne
@@ -646,6 +661,14 @@ const ROUTES: Record<string, { probed: true } | { withoutOrgResource: string }> 
   'public/esign/openapi.post.ts': { probed: true },
   // Formulaires du site public (#205) : écrit un contact Brevo, ne lit ni n'écrit aucune donnée d'organisation.
   'public/lead.ts': { withoutOrgResource: 'point public sans session : relaie un contact à Brevo, aucune ressource d’organisation (apps/console/server/lib/lead.ts)' },
+  // Inscription libre (ADR 0035), 404 par défaut : signup.spec.ts.
+  'public/signup/index.get.ts': { withoutOrgResource: 'point public sans session : adresses des documents à accepter, lues dans la configuration (apps/console/server/lib/signup/handlers.ts)' },
+  'public/signup/challenge.get.ts': { withoutOrgResource: 'point public sans session : émet un défi de preuve de travail signé, ne lit aucune donnée (apps/console/server/lib/signup/handlers.ts)' },
+  'public/signup/index.post.ts': { withoutOrgResource: 'point public sans session : envoie un lien à une adresse ; même réponse pour toute adresse, aucune organisation lue ni nommée (apps/console/server/lib/signup/service.ts)' },
+  'public/signup/complete.post.ts': { withoutOrgResource: 'point public sans session : crée le compte de l’adresse qui a reçu le lien, sans organisation (apps/console/server/lib/signup/service.ts)' },
+  // Organisation de la PERSONNE de la session : identifiant dérivé de son compte, aucun paramètre n'en désigne une autre.
+  'console/signup/index.get.ts': { probed: true },
+  'console/signup/index.post.ts': { probed: true },
   'public/altcha-challenge.ts': { withoutOrgResource: 'point public sans session : émet un défi de preuve de travail signé, ne lit aucune donnée (apps/console/server/lib/altcha.ts)' },
 }
 

@@ -2,6 +2,7 @@
 // il sert aussi aux scripts (migration, amorçage) et aux tests.
 import { PRODUCT_NAME } from '../../shared/brand'
 import { ConfigError } from './config-error'
+import { loadSignupConfig, type SignupConfig } from './signup/config'
 import { loadOnboardingConfig, type OnboardingConfig, type OnboardingUnavailable } from './onboarding/config'
 
 export { ConfigError }
@@ -75,6 +76,8 @@ export interface ConsoleConfig {
    * `RMM_ESIGN_OPENAPI_ENABLED` éteint, par défaut, ou clés absentes) : routes en 404, aucun appel Openapi.
    */
   onboarding?: OnboardingConfig | OnboardingUnavailable | null
+  /** Inscription libre (ADR 0035, lot L3) : `null` par défaut, un compte ne se crée que sur invitation. */
+  signup: SignupConfig | null
   production: boolean
 }
 
@@ -140,6 +143,7 @@ export function loadConfig(env: Env = process.env): ConsoleConfig {
     smtp,
     billing: loadBillingConfig(env),
     onboarding: loadOnboardingConfig(env, { baseUrl, production: env.NODE_ENV === 'production' }),
+    signup: loadSignupConfig(env, { hosted: loadHostingMode(env) === 'hosted', production: env.NODE_ENV === 'production', smtp: smtp !== null }),
     production: env.NODE_ENV === 'production',
   }
 }

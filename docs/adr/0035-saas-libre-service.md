@@ -58,14 +58,21 @@ contre les abus, applicables tant que le paiement n'est pas confirmé.
 3. **Vérification de l'adresse** : courriel existant (`verifyEmailMail`). Le lien est **dérivé de l'URL de
    base** de l'instance (`BETTER_AUTH_URL`), jamais écrit en dur. Tant que l'adresse n'est pas vérifiée,
    il n'y a ni organisation ni session.
+   *Arrêté au lot L3 : aucun compte n'existe avant l'ouverture du lien. L'étape 2 ne demande que l'adresse et
+   la preuve de travail, par une route propre (`POST /api/public/signup`) ; `/sign-up/email` reste réservé aux
+   invitations. Le nom et le mot de passe sont choisis depuis le lien, par la personne qui l'a reçu.*
    - Le nom d'organisation saisi attend sur le compte, dans un champ additionnel du `user` ou une table
-     dédiée, à arrêter au lot L3.
+     dédiée, à arrêter au lot L3. *Arrêté au lot L3 : ni l'un ni l'autre. Le nom, le pays et les
+     accords sont demandés à la personne connectée, sur l'écran de démarrage.*
    - Un compte **jamais vérifié** est supprimé après `RMM_SIGNUP_UNVERIFIED_DAYS` jours (7 proposés),
      avec ce qu'il attendait. Son sort entre dans `AUTH_TABLE_FATES` (ADR 0034) : sans cela,
-     l'inscription libre laisserait s'accumuler des comptes et des adresses inutilisés.
+     l'inscription libre laisserait s'accumuler des comptes et des adresses inutilisés. *Sans objet au
+     lot L3 : ce compte n'existe pas. La demande en attente (`signupPending`) est supprimée à l'expiration du
+     lien, 24 heures ; `RMM_SIGNUP_UNVERIFIED_DAYS` n'existe pas.*
 4. **Création automatique de l'organisation**, au premier passage après la vérification. Le serveur
    l'exécute dans un crochet de vérification (`emailVerification.afterEmailVerification` ou équivalent :
-   à confirmer au lot L3) :
+   à confirmer au lot L3 ; *écarté : l'organisation naît d'une confirmation explicite de la personne connectée,
+   qui donne ses accords à ce moment ; un compte n'en obtient qu'une*) :
    - organisation Better Auth au nom saisi, slug dérivé et dédoublonné, membre `owner`
      (`CREATOR_ROLE`) ;
    - `metadata.rmm.origin = self_service` ;
@@ -300,6 +307,9 @@ ne dépendent pas d'une offre.
   - `RMM_SIGNUP_MAX_TRIAL_ORGS` : organisations en essai simultanées sur l'instance. Au-delà,
     l'inscription répond « ouverture momentanément complète » et prévient l'opérateur.
   - `RMM_SIGNUP_MAX_PER_DAY` : inscriptions par jour.
+  - *Arrêté au lot L3 : plafonds comptés sous verrou, sur un registre de 24 heures (`signupLedger`) ; une
+    demande garde sa place d'essai une heure, et le plafond est contrôlé de nouveau à la création. Plafond
+    commun des courriels demandés sans session vers une même adresse (`signup/mail-limit.ts`).*
   - Interrupteur `RMM_SIGNUP_MODE=invitation` : ferme le libre-service sans redéploiement de code.
 - **Usage malveillant**. Un outil de prise en main gratuit et sans vérification est un vecteur connu
   d'arnaques au faux support et d'accès persistant. Les parades :
@@ -367,7 +377,8 @@ CREATE TABLE rmm.device_usage_daily (
   s'écrivent sous deux rôles PostgreSQL, sans transaction commune (ADR 0031). Un échec entre les deux
   donnerait une organisation en libre-service sans limite et non facturée. Les parades :
   1. la ligne `organization_billing` est écrite **avant** l'organisation Better Auth, avec l'identifiant
-     prévu ; une ligne orpheline est sans effet et purgée ;
+     prévu ; une ligne orpheline est sans effet et purgée (*gardée au lot L3 si des appareils y ont été
+     relevés : l'usage ne disparaît pas par effet de bord*) ;
   2. en mode hébergé, une organisation `metadata.rmm.origin = self_service` **sans** ligne est traitée
      comme `trial` par la console, et la tâche planifiée recrée la ligne.
 
