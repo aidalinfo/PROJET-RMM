@@ -264,6 +264,14 @@ impl AgentHub for FakeHub {
                     }
                     let rogue = self.rogue_event_log.lock().expect("verrou").clone();
                     if let Some(rogue) = rogue {
+                        if let Some(gate) = &rogue.gate {
+                            // Sans égard pour `timeout` : seul le test décide de la réponse.
+                            gate.pass().await;
+                            return Ok(AgentMessage::EventLogPage {
+                                request_id,
+                                page: rogue.page(query.cursor),
+                            });
+                        }
                         // Comme le hub réel : au-delà du délai donné, la requête expire.
                         if rogue.delay > timeout {
                             tokio::time::sleep(timeout).await;
@@ -349,13 +357,15 @@ pub const UPLOAD_LIMITS: rmm_server_api::UploadLimits = rmm_server_api::UploadLi
 /// Agent simulé qui ne joue pas le jeu à la lecture d'un journal (#114). Chaque page porte
 /// `records` événements dont le XML pèse `raw_xml_bytes` octets, arrive après `delay`, et annonce un
 /// curseur suivant : toujours le même si `same_cursor`, sinon un de moins que le curseur reçu
-/// (la lecture n'a donc pas de fin).
+/// (la lecture n'a donc pas de fin). Avec une `gate`, la page attend l'ouverture de la barrière par le
+/// test, et `delay` est ignoré.
 #[derive(Debug, Clone)]
 pub struct RogueEventLog {
     pub records: usize,
     pub raw_xml_bytes: usize,
     pub same_cursor: bool,
     pub delay: Duration,
+    pub gate: Option<Arc<ReplyGate>>,
 }
 
 impl Default for RogueEventLog {
@@ -365,7 +375,49 @@ impl Default for RogueEventLog {
             raw_xml_bytes: 16,
             same_cursor: false,
             delay: Duration::ZERO,
+            gate: None,
         }
+    }
+}
+
+/// Barrière des réponses de l'agent simulé : compte les requêtes arrivées chez l'agent et retient
+/// leurs réponses jusqu'à [`open`](Self::open). Un test ordonne ainsi des requêtes simultanées sur des
+/// faits (« deux requêtes sont chez l'agent ») et non sur des délais.
+#[derive(Debug)]
+pub struct ReplyGate {
+    arrived: tokio::sync::watch::Sender<usize>,
+    opened: tokio::sync::watch::Sender<bool>,
+}
+
+impl ReplyGate {
+    pub fn new() -> Arc<Self> {
+        Arc::new(Self {
+            arrived: tokio::sync::watch::Sender::new(0),
+            opened: tokio::sync::watch::Sender::new(false),
+        })
+    }
+
+    /// Attend que `count` requêtes au total soient arrivées chez l'agent.
+    pub async fn arrivals(&self, count: usize) {
+        self.arrived
+            .subscribe()
+            .wait_for(|arrived| *arrived >= count)
+            .await
+            .expect("barrière vivante");
+    }
+
+    /// Laisse partir les réponses retenues et les suivantes.
+    pub fn open(&self) {
+        self.opened.send_replace(true);
+    }
+
+    async fn pass(&self) {
+        self.arrived.send_modify(|arrived| *arrived += 1);
+        self.opened
+            .subscribe()
+            .wait_for(|opened| *opened)
+            .await
+            .expect("barrière vivante");
     }
 }
 

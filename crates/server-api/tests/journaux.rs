@@ -852,15 +852,19 @@ async fn les_exports_simultanes_sont_plafonnes_par_organisation_et_pour_l_instan
     machines.extend(enroll(&app, &f.scope, &f.group, &["PC-02".into(), "PC-03".into()]).await);
     let other = fleet(&app, "PC-B1").await;
     let late = fleet(&app, "PC-C1").await;
+    // Un export dont la requête est chez l'agent tient sa place : la barrière la lui fait garder
+    // jusqu'à ce que les refus attendus soient tombés. Une seule page suffit (4 événements demandés),
+    // l'échéance de l'export n'est donc pas relue après l'ouverture.
+    let gate = ReplyGate::new();
     app.hub.set_rogue_event_log(Some(RogueEventLog {
-        delay: std::time::Duration::from_millis(300),
+        records: 4,
+        gate: Some(gate.clone()),
         ..RogueEventLog::default()
     }));
     let token = app.token(&f.org, &random_user(), "viewer");
     let other_token = app.token(&other.org, &random_user(), "viewer");
     let late_token = app.token(&late.org, &random_user(), "viewer");
     let uri = |id| format!("/machines/{id}/event-logs/export?format=csv&log=system&max_records=4");
-    let later = |ms| tokio::time::sleep(std::time::Duration::from_millis(ms));
     let (first, second, third) = (
         uri(machines[0].id),
         uri(machines[1].id),
@@ -868,22 +872,26 @@ async fn les_exports_simultanes_sont_plafonnes_par_organisation_et_pour_l_instan
     );
     let (elsewhere, latest) = (uri(other.machine.id), uri(late.machine.id));
 
-    let (a1, a2, a3, b1, c1) = tokio::join!(
-        app.get(&first, &token),
-        app.get(&second, &token),
-        async {
-            later(150).await;
-            app.get(&third, &token).await
-        },
-        async {
-            later(150).await;
-            app.get(&elsewhere, &other_token).await
-        },
-        async {
-            later(250).await;
-            app.get(&latest, &late_token).await
-        },
-    );
+    let refusals = async {
+        // Deux places prises sur trois : seul le plafond de l'organisation peut refuser le troisième.
+        gate.arrivals(2).await;
+        let a3 = app.get(&third, &token).await;
+        let (b1, c1) = tokio::join!(app.get(&elsewhere, &other_token), async {
+            // L'autre organisation a pris la dernière place : l'instance est pleine.
+            gate.arrivals(3).await;
+            let c1 = app.get(&latest, &late_token).await;
+            gate.open();
+            c1
+        });
+        (a3, b1, c1)
+    };
+    // Garde-fou, pas un ordonnancement : un export refusé ou admis à tort laisserait la barrière
+    // fermée ; le test échoue alors au lieu de bloquer le job.
+    let (a1, a2, (a3, b1, c1)) = tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        tokio::join!(app.get(&first, &token), app.get(&second, &token), refusals)
+    })
+    .await
+    .expect("places prises puis refus attendus, barrière ouverte");
     a1.expect(StatusCode::OK);
     a2.expect(StatusCode::OK);
     a3.expect(StatusCode::CONFLICT);
