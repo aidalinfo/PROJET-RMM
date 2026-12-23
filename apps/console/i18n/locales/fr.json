@@ -2263,6 +2263,7 @@
       "argsExe": "Arguments silencieux",
       "argsExePlaceholder": "Ex. : /S",
       "argsExeHelp": "Un par ligne. L’agent tourne en SYSTEM, sans personne pour répondre à un assistant : l’installation doit être silencieuse.",
+      "argsFileName": "Ces arguments semblent contenir le nom de l’installeur. L’agent lance déjà le fichier déposé : n’indiquez que ses options silencieuses (par ex. /S), sinon l’installation risque d’attendre une réponse et de rester bloquée.",
       "argsLinux": "Options d’apt-get ou de dnf (facultatives)",
       "argsLinuxPlaceholder": "Ex. : --no-install-recommends",
       "argsLinuxHelp": "Une par ligne, ajoutées avant le fichier : apt-get install -y … (Debian, Ubuntu) ou dnf install -y … (Rocky Linux, AlmaLinux, Fedora).",
@@ -2393,6 +2394,9 @@
       "expired": "Échéance dépassée",
       "retried": "Relancé",
       "cancelled": "Annulé",
+      "stop_requested": "Arrêt demandé",
+      "stop_unsupported": "Arrêt impossible",
+      "stop_too_late": "Trop tard pour arrêter",
       "completed": "Terminé",
       "window_deleted": "Fenêtre de maintenance supprimée",
       "unknown": "Événement « {kind} »"
@@ -2412,6 +2416,10 @@
       "retried": "{n} appareil relancé | {n} appareils relancés",
       "cancelled": "{n} appareil en attente annulé | {n} appareils en attente annulés",
       "cancelledMachineDeleted": "Appareil retiré du parc : son installation est annulée",
+      "stopRequested": "Arrêt de l’installation demandé à l’agent",
+      "stopUnsupportedAgent": "Agent trop ancien pour arrêter une installation en cours : elle se poursuit",
+      "stopUnsupportedUpdates": "Une installation de correctifs Windows en cours ne s’interrompt pas : elle se poursuit",
+      "stopTooLate": "Trop tard pour arrêter : l’installation se termine, son résultat sera enregistré",
       "completed": "Déploiement terminé",
       "windowDeleted": "Fenêtre de maintenance supprimée : le déploiement ne peut plus être relancé",
       "exitCode": "(code {code})"
@@ -2436,6 +2444,12 @@
       "rpmOnDeb": "paquet .rpm : distribution de la famille Debian (Debian, Ubuntu)",
       "agentRefused": "refus de l’agent ({code}) : {message}",
       "machineDeleted": "appareil retiré du parc",
+      "stoppedInstaller": "installation arrêtée à la demande : l’installeur et les processus qu’il a lancés ont été terminés, mais une partie confiée à un service de Windows (Windows Installer) peut encore se terminer",
+      "stoppedSystemService": "installation arrêtée à la demande : l’installeur a été terminé, mais un service du système peut encore finir ou défaire l’opération",
+      "cancelledBeforeLaunch": "installation annulée avant son lancement : rien n’a été exécuté",
+      "cancelledPreviousRunning": "nouvelle tentative annulée avant son lancement, mais l’installeur d’une tentative précédente tourne encore et peut terminer l’installation",
+      "cancelledNotRunning": "aucune installation de ce déploiement en cours sur l’appareil au moment de l’annulation",
+      "interruptedByRestart": "installation interrompue par l’arrêt ou le redémarrage de l’agent : issue inconnue",
       "parametersUnsupported": "agent trop ancien pour recevoir des paramètres : mettez-le à jour, le script n’a pas été lancé",
       "catchupExpired": "appareil hors ligne pendant tout le délai de rattrapage : rien n’a été envoyé",
       "superseded": "passage suivant de la tâche planifiée arrivé avant l’envoi : rien n’a été envoyé",
@@ -2544,7 +2558,7 @@
     "cancel": {
       "action": "Annuler le déploiement",
       "title": "Annuler ce déploiement ?",
-      "description": "Les appareils en attente ne recevront rien. Une installation déjà en cours sur un appareil n’est pas interrompue.",
+      "description": "Les appareils en attente ne recevront rien. Sur Windows, l’agent est prié d’arrêter le paquet en cours d’installation. Sur Linux et macOS, une installation déjà lancée se termine, pour ne pas abîmer le système. Un agent trop ancien ou des correctifs Windows en cours vont aussi au bout. Chaque résultat sera enregistré.",
       "done": "Déploiement annulé."
     }
   },

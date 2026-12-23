@@ -162,7 +162,12 @@ describe('Création d’un paquet', () => {
     await waitFor(() => w.text().includes('Un EXE doit recevoir ses arguments silencieux.'))
     expect(fake.callsTo('POST', '/packages')).toHaveLength(0)
 
+    // Nom de l'installeur en argument : avertissement, sans bloquer (#339).
+    await w.get('[data-test="args"]').setValue('npp.exe\n/S')
+    await waitFor(() => w.find('[data-test="args-file-name"]').exists())
+    expect(w.get('[data-test="args-file-name"]').text()).toContain('nom de l’installeur')
     await w.get('[data-test="args"]').setValue('/S')
+    await waitFor(() => !w.find('[data-test="args-file-name"]').exists())
     await w.get('form').trigger('submit')
     await waitFor(() => fake.callsTo('POST', '/packages/{id}/versions').length === 1)
     expect(fake.callsTo('POST', '/packages/{id}/versions')[0]?.options.body).toMatchObject({ kind: 'exe', version: '8.7', install_args: ['/S'] })

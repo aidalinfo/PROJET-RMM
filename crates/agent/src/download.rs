@@ -22,6 +22,7 @@ use hyper::client::conn::http1;
 use hyper::header::{CONTENT_RANGE, HOST, RANGE, USER_AGENT};
 use hyper::{Request, StatusCode, Uri};
 use hyper_util::rt::TokioIo;
+use tokio_util::sync::CancellationToken;
 
 use crate::handshake::ConnectError;
 use crate::tls::PinnedConnector;
@@ -227,6 +228,18 @@ pub fn content_range_start(header: &str) -> Result<u64, DownloadError> {
         return Err(bad());
     }
     Ok(start)
+}
+
+/// Attend `future` ou l'annulation (`None`) : un serveur muet ne retient pas l'arrêt jusqu'au délai de
+/// lecture.
+pub async fn unless_cancelled<T>(
+    cancel: &CancellationToken,
+    future: impl Future<Output = T>,
+) -> Option<T> {
+    tokio::select! {
+        () = cancel.cancelled() => None,
+        output = future => Some(output),
+    }
 }
 
 #[cfg(test)]

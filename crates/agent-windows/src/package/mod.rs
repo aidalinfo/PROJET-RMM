@@ -10,8 +10,10 @@
 //! 2. L'installeur est lancé ([`command`]) : `msiexec /i … /qn /norestart /L*v <journal>`, ou l'EXE
 //!    avec ses arguments ; **winget** ([`winget`]) est localisé avec ses dépendances de framework et
 //!    lancé avec son `PATH` préparé (ADR 0005).
-//! 3. Le processus tourne dans un **objet de travail** (`exec`) : délai dépassé ou arrêt de l'agent
-//!    terminent tout l'arbre.
+//! 3. Le processus tourne dans un **objet de travail** (`exec`) : délai dépassé, annulation du
+//!    déploiement ou arrêt de l'agent terminent tout l'arbre, et lui seul. Limite : `msiexec` et
+//!    winget confient une partie du travail à un service (Windows Installer, déploiement AppX) qui
+//!    n'est pas dans l'objet de travail ; le résultat annulé le dit ([`CANCELLED_SYSTEM_SERVICE`]).
 //! 4. Le code de retour est interprété avec les codes de succès de l'ordre (3010 : succès,
 //!    redémarrage requis) ; la fin du journal d'installation (journal MSI, ou sortie console de l'EXE
 //!    et de winget) est rendue dans `log_tail`, bornée à [`MAX_LOG_TAIL`] ([`log`]).
@@ -35,8 +37,8 @@ use std::time::{Duration, Instant};
 
 use rmm_protocol::messages::{AgentErrorCode, PackageStage};
 use rmm_protocol::package::{
-    Artifact, InstallStatus, PackageInstall, PackageResult, PackageSource,
-    REBOOT_REQUIRED_EXIT_CODE,
+    Artifact, CANCELLED_BEFORE_LAUNCH, CANCELLED_INSTALLER, CANCELLED_SYSTEM_SERVICE,
+    InstallStatus, PackageInstall, PackageResult, PackageSource, REBOOT_REQUIRED_EXIT_CODE,
 };
 use time::OffsetDateTime;
 
@@ -218,6 +220,16 @@ impl Outcome {
         }
     }
 
+    fn cancelled(detail: &str) -> Self {
+        Self {
+            status: InstallStatus::Cancelled {
+                detail: detail.into(),
+            },
+            exit_code: None,
+            log_tail: String::new(),
+        }
+    }
+
     fn integrity(detail: String) -> Self {
         Self {
             status: InstallStatus::IntegrityError,
@@ -289,7 +301,10 @@ impl Installation<'_> {
             Err(error @ FetchError::Transport(_)) => {
                 return (Outcome::failed(error.to_string()), true);
             }
-            Err(error @ (FetchError::Cancelled | FetchError::Io(_))) => {
+            Err(FetchError::Cancelled) => {
+                return (Outcome::cancelled(CANCELLED_BEFORE_LAUNCH), false);
+            }
+            Err(error @ FetchError::Io(_)) => {
                 return (Outcome::failed(error.to_string()), false);
             }
         }
@@ -330,6 +345,9 @@ impl Installation<'_> {
             Err(reason) => return (Outcome::failed(reason), false),
         };
 
+        if self.cancel.is_cancelled() {
+            return (Outcome::cancelled(CANCELLED_BEFORE_LAUNCH), false);
+        }
         progress(PackageStage::Installing);
         let mut capture = TailBuffer::new(MAX_CAPTURE);
         let end = self
@@ -344,7 +362,14 @@ impl Installation<'_> {
                 .unwrap_or_default(),
             InstallerKind::Exe => log::console_tail(capture.bytes(), MAX_LOG_TAIL),
         };
-        (finish(end, &self.order.success_exit_codes, log_tail), false)
+        let stopped = match kind {
+            InstallerKind::Msi => CANCELLED_SYSTEM_SERVICE,
+            InstallerKind::Exe => CANCELLED_INSTALLER,
+        };
+        (
+            finish(end, &self.order.success_exit_codes, log_tail, stopped),
+            false,
+        )
     }
 
     fn install_winget(
@@ -371,6 +396,9 @@ impl Installation<'_> {
             Ok(line) => line,
             Err(error) => return Outcome::failed(error.to_string()),
         };
+        if self.cancel.is_cancelled() {
+            return Outcome::cancelled(CANCELLED_BEFORE_LAUNCH);
+        }
         let environment = winget::environment_block(self.system.environment(), &winget.search_path);
         let mut capture = TailBuffer::new(MAX_CAPTURE);
         let end = self.system.run(
@@ -390,12 +418,17 @@ impl Installation<'_> {
                 log_tail,
             };
         }
-        finish(end, &self.order.success_exit_codes, log_tail)
+        finish(
+            end,
+            &self.order.success_exit_codes,
+            log_tail,
+            CANCELLED_SYSTEM_SERVICE,
+        )
     }
 }
 
-/// Résultat d'un installeur terminé.
-fn finish(end: ProcessEnd, success_codes: &[i32], log_tail: String) -> Outcome {
+/// Résultat d'un installeur terminé ; `stopped` : ce qu'une annulation a pu arrêter.
+fn finish(end: ProcessEnd, success_codes: &[i32], log_tail: String, stopped: &str) -> Outcome {
     match end {
         ProcessEnd::Exited(raw) => {
             let code = exit_code(raw);
@@ -411,11 +444,8 @@ fn finish(end: ProcessEnd, success_codes: &[i32], log_tail: String) -> Outcome {
             log_tail,
         },
         ProcessEnd::Cancelled => Outcome {
-            status: InstallStatus::Failed {
-                reason: "installation interrompue par l'arrêt de l'agent".into(),
-            },
-            exit_code: None,
             log_tail,
+            ..Outcome::cancelled(stopped)
         },
         ProcessEnd::Failed(reason) => Outcome {
             status: InstallStatus::Failed { reason },

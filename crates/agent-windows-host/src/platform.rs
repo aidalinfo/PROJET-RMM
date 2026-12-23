@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use rmm_agent::desktop::{CONTROL_QUEUE, DesktopStream, FRAME_QUEUE};
-use rmm_agent::download::Downloader;
+use rmm_agent::download::{Downloader, unless_cancelled};
 use rmm_agent::exec::OutputSink;
 use rmm_agent::relay::{TerminalInput, TerminalProcess};
 use rmm_agent::{
@@ -188,19 +188,30 @@ impl Platform for WindowsPlatform {
         &self,
         order: PackageInstall,
         outbox: Outbox,
+        cancelled: CancellationToken,
     ) -> Result<PackageResult, PlatformError> {
         package::validate(&order)
             .map_err(|error| PlatformError::new(error.code(), error.to_string()))?;
         let deployment_id = order.deployment_id;
         tracing::info!(%deployment_id, timeout_secs = order.timeout_secs, "installation de paquet reçue");
-        // Arrêt de l'agent : la tâche est abandonnée, le garde lève le drapeau et le moteur termine
-        // l'installeur et ses descendants.
+        // Annulation du déploiement ou arrêt de l'agent : le pont lève le drapeau lu par le moteur
+        // bloquant, qui termine l'installeur et ses descendants. Le garde couvre une tâche
+        // abandonnée.
         let cancel = CancelFlag::new();
         let _guard = CancelOnDrop(cancel.clone());
+        let bridge = {
+            let (flag, cancelled) = (cancel.clone(), cancelled.clone());
+            tokio::spawn(async move {
+                cancelled.cancelled().await;
+                flag.cancel();
+            })
+        };
         let system = WindowsSystem::new(self.arch);
         let mut transport = PinnedTransport {
             runtime: tokio::runtime::Handle::current(),
             downloader: self.downloader.clone(),
+            cancel: cancelled.clone(),
+            flag: cancel.clone(),
         };
         let result = blocking(move || {
             package::install(&order, &system, &mut transport, &cancel, &mut |stage| {
@@ -213,8 +224,10 @@ impl Platform for WindowsPlatform {
                 }
             })
         })
-        .await?
-        .map_err(|error| PlatformError::new(error.code(), error.to_string()))?;
+        .await;
+        bridge.abort();
+        let result =
+            result?.map_err(|error| PlatformError::new(error.code(), error.to_string()))?;
         tracing::info!(
             %deployment_id,
             status = ?result.status,
@@ -763,19 +776,40 @@ impl Drop for CancelOnDrop {
 struct PinnedTransport {
     runtime: tokio::runtime::Handle,
     downloader: Downloader,
+    cancel: CancellationToken,
+    flag: CancelFlag,
+}
+
+/// Attend `future` ou l'annulation : un serveur muet ne retient pas l'arrêt jusqu'au délai de lecture.
+/// Le téléchargement relit ensuite `flag`, levé ici, et s'arrête.
+async fn until_cancelled<T, E: std::fmt::Display>(
+    cancel: &CancellationToken,
+    flag: &CancelFlag,
+    future: impl Future<Output = Result<T, E>>,
+) -> Result<T, String> {
+    match unless_cancelled(cancel, future).await {
+        Some(result) => result.map_err(|error| error.to_string()),
+        None => {
+            flag.cancel();
+            Err("annulé".into())
+        }
+    }
 }
 
 impl package::Transport for PinnedTransport {
     fn open(&mut self, url: &str, offset: u64) -> Result<package::Opened, String> {
-        let download = self
-            .runtime
-            .block_on(self.downloader.open(url, offset))
-            .map_err(|error| error.to_string())?;
+        let download = self.runtime.block_on(until_cancelled(
+            &self.cancel,
+            &self.flag,
+            self.downloader.open(url, offset),
+        ))?;
         Ok(package::Opened {
             start: download.start(),
             body: Box::new(BlockingBody {
                 runtime: self.runtime.clone(),
                 download,
+                cancel: self.cancel.clone(),
+                flag: self.flag.clone(),
                 pending: bytes::Bytes::new(),
             }),
         })
@@ -786,16 +820,19 @@ impl package::Transport for PinnedTransport {
 struct BlockingBody {
     runtime: tokio::runtime::Handle,
     download: rmm_agent::download::Download,
+    cancel: CancellationToken,
+    flag: CancelFlag,
     pending: bytes::Bytes,
 }
 
 impl Read for BlockingBody {
     fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
         if self.pending.is_empty() {
-            match self.runtime.block_on(self.download.chunk()) {
+            let chunk = until_cancelled(&self.cancel, &self.flag, self.download.chunk());
+            match self.runtime.block_on(chunk) {
                 Ok(Some(chunk)) => self.pending = chunk,
                 Ok(None) => return Ok(0),
-                Err(error) => return Err(std::io::Error::other(error.to_string())),
+                Err(error) => return Err(std::io::Error::other(error)),
             }
         }
         let count = buffer.len().min(self.pending.len());

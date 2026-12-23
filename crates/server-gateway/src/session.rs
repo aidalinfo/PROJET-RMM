@@ -37,6 +37,7 @@
 
 use std::collections::HashMap;
 use std::net::IpAddr;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -284,6 +285,8 @@ struct Session<'a> {
     agent: AgentId,
     machine: MachineId,
     scope: OrgScope,
+    /// L'agent attend un accusé de réception des résultats de paquet (`deployment_cancel`).
+    acknowledges: AtomicBool,
     /// Entrées d'audit que l'agent peut encore faire écrire.
     audit: Mutex<TokenBucket>,
     /// Instant du dernier inventaire enregistré.
@@ -334,6 +337,7 @@ where
         agent: agent_id,
         machine: session.machine.id,
         scope: session.scope.with_source_ip(ctx.peer),
+        acknowledges: AtomicBool::new(false),
         audit: Mutex::new(TokenBucket::new(AUDIT_BURST, AUDIT_RATE, Instant::now())),
         last_inventory: Mutex::new(None),
         refresh_inventory: Mutex::new(None),
@@ -652,7 +656,13 @@ impl Session<'_> {
                 Write::Connected {
                     agent_version,
                     capabilities,
-                } => self.set_connected(&agent_version, &capabilities).await,
+                } => {
+                    self.acknowledges.store(
+                        capabilities.contains(&AgentCapability::DeploymentCancel),
+                        Ordering::Relaxed,
+                    );
+                    self.set_connected(&agent_version, &capabilities).await;
+                }
                 Write::Status(status, version) => {
                     // Machine disparue pendant la session (fin de contrat purgée par une autre
                     // instance, issue #308) : la session se coupe au plus tard à la mise à jour de
@@ -1052,6 +1062,19 @@ impl Session<'_> {
             tracing::debug!(agent_id = %self.agent, status = status.as_str(), "résultat de déploiement enregistré");
             if status.is_success() && matches!(message, AgentMessage::PackageResult(_)) {
                 self.request_inventory();
+            }
+        }
+        // Enregistré, ou sans objet (doublon, déjà close) : l'agent n'a plus à le renvoyer. Une erreur
+        // de base est rendue plus haut, sans accusé : il le renverra à sa prochaine connexion.
+        if let AgentMessage::PackageResult(result) = message
+            && self.acknowledges.load(Ordering::Relaxed)
+        {
+            let ack = ServerMessage::PackageResultRecorded {
+                deployment_id: result.deployment_id,
+                attempt: result.attempt,
+            };
+            if let Err(error) = self.ctx.hub.send(&self.agent, ack) {
+                tracing::info!(agent_id = %self.agent, %error, "accusé de réception non remis");
             }
         }
         Ok(())

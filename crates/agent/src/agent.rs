@@ -23,6 +23,7 @@ use crate::backoff::Backoff;
 use crate::config::{self, AgentConfig, ConfigError};
 use crate::dispatch::{Dispatcher, Limits, Outbox, UpdateHook};
 use crate::handshake::{self, ConnectError, HandshakeParams};
+use crate::installs::InstallJournal;
 use crate::keystore::{self, KeyStore, KeyStoreError};
 use crate::platform::Platform;
 use crate::tls::{PinnedConnector, WsStream};
@@ -158,7 +159,7 @@ impl Agent {
         )?;
         let (outbox, outbox_rx) = Outbox::channel();
         let (update_tx, update_rx) = mpsc::unbounded_channel();
-        let dispatcher = Dispatcher::new(
+        let mut dispatcher = Dispatcher::new(
             Arc::clone(&platform),
             outbox,
             connector.clone(),
@@ -168,6 +169,7 @@ impl Agent {
                 max_event_log_page_size: config.max_event_log_page_size,
             },
         );
+        dispatcher.set_install_journal(InstallJournal::new(config.state_dir().join("installs")));
         Ok(Self {
             config_path,
             config,
@@ -275,6 +277,10 @@ impl Agent {
         if self.updater.is_some() {
             capabilities.push(AgentCapability::SelfUpdate);
         }
+        // Contrat de `Platform::install_package` : qui installe un paquet sait l'arrêter.
+        if capabilities.contains(&AgentCapability::Packages) {
+            capabilities.push(AgentCapability::DeploymentCancel);
+        }
         capabilities.dedup();
         // Version annoncée : celle de l'auto-mise à jour quand elle est branchée (identique à
         // `AGENT_VERSION` en production ; remplacée dans les tests de bout en bout, qui jouent un
@@ -338,6 +344,7 @@ impl Agent {
     pub async fn run(mut self, shutdown: CancellationToken) {
         tracing::info!(agent_id = %self.agent_id, server = %self.config.server_url, "démarrage de l'agent");
         let connection = self.config.connection;
+        self.dispatcher.close_interrupted_installs();
         let mut backoff = Backoff::new(connection.reconnect_initial(), connection.reconnect_max());
         let mut confirm = match self.reconcile_update() {
             Ok(confirm) => confirm,
@@ -370,6 +377,7 @@ impl Agent {
                         heartbeat: connection.heartbeat,
                     });
                     self.on_connected(&mut confirm);
+                    self.dispatcher.resend_install_results();
                     let end = self.run_session(connection, &shutdown).await;
                     tracing::info!(?end, "session terminée");
                     self.emit(AgentEvent::Disconnected(end.clone()));

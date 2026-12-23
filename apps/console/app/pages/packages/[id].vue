@@ -251,6 +251,7 @@ async function retire() {
             <dt class="text-(--text-2)">{{ $t('packages.version.exitCodes') }}</dt><dd class="m-0 font-mono">{{ v.success_exit_codes.join(', ') }}</dd>
             <dt class="text-(--text-2)">{{ $t('packages.version.timeout') }}</dt><dd class="m-0 font-mono">{{ v.timeout_secs }}</dd>
           </dl>
+          <PackageArgsWarning v-if="!v.retired_at" :kind="v.kind" :args="v.install_args.join('\n')" :file-name="v.file_name" />
           <div v-if="manage && !v.retired_at && needsFile(v.kind) && !v.sha256" class="border-t border-(--border) pt-3">
             <PackageFileUpload :version-id="v.id" :kind="v.kind" @uploaded="onUploaded" />
           </div>
@@ -282,7 +283,7 @@ async function retire() {
       :primary-disabled="editPending"
       @primary="saveVersion"
     >
-      <PackageVersionForm v-model="editDraft" part="fields" :show-problems="editProblems" />
+      <PackageVersionForm v-model="editDraft" part="fields" :file-name="editTarget?.file_name" :show-problems="editProblems" />
       <FormError :message="editError" />
     </RmmModal>
 

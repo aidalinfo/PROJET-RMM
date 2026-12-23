@@ -55,7 +55,7 @@ pub enum FetchError {
     TooLarge { expected: u64 },
     #[error("délai dépassé pendant le téléchargement")]
     TimedOut,
-    #[error("téléchargement interrompu par l'arrêt de l'agent")]
+    #[error("téléchargement interrompu par une annulation ou l'arrêt de l'agent")]
     Cancelled,
     #[error("téléchargement impossible : {0}")]
     Transport(String),
@@ -134,7 +134,10 @@ fn fetch_with(
             .and_then(|opened| receive(opened, have, artifact.size, file, deadline, cancel));
         match received {
             Ok(()) => {}
-            Err(FetchError::Transport(error)) => last_error = Some(error),
+            Err(FetchError::Transport(error)) => {
+                check(deadline, cancel)?;
+                last_error = Some(error);
+            }
             Err(other) => return Err(other),
         }
         let now = current_len(file)?;

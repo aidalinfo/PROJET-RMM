@@ -18,7 +18,7 @@ export const TARGET_STATUSES: readonly TargetStatus[] = ['pending', 'running', '
 export const DEPLOYMENT_STATUSES: readonly DeploymentStatus[] = ['scheduled', 'running', 'completed', 'cancelled']
 export const DEPLOYMENT_KINDS: readonly DeploymentKind[] = ['package', 'windows_updates']
 /** Entrées du journal d'exécution (`DeploymentEventDto.kind`). */
-export const DEPLOYMENT_EVENT_KINDS = ['created', 'dispatched', 'send_failed', 'succeeded', 'failed', 'failed_retry', 'expired', 'retried', 'cancelled', 'completed', 'window_deleted'] as const
+export const DEPLOYMENT_EVENT_KINDS = ['created', 'dispatched', 'send_failed', 'succeeded', 'failed', 'failed_retry', 'expired', 'retried', 'cancelled', 'stop_requested', 'stop_unsupported', 'stop_too_late', 'completed', 'window_deleted'] as const
 /** Entrée inscrite quand la fenêtre de maintenance du déploiement est supprimée
  *  (`WINDOW_DELETED_EVENT`, crates/server-core/src/repo/maintenance.rs) : le serveur refuse ensuite
  *  sa relance (409). */
@@ -264,6 +264,19 @@ export function versionProblems(draft: VersionDraft): VersionProblem[] {
   if (parseExitCodes(draft.exitCodes) === null) problems.push('exitCodes')
   if (!inRange(draft.timeoutSecs, LIMITS.timeout.min, LIMITS.timeout.max)) problems.push('timeout')
   return problems
+}
+
+/** Les arguments d'un EXE reprennent-ils l'installeur ? L'agent lance déjà le fichier déposé : un nom de
+ *  fichier en argument rend souvent l'installeur interactif, donc bloqué sans personne pour répondre
+ *  (#339). Simple avertissement : un argument peut citer un autre exécutable à bon droit. Nom du fichier
+ *  inconnu (pas encore déposé) : seul un argument qui commence par un chemin en `.exe` est signalé. */
+export function argsRepeatInstaller(draft: Pick<VersionDraft, 'kind' | 'args'>, fileName?: string | null): boolean {
+  if (draft.kind !== 'exe') return false
+  const name = fileName?.trim().toLowerCase()
+  return parseArgs(draft.args).some((raw) => {
+    const arg = raw.toLowerCase().replaceAll('"', '').trim()
+    return (!!name && arg.includes(name)) || /^[^/=-][^=]*\.exe(\s|$)/.test(arg)
+  })
 }
 
 /** Corps de `POST /packages/{id}/versions` (saisie supposée valide). */

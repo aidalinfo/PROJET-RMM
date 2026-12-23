@@ -610,6 +610,9 @@ pub struct DeploymentTargetDto {
     pub attempts: u32,
     /// Étape rapportée par l'agent : `downloading`, `verifying`, `installing`.
     pub stage: Option<String>,
+    /// Déploiement annulé pendant l'installation : `stop_requested`, `stop_unsupported` ou
+    /// `stop_too_late` (l'installation se termine). Absent dès que la machine n'est plus en cours.
+    pub stop: Option<String>,
     pub exit_code: Option<i32>,
     pub failure_reason: Option<String>,
     /// Fin du journal de l'installeur.
@@ -634,6 +637,7 @@ impl From<DeploymentTarget> for DeploymentTargetDto {
             status: t.status.into(),
             attempts: t.attempts,
             stage: t.stage,
+            stop: t.stop,
             exit_code: t.exit_code,
             failure_reason: t.failure_reason,
             log_tail: t.log_tail,
@@ -655,7 +659,8 @@ pub struct DeploymentEventDto {
     #[serde(with = "time::serde::rfc3339")]
     pub occurred_at: OffsetDateTime,
     /// `created`, `dispatched`, `send_failed`, `succeeded`, `failed`, `failed_retry`, `expired`,
-    /// `retried`, `cancelled`, `completed`.
+    /// `retried`, `cancelled`, `stop_requested`, `stop_unsupported`,
+    /// `stop_too_late`, `completed`.
     pub kind: String,
     pub message: String,
 }

@@ -1439,7 +1439,7 @@
         "tags": [
           "deployments"
         ],
-        "summary": "Annule un déploiement actif : les machines en attente ne recevront rien ; une installation en\ncours sur un poste n'est pas interrompue (audité).",
+        "summary": "Annule un déploiement actif : les machines en attente ne recevront rien, et l'arrêt des\ninstallations de paquet en cours est demandé aux agents (audité). Un agent trop ancien, ou une\ninstallation de correctifs Windows, va au bout, comme un gestionnaire de paquets Linux ou macOS\ndéjà lancé : le journal du déploiement le dit.",
         "operationId": "cancel_deployment",
         "parameters": [
           {
@@ -6778,7 +6778,8 @@
           "desktop",
           "self_update",
           "help_request",
-          "command_parameters"
+          "command_parameters",
+          "deployment_cancel"
         ]
       },
       "AgentDownloadLinkDto": {
@@ -8083,7 +8084,7 @@
           },
           "kind": {
             "type": "string",
-            "description": "`created`, `dispatched`, `send_failed`, `succeeded`, `failed`, `failed_retry`, `expired`,\n`retried`, `cancelled`, `completed`."
+            "description": "`created`, `dispatched`, `send_failed`, `succeeded`, `failed`, `failed_retry`, `expired`,\n`retried`, `cancelled`, `stop_requested`, `stop_unsupported`,\n`stop_too_late`, `completed`."
           },
           "machine_id": {
             "type": [
@@ -8238,6 +8239,13 @@
           },
           "status": {
             "$ref": "#/components/schemas/TargetStatusDto"
+          },
+          "stop": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Déploiement annulé pendant l'installation : `stop_requested`, `stop_unsupported` ou\n`stop_too_late` (l'installation se termine). Absent dès que la machine n'est plus en cours."
           },
           "update_results": {
             "type": [

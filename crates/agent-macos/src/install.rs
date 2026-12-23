@@ -35,7 +35,7 @@ use crate::fsutil::Widened;
 use crate::fsutil::{self, FsError};
 use crate::launchd::{self, DaemonDefinition, ServiceManager};
 use crate::package::{
-    ArtifactError, ArtifactFile, CancelFlag, EXTENSION, InstallOutcome, Installer, run_installer,
+    ArtifactError, ArtifactFile, EXTENSION, InstallOutcome, Installer, run_installer,
 };
 use crate::{
     AGENT_DIR, AGENT_DIR_MODE, BINARY_DIR_MODE, BINARY_PATH, CONFIG_PATH, LAUNCHD_LABEL,
@@ -635,7 +635,6 @@ pub fn install_local_package(file: &Path, sha256: &str) -> Result<InstallOutcome
         &[],
         &[0],
         LOCAL_PACKAGE_TIMEOUT,
-        &CancelFlag::new(),
     ))
 }
 

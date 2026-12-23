@@ -31,8 +31,8 @@ use zeroize::Zeroizing;
 
 use crate::fsutil::{self, FsError};
 use crate::package::{
-    ArtifactError, ArtifactFile, CancelFlag, InstallOutcome, Installer, InstallerError,
-    PackageKind, run_installer,
+    ArtifactError, ArtifactFile, InstallOutcome, Installer, InstallerError, PackageKind,
+    run_installer,
 };
 use crate::{CONFIG_PATH, PACKAGE_CACHE_DIR, STATE_DIR, UNIT_NAME};
 
@@ -603,7 +603,6 @@ pub fn install_local_package(file: &Path, sha256: &str) -> Result<InstallOutcome
         &[],
         &[0],
         LOCAL_PACKAGE_TIMEOUT,
-        &CancelFlag::new(),
     ))
 }
 

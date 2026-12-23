@@ -113,7 +113,9 @@ fn acceptable_reference(text: &str, max_bytes: usize) -> bool {
 
 fn clean_reason(status: &mut InstallStatus) {
     match status {
-        InstallStatus::Failed { reason } => clean_text(reason, MAX_MESSAGE_CHARS),
+        InstallStatus::Failed { reason: text } | InstallStatus::Cancelled { detail: text } => {
+            clean_text(text, MAX_MESSAGE_CHARS);
+        }
         InstallStatus::Succeeded { .. }
         | InstallStatus::TimedOut
         | InstallStatus::IntegrityError => {}
@@ -866,6 +868,15 @@ mod tests {
                 duration_ms: 1,
                 log_tail: huge(),
                 attempt: Some(1),
+            }),
+            AgentMessage::PackageResult(PackageResult {
+                deployment_id: DeploymentId::new_random(),
+                status: InstallStatus::Cancelled { detail: huge() },
+                exit_code: None,
+                started_at: now,
+                duration_ms: 1,
+                log_tail: String::new(),
+                attempt: None,
             }),
             AgentMessage::FileTransferResult(FileTransferResult {
                 transfer_id: TransferId::new_random(),

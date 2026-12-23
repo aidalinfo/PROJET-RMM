@@ -2263,6 +2263,7 @@
       "argsExe": "Silent arguments",
       "argsExePlaceholder": "e.g. /S",
       "argsExeHelp": "One per line. The agent runs as SYSTEM with nobody to answer a wizard: the installation must be silent.",
+      "argsFileName": "These arguments seem to contain the installer’s file name. The agent already runs the uploaded file: enter only its silent options (e.g. /S), otherwise the installation may wait for an answer and hang.",
       "argsLinux": "apt-get or dnf options (optional)",
       "argsLinuxPlaceholder": "E.g. --no-install-recommends",
       "argsLinuxHelp": "One per line, added before the file: apt-get install -y … (Debian, Ubuntu) or dnf install -y … (Rocky Linux, AlmaLinux, Fedora).",
@@ -2393,6 +2394,9 @@
       "expired": "Deadline passed",
       "retried": "Retried",
       "cancelled": "Cancelled",
+      "stop_requested": "Stop requested",
+      "stop_unsupported": "Cannot be stopped",
+      "stop_too_late": "Too late to stop",
       "completed": "Completed",
       "window_deleted": "Maintenance window deleted",
       "unknown": "Event “{kind}”"
@@ -2412,6 +2416,10 @@
       "retried": "{n} device retried | {n} devices retried",
       "cancelled": "{n} pending device cancelled | {n} pending devices cancelled",
       "cancelledMachineDeleted": "Device removed from the fleet: its installation is cancelled",
+      "stopRequested": "Agent asked to stop the installation",
+      "stopUnsupportedAgent": "Agent too old to stop a running installation: it continues",
+      "stopUnsupportedUpdates": "A running Windows updates installation cannot be interrupted: it continues",
+      "stopTooLate": "Too late to stop: the installation is finishing, its result will be recorded",
       "completed": "Deployment completed",
       "windowDeleted": "Maintenance window deleted: the deployment can no longer be retried",
       "exitCode": "(code {code})"
@@ -2436,6 +2444,12 @@
       "rpmOnDeb": ".rpm package: Debian-family distribution (Debian, Ubuntu)",
       "agentRefused": "refused by the agent ({code}): {message}",
       "machineDeleted": "device removed from the fleet",
+      "stoppedInstaller": "installation stopped on request: the installer and the processes it started were terminated, but work handed to a Windows service (Windows Installer) may still complete",
+      "stoppedSystemService": "installation stopped on request: the installer was terminated, but a system service may still finish or roll back the operation",
+      "cancelledBeforeLaunch": "installation cancelled before it started: nothing was run",
+      "cancelledPreviousRunning": "new attempt cancelled before it started, but the installer from an earlier attempt is still running and may complete the installation",
+      "cancelledNotRunning": "no installation from this deployment was running on the device when it was cancelled",
+      "interruptedByRestart": "installation interrupted by the agent stopping or restarting: outcome unknown",
       "parametersUnsupported": "agent too old to receive parameters: update it, the script was not run",
       "catchupExpired": "device offline for the whole catch-up period: nothing was sent",
       "superseded": "next run of the scheduled task came before sending: nothing was sent",
@@ -2544,7 +2558,7 @@
     "cancel": {
       "action": "Cancel deployment",
       "title": "Cancel this deployment?",
-      "description": "Pending devices will receive nothing. An installation already running on a device is not interrupted.",
+      "description": "Pending devices will receive nothing. On Windows, the agent is asked to stop the package being installed. On Linux and macOS, an installation that has already started runs to completion, so as not to damage the system. An agent that is too old, or Windows updates in progress, also run to completion. Every result will be recorded.",
       "done": "Deployment cancelled."
     }
   },

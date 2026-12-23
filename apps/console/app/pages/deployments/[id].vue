@@ -82,9 +82,11 @@ let timer: ReturnType<typeof setInterval> | undefined
 function schedulePolling() {
   clearInterval(timer)
   timer = undefined
-  if (deployment.value && isActiveDeployment(deployment.value.status)) timer = setInterval(load, POLL_MS)
+  if (isMoving.value) timer = setInterval(load, POLL_MS)
 }
-watch(() => deployment.value?.status, schedulePolling)
+// Annulé, un déploiement bouge encore tant qu'un appareil n'a pas dit si son installation est arrêtée.
+const isMoving = computed(() => !!deployment.value && (isActiveDeployment(deployment.value.status) || deployment.value.counts.running > 0))
+watch(isMoving, schedulePolling)
 watch(id, load, { immediate: true })
 onBeforeUnmount(() => clearInterval(timer))
 
@@ -119,6 +121,9 @@ function toggle(machineId: string) {
 // Journal traduit par code (utils/deployment-events.ts) : jamais de code ni de clé brute à l'écran.
 const journal = computed(() => events.value.map((e) => ({ ...e, ...describeDeploymentEvent(e, t) })))
 const stageText = (stage: string | null | undefined) => (stage && (TARGET_STAGES as readonly string[]).includes(stage) ? t(`deployments.stages.${stage}`) : (stage ?? ''))
+const STOP_KINDS = ['stop_requested', 'stop_unsupported', 'stop_too_late']
+/** Étape en cours ou, déploiement annulé pendant l'installation, ce que devient cet appareil. */
+const progressText = (tg: Schemas['DeploymentTargetDto']) => (tg.stop && STOP_KINDS.includes(tg.stop) ? t(`deployments.events.${tg.stop}`) : stageText(tg.stage))
 const targetDate = (tg: Schemas['DeploymentTargetDto']) => tg.finished_at ?? tg.started_at ?? tg.dispatched_at ?? null
 
 // Actions.
@@ -254,7 +259,7 @@ const cols = 'grid-cols-[minmax(160px,1.3fr)_200px_90px_minmax(150px,1fr)_80px_m
                 <span class="font-mono" :class="exitCodeIsError(tg.exit_code, tg.status === 'failed') && tg.exit_code !== null && tg.exit_code !== undefined ? 'text-(--err)' : ''" :data-label="$t('deployments.targets.exitCode')" data-test="exit-code">{{ tg.exit_code ?? '—' }}</span>
                 <span class="text-(--text-2)" :data-label="$t('deployments.targets.date')" data-test="target-date">{{ formatDateTime(targetDate(tg), locale) || '—' }}</span>
                 <span class="font-mono" :data-label="$t('deployments.targets.attempts')">{{ tg.attempts }}/{{ deployment.max_attempts }}</span>
-                <span class="text-(--text-2) truncate" :data-label="$t('deployments.targets.stage')">{{ stageText(tg.stage) }}</span>
+                <span class="text-(--text-2) truncate" :data-label="$t('deployments.targets.stage')">{{ progressText(tg) }}</span>
                 <RmmIcon :name="expanded.has(tg.machine_id) ? 'expand-less' : 'expand-more'" :size="18" class="rmm-list__corner text-(--text-3)" />
               </button>
               <div v-if="expanded.has(tg.machine_id)" class="px-5 py-3 border-b border-(--border) bg-(--surface-2) flex flex-col gap-2" data-test="target-log">

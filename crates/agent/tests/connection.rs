@@ -13,7 +13,9 @@ use common::{
 };
 use rmm_agent::{AgentEvent, ConnectError, KeyStore, SessionEnd};
 use rmm_protocol::handshake::{AgentCapability, HandshakeError, OsFamily};
-use rmm_protocol::ids::AgentId;
+use rmm_protocol::ids::{AgentId, DeploymentId};
+use rmm_protocol::messages::{AgentMessage, ServerMessage};
+use rmm_protocol::package::{CANCELLED_NOT_RUNNING, InstallStatus};
 
 const TOKEN: &str = "jeton-de-groupe-42";
 
@@ -206,6 +208,69 @@ async fn l_agent_se_reconnecte_seul_apres_une_coupure_brutale_du_serveur() {
     let (_conn, auth) = server.accept_session(30).await;
     assert_eq!(auth.enrollment_token, None);
     agent.wait_for(is_connected).await;
+    agent.stop().await;
+}
+
+/// #339 : le résultat d'une installation est renvoyé à chaque connexion jusqu'à l'accusé de réception
+/// du serveur, et une annulation reçue entre-temps rend ce résultat, pas « aucune en cours ».
+#[tokio::test]
+async fn un_resultat_d_installation_est_renvoye_jusqu_a_l_accuse_de_reception() {
+    let server = FakeServer::start().await;
+    let files = AgentFiles::new(&server.url(), server.tls().fingerprint(), None, "");
+    let deployment_id = DeploymentId::new_random();
+    let witnesses = files.state_dir().join("installs");
+    std::fs::create_dir_all(&witnesses).expect("répertoire");
+    let started_at = "2026-12-22T10:00:00Z";
+    let witness = serde_json::json!({
+        "deployment_id": deployment_id,
+        "attempt": 1,
+        "started_at": started_at,
+        "result": {
+            "deployment_id": deployment_id,
+            "status": InstallStatus::Succeeded { reboot_required: false },
+            "started_at": started_at,
+            "duration_ms": 5,
+            "attempt": 1,
+        },
+    });
+    std::fs::write(
+        witnesses.join(format!("{deployment_id}.1.json")),
+        witness.to_string(),
+    )
+    .expect("témoin");
+    let status = |message: AgentMessage| match message {
+        AgentMessage::PackageResult(result) => {
+            assert_eq!(result.deployment_id, deployment_id);
+            result.status
+        }
+        other => panic!("résultat attendu : {other:?}"),
+    };
+    let succeeded = InstallStatus::Succeeded {
+        reboot_required: false,
+    };
+    let agent = RunningAgent::start(files.agent());
+
+    // Coupure sans annulation, puis avec : le serveur n'a rien enregistré.
+    let (mut conn, _) = server.accept_session(30).await;
+    assert_eq!(status(conn.recv().await), succeeded);
+    drop(conn);
+    let (mut conn, _) = server.accept_session(30).await;
+    assert_eq!(status(conn.recv().await), succeeded);
+    let cancel = ServerMessage::CancelDeployment { deployment_id };
+    conn.send(&cancel).await;
+    assert_eq!(status(conn.recv().await), succeeded);
+    conn.send(&ServerMessage::PackageResultRecorded {
+        deployment_id,
+        attempt: Some(1),
+    })
+    .await;
+    conn.send(&cancel).await;
+    assert_eq!(
+        status(conn.recv().await),
+        InstallStatus::Cancelled {
+            detail: CANCELLED_NOT_RUNNING.into()
+        }
+    );
     agent.stop().await;
 }
 

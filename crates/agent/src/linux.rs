@@ -21,20 +21,22 @@ use async_trait::async_trait;
 use rmm_agent_linux::inventory;
 use rmm_agent_linux::os_release::OsRelease;
 use rmm_agent_linux::package::{
-    ArtifactError, ArtifactFile, CancelFlag, Installer, InstallerError, PackageKind,
-    VerifiedPackage, run_installer,
+    ArtifactError, ArtifactFile, Installer, InstallerError, PackageKind, VerifiedPackage,
+    run_installer,
 };
 use rmm_agent_linux::session::{self, SessionPaths, UserContext};
 use rmm_protocol::command::{CommandFinished, CommandStatus, ExecContext, RunCommand, Shell};
 use rmm_protocol::files::{FileTransfer, FileTransferResult, FilesRequest, FilesResponse};
 use rmm_protocol::handshake::{AgentCapability, Arch, OsFamily};
+use rmm_protocol::ids::DeploymentId;
 use rmm_protocol::inventory::Inventory;
-use rmm_protocol::messages::{AgentErrorCode, ChannelRefusal};
+use rmm_protocol::messages::{AgentErrorCode, AgentMessage, ChannelRefusal, PackageStage};
 use rmm_protocol::package::{
-    Artifact, InstallStatus, PackageInstall, PackageResult, PackageSource,
+    Artifact, CANCELLED_BEFORE_LAUNCH, InstallStatus, PackageInstall, PackageResult, PackageSource,
 };
 use rmm_protocol::relay::{ChannelParams, RelayOpen};
 use time::OffsetDateTime;
+use tokio_util::sync::CancellationToken;
 
 use crate::dispatch::Outbox;
 use crate::download::{DownloadError, Downloader};
@@ -130,7 +132,14 @@ impl LinuxPlatform {
     }
 
     /// Exécute un ordre d'installation de paquet (corps de [`Platform::install_package`]).
-    pub async fn deploy(&self, order: PackageInstall) -> Result<PackageResult, PlatformError> {
+    /// `cancel` l'arrête jusqu'au lancement de l'installeur ; ensuite l'installation se termine, et
+    /// `outbox` reçoit [`PackageStage::StopTooLate`].
+    pub async fn deploy(
+        &self,
+        order: PackageInstall,
+        outbox: Outbox,
+        cancel: CancellationToken,
+    ) -> Result<PackageResult, PlatformError> {
         let (kind, artifact) = match &order.source {
             PackageSource::Deb { artifact } => (PackageKind::Deb, artifact.clone()),
             PackageSource::Rpm { artifact } => (PackageKind::Rpm, artifact.clone()),
@@ -159,6 +168,7 @@ impl LinuxPlatform {
             downloader,
             installer,
             &self.packages.cache_dir,
+            Cancellation { cancel, outbox },
         )
         .await)
     }
@@ -287,9 +297,10 @@ impl Platform for LinuxPlatform {
     async fn install_package(
         &self,
         order: PackageInstall,
-        _outbox: Outbox,
+        outbox: Outbox,
+        cancel: CancellationToken,
     ) -> Result<PackageResult, PlatformError> {
-        self.deploy(order).await
+        self.deploy(order, outbox, cancel).await
     }
 
     async fn file_transfer(
@@ -366,6 +377,26 @@ const DOWNLOAD_ATTEMPTS: u32 = 5;
 /// Attente avant une nouvelle demande, multipliée par le rang de l'échec.
 const DOWNLOAD_RETRY_DELAY: Duration = Duration::from_secs(2);
 
+/// Annulation d'une installation : possible jusqu'au lancement de l'installeur (ADR 0039).
+struct Cancellation {
+    cancel: CancellationToken,
+    outbox: Outbox,
+}
+
+impl Cancellation {
+    /// L'installeur tourne déjà : dit au serveur que l'installation se termine.
+    fn too_late(&self, deployment_id: DeploymentId) {
+        tracing::info!(%deployment_id, "annulation trop tardive : l'installation se termine");
+        let message = AgentMessage::PackageProgress {
+            deployment_id,
+            stage: PackageStage::StopTooLate,
+        };
+        if let Err(error) = self.outbox.send(message) {
+            tracing::debug!(%error, "annulation tardive non signalée");
+        }
+    }
+}
+
 /// Télécharge, vérifie puis installe : le délai de l'ordre couvre les deux étapes.
 async fn install_package(
     order: PackageInstall,
@@ -374,6 +405,7 @@ async fn install_package(
     downloader: Downloader,
     installer: Result<Installer, InstallerError>,
     cache_dir: &Path,
+    cancellation: Cancellation,
 ) -> PackageResult {
     let started_at = OffsetDateTime::now_utc();
     let start = Instant::now();
@@ -401,12 +433,23 @@ async fn install_package(
         }
     };
     let name = format!("{}.{}", order.deployment_id, kind.extension());
-    let package = match tokio::time::timeout(
-        timeout,
-        fetch(&downloader, &artifact, cache_dir, &name),
-    )
-    .await
-    {
+    let fetched = tokio::select! {
+        biased;
+        () = cancellation.cancel.cancelled() => {
+            return result(
+                InstallStatus::Cancelled {
+                    detail: CANCELLED_BEFORE_LAUNCH.into(),
+                },
+                None,
+                String::new(),
+            );
+        }
+        fetched = tokio::time::timeout(
+            timeout,
+            fetch(&downloader, &artifact, cache_dir, &name),
+        ) => fetched,
+    };
+    let package = match fetched {
         Err(_) => return result(InstallStatus::TimedOut, None, String::new()),
         Ok(Err(FetchError::Integrity(error))) => {
             tracing::warn!(deployment_id = %order.deployment_id, %error, "paquet refusé");
@@ -427,20 +470,19 @@ async fn install_package(
     let remaining = timeout.saturating_sub(start.elapsed());
     let args = order.args.clone();
     let success = order.success_exit_codes.clone();
-    let outcome = tokio::task::spawn_blocking(move || {
-        let outcome = run_installer(
-            &installer,
-            package.path(),
-            &args,
-            &success,
-            remaining,
-            &CancelFlag::new(),
-        );
+    let mut installation = tokio::task::spawn_blocking(move || {
+        let outcome = run_installer(&installer, package.path(), &args, &success, remaining);
         // Le fichier téléchargé est supprimé ici, après l'installation.
         drop(package);
         outcome
-    })
-    .await;
+    });
+    let outcome = tokio::select! {
+        outcome = &mut installation => outcome,
+        () = cancellation.cancel.cancelled() => {
+            cancellation.too_late(order.deployment_id);
+            installation.await
+        }
+    };
     match outcome {
         Ok(outcome) => result(outcome.status, outcome.exit_code, outcome.log_tail),
         Err(error) => result(

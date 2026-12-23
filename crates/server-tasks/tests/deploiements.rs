@@ -19,10 +19,12 @@ use axum::http::{Request, StatusCode};
 use common::*;
 use http_body_util::BodyExt;
 use rmm_protocol::command::{ExecContext, Shell};
+use rmm_protocol::handshake::AgentCapability;
 use rmm_protocol::ids::{AgentId, DeploymentId};
-use rmm_protocol::messages::{AgentMessage, ServerMessage};
+use rmm_protocol::messages::{AgentMessage, PackageStage, ServerMessage};
 use rmm_protocol::package::{
-    InstallStatus, InstallUpdatesResult, PackageSource, UpdateInstallResult, WindowsUpdate,
+    INTERRUPTED_BY_RESTART, InstallStatus, InstallUpdatesResult, PackageSource,
+    UpdateInstallResult, WindowsUpdate,
 };
 use rmm_server_core::repo::commands::{NO_RESULT_REASON, NewCommandJob, ResultStatus};
 use rmm_server_core::repo::deployments::{
@@ -1325,17 +1327,15 @@ async fn m2_le_resultat_tardif_de_la_tentative_1_ne_clot_pas_la_tentative_2() {
     let scheduler = scheduler(&db, &hub, &clock, config());
     let machine = fleet.machines[0].id;
 
-    // Tentative 1 : l'ordre porte son rang ; l'agent ne répond pas dans le délai.
+    // Tentative 1 : l'ordre porte son numéro ; l'agent ne répond pas dans le délai.
     assert_eq!(scheduler.tick().await.expect("passage").dispatched, 1);
     clock.advance(time::Duration::seconds(600 + 600 + 1));
     let report = scheduler.tick().await.expect("passage");
     assert!(report.overdue >= 1);
     let orders = installs(&hub, &fleet.agent(0));
-    assert_eq!(
-        orders.iter().map(|o| o.attempt).collect::<Vec<_>>(),
-        vec![Some(1), Some(2)],
-        "chaque ordre porte sa tentative"
-    );
+    let numbers: Vec<u32> = orders.iter().filter_map(|o| o.attempt).collect();
+    assert_eq!(numbers.len(), 2, "chaque ordre porte son numéro");
+    assert_ne!(numbers[0], numbers[1]);
 
     // Le résultat tardif de la tentative 1 (recopiée par l'agent) arrive pendant la tentative 2 :
     // ignoré, la tentative 2 reste en cours.
@@ -1346,7 +1346,7 @@ async fn m2_le_resultat_tardif_de_la_tentative_1_ne_clot_pas_la_tentative_2() {
         }
         event
     };
-    let late = with_attempt(failure(), 1);
+    let late = with_attempt(failure(), numbers[0]);
     assert!(!scheduler.handle_event(&late).await.expect("tardif"));
     let target = db
         .get_deployment_target(&fleet.scope, deployment.id, machine)
@@ -1356,13 +1356,72 @@ async fn m2_le_resultat_tardif_de_la_tentative_1_ne_clot_pas_la_tentative_2() {
     assert!(target.failure_reason.is_none());
 
     // Le résultat de la tentative 2 clôt l'installation.
-    let current = with_attempt(success(), 2);
+    let current = with_attempt(success(), numbers[1]);
     assert!(scheduler.handle_event(&current).await.expect("résultat"));
     let target = db
         .get_deployment_target(&fleet.scope, deployment.id, machine)
         .await
         .expect("cible");
     assert_eq!(target.status, TargetStatus::Succeeded);
+}
+
+/// #339 : « Relancer » remet le rang à zéro ; l'ancien résultat, renvoyé par l'agent à sa
+/// reconnexion, ne clôt pas la nouvelle tentative n° 1.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn apres_relancer_un_ancien_resultat_ne_clot_pas_la_nouvelle_tentative() {
+    let db = database().await;
+    let hub = FakeHub::new();
+    let store = temp_store();
+    let clock = clock_at(AFTERNOON);
+    let fleet = fleet(&db, &hub, 1).await;
+    let version = msi_package(&db, &fleet.scope, &store, "Relance", &content(64)).await;
+    let deployment = db
+        .create_deployment(
+            &fleet.scope,
+            NewDeployment {
+                max_attempts: Some(1),
+                ..new_deployment(version.id, DeploymentTargets::Group(fleet.group.id))
+            },
+            clock.now_for_test(),
+        )
+        .await
+        .expect("déploiement");
+    let scheduler = scheduler(&db, &hub, &clock, config());
+    let machine = fleet.machines[0].id;
+    let result_of = |order: usize, status| {
+        let number = installs(&hub, &fleet.agent(0))[order].attempt;
+        assert!(number.is_some(), "l'ordre porte son numéro");
+        let mut event = package_result(&fleet, 0, deployment.id, status, Some(1603));
+        if let AgentMessage::PackageResult(result) = &mut event.message {
+            result.attempt = number;
+        }
+        event
+    };
+
+    assert_eq!(scheduler.tick().await.expect("passage").dispatched, 1);
+    let old = result_of(0, failure());
+    assert!(scheduler.handle_event(&old).await.expect("échec"));
+    clock.advance(time::Duration::seconds(5));
+    db.retry_deployment(&fleet.scope, deployment.id, None, clock.now_for_test())
+        .await
+        .expect("relance");
+    assert_eq!(scheduler.tick().await.expect("passage").dispatched, 1);
+
+    assert!(!scheduler.handle_event(&old).await.expect("renvoyé"));
+    let target = db
+        .get_deployment_target(&fleet.scope, deployment.id, machine)
+        .await
+        .expect("cible");
+    assert_eq!((target.status, target.attempts), (TargetStatus::Running, 1));
+    assert!(target.failure_reason.is_none());
+
+    let current = result_of(1, success());
+    assert!(scheduler.handle_event(&current).await.expect("résultat"));
+    assert_eq!(
+        statuses(&db, &fleet, deployment.id).await[&machine],
+        TargetStatus::Succeeded
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1998,4 +2057,213 @@ impl NowForTest for Arc<ManualClock> {
     fn now_for_test(&self) -> OffsetDateTime {
         rmm_server_tasks::Clock::now(self.as_ref())
     }
+}
+
+/// Demandes d'arrêt reçues par un agent.
+fn stops(hub: &FakeHub, agent: &AgentId) -> Vec<DeploymentId> {
+    hub.sent_to(agent)
+        .into_iter()
+        .filter_map(|message| match message {
+            ServerMessage::CancelDeployment { deployment_id } => Some(deployment_id),
+            _ => None,
+        })
+        .collect()
+}
+
+/// #339 : annuler un déploiement en cours fait arrêter l'installation par les agents qui savent le
+/// faire (et redemander tant qu'ils n'ont pas répondu), le dit pour les autres, et ne touche ni un
+/// autre déploiement ni une autre organisation.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn annuler_un_deploiement_arrete_ses_installations_en_cours() {
+    let db = database().await;
+    let hub = FakeHub::new();
+    let store = temp_store();
+    let clock = clock_at(AFTERNOON);
+    let scheduler = scheduler(&db, &hub, &clock, config());
+    let fleet = fleet(&db, &hub, 2).await;
+    let recent = [AgentCapability::Packages, AgentCapability::DeploymentCancel];
+    db.set_machine_connected(&fleet.scope, fleet.machines[0].id, "9.9.9", &recent)
+        .await
+        .expect("agent récent");
+    let version = msi_package(&db, &fleet.scope, &store, "Bloqué", &content(64)).await;
+    let mut ids = Vec::new();
+    for _ in 0..2 {
+        let deployment = db
+            .create_deployment(
+                &fleet.scope,
+                new_deployment(version.id, DeploymentTargets::Group(fleet.group.id)),
+                clock.now_for_test(),
+            )
+            .await
+            .expect("déploiement");
+        ids.push(deployment.id);
+    }
+    let (cancelled, other) = (ids[0], ids[1]);
+    scheduler.tick().await.expect("passage");
+    assert!(
+        db.stoppable_targets(&fleet.scope, cancelled)
+            .await
+            .expect("lecture")
+            .is_empty(),
+        "un déploiement actif ne s'arrête pas"
+    );
+
+    // L'agent est hors ligne au moment de l'annulation : la demande part à son retour.
+    let (capable, old) = (fleet.agent(0), fleet.agent(1));
+    hub.set_online(capable, false);
+    db.cancel_deployment(&fleet.scope, cancelled, clock.now_for_test())
+        .await
+        .expect("annulation");
+    scheduler.tick().await.expect("passage");
+    assert!(stops(&hub, &capable).is_empty());
+    hub.set_online(capable, true);
+    scheduler.tick().await.expect("passage");
+    assert_eq!(stops(&hub, &capable), vec![cancelled]);
+    assert!(stops(&hub, &old).is_empty(), "agent sans la fonction");
+
+    let events = db
+        .list_deployment_events(&fleet.scope, cancelled, page())
+        .await
+        .expect("journal")
+        .items;
+    let machine_of = |kind: &str| {
+        events
+            .iter()
+            .filter(|e| e.kind == kind)
+            .map(|e| e.machine_id)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(machine_of("stop_requested"), [Some(fleet.machines[0].id)]);
+    assert_eq!(machine_of("stop_unsupported"), [Some(fleet.machines[1].id)]);
+
+    // Trop tard pour arrêter : dit une seule fois, par machine, sans clore la cible.
+    let stop_of = async |machine| {
+        db.get_deployment_target(&fleet.scope, cancelled, machine)
+            .await
+            .expect("cible")
+            .stop
+    };
+    let capable_machine = fleet.machines[0].id;
+    assert_eq!(
+        stop_of(capable_machine).await.as_deref(),
+        Some("stop_requested")
+    );
+    for deployment_id in [cancelled, cancelled, other] {
+        let message = AgentMessage::PackageProgress {
+            deployment_id,
+            stage: PackageStage::StopTooLate,
+        };
+        db.record_agent_deployment_message(
+            &fleet.scope,
+            capable_machine,
+            capable,
+            &message,
+            clock.now_for_test(),
+        )
+        .await
+        .expect("réponse de l'agent");
+    }
+    assert_eq!(
+        stop_of(capable_machine).await.as_deref(),
+        Some("stop_too_late")
+    );
+    assert_eq!(
+        stop_of(fleet.machines[1].id).await.as_deref(),
+        Some("stop_unsupported")
+    );
+    let too_late = |events: Vec<rmm_server_core::repo::deployments::DeploymentEvent>| {
+        events.iter().filter(|e| e.kind == "stop_too_late").count()
+    };
+    for (id, expected) in [(cancelled, 1), (other, 0)] {
+        let events = db
+            .list_deployment_events(&fleet.scope, id, page())
+            .await
+            .expect("journal")
+            .items;
+        assert_eq!(too_late(events), expected);
+    }
+
+    // L'agent a arrêté l'installeur : cible annulée, motif gardé. L'ancien va au bout.
+    let stopped = InstallStatus::Cancelled {
+        detail: "arrêtée".into(),
+    };
+    scheduler
+        .handle_event(&package_result(&fleet, 0, cancelled, stopped, None))
+        .await
+        .expect("résultat");
+    scheduler
+        .handle_event(&package_result(&fleet, 1, cancelled, success(), Some(0)))
+        .await
+        .expect("résultat");
+    let target = db
+        .get_deployment_target(&fleet.scope, cancelled, fleet.machines[0].id)
+        .await
+        .expect("cible");
+    assert_eq!(target.status, TargetStatus::Cancelled);
+    assert_eq!(target.failure_reason.as_deref(), Some("arrêtée"));
+    assert!(target.finished_at.is_some());
+    assert_eq!(target.stop, None, "plus en cours");
+    let states = statuses(&db, &fleet, cancelled).await;
+    assert_eq!(states[&fleet.machines[1].id], TargetStatus::Succeeded);
+
+    // Répondu : plus rien à redemander. L'autre déploiement tourne toujours.
+    scheduler.tick().await.expect("passage");
+    assert_eq!(stops(&hub, &capable), vec![cancelled]);
+    assert!(
+        statuses(&db, &fleet, other)
+            .await
+            .values()
+            .all(|s| *s == TargetStatus::Running)
+    );
+}
+
+/// #339 : l'échec rapporté par un agent relancé clôt sa tentative ; le rapport d'une tentative
+/// passée ne touche pas celle en cours.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn une_installation_perdue_au_redemarrage_de_l_agent_est_close() {
+    let db = database().await;
+    let hub = FakeHub::new();
+    let store = temp_store();
+    let clock = clock_at(AFTERNOON);
+    let scheduler = scheduler(&db, &hub, &clock, config());
+    let fleet = fleet(&db, &hub, 1).await;
+    let version = msi_package(&db, &fleet.scope, &store, "Perdu", &content(64)).await;
+    let deployment = db
+        .create_deployment(
+            &fleet.scope,
+            new_deployment(version.id, DeploymentTargets::Group(fleet.group.id)),
+            clock.now_for_test(),
+        )
+        .await
+        .expect("déploiement");
+    scheduler.tick().await.expect("passage");
+    let report = |attempt: u32| {
+        let status = InstallStatus::Failed {
+            reason: INTERRUPTED_BY_RESTART.into(),
+        };
+        let mut event = package_result(&fleet, 0, deployment.id, status, None);
+        if let AgentMessage::PackageResult(result) = &mut event.message {
+            result.attempt = Some(attempt);
+        }
+        event
+    };
+    let machine = fleet.machines[0].id;
+    scheduler.handle_event(&report(7)).await.expect("ignoré");
+    assert_eq!(
+        statuses(&db, &fleet, deployment.id).await[&machine],
+        TargetStatus::Running
+    );
+    // Rang seul : ordre parti avant la mise à jour du serveur, toujours accepté.
+    scheduler.handle_event(&report(1)).await.expect("résultat");
+    let target = db
+        .get_deployment_target(&fleet.scope, deployment.id, machine)
+        .await
+        .expect("cible");
+    assert_ne!(target.status, TargetStatus::Running);
+    assert_eq!(
+        target.failure_reason.as_deref(),
+        Some(INTERRUPTED_BY_RESTART)
+    );
 }
