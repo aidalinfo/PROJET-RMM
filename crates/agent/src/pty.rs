@@ -12,8 +12,12 @@
 //! `O_CLOEXEC` atomique) : un processus lancé au même moment par un autre fil de l'agent (commande
 //! sous le compte de l'utilisateur, assistant de bureau…) ne peut pas hériter de l'esclave d'un
 //! terminal root (#13). Seul le shell le reçoit, sur ses descripteurs 0, 1 et 2.
+//!
+//! Le shell démarre avec un jeu de caractères UTF-8 ([`locale_to_set`]) : le service (launchd,
+//! systemd) peut n'avoir aucune locale, et la readline de bash 3.2 (macOS) supprime alors les
+//! caractères accentués tapés. La changer une fois le shell lancé ne suffit pas.
 
-use std::ffi::{CStr, OsStr};
+use std::ffi::{CStr, OsStr, OsString};
 use std::fs::{File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::os::fd::{AsRawFd, OwnedFd};
@@ -39,6 +43,31 @@ const READ_CHUNK: usize = 8 * 1024;
 const OUTPUT_QUEUE: usize = 64;
 /// Entrées en attente vers le shell.
 const INPUT_QUEUE: usize = 64;
+/// Locale posée au shell dont l'environnement n'en a pas d'UTF-8. macOS n'a pas toujours
+/// `C.UTF-8` ; sous Linux, `C.UTF-8` ne demande aucun paquet de langue.
+const UTF8_LOCALE: &str = if cfg!(target_os = "macos") {
+    "en_US.UTF-8"
+} else {
+    "C.UTF-8"
+};
+
+/// Variable à mettre à [`UTF8_LOCALE`] d'après l'environnement du shell (`lookup`) ; `None` s'il a
+/// déjà un jeu de caractères UTF-8. La première variable non vide de `LC_ALL`, `LC_CTYPE` et `LANG`
+/// décide (POSIX). `LC_ALL` masque les deux autres : c'est alors elle qu'il faut remplacer. Sinon
+/// `LC_CTYPE` suffit, sans toucher à la langue des messages ni aux formats.
+fn locale_to_set(lookup: impl Fn(&str) -> Option<OsString>) -> Option<&'static str> {
+    let non_empty = |key| lookup(key).filter(|value| !value.is_empty());
+    let all = non_empty("LC_ALL");
+    let forced = all.is_some();
+    let deciding = all
+        .or_else(|| non_empty("LC_CTYPE"))
+        .or_else(|| non_empty("LANG"));
+    let utf8 = deciding.is_some_and(|value| {
+        let value = value.to_string_lossy().to_ascii_lowercase();
+        value.contains("utf-8") || value.contains("utf8")
+    });
+    (!utf8).then_some(if forced { "LC_ALL" } else { "LC_CTYPE" })
+}
 
 fn winsize(cols: u16, rows: u16) -> Winsize {
     Winsize {
@@ -121,14 +150,14 @@ fn slave_name(master: &OwnedFd) -> io::Result<PathBuf> {
 }
 
 /// Lance `shell` dans un nouveau pseudo-terminal de `cols` × `rows`, avec l'environnement de
-/// l'agent et `TERM=xterm-256color`.
+/// l'agent, `TERM=xterm-256color` et un jeu de caractères UTF-8.
 pub fn spawn(shell: &Path, cols: u16, rows: u16) -> io::Result<TerminalProcess> {
     spawn_as(shell, cols, rows, None)
 }
 
-/// Comme [`spawn`] ; avec `run_as`, le shell tourne sous ce compte, avec son environnement (et
-/// `TERM`), et l'esclave du terminal lui est donné (comme le fait `login`). Le terminal de contrôle
-/// est pris avant le changement de compte.
+/// Comme [`spawn`] ; avec `run_as`, le shell tourne sous ce compte, avec son environnement (plus
+/// `TERM` et, au besoin, la locale), et l'esclave du terminal lui est donné (comme le fait
+/// `login`). Le terminal de contrôle est pris avant le changement de compte.
 pub fn spawn_as(
     shell: &Path,
     cols: u16,
@@ -169,6 +198,18 @@ pub fn spawn_as(
         run_as.apply(&mut command)?;
     }
     command.env("TERM", "xterm-256color");
+    // L'environnement que verra le shell : celui du compte remplace celui de l'agent.
+    let locale = locale_to_set(|key| match run_as {
+        Some(run_as) => run_as
+            .env
+            .iter()
+            .find(|(name, _)| name == key)
+            .map(|(_, value)| value.clone()),
+        None => std::env::var_os(key),
+    });
+    if let Some(key) = locale {
+        command.env(key, UTF8_LOCALE);
+    }
     let mut child = command.spawn()?;
     // Les copies de l'esclave tenues par `command` se ferment ici : seule celle du shell reste, et
     // la lecture du maître voit la fin du terminal quand le shell et ses enfants sont partis.
@@ -529,6 +570,106 @@ mod tests {
             .expect("fin du shell")
             .expect("code");
         assert_eq!(code, Some(3));
+    }
+
+    fn locale_for(env: &[(&str, &str)]) -> Option<&'static str> {
+        locale_to_set(|key| {
+            env.iter()
+                .find(|(name, _)| *name == key)
+                .map(|(_, value)| OsString::from(value))
+        })
+    }
+
+    #[test]
+    fn sans_locale_lc_ctype_est_posee() {
+        assert_eq!(locale_for(&[]), Some("LC_CTYPE"));
+        // Une variable vide ne compte pas.
+        assert_eq!(
+            locale_for(&[("LC_ALL", ""), ("LC_CTYPE", ""), ("LANG", "")]),
+            Some("LC_CTYPE")
+        );
+    }
+
+    #[test]
+    fn une_locale_non_utf8_est_corrigee_par_la_variable_qui_l_emporte() {
+        assert_eq!(locale_for(&[("LANG", "C")]), Some("LC_CTYPE"));
+        assert_eq!(locale_for(&[("LANG", "fr_FR.ISO8859-1")]), Some("LC_CTYPE"));
+        assert_eq!(
+            locale_for(&[("LC_CTYPE", "POSIX"), ("LANG", "fr_FR.UTF-8")]),
+            Some("LC_CTYPE")
+        );
+        // `LC_ALL` masque les deux autres : poser `LC_CTYPE` ne changerait rien.
+        assert_eq!(
+            locale_for(&[("LC_ALL", "C"), ("LC_CTYPE", "fr_FR.UTF-8")]),
+            Some("LC_ALL")
+        );
+    }
+
+    #[test]
+    fn une_locale_utf8_est_gardee() {
+        assert_eq!(locale_for(&[("LANG", "fr_FR.UTF-8")]), None);
+        assert_eq!(locale_for(&[("LANG", "de_DE.utf8")]), None);
+        assert_eq!(locale_for(&[("LANG", "sr_RS.UTF-8@latin")]), None);
+        assert_eq!(locale_for(&[("LC_CTYPE", "UTF-8"), ("LANG", "C")]), None);
+        assert_eq!(
+            locale_for(&[("LC_ALL", "fr_FR.UTF-8"), ("LC_CTYPE", "C")]),
+            None
+        );
+    }
+
+    /// La ligne accentuée de pulsemyit/Palmi#349, tapée dans un bash dont l'environnement n'a pas de
+    /// locale, ou une locale non UTF-8 : elle arrive entière, et le shell compte en caractères.
+    /// `sh` n'a pas toujours d'édition de ligne : il ne prouverait rien.
+    #[tokio::test]
+    async fn bash_recoit_les_accents_tapes_sans_locale_utf8() {
+        // SAFETY : `getuid` et `getgid` n'ont pas de précondition.
+        let (uid, gid) = unsafe { (libc::getuid(), libc::getgid()) };
+        let environments: [&[(&str, &str)]; 3] = [
+            &[],
+            &[("LC_ALL", "C")],
+            &[("LC_CTYPE", "C"), ("LANG", "C.UTF-8")],
+        ];
+        for environment in environments {
+            let mut env = vec![("PATH".into(), "/usr/bin:/bin".into())];
+            env.extend(
+                environment
+                    .iter()
+                    .map(|(key, value)| (OsString::from(key), OsString::from(value))),
+            );
+            // Compte courant, environnement maîtrisé, quel que soit celui du lanceur de tests.
+            let run_as = RunAs {
+                uid,
+                gid,
+                groups: vec![gid],
+                env,
+                cwd: PathBuf::from("/"),
+            };
+            let mut process =
+                spawn_as(Path::new("/bin/bash"), 80, 24, Some(&run_as)).expect("terminal");
+            // L'invite d'abord : la saisie passe alors par readline, comme dans la console.
+            read_for(&mut process, "invite", |seen| {
+                seen.contains(['$', '#']).then_some(())
+            })
+            .await;
+            send(
+                &process,
+                "x='é'; printf '%s' 'été à Noël' | od -An -tx1; echo \"n=${#x}=\"; echo \"fin=$?=\"\n",
+            )
+            .await;
+            let seen = read_for(&mut process, "fin de la commande", |seen| {
+                seen.contains("fin=0=").then(|| seen.to_owned())
+            })
+            .await;
+            let compact: String = seen.split_whitespace().collect();
+            assert!(
+                compact.contains("c3a974c3a920c3a0204e6fc3ab6c"),
+                "{environment:?}, accents perdus : {seen:?}"
+            );
+            assert!(
+                seen.contains("n=1="),
+                "{environment:?}, shell hors UTF-8 : {seen:?}"
+            );
+        }
     }
 
     // Vérification par `/proc` : Linux seulement (sous macOS, à jouer sur un Mac, voir
