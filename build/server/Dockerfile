@@ -76,7 +76,7 @@ RUN set -eu; \
 
 # Étape finale : glibc de Debian 13 (celle du builder), compte « nonroot » (65532). L'image « cc »
 # fournit aussi libstdc++ (OpenH264) ; la cible `smoke` le vérifie en lançant le binaire.
-FROM gcr.io/distroless/cc-debian13:nonroot@sha256:29ee70762214fe8190cea04ef1c0a84a8365879e047ce8f911ae5a5ab2355fa2 AS runtime
+FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd AS runtime
 
 ARG GIT_COMMIT=unknown
 LABEL org.opencontainers.image.title="rmm-server" \
