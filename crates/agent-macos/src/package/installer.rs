@@ -341,11 +341,25 @@ mod tests {
 
     use super::*;
 
+    /// Écrit un script exécutable. C'est un `sh` à part qui l'écrit, jamais ce processus : un voisin
+    /// qui lance un programme au même moment donnerait à son enfant, entre `fork` et `exec`, une copie
+    /// du descripteur ouvert en écriture, et le lancement du script échouerait (`ETXTBSY`,
+    /// « Text file busy »). Renommer ou fermer le fichier plus tôt n'y change rien.
+    fn write_script(path: &Path, script: &str) {
+        let status = Command::new("/bin/sh")
+            .args(["-c", "printf '%s' \"$2\" > \"$1\"", "sh"])
+            .arg(path)
+            .arg(script)
+            .status()
+            .expect("lancement de sh");
+        assert!(status.success(), "écriture du script : {status}");
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).expect("droits");
+    }
+
     /// Faux installeur : un script shell.
     fn fake(dir: &Path, body: &str) -> PathBuf {
         let path = dir.join("faux-installer");
-        std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).expect("écriture");
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).expect("droits");
+        write_script(&path, &format!("#!/bin/sh\n{body}\n"));
         path
     }
 

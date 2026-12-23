@@ -10,6 +10,7 @@ mod common;
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::time::Duration;
 
 use common::{FakeServer, STEP};
@@ -45,6 +46,21 @@ async fn read_request(tls: &mut TlsStream<TcpStream>) -> String {
     String::from_utf8(request).expect("ASCII").to_lowercase()
 }
 
+/// Écrit un script exécutable. C'est un `sh` à part qui l'écrit, jamais ce processus : un voisin
+/// qui lance un programme au même moment donnerait à son enfant, entre `fork` et `exec`, une copie
+/// du descripteur ouvert en écriture, et le lancement du script échouerait (`ETXTBSY`,
+/// « Text file busy »). Renommer ou fermer le fichier plus tôt n'y change rien.
+fn write_script(path: &Path, script: &str) {
+    let status = Command::new("/bin/sh")
+        .args(["-c", "printf '%s' \"$2\" > \"$1\"", "sh"])
+        .arg(path)
+        .arg(script)
+        .status()
+        .expect("lancement de sh");
+    assert!(status.success(), "écriture du script : {status}");
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).expect("droits");
+}
+
 /// Faux installeur : copie le paquet reçu (dernier argument) et ses arguments dans `dir`.
 fn fake_installer(dir: &Path) -> PathBuf {
     let path = dir.join("faux-apt-get");
@@ -53,8 +69,7 @@ fn fake_installer(dir: &Path) -> PathBuf {
          {out}/arguments\necho \"Setting up rmm-test (1.0)\"\nexit 0\n",
         out = dir.display()
     );
-    std::fs::write(&path, script).expect("écriture");
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).expect("droits");
+    write_script(&path, &script);
     path
 }
 
@@ -276,15 +291,13 @@ async fn une_annulation_apres_le_lancement_laisse_finir_l_ecriture() {
     let server = FakeServer::start().await;
     let dir = tempfile::tempdir().expect("répertoire");
     let writing = dir.path().join("installeur-qui-ecrit");
-    std::fs::write(
+    write_script(
         &writing,
-        format!(
+        &format!(
             "#!/bin/sh\nsetsid sh -c 'touch {out}/debut; while [ ! -e {out}/suite ]; do sleep 0.05; done; touch {out}/fin' &\nwait $!\n",
             out = dir.path().display()
         ),
-    )
-    .expect("écriture");
-    std::fs::set_permissions(&writing, std::fs::Permissions::from_mode(0o755)).expect("droits");
+    );
     let platform = platform(&server, dir.path()).with_installer_program(PackageKind::Deb, writing);
     let cancel = CancellationToken::new();
     let trigger = cancel.clone();
