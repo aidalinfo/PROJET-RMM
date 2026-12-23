@@ -28,7 +28,8 @@ use std::sync::atomic::AtomicU32;
 use std::time::Instant;
 
 use rmm_desktop::DesktopError;
-use rmm_desktop::helper::{Clipboard, report, report_failure, serve};
+use rmm_desktop::clipboard::Clipboard;
+use rmm_desktop::helper::{report, report_failure, serve};
 use rmm_desktop::jpeg::JpegTiles;
 use rmm_desktop::pipeline::{FrameEncoder, Pipeline};
 use rmm_protocol::desktop::HelperStartup;

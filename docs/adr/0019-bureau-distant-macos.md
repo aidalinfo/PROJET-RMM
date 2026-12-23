@@ -115,6 +115,9 @@ Comme sous Windows : **automatique dans les deux sens, annoncé** dans le consen
 `NSPasteboard generalPasteboard` (AppKit chargé à l'exécution), type `public.utf8-plain-text`,
 relevé du `changeCount` toutes les 500 ms, pas d'écho du texte que le technicien vient de déposer,
 taille bornée par le protocole. AppKit absent → session sans presse-papiers (journalisé).
+L'assistant journalise, une fois par session et sans rien du contenu, chaque étape franchie et chaque
+cause d'échec (`crates/desktop/src/clipboard.rs` ; lecture du journal : test 11 du § 10.2 de
+`agent-macos.md`).
 
 ### Autorisations TCC
 

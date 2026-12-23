@@ -9,6 +9,7 @@
 //! - [`watch`] : épisodes d'échec ou d'écran noir, signalés une fois dans le journal ;
 //! - [`framing`] : trames préfixées par leur longueur entre le service et son processus assistant ;
 //! - [`helper`] : boucle commune des assistants Unix (X11, macOS) reliés au service par leurs tubes ;
+//! - [`clipboard`] : relais du presse-papiers de ces assistants, et ce qu'il en dit au journal ;
 //! - [`tray`] : icône des sessions de techniciens (protocole service ⇄ assistant, contenu affiché).
 //!
 //! La capture ([`pipeline::ScreenSource`]) et les encodeurs ([`pipeline::FrameEncoder`]) sont des
@@ -20,6 +21,7 @@
 // (et non par un `clippy.toml`, que les chaînes de construction des binaires ne copient pas).
 #![cfg_attr(test, allow(clippy::expect_used))]
 
+pub mod clipboard;
 pub mod framing;
 pub mod geometry;
 pub mod helper;

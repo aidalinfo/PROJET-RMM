@@ -50,7 +50,43 @@ impl Pasteboard {
         })
     }
 
-    /// Texte du presse-papiers (`None` : pas de texte).
+    /// Règle d'accès de macOS à ce presse-papiers (`accessBehavior`, macOS 15.4 ; `None` : macOS plus
+    /// ancien, ou presse-papiers indisponible). Ne lit aucun contenu.
+    pub fn access_behavior(&self) -> Option<i64> {
+        self.objc.pool(|| {
+            let board = self.general();
+            if board.is_null() {
+                return None;
+            }
+            let sel = self.objc.sel(c"accessBehavior");
+            // SAFETY: tout `NSObject` répond à `-respondsToSelector:(SEL) -> BOOL`.
+            let known = unsafe {
+                self.objc
+                    .send_bool_ptr(board, self.objc.sel(c"respondsToSelector:"), sel)
+            };
+            if known == NO {
+                return None;
+            }
+            // SAFETY: méthode présente ; `-accessBehavior` rend une énumération `NSInteger`.
+            Some(unsafe { self.objc.send_isize(board, sel) } as i64)
+        })
+    }
+
+    /// Le presse-papiers annonce-t-il du texte (`availableTypeFromArray:`, types seulement) ?
+    fn offers_text(&self, board: Id, kind: Id) -> Result<bool, String> {
+        let objc = self.objc;
+        let array = objc.class(c"NSArray").map_err(|error| error.to_string())?;
+        // SAFETY: `+[NSArray arrayWithObject:]` puis `-[NSPasteboard availableTypeFromArray:]`,
+        // objets vivants ; la seconde rend une NSString ou nil.
+        let found = unsafe {
+            let kinds = objc.send_id_id(array, objc.sel(c"arrayWithObject:"), kind);
+            objc.send_id_id(board, objc.sel(c"availableTypeFromArray:"), kinds)
+        };
+        Ok(!found.is_null())
+    }
+
+    /// Texte du presse-papiers (`None` : pas de texte). Un texte annoncé que macOS ne remet pas
+    /// (lecture refusée) est une erreur, pas une absence de texte.
     pub fn read_text(&self) -> Result<Option<String>, String> {
         let objc = self.objc;
         objc.pool(|| {
@@ -61,7 +97,11 @@ impl Pasteboard {
             let kind = objc.string(TEXT_TYPE).map_err(|error| error.to_string())?;
             // SAFETY: `-[NSPasteboard stringForType:]` rend une NSString autoreleased ou nil.
             let text = unsafe { objc.send_id_id(board, objc.sel(c"stringForType:"), kind) };
-            Ok(objc.string_value(text))
+            let text = objc.string_value(text);
+            if text.is_none() && self.offers_text(board, kind)? {
+                return Err("texte annoncé mais non remis par macOS (accès refusé ?)".to_owned());
+            }
+            Ok(text)
         })
     }
 
