@@ -90,8 +90,8 @@
     },
     {
       "path": "docs/certification/cspn/06-installation-securisee.md",
-      "sha256": "c3d84bf1c27fbeb546c38a8ebb96c975bf4f5b3e8f0fe537fa51664d603803ad",
-      "bytes": 10454,
+      "sha256": "e06f8b9e4fece6243a94bd82f15056663aa535aac24f279e25eb3cd5b90b98ea",
+      "bytes": 22705,
       "status": "draft_not_approved"
     },
     {
@@ -114,8 +114,8 @@
     },
     {
       "path": "docs/certification/cspn/10-configuration-et-livraison.md",
-      "sha256": "3d3509e997b6512d201e63d1a7e85a9fcde1f9a0985aa798838a715f5130d7f5",
-      "bytes": 8257,
+      "sha256": "f11cab0cac199f0ac10c3382c4b6d29cc449a286212d71441367f968d4e4d677",
+      "bytes": 8712,
       "status": "draft_not_approved"
     },
     {
@@ -132,8 +132,8 @@
     },
     {
       "path": "docs/certification/cspn/14-registre-issues.md",
-      "sha256": "fd059790038cd9acdb8ff4d0cec9a223bf789bc56720f8f5fa79f829389f67d2",
-      "bytes": 31464,
+      "sha256": "e964215f89bffea8425c3f80cbee59638ea6920cc214b58b84021716a5219570",
+      "bytes": 31784,
       "status": "draft_not_approved"
     },
     {

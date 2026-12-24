@@ -4,7 +4,7 @@
 # hébergé) : seules les variables de .env diffèrent.
 #
 #   sh install.sh [install] --domain exemple.fr --admin-email alice@exemple.fr [options]
-#   sh install.sh check  [--dir DIR]
+#   sh install.sh check  [--dir DIR] [--profil cspn]
 #   sh install.sh update --version X.Y.Z [--dir DIR] [--sans-sauvegarde]
 #
 # install : prérequis (Docker Engine 27+, compose v2, amd64, ports 80/443, DNS), récupère deploy/ du
@@ -26,6 +26,8 @@
 #     --yes                    aucune question (automatisation)
 # check : conteneurs, images, DNS des deux noms, HTTPS de la console, passage TCP des agents (empreinte
 #   vue sur agents:443 = cert-fingerprint), échéance du certificat de la console. Code 1 si un point échoue.
+#     --profil cspn            contrôler À LA PLACE la configuration face au profil candidat CSPN : liste les
+#                              écarts, code 1 si l'un est refusé ; ne change rien et n'empêche aucun démarrage
 # update : refuse sans sauvegarde récente (RMM_BACKUP_DIR, moins de 24 h) sauf --sans-sauvegarde ; lance
 #   deploy/backup/sauvegarder.sh si RMM_BACKUP_DIR, RMM_BACKUP_RECIPIENTS et RMM_BACKUP_SIGNING_KEY sont
 #   posées ; bascule deploy/ au tag, met à jour les images, redémarre, vérifie l'empreinte puis la santé.
@@ -81,7 +83,7 @@ die() {
 
 usage() {
   if [ "$LANG_UI" = fr ]; then
-    sed -n '2,38p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,39p' "$0" | sed 's/^# \{0,1\}//'
   else
     usage_en
   fi
@@ -93,7 +95,7 @@ usage_en() {
 Self-hosted instance in one command, from the public images (issue #209): install, health check, update.
 
   sh install.sh [install] --domain example.com --admin-email alice@example.com [options]
-  sh install.sh check  [--dir DIR]
+  sh install.sh check  [--dir DIR] [--profil cspn]
   sh install.sh update --version X.Y.Z [--dir DIR] [--sans-sauvegarde]
 
 install: checks prerequisites (Docker Engine 27+, compose v2, amd64, ports 80/443, DNS), fetches deploy/
@@ -114,6 +116,8 @@ install: checks prerequisites (Docker Engine 27+, compose v2, amd64, ports 80/44
     --yes                    no questions (automation)
 check: containers, images, DNS of both names, console HTTPS, agents TCP passthrough, certificate expiry.
   Exit code 1 if a point fails.
+    --profil cspn            check the configuration against the CSPN candidate profile INSTEAD: lists the
+                             deviations, exit code 1 if one is refused; changes nothing, never blocks a start
 update: refuses without a recent backup (RMM_BACKUP_DIR, under 24 h) unless --sans-sauvegarde; switches
   deploy/ to the tag, updates the images, restarts, then checks the fingerprint and the health.
 
@@ -688,6 +692,288 @@ cmd_check() {
   if [ "$CHECK_FAILED" = 0 ]; then log "$(m "santé : OK" "health: OK")"; else log "$(m "santé : ÉCHEC (points ci-dessus)" "health: FAILED (items above)")"; exit "$EXIT_ERROR"; fi
 }
 
+# --- Conformité au profil candidat CSPN (check --profil cspn, issue #71) ---------------------------------
+# Constate, n'agit pas : rien n'est modifié ni arrêté, et le démarrage de la pile n'en dépend pas. Règles N1
+# à N16 : docs/certification/cspn/06-installation-securisee.md § 8. Le produit n'a pas de mode certifié : ce
+# contrôle n'en active aucun et n'en suppose aucun. Il lit la configuration effective, donc AVANT le premier
+# démarrage aussi, puis la compare à celle des conteneurs en marche (un .env corrigé sans `up` ne protège rien).
+
+PROFILE_REFUSALS=0
+PROFILE_ALERTS=0
+profile_refuse() { _r=$1; shift; check_fail "$_r : $*"; PROFILE_REFUSALS=$((PROFILE_REFUSALS + 1)); }
+profile_alert() { _r=$1; shift; check_warn "$_r : $*"; PROFILE_ALERTS=$((PROFILE_ALERTS + 1)); }
+
+# Valeur d'une variable d'un service dans $CONF (sortie de `docker compose config`, qui contient des secrets :
+# elle reste dans une variable du shell et des tubes, jamais en argument ni à l'écran).
+conf_env() {
+  printf '%s\n' "$CONF" | awk -v s="$1:" -v k="      $2:" '
+    /^[^ ]/ { top = $1; svc = ""; env = 0 }
+    top == "services:" && /^  [^ ]/ { svc = $1; env = 0 }
+    svc == s && /^    [^ ]/ { env = ($1 == "environment:") }
+    svc == s && env && index($0, k) == 1 { v = substr($0, length(k) + 1); sub(/^ +/, "", v); print v }' \
+    | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'\$/\1/"
+}
+
+# Valeur d'une clé simple d'un service, à toute profondeur (image, ipv4_address…).
+conf_key() {
+  printf '%s\n' "$CONF" | awk -v s="$1:" -v k="$2:" '
+    /^[^ ]/ { top = $1; svc = "" }
+    top == "services:" && /^  [^ ]/ { svc = $1 }
+    top == "services:" && svc == s && $1 == k && !seen { print $2; seen = 1 }' | tr -d "\"'"
+}
+
+# Ports publiés : une ligne « service port-du-conteneur » par publication.
+conf_ports() {
+  printf '%s\n' "$CONF" | awk '
+    /^[^ ]/ { top = $1; svc = "" }
+    top == "services:" && /^  [^ ]/ { svc = $1; sub(/:$/, "", svc) }
+    top == "services:" && $1 == "target:" { target = $2 }
+    top == "services:" && $1 == "published:" { print svc, target }'
+}
+
+# cidr_findings PLAGES RÉSEAUX_INTERNES : une ligne « règle plage » par plage non admise. N5 illisible ; N2
+# trop large (moins de 8 bits en IPv4, de 16 en IPv6 : 0.0.0.0/1 et 128.0.0.0/1 valent 0.0.0.0/0) ; N3 en
+# recouvrement avec un réseau interne. L'IPv4 écrite en IPv6 (::ffff:…) est refusée : Caddy et la console ne
+# la lisent pas de la même façon.
+cidr_findings() {
+  printf '%s\n' "$1" | awk '{ for (i = 1; i <= NF; i++) print $i }' | awk -v internal="$2" '
+    function bin(n, w,   s) { s = ""; while (w-- > 0) { s = (n % 2) s; n = int(n / 2) } return s }
+    function hex(h,   i, d, n) {
+      if (length(h) < 1 || length(h) > 4) return -1
+      n = 0; h = tolower(h)
+      for (i = 1; i <= length(h); i++) { d = index("0123456789abcdef", substr(h, i, 1)); if (!d) return -1; n = n * 16 + d - 1 }
+      return n
+    }
+    function v4(a,   p, i, s) {
+      if (split(a, p, ".") != 4) return ""
+      s = ""
+      for (i = 1; i <= 4; i++) { if (p[i] !~ /^(0|[1-9][0-9]*)$/ || length(p[i]) > 3 || p[i] + 0 > 255) return ""; s = s bin(p[i] + 0, 8) }
+      return s
+    }
+    function groups(t,   p, n, i, s, g) {
+      if (t == "") { count = 0; return "" }
+      n = split(t, p, ":"); s = ""
+      for (i = 1; i <= n; i++) { g = hex(p[i]); if (g < 0) { bad = 1; return "" } s = s bin(g, 16) }
+      count = n
+      return s
+    }
+    function v6(a,   at, left, right, nl, nr, i) {
+      bad = 0; at = index(a, "::")
+      if (!at) { left = groups(a); return (bad || count != 8) ? "" : left }
+      left = groups(substr(a, 1, at - 1)); nl = count
+      if (bad) return ""
+      right = groups(substr(a, at + 2)); nr = count
+      if (bad || nl + nr > 7) return ""
+      for (i = nl + nr; i < 8; i++) left = left bin(0, 16)
+      return left right
+    }
+    # Bits du réseau (préfixe seul) dans net, famille dans family ; 0 si la plage est illisible.
+    function parse(c,   p, n, a, len) {
+      n = split(c, p, "/")
+      if (n > 2 || n < 1) return 0
+      family = index(p[1], ":") ? 6 : 4
+      a = family == 6 ? v6(p[1]) : v4(p[1])
+      if (a == "") return 0
+      len = length(a)
+      if (n == 2) { if (p[2] !~ /^(0|[1-9][0-9]*)$/ || length(p[2]) > 3 || p[2] + 0 > len) return 0; len = p[2] + 0 }
+      if (family == 6 && len >= 96 && substr(a, 1, 96) == bin(0, 80) bin(65535, 16)) return 0
+      net = substr(a, 1, len)
+      return 1
+    }
+    BEGIN {
+      n = split(internal, item, " ")
+      for (i = 1; i <= n; i++) if (parse(item[i])) { inet[++m] = net; ifam[m] = family }
+    }
+    !parse($0) { print "N5", $0; next }
+    {
+      if (length(net) < (family == 4 ? 8 : 16)) { print "N2", $0; next }
+      for (i = 1; i <= m; i++) if (ifam[i] == family) {
+        short = length(net) < length(inet[i]) ? length(net) : length(inet[i])
+        if (substr(net, 1, short) == substr(inet[i], 1, short)) { print "N3", $0; break }
+      }
+    }'
+}
+
+profile_ip_list() {
+  _raw=$(conf_env console RMM_CONSOLE_ALLOWED_CIDRS)
+  _list=$(conf_env caddy RMM_PROXY_ALLOWED_IPS)
+  if [ -z "$_raw" ] || [ -z "$(printf '%s' "$_list" | tr -d ' \t')" ]; then
+    profile_refuse N1 "$(m "RMM_CONSOLE_ALLOWED_CIDRS est vide, la console est ouverte à toute adresse" "RMM_CONSOLE_ALLOWED_CIDRS is empty, the console is open to any address")"
+    return 0
+  fi
+  case $_list in
+    *,*)
+      profile_refuse N4 "$(m "RMM_CONSOLE_ALLOWED_CIDRS contient une virgule : séparer les plages par des espaces, sinon Caddy ne démarre pas" "RMM_CONSOLE_ALLOWED_CIDRS contains a comma: separate ranges with spaces, otherwise Caddy does not start")"
+      return 0
+      ;;
+  esac
+  _subnets=$(printf '%s\n' "$CONF" | sed -n 's/^ *- subnet: *//p' | tr -d "\"'" | tr '\n' ' ')
+  _bad=$(cidr_findings "$_list" "$_subnets")
+  if [ -z "$_bad" ]; then
+    check_ok "$(m "liste d'IP de la console : $_list" "console IP allow list: $_list")"
+    return 0
+  fi
+  while read -r _rule _range; do
+    case $_rule in
+      N2) profile_refuse N2 "$(m "$_range est trop large (au moins /8 en IPv4, /16 en IPv6)" "$_range is too wide (at least /8 in IPv4, /16 in IPv6)")" ;;
+      N3) profile_refuse N3 "$(m "$_range recouvre le réseau interne de la pile ($_subnets)" "$_range overlaps the internal network of the stack ($_subnets)")" ;;
+      N5) profile_refuse N5 "$(m "plage illisible : $_range" "unreadable range: $_range")" ;;
+    esac
+  done <<LISTE
+$_bad
+LISTE
+}
+
+profile_options() {
+  _before=$PROFILE_REFUSALS
+  _url=$(conf_env console BETTER_AUTH_URL)
+  case $_url in
+    https://*) ;;
+    *) profile_refuse N6 "$(m "l'URL de la console n'est pas en https:// ($_url)" "the console URL is not https:// ($_url)")" ;;
+  esac
+  if [ -n "$(conf_env rmm-server RMM_MCP_RESOURCE)$(conf_env console RMM_MCP_RESOURCE)$(conf_env caddy RMM_MCP_PUBLIC_PATHS)" ]; then
+    profile_refuse N7 "$(m "RMM_MCP_RESOURCE est renseignée : serveur MCP servi, hors profil" "RMM_MCP_RESOURCE is set: MCP server served, outside the profile")"
+  fi
+  _hosted=0
+  for _s in rmm-server console; do
+    [ "$(conf_env "$_s" RMM_HOSTING_MODE)" = self-hosted ] || _hosted=1
+  done
+  [ "$_hosted" = 0 ] || profile_refuse N8 "$(m "RMM_HOSTING_MODE doit valoir self-hosted" "RMM_HOSTING_MODE must be self-hosted")"
+  _set=$(profile_set STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET RMM_BILLING_PLANS RMM_BILLING_STRIPE_MODE)
+  [ -z "$_set" ] || profile_alert N9 "$(m "variables de facturation à vider :$_set" "billing variables to empty:$_set")"
+  _set=$(profile_set NUXT_PUBLIC_FEEDBACK_ENDPOINT NUXT_PUBLIC_FEEDBACK_PROJECT_KEY NUXT_PUBLIC_FEEDBACK_SCRIPT_URL \
+    BREVO_API_KEY RMM_ESIGN_OPENAPI_URL RMM_ESIGN_OPENAPI_TOKEN RMM_ESIGN_OPENAPI_CALLBACK_SECRET RMM_COMPANY_REGISTRY_URL)
+  [ "$(conf_env console RMM_SIGNUP_MODE)" = invitation ] || _set="$_set RMM_SIGNUP_MODE"
+  [ -z "$_set" ] || profile_refuse N10 "$(m "options hors profil renseignées :$_set" "options outside the profile are set:$_set")"
+  [ "$PROFILE_REFUSALS" != "$_before" ] || check_ok "$(m "URL en HTTPS, auto-hébergement, options hors profil coupées" "HTTPS URL, self-hosted, options outside the profile off")"
+}
+
+# Noms (jamais les valeurs) des variables de la console qui sont renseignées, chacun précédé d'une espace.
+profile_set() {
+  for _k in "$@"; do [ -z "$(conf_env console "$_k")" ] || printf ' %s' "$_k"; done
+}
+
+# Avant toute lecture de la configuration : une surcharge peut suffire à la rendre illisible, et la cause
+# doit être dite.
+profile_overrides() {
+  _extra=""
+  if [ -n "${COMPOSE_FILE:-}$(env_get "$ENV_FILE" COMPOSE_FILE)" ]; then _extra=" COMPOSE_FILE"; fi
+  for _f in compose.yaml compose.yml compose.override.yaml compose.override.yml docker-compose.override.yaml docker-compose.override.yml; do
+    [ ! -e "$COMPOSE_DIR/$_f" ] || _extra="$_extra $_f"
+  done
+  [ -z "$_extra" ] || profile_refuse N11 "$(m "surcharge de docker-compose.yml :$_extra" "docker-compose.yml is overridden:$_extra")"
+}
+
+profile_stack() {
+  _before=$PROFILE_REFUSALS
+  _ports=$(conf_ports | grep -Evx 'caddy (80|443)' | tr '\n' ';' || true)
+  [ -z "$_ports" ] || profile_refuse N11 "$(m "ports publiés en plus de 80 et 443 : $_ports" "ports published besides 80 and 443: $_ports")"
+
+  for _s in db rmm-server console caddy; do
+    _i=$(conf_key "$_s" image)
+    printf '%s\n' "$_i" | grep -Eq '@sha256:[0-9a-f]{64}$' \
+      || profile_refuse N12 "$(m "image de $_s non désignée par une empreinte : $_i" "$_s image not designated by a digest: $_i")"
+  done
+
+  _proxy="$(conf_key caddy ipv4_address)/32,$(conf_key caddy ipv6_address)/128"
+  for _s in rmm-server console; do
+    [ "$(conf_env "$_s" RMM_TRUSTED_PROXIES)" = "$_proxy" ] \
+      || profile_refuse N13 "$(m "proxys de confiance de $_s différents des adresses de Caddy ($_proxy)" "trusted proxies of $_s differ from the Caddy addresses ($_proxy)")"
+  done
+  if _changed=$(git -C "$ROOT" status --porcelain --untracked-files=no -- deploy 2>/dev/null); then
+    [ -z "$_changed" ] || profile_refuse N13 "$(m "fichiers livrés modifiés sous deploy/ (git status) : $(printf '%s' "$_changed" | awk '{ print $NF }' | tr '\n' ' ')" "delivered files modified under deploy/ (git status): $(printf '%s' "$_changed" | awk '{ print $NF }' | tr '\n' ' ')")"
+  else
+    profile_alert N13 "$(m "fichiers livrés non comparés (git absent, ou $ROOT n'est pas un clone lisible par ce compte)" "delivered files not compared (git missing, or $ROOT is not a clone readable by this account)")"
+  fi
+  [ "$PROFILE_REFUSALS" != "$_before" ] || check_ok "$(m "ports 80 et 443, images par empreinte, proxy de confiance = Caddy" "ports 80 and 443, images by digest, trusted proxy = Caddy")"
+}
+
+profile_files() {
+  _before=$PROFILE_REFUSALS
+  _dir=$COMPOSE_DIR/amorcage
+  for _f in "$ENV_FILE" "$_dir"; do
+    [ -e "$_f" ] || continue
+    # shellcheck disable=SC2012 # droits lus par ls (POSIX), chemins fixes
+    [ "$(ls -ldn "$_f" | cut -c5-10)" = "------" ] \
+      || profile_refuse N14 "$(m "$_f est accessible à d'autres comptes" "$_f is accessible to other accounts")"
+  done
+  _left=""
+  for _f in "$_dir"/*; do
+    [ -f "$_f" ] && [ "${_f##*/}" != amorcage.yml ] || continue
+    _left="$_left ${_f##*/}"
+  done
+  [ -z "$_left" ] || profile_alert N15 "$(m "fichiers à mettre en lieu sûr puis effacer dans amorcage/ :$_left" "files to store safely then delete in amorcage/:$_left")"
+  [ "$PROFILE_REFUSALS" != "$_before" ] || check_ok "$(m "droits de .env et amorcage/" ".env and amorcage/ permissions")"
+
+  _dry=$(conf_env rmm-server RMM_RETENTION_DRY_RUN)
+  [ "$_dry" = false ] || profile_alert N16 "$(m "RMM_RETENTION_DRY_RUN=$_dry : aucune purge" "RMM_RETENTION_DRY_RUN=$_dry: nothing is purged")"
+  _level=$(conf_env rmm-server RMM_LOG)
+  case $_level in
+    info | warn | error) ;;
+    *) profile_alert N16 "$(m "RMM_LOG=$_level : journal plus bavard que info" "RMM_LOG=$_level: log more verbose than info")" ;;
+  esac
+}
+
+# Conteneurs en marche : même image, mêmes réglages contrôlés et même fichier Compose que la configuration.
+profile_running() {
+  _before=$PROFILE_REFUSALS
+  if ! _ids=$(dc ps --status running -q 2>/dev/null); then
+    profile_refuse "$(m 'pile' 'stack')" "$(m "état des conteneurs illisible (droits sur Docker ?) : rien ne prouve ce qui tourne" "container state unreadable (Docker rights?): nothing proves what is running")"
+    return 0
+  fi
+  if [ -z "$_ids" ]; then
+    log "$(m "pile arrêtée : seule la configuration écrite est contrôlée" "stack stopped: only the written configuration is checked")"
+    return 0
+  fi
+  for _id in $_ids; do
+    _s=$("$DOCKER" inspect --format '{{index .Config.Labels "com.docker.compose.service"}}' "$_id" 2>/dev/null) || _s=""
+    case $_s in
+      caddy) _keys="RMM_PROXY_ALLOWED_IPS RMM_MCP_PUBLIC_PATHS" ;;
+      console) _keys="RMM_CONSOLE_ALLOWED_CIDRS RMM_TRUSTED_PROXIES BETTER_AUTH_URL RMM_MCP_RESOURCE RMM_HOSTING_MODE RMM_SIGNUP_MODE BREVO_API_KEY NUXT_PUBLIC_FEEDBACK_ENDPOINT NUXT_PUBLIC_FEEDBACK_SCRIPT_URL" ;;
+      rmm-server) _keys="RMM_TRUSTED_PROXIES RMM_MCP_RESOURCE RMM_HOSTING_MODE" ;;
+      *) _keys="" ;;
+    esac
+    _files=$("$DOCKER" inspect --format '{{index .Config.Labels "com.docker.compose.project.config_files"}}' "$_id" 2>/dev/null) || _files=""
+    case $_files in
+      *,* | "") _bad=1 ;;
+      */docker-compose.yml) _bad=0 ;;
+      *) _bad=1 ;;
+    esac
+    [ "$_bad" = 0 ] || profile_refuse N11 "$(m "conteneur ${_s:-$_id} lancé avec d'autres fichiers Compose : ${_files:-inconnus}" "container ${_s:-$_id} started with other Compose files: ${_files:-unknown}")"
+    [ -n "$_keys" ] || continue
+    _diff=""
+    [ "$("$DOCKER" inspect --format '{{.Config.Image}}' "$_id" 2>/dev/null)" = "$(conf_key "$_s" image)" ] || _diff=" image"
+    # L'environnement contient des secrets : gardé en variable, seuls les NOMS qui diffèrent sont affichés.
+    _env=$("$DOCKER" inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$_id" 2>/dev/null) || _env=""
+    for _k in $_keys; do
+      [ "$(printf '%s\n' "$_env" | sed -n "s/^$_k=//p")" = "$(conf_env "$_s" "$_k")" ] || _diff="$_diff $_k"
+    done
+    [ -z "$_diff" ] || profile_refuse "$(m 'pile' 'stack')" "$(m "le conteneur $_s ne tourne pas avec la configuration écrite (docker compose up -d --no-build) :$_diff" "container $_s does not run with the written configuration (docker compose up -d --no-build):$_diff")"
+  done
+  [ "$PROFILE_REFUSALS" != "$_before" ] || check_ok "$(m "conteneurs en marche : mêmes images et mêmes réglages que la configuration" "running containers: same images and settings as the configuration")"
+}
+
+cmd_check_profile() {
+  [ -f "$ENV_FILE" ] || die "$EXIT_PREREQ" "$(m "$ENV_FILE introuvable : instance non installée dans $ROOT" "$ENV_FILE not found: no instance installed in $ROOT")"
+  require_tool "$DOCKER"
+  profile_overrides
+  # L'erreur de compose n'est pas recopiée : elle peut citer une ligne de .env.
+  CONF=$(dc config 2>/dev/null) \
+    || die "$EXIT_ERROR" "$(m "configuration refusée par docker compose, rien n'a pu être contrôlé : « docker compose config --quiet » dans $COMPOSE_DIR" "configuration refused by docker compose, nothing could be checked: 'docker compose config --quiet' in $COMPOSE_DIR")"
+  profile_ip_list
+  profile_options
+  profile_stack
+  profile_files
+  profile_running
+  log "$(m "Portée : configuration de la pile seulement. Restent à contrôler à la main l'hôte, les empreintes face au manifeste, l'accès réseau et l'agent (docs/certification/cspn/06-installation-securisee.md § 7)." "Scope: stack configuration only. The host, the digests against the manifest, network access and the agent remain to be checked by hand (docs/certification/cspn/06-installation-securisee.md § 7).")"
+  if [ "$PROFILE_REFUSALS" = 0 ]; then
+    log "$(m "profil cspn : aucun écart refusé, $PROFILE_ALERTS alerte(s)" "cspn profile: no refused deviation, $PROFILE_ALERTS alert(s)")"
+  else
+    log "$(m "profil cspn : NON CONFORME, $PROFILE_REFUSALS écart(s) refusé(s), $PROFILE_ALERTS alerte(s)" "cspn profile: NOT COMPLIANT, $PROFILE_REFUSALS refused deviation(s), $PROFILE_ALERTS alert(s)")"
+    exit "$EXIT_ERROR"
+  fi
+}
+
 backup_gate() {
   if [ "$SKIP_BACKUP" = 1 ]; then
     warn "$(m "mise à jour SANS sauvegarde (--sans-sauvegarde) : aucun retour arrière possible" "update WITHOUT backup (--sans-sauvegarde): no way back")"
@@ -780,7 +1066,7 @@ main() {
   esac
   ROOT=${RMM_INSTALL_DIR:-/opt/rmm}
   DOMAIN="" CONSOLE_HOST_OPT="" AGENTS_HOST_OPT="" ADMIN_EMAIL="" ADMIN_NAME=""
-  ORGANIZATION="Organisation interne" PASSWORD_FILE="" VERSION="" BUILD=0 ASSUME_YES=0 SKIP_BACKUP=0
+  ORGANIZATION="Organisation interne" PASSWORD_FILE="" VERSION="" BUILD=0 ASSUME_YES=0 SKIP_BACKUP=0 PROFILE=""
   set_lang_from_args "$@"
   while [ $# -gt 0 ]; do
     case $1 in
@@ -793,6 +1079,7 @@ main() {
       --organisation) [ $# -ge 2 ] || usage; ORGANIZATION=$2; shift 2 ;;
       --admin-password-file) [ $# -ge 2 ] || usage; PASSWORD_FILE=$2; shift 2 ;;
       --version) [ $# -ge 2 ] || usage; VERSION=${2#v}; shift 2 ;;
+      --profil) [ $# -ge 2 ] || usage; PROFILE=$2; shift 2 ;;
       --construire) BUILD=1; shift ;;
       --lang) [ $# -ge 2 ] || usage; shift 2 ;; # déjà lue par set_lang_from_args
       --lang=*) shift ;;
@@ -814,12 +1101,16 @@ main() {
   fi
   [ -z "$ADMIN_EMAIL" ] || valid_email "$ADMIN_EMAIL" || die "$EXIT_USAGE" "$(m "--admin-email invalide : $ADMIN_EMAIL" "invalid --admin-email: $ADMIN_EMAIL")"
   [ -z "$VERSION" ] || valid_version "$VERSION" || die "$EXIT_USAGE" "$(m "--version invalide : $VERSION (X.Y.Z)" "invalid --version: $VERSION (X.Y.Z)")"
+  if [ -n "$PROFILE" ]; then
+    [ "$COMMAND" = check ] || die "$EXIT_USAGE" "$(m "--profil ne s'emploie qu'avec check" "--profil only applies to check")"
+    [ "$PROFILE" = cspn ] || die "$EXIT_USAGE" "$(m "--profil inconnu : $PROFILE (cspn)" "unknown --profil: $PROFILE (cspn)")"
+  fi
   case $ROOT in /*) ;; *) ROOT=$(pwd)/$ROOT ;; esac
   COMPOSE_DIR=$ROOT/deploy/compose
   ENV_FILE=$COMPOSE_DIR/.env
   case $COMMAND in
     install) cmd_install ;;
-    check) cmd_check ;;
+    check) if [ -n "$PROFILE" ]; then cmd_check_profile; else cmd_check; fi ;;
     update) cmd_update ;;
   esac
 }

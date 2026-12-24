@@ -358,6 +358,144 @@ done
 rm -f "$work/config-defaut.yml"
 ok "rétrocompatibilité : sans RMM_CONSOLE_HOST ni RMM_AGENTS_HOST, adresses console./agents. inchangées"
 
+# --- Conformité au profil candidat CSPN (check --profil cspn, issue #71) --------------------------------
+(
+  RMM_INSTALL_LIB=1
+  # shellcheck source=deploy/install.sh
+  . "$install_sh"
+  internal='172.30.0.0/24 fd72:6d6d:0:0::/64'
+  cidr() { # plages, attendu (règles séparées par des espaces, vide = admis)
+    _got=$(cidr_findings "$1" "$internal" | awk '{ printf "%s%s", s, $1; s = " " }')
+    [ "$_got" = "$2" ] || fail "cidr_findings « $1 » : « $_got », attendu « $2 »"
+  }
+  cidr '203.0.113.0/28 2001:db8:10::/64' ''
+  cidr '203.0.113.7 2001:db8::1 10.0.0.0/8 192.168.1.0/24 2001:db8:1:2:3:4:5:6/128' ''
+  cidr '0.0.0.0/0 ::/0' 'N2 N2'
+  cidr '0.0.0.0/1 128.0.0.0/1 8000::/1' 'N2 N2 N2'
+  cidr '172.16.0.0/12 172.30.0.10 172.30.0.128/25 fd00::/16 fd72:6d6d::10 fd72:6d6d:0:0:1::/80' 'N3 N3 N3 N3 N3'
+  cidr 'fd72:6d6d:0:1::/64 172.30.1.0/24' ''
+  cidr '203.0.113.0/40 203.0.113 203.0.113.256 203.0.113.01 exemple.fr 2001:db8::/129 2001:db8:::1 1::2::3 12345:: 1:2:3 10.0.0.0/8/9 10.0.0.0/' \
+    'N5 N5 N5 N5 N5 N5 N5 N5 N5 N5 N5 N5'
+  cidr '::ffff:203.0.113.4 ::ffff:cb00:7104/128' 'N5 N5'
+  exit 0
+)
+ok "profil : plages admises, trop larges, recouvrant le réseau interne, illisibles"
+
+# Le modèle remis à l'installateur, avec le vrai generate-secrets.sh et le vrai docker compose config.
+p=$work/profil
+git clone -q --branch v0.17.0 "file://$src" "$p" 2> /dev/null
+pc=$p/deploy/compose
+digest=$(printf '%064d' 0 | tr 0 a)
+rm -f "$state/up"
+cp "$pc/.env.cspn.example" "$pc/.env"
+chmod 600 "$pc/.env"
+sh "$pc/generate-secrets.sh" "$pc/.env" > /dev/null
+profil() { expect_code "$1" "profil : $2" sh "$install_sh" check --profil cspn --dir "$p"; }
+profil 1 "modèle sans les empreintes d'images : refusé"
+expect_output "N12 : image de console non désignée par une empreinte"
+sed "s/A_REMPLACER/$digest/" "$pc/.env" > "$work/env-profil"
+regle() { # .env conforme, puis chaque CLÉ=VALEUR donnée remplace la sienne
+  cp "$work/env-profil" "$pc/.env"
+  chmod 600 "$pc/.env"
+  for kv in "$@"; do
+    sed "/^${kv%%=*}=/d" "$pc/.env" > "$work/env-suivant"
+    printf '%s\n' "$kv" >> "$work/env-suivant"
+    cat "$work/env-suivant" > "$pc/.env"
+  done
+}
+regle
+profil 0 "modèle complété, avant le premier démarrage : aucun écart"
+expect_output "profil cspn : aucun écart refusé, 0 alerte(s)"
+expect_output "pile arrêtée"
+expect_no_output "ÉCHEC"
+ecart() { # règle, code, libellé, CLÉ=VALEUR…
+  want_rule=$1 want_code=$2 want_label=$3
+  shift 3
+  regle "$@"
+  profil "$want_code" "$want_rule, $want_label"
+  expect_output "$want_rule : "
+}
+ecart N1 1 "liste d'IP vide" 'RMM_CONSOLE_ALLOWED_CIDRS='
+ecart N2 1 "liste ouverte à tous" 'RMM_CONSOLE_ALLOWED_CIDRS=0.0.0.0/0 ::/0'
+ecart N3 1 "réseau interne compris" 'RMM_CONSOLE_ALLOWED_CIDRS=172.16.0.0/12'
+ecart N3 1 "réseau interne déplacé" 'RMM_CONSOLE_ALLOWED_CIDRS=10.9.0.0/16' 'RMM_NETWORK_PREFIX=10.9.8'
+ecart N4 1 "virgules" 'RMM_CONSOLE_ALLOWED_CIDRS=203.0.113.0/28,2001:db8:10::/64'
+ecart N5 1 "plage illisible" 'RMM_CONSOLE_ALLOWED_CIDRS=203.0.113.0/40'
+ecart N6 1 "URL en http" 'RMM_CONSOLE_URL=http://console.example.com'
+ecart N7 1 "MCP servi" 'RMM_MCP_RESOURCE=https://console.example.com/mcp'
+ecart N8 1 "mode hébergé" 'RMM_HOSTING_MODE=hosted'
+ecart N9 0 "clé Stripe en auto-hébergement (alerte)" 'STRIPE_SECRET_KEY=valeur-stripe-factice'
+expect_no_output "valeur-stripe-factice"
+ecart N10 1 "formulaires" 'BREVO_API_KEY=valeur-brevo-factice'
+expect_no_output "valeur-brevo-factice"
+ecart N10 1 "Feedback Hub" 'RMM_FEEDBACK_ENDPOINT=https://feedback.example.com'
+ecart N10 1 "inscription libre" 'RMM_SIGNUP_MODE=self-service'
+ecart N11 1 "surcharge par COMPOSE_FILE" 'COMPOSE_FILE=docker-compose.yml:docker-compose.local.yml'
+expect_output "configuration refusée par docker compose" # la surcharge locale exige RMM_SEED_PASSWORD
+ecart N11 1 "port publié par la surcharge" 'COMPOSE_FILE=docker-compose.yml:docker-compose.local.yml' 'RMM_SEED_PASSWORD=factice'
+expect_output "ports publiés en plus de 80 et 443 : rmm-server 8443"
+ecart N12 1 "image par tag" 'RMM_CADDY_IMAGE=registre.example.invalid/public/rmm-caddy:v0.17.0'
+ecart N16 0 "purge en mode test et journal bavard (alertes)" 'RMM_RETENTION_DRY_RUN=true' 'RMM_LOG=debug'
+expect_output "2 alerte(s)"
+regle
+printf 'services: {}\n' > "$pc/docker-compose.override.yml"
+profil 1 "N11, docker-compose.override.yml"
+expect_output "N11 : surcharge de docker-compose.yml : docker-compose.override.yml"
+rm -f "$pc/docker-compose.override.yml"
+sed 's/RMM_TRUSTED_PROXIES: .*/RMM_TRUSTED_PROXIES: 0.0.0.0\/0/' "$pc/docker-compose.yml" > "$work/compose-modifie"
+cat "$work/compose-modifie" > "$pc/docker-compose.yml"
+profil 1 "N13, proxy de confiance élargi"
+expect_output "N13 : proxys de confiance de console"
+expect_output "N13 : fichiers livrés modifiés"
+git -C "$p" checkout -q -- deploy
+chmod 644 "$pc/.env"
+profil 1 "N14, .env lisible par d'autres"
+expect_output "N14 : "
+chmod 600 "$pc/.env"
+mkdir -m 700 "$pc/amorcage"
+: > "$pc/amorcage/amorcage.yml"
+profil 0 "amorcage/ sans secret restant"
+expect_no_output "N15"
+: > "$pc/amorcage/mot-de-passe-admin"
+profil 0 "N15, mot de passe resté (alerte)"
+expect_output "N15 : "
+chmod 755 "$pc/amorcage"
+profil 1 "N14, amorcage/ ouvert"
+rm -rf "$pc/amorcage"
+
+# Pile en marche : comparée à la configuration écrite.
+(cd "$pc" && "$RMM_DOCKER" compose up -d)
+profil 0 "pile en marche avec la configuration écrite"
+expect_output "conteneurs en marche : mêmes images et mêmes réglages"
+regle 'RMM_CONSOLE_ALLOWED_CIDRS='
+(cd "$pc" && "$RMM_DOCKER" compose up -d)
+regle
+profil 1 ".env corrigé sans relance : la pile ouverte est signalée"
+expect_output "le conteneur caddy ne tourne pas avec la configuration écrite (docker compose up -d --no-build) : RMM_PROXY_ALLOWED_IPS"
+(cd "$pc" && "$RMM_DOCKER" compose up -d)
+printf '%s\n' "$pc/docker-compose.yml,$pc/docker-compose.local.yml" > "$state/fichiers"
+profil 1 "N11, pile lancée avec la surcharge locale"
+expect_output "lancé avec d'autres fichiers Compose"
+: > "$state/ps-refuse"
+profil 1 "état des conteneurs illisible : jamais « conforme »"
+rm -f "$state/ps-refuse" "$state/up"
+
+printf '%s\n' 'LIGNE valeur-illisible-factice' >> "$pc/.env"
+profil 1 "configuration refusée par compose : code 1, ligne de .env non recopiée"
+expect_no_output "valeur-illisible-factice"
+regle
+for name in POSTGRES_SUPERUSER_PASSWORD RMM_DB_PASSWORD BETTER_AUTH_SECRET; do
+  value=$(sed -n "s/^$name=//p" "$pc/.env")
+  profil 0 "aucun secret affiché ni passé en argument ($name)"
+  [ -n "$value" ] && ! grep -qF "$value" "$work/sortie" "$state/journal" || fail "profil : $name affiché ou en argument"
+done
+expect_code 0 "profil : messages en anglais" sh "$install_sh" check --profil cspn --lang en --dir "$p"
+expect_output "cspn profile: no refused deviation"
+expect_no_output "écart"
+expect_code 2 "profil inconnu refusé" sh "$install_sh" check --profil autre --dir "$p"
+expect_code 2 "--profil hors de check refusé" sh "$install_sh" update --profil cspn --version 0.18.0 --dir "$p"
+expect_code 3 "profil : instance absente" sh "$install_sh" check --profil cspn --dir "$work/absent"
+
 # --- Refus avant toute action --------------------------------------------------------------------------
 expect_code 5 "noms libres refusés sur une version qui ne les lit pas (v0.16.0)" sh "$install_sh" --dir "$work/inst3" \
   --version 0.16.0 --domain example.test --console-host rmm.example.test --agents-host rmm-agents.example.test \

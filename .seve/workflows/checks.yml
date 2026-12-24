@@ -162,6 +162,8 @@ jobs:
             # Lus par compose-hardening.spec.ts (issues #9, #22, #36, #37).
             - 'deploy/compose/docker-compose.yml'
             - 'deploy/compose/docker-compose.ipv4.yml'
+            # Lu par compose-cspn.spec.ts (issue #71).
+            - 'deploy/compose/.env.cspn.example'
             - 'apps/console/public/fonts/**'
             # Pages de l'aide, chargées par `import.meta.glob` (utils/user-docs.ts) : invisibles au suivi des imports.
             - 'packages/user-docs/**'

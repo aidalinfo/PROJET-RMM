@@ -14,6 +14,12 @@ La version workspace et celle de la console sont 0.9.0. Les scripts de version a
 
 Une configuration candidate doit être identifiée par un ensemble : commit, tag immuable retenu, variantes, options de compilation, images par digest, binaires par empreinte, migrations, configuration effective, dépendances et révision des guides. Le [manifeste](13-manifeste-evaluation.json) est prérempli avec les données de source ; les champs artefacts restent vides tant que la livraison n'existe pas.
 
+La configuration effective part du modèle expurgé
+[`deploy/compose/.env.cspn.example`](../../../deploy/compose/.env.cspn.example). Pour chaque livraison, consigner
+l'empreinte de ce modèle et de `docker-compose.yml`, les empreintes des quatre images et le résultat des contrôles
+du [guide d'installation § 7](06-installation-securisee.md). Le modèle engagé ne porte aucune empreinte d'image
+réelle : elles viennent du manifeste de la livraison.
+
 ## 2. État de la chaîne actuelle
 
 | Élément | Observé | Limite de preuve |

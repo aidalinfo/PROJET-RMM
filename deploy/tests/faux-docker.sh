@@ -13,6 +13,20 @@ printf '%s\n' "$*" >> "$state/journal"
 case ${1:-} in
   version) echo "${FAUX_DOCKER_VERSION:-29.1.0}"; exit 0 ;;
   compose) shift ;;
+  inspect)
+    # inspect --format F <service> : l'identifiant d'un faux conteneur est son nom de service. Image et
+    # environnement figés par `up` ($FAUX_STATE/lance.yml), fichiers Compose dans $FAUX_STATE/fichiers.
+    [ -f "$state/up" ] || exit 1
+    bloc() { awk -v s="  $4:" '/^  [^ ]/ { on = ($0 == s) } on' "$state/lance.yml"; }
+    case $3 in
+      *compose.service*) echo "$4" ;;
+      *config_files*) cat "$state/fichiers" ;;
+      *Config.Image*) bloc "$@" | sed -n 's/^    image: //p' ;;
+      *Config.Env*) bloc "$@" | sed -n 's/^      \([A-Z_0-9]*\): \(.*\)$/\1=\2/p' | sed 's/="\(.*\)"$/=\1/' ;;
+      *) echo "faux docker : inspect inattendu : $*" >&2; exit 99 ;;
+    esac
+    exit 0
+    ;;
   *) echo "faux docker : commande inattendue : $*" >&2; exit 99 ;;
 esac
 
@@ -24,10 +38,13 @@ case $sub in
   pull | build) ;;
   up)
     : > "$state/up"
+    "${RMM_TEST_COMPOSE:?RMM_TEST_COMPOSE manquant}" config > "$state/lance.yml"
+    printf '%s\n' "$(pwd)/docker-compose.yml" > "$state/fichiers"
     # Empreinte après démarrage : $FAUX_STATE/fp-apres (si présent) remplace l'empreinte (mise à jour ratée).
     if [ -f "$state/fp-apres" ]; then mv "$state/fp-apres" "$state/fp"; fi
     ;;
   ps)
+    [ ! -f "$state/ps-refuse" ] || { echo "permission denied" >&2; exit 1; }
     [ -f "$state/up" ] && printf '%s\n' db rmm-server console caddy
     exit 0
     ;;
