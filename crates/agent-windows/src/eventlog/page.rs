@@ -135,8 +135,9 @@ fn truncate_record(record: &mut EventRecord) {
 
 /// Lit une page de `page_size` enregistrements au plus dans `source`, sans jamais lui en demander
 /// plus de `page_size + 1` au total. La page s'arrête avant l'enregistrement qui la ferait dépasser
-/// [`PAGE_BUDGET_BYTES`], ou après [`READ_DEADLINE`] ; `next_cursor` désigne alors le dernier
-/// enregistrement inclus. Rien à rendre à l'échéance : [`EventLogError::Timeout`].
+/// [`PAGE_BUDGET_BYTES`], après [`READ_DEADLINE`], ou quand la source dépasse son propre délai
+/// ([`EventLogError::Timeout`]) ; `next_cursor` désigne alors le dernier enregistrement inclus. Rien
+/// à rendre à ce moment : [`EventLogError::Timeout`].
 pub fn read_page_from<S: RecordSource>(
     source: &mut S,
     page_size: u32,
@@ -162,8 +163,16 @@ fn read_page_until<S: RecordSource>(
     let mut has_more = false;
     while !has_more {
         let max = (wanted - records.len()).min(MAX_BATCH_EVENTS);
-        let Some(batch) = source.next_batch(max)? else {
-            break;
+        let batch = match source.next_batch(max) {
+            Ok(Some(batch)) => batch,
+            Ok(None) => break,
+            // Délai propre à la source (`EvtNext`, filtre rare sur un gros journal) : ce qui est
+            // déjà lu est rendu, avec son curseur.
+            Err(EventLogError::Timeout) if !records.is_empty() => {
+                has_more = true;
+                break;
+            }
+            Err(error) => return Err(error),
         };
         for mut record in batch {
             if records.len() == page_size {
@@ -663,6 +672,51 @@ mod tests {
         assert_eq!(
             read_page_from(&mut Failing, 3),
             Err(EventLogError::AccessDenied("Security".into()))
+        );
+    }
+
+    /// Journal qui rend `readable` événements puis échoue avec `error`, comme `EvtNext`.
+    struct Stuck {
+        log: FakeLog,
+        readable: usize,
+        error: EventLogError,
+    }
+
+    impl RecordSource for Stuck {
+        fn next_batch(&mut self, max: usize) -> Result<Option<Vec<EventRecord>>, EventLogError> {
+            let left = self.readable - self.log.delivered;
+            if left == 0 {
+                return Err(self.error.clone());
+            }
+            self.log.next_batch(max.min(left))
+        }
+    }
+
+    fn stuck(readable: usize, error: EventLogError) -> Stuck {
+        Stuck {
+            log: FakeLog::new(100, None, 4),
+            readable,
+            error,
+        }
+    }
+
+    #[test]
+    fn un_delai_de_la_source_en_cours_de_page_rend_ce_qui_est_lu() {
+        let page = read_page_from(&mut stuck(6, EventLogError::Timeout), 50).expect("page");
+        assert_eq!(ids(&page), vec![100, 99, 98, 97, 96, 95]);
+        assert_eq!(page.next_cursor, Some(95), "la suite reste accessible");
+    }
+
+    #[test]
+    fn un_delai_sans_rien_de_lu_ou_une_autre_erreur_fait_echouer_la_page() {
+        assert_eq!(
+            read_page_from(&mut stuck(0, EventLogError::Timeout), 50),
+            Err(EventLogError::Timeout)
+        );
+        let denied = EventLogError::AccessDenied("Security".into());
+        assert_eq!(
+            read_page_from(&mut stuck(6, denied.clone()), 50),
+            Err(denied)
         );
     }
 

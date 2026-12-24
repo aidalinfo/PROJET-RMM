@@ -63,6 +63,9 @@ const SUPERSEDE_WAIT: Duration = Duration::from_secs(10);
 /// Délai de fermeture de la jambe en fin de transfert : celle d'une exécution supplantée peut ne
 /// plus rien accepter (le relais attend un spectateur disparu).
 const CLOSE_WAIT: Duration = Duration::from_secs(2);
+/// Délai laissé au dernier contrôle (`done`, `failed`) pour partir. Large : sur une liaison lente, il
+/// attend derrière les derniers octets du fichier. Voir [`conclude`].
+const CONCLUDE_WAIT: Duration = Duration::from_secs(30);
 /// Transferts arrêtés par l'utilisateur du poste retenus pour refuser leur reprise (les plus anciens
 /// sont oubliés au-delà).
 const MAX_ENDED: usize = 256;
@@ -425,7 +428,9 @@ async fn settle(
     origin: &CloseOrigin,
     part: Option<&Path>,
 ) -> TransferStatus {
-    if !origin.by_user() {
+    // Un fichier déjà en place (ou entièrement lu) n'a pas été arrêté : une reprise ne doit pas
+    // s'entendre dire que l'utilisateur a mis fin au transfert.
+    if !origin.by_user() || matches!(status, TransferStatus::Completed { .. }) {
         return status;
     }
     remember_ended(transfer_id);
@@ -459,11 +464,12 @@ async fn drive(
 ) -> TransferStatus {
     match prepared {
         Prepared::Refused(error) => {
-            report(
+            conclude(
                 leg,
                 FilesControl::Failed {
                     error: error.clone(),
                 },
+                cancel,
             )
             .await;
             failed(error)
@@ -488,6 +494,23 @@ async fn report(leg: &mut dyn Leg, control: FilesControl) -> bool {
             tracing::warn!(%error, "contrôle de transfert non encodé");
             false
         }
+    }
+}
+
+/// Envoie le dernier contrôle d'un transfert, sans rester bloqué sur un relais qui ne lit plus : au
+/// plus [`CONCLUDE_WAIT`], et [`CLOSE_WAIT`] après une annulation (clic de l'utilisateur du poste,
+/// reprise, `CloseChannel`, arrêt). L'issue du transfert ne dépend pas de cet envoi.
+async fn conclude(leg: &mut dyn Leg, control: FilesControl, cancel: &CancellationToken) {
+    let cancelled = async {
+        cancel.cancelled().await;
+        tokio::time::sleep(CLOSE_WAIT).await;
+    };
+    tokio::select! {
+        biased;
+        sent = tokio::time::timeout(CONCLUDE_WAIT, report(leg, control)) => if sent.is_err() {
+            tracing::debug!("dernier contrôle non remis au relais dans le délai");
+        },
+        () = cancelled => tracing::debug!("dernier contrôle abandonné : transfert annulé"),
     }
 }
 
@@ -620,11 +643,12 @@ async fn receive(
             // Le fichier temporaire reste : un transfert suivant le reprendra ou le ménage le
             // supprimera.
             let error = interrupted_task(&error);
-            report(
+            conclude(
                 leg,
                 FilesControl::Failed {
                     error: error.clone(),
                 },
+                cancel,
             )
             .await;
             return failed(error);
@@ -633,17 +657,18 @@ async fn receive(
     if let Err(error) = written {
         // Disque plein, droits… : rien à reprendre utilement.
         discard(upload).await;
-        report(
+        conclude(
             leg,
             FilesControl::Failed {
                 error: error.clone(),
             },
+            cancel,
         )
         .await;
         return failed(error);
     }
     match stop.attributed_to(origin) {
-        Stop::Complete => commit(upload, leg, origin).await,
+        Stop::Complete => commit(upload, leg, cancel, origin).await,
         Stop::Interrupted | Stop::DiskStopped => keep(upload).await,
         Stop::EndedByUser => {
             discard(upload).await;
@@ -651,22 +676,24 @@ async fn receive(
         }
         Stop::Aborted => {
             discard(upload).await;
-            report(
+            conclude(
                 leg,
                 FilesControl::Failed {
                     error: cancelled_error(),
                 },
+                cancel,
             )
             .await;
             failed(cancelled_error())
         }
         Stop::Protocol => {
             discard(upload).await;
-            report(
+            conclude(
                 leg,
                 FilesControl::Failed {
                     error: protocol_error(),
                 },
+                cancel,
             )
             .await;
             failed(protocol_error())
@@ -687,11 +714,16 @@ async fn discard(upload: Upload) {
     }
 }
 
-async fn commit(upload: Upload, leg: &mut dyn Leg, origin: &CloseOrigin) -> TransferStatus {
+async fn commit(
+    upload: Upload,
+    leg: &mut dyn Leg,
+    cancel: &CancellationToken,
+    origin: &CloseOrigin,
+) -> TransferStatus {
     let origin = origin.clone();
     match tokio::task::spawn_blocking(move || upload.commit(&origin)).await {
         Ok(Ok((path, digest))) => {
-            report(leg, FilesControl::Done { path, digest }).await;
+            conclude(leg, FilesControl::Done { path, digest }, cancel).await;
             TransferStatus::Completed { digest }
         }
         Ok(Err(CommitError::EndedByUser)) => end_by_user(leg).await,
@@ -700,26 +732,28 @@ async fn commit(upload: Upload, leg: &mut dyn Leg, origin: &CloseOrigin) -> Tran
                 FilesErrorCode::Integrity,
                 "empreinte reçue différente de l'empreinte attendue : fichier écarté",
             );
-            report(leg, FilesControl::Failed { error }).await;
+            conclude(leg, FilesControl::Failed { error }, cancel).await;
             TransferStatus::IntegrityError
         }
         Ok(Err(CommitError::Failed(error))) => {
-            report(
+            conclude(
                 leg,
                 FilesControl::Failed {
                     error: error.clone(),
                 },
+                cancel,
             )
             .await;
             failed(error)
         }
         Err(error) => {
             let error = interrupted_task(&error);
-            report(
+            conclude(
                 leg,
                 FilesControl::Failed {
                     error: error.clone(),
                 },
+                cancel,
             )
             .await;
             failed(error)
@@ -781,15 +815,16 @@ async fn send(
     };
     match (stop.attributed_to(origin), read) {
         (Stop::Complete | Stop::DiskStopped, Ok(digest)) => {
-            report(leg, FilesControl::Done { path, digest }).await;
+            conclude(leg, FilesControl::Done { path, digest }, cancel).await;
             TransferStatus::Completed { digest }
         }
         (Stop::Complete | Stop::DiskStopped, Err(error)) => {
-            report(
+            conclude(
                 leg,
                 FilesControl::Failed {
                     error: error.clone(),
                 },
+                cancel,
             )
             .await;
             failed(error)
@@ -797,21 +832,23 @@ async fn send(
         (Stop::Interrupted, _) => TransferStatus::Interrupted { received: sent },
         (Stop::EndedByUser, _) => end_by_user(leg).await,
         (Stop::Aborted, _) => {
-            report(
+            conclude(
                 leg,
                 FilesControl::Failed {
                     error: cancelled_error(),
                 },
+                cancel,
             )
             .await;
             failed(cancelled_error())
         }
         (Stop::Protocol, _) => {
-            report(
+            conclude(
                 leg,
                 FilesControl::Failed {
                     error: protocol_error(),
                 },
+                cancel,
             )
             .await;
             failed(protocol_error())
