@@ -84,9 +84,28 @@ Règles sur disque (`rmm_agent::files`, module `disk`) :
 - **Rien de partiel à la cible.** Les octets vont dans `.rmm-<transfert>.part`, voisin de la cible (même
   volume : renommage atomique), créé avec `create_new` (échoue si un objet, lien compris, occupe déjà le
   nom), `0600` sous Unix. À la fin : taille et SHA-256 comparées à l'attendu, synchronisation sur disque,
-  permissions finales (`0644` sous Unix ; ACL héritée du répertoire sous Windows), puis mise en place.
+  permissions finales (fichier neuf : `0644` sous Unix ; ACL héritée du répertoire sous Windows), puis mise en place.
   Sans écrasement, la mise en place passe par un lien physique, qui échoue si la cible est apparue
   entre-temps (repli vérification puis renommage sur FAT/exFAT) ; avec écrasement, par `rename`.
+- **Un écrasement garde les droits du fichier remplacé** (Linux et macOS, issue #159, décembre 2026) :
+  propriétaire, groupe et mode, plus la liste d'accès POSIX sous Linux (avec elle, les bits de groupe du
+  mode sont son masque : reprendre le mode seul ouvrirait la lecture au groupe propriétaire). Une liste
+  par défaut du répertoire n'est pas ajoutée à un fichier qui n'en avait pas.
+  - Les droits sont lus sur un descripteur ouvert avec `O_NOFOLLOW`, puis posés sur le temporaire encore
+    en `0600`, avant le renommage : propriétaire et groupe, liste d'accès, mode en dernier. Le nouveau
+    contenu n'est donc à aucun moment lisible plus largement que l'ancien.
+  - Un temporaire repris repasse en `0600` avant toute écriture (un arrêt brutal a pu le laisser avec
+    ses droits finals) ; si le système de fichiers le refuse, l'envoi reprend de zéro.
+  - Setuid, setgid et « sticky » ne sont **pas** repris : le nouveau contenu n'hérite pas d'un privilège
+    accordé à l'ancien.
+  - Droits relus après leur pose : le fichier n'est jamais plus ouvert que l'ancien. Un mode **plus
+    restrictif** est admis (des systèmes de fichiers masquent des bits) ; sur un volume macOS monté sans
+    propriétaires (`MNT_IGNORE_OWNERSHIP`, disques externes), propriétaire et groupe ne se comparent pas.
+  - Droits impossibles à reposer : échec, temporaire supprimé, cible intacte. Droits de la cible modifiés entre leur lecture et le
+    renommage : échec `changed`, cible intacte.
+  - Non repris : listes d'accès de macOS et NFSv4, étiquette SELinux, autres attributs étendus.
+  - Windows : inchangé (ACL héritée du répertoire) ; le cas d'une ACL explicite sur le fichier remplacé
+    reste à trancher.
 - **Intégrité** : empreinte fausse → temporaire supprimé, `IntegrityError`, rien de visible. Trop
   d'octets → faute de protocole, temporaire supprimé.
 - **Reprise** : une coupure (relais perdu, spectateur parti, `CloseChannel`, arrêt de l'agent) garde le
@@ -150,6 +169,8 @@ commanditaire le demande.
 | Un lien posé d'avance au nom du temporaire | Écarté sans être suivi (`symlink_metadata` puis suppression du lien), puis `create_new` ; reprise ouverte avec `O_NOFOLLOW` sous Unix |
 | Chemin réseau, périphérique, flux alternatif, nom réservé | Refus lexical |
 | Lecture d'un pseudo-fichier sans fin (`/dev/zero`) | Seuls les fichiers réguliers se lisent, sur la taille relevée à l'ouverture |
+| Un fichier restreint (`0600`, `0640`) devient lisible par tous les comptes après un écrasement | Droits du fichier remplacé posés sur le temporaire avant le renommage ; échec sans remplacement sinon |
+| Un utilisateur prépare d'avance, dans un répertoire partagé, un fichier au nom attendu, pour rester propriétaire de ce que le technicien y écrase | **Accepté** : il lit et modifie le nouveau contenu, puisque l'écrasement garde le propriétaire. Le technicien n'écrase que sur demande explicite ; pour un contenu sensible, viser un répertoire que l'utilisateur ne peut pas écrire, ou supprimer l'ancien fichier avant l'envoi (fichier neuf : root, `0644`) |
 | Remplissage du disque | Plafond de taille ; erreur d'écriture → temporaire supprimé |
 | Serveur compromis qui ouvre des transferts sans fin | Plafond de canaux simultanés |
 | Spectateur qui se fait passer pour l'agent | `FilesControl::parse_from` par rôle (relais) |
@@ -175,7 +196,8 @@ Tests portables sous Linux, à chaque `seve test` :
 - `crates/agent/src/files/tests.rs` (jambe du relais simulée) : envoi complet sans fichier visible
   pendant le transfert ; coupure au milieu puis reprise au décalage gardé ; reprise en deçà (troncature) ;
   empreinte fausse → temporaire supprimé, rien à la cible ; surplus d'octets ; abandon et annulation ;
-  fichier vide ; écrasement seulement sur demande ; liens refusés (répertoire, cible, temporaire piégé) ;
+  fichier vide ; écrasement seulement sur demande, droits du fichier remplacé conservés (mode,
+  propriétaire, liste d'accès) sans setuid ni setgid, échec sans remplacement ; liens refusés (répertoire, cible, temporaire piégé) ;
   récupération avec reprise et empreinte entière ; `busy` ; reprise qui supplante l'exécution en cours,
   exécution qui ne s'arrête pas (`busy` dans le délai), récupération bloquée sur le relais interrompue
   par l'annulation ; ménage des temporaires ; `LoggedOnUser`
