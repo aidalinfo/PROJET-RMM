@@ -4,11 +4,14 @@
 // diffère de ce qu'il produit.
 //
 //   pnpm --filter @rmm/landing pages     (node site/generer.mjs)
+//   node site/generer.mjs --check        liste les fichiers en retard sans rien écrire
+//
+// La montée de version (tools/release/version.mjs) le relance : les pages citent la version du serveur.
 //
 // Produit : les pages intérieures (fr, puis en/), les pages 404, icones.svg (symboles de index.html),
 // sitemap.xml, robots.txt, le fichier de clé IndexNow (#226), llms.txt, llms-full.txt ; et réécrit, dans index.html et en/index.html, les
 // seules zones balisées <!-- site:… --> (en-tête, pied, données structurées).
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { footer, header, jsonLd, renderPage, sansLienFinal, texte, TOKEN, url } from './gabarit.mjs'
@@ -275,12 +278,28 @@ export function generate (root = ROOT) {
   return out
 }
 
+/** Fichiers engagés absents ou différents de ce que produit le générateur. */
+export function stale (root = ROOT) {
+  return [...generate(root)]
+    .filter(([file, content]) => !existsSync(join(root, file)) || readFileSync(join(root, file), 'utf8') !== content)
+    .map(([file]) => file)
+}
+
+/** Code de sortie de `--check` quand des pages sont en retard (lu par tools/release/version.mjs). */
+export const STALE_EXIT = 3
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  for (const [file, content] of generate()) {
-    mkdirSync(dirname(join(ROOT, file)), { recursive: true })
-    writeFileSync(join(ROOT, file), content)
+  if (process.argv.includes('--check')) {
+    const files = stale()
+    for (const file of files) console.log(file)
+    process.exitCode = files.length > 0 ? STALE_EXIT : 0
+  } else {
+    for (const [file, content] of generate()) {
+      mkdirSync(dirname(join(ROOT, file)), { recursive: true })
+      writeFileSync(join(ROOT, file), content)
+    }
+    console.log(`site généré : ${generate().size} fichiers`)
   }
-  console.log(`site généré : ${generate().size} fichiers`)
 }
 
 export { page }

@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { SITE_URL, renderPage } from '../serve.mjs'
 import { AGENTS } from '../site/agents.mjs'
-import { V } from '../site/telechargements.mjs'
+import { V_AGENTS, V_SERVEUR } from '../site/telechargements.mjs'
 import { fileOf, page, pages } from '../site/pages.mjs'
 import { texte } from '../site/gabarit.mjs'
 import { typographieTexte } from '../site/typographie.mjs'
@@ -126,7 +126,7 @@ test('liens de sources externes en nofollow noopener ; liens des agents définis
   }
   assert.equal(AGENTS.length, 7)
   // les liens suivent la version publique (telechargements.mjs), comme la version citée dans le texte
-  for (const a of AGENTS) assert.ok(a.href.endsWith(`/releases/${V}`), a.href)
+  for (const a of AGENTS) assert.ok(a.href.endsWith(`/releases/${V_AGENTS}`), a.href)
 })
 
 test('tableaux lisibles au téléphone : chaque cellule porte l’étiquette de sa colonne, défilement sur tablette', () => {
@@ -218,7 +218,7 @@ test('licence Tactical RMM (revue du 19/12, #267), carte et meta Atera, sources 
     assert.match(d.note, /19\/12\/2026|19 December 2026/)
     // version de PALMI : jamais figée dans le texte, le statut porte le jeton remplacé à chaque réponse
     assert.ok(d.statut.includes('{{VERSION}}'), `${d.key}/${l} : statut`)
-    assert.ok(!JSON.stringify(d).includes('0.17.0'), `${d.key}/${l} : version figée`)
+    for (const v of [V_AGENTS, V_SERVEUR]) assert.ok(!JSON.stringify(d).includes(v), `${d.key}/${l} : version figée`)
   }
 })
 

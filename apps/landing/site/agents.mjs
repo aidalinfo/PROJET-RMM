@@ -1,20 +1,10 @@
 // Agents PALMI téléchargeables (issue #212) : libellés et canaux. Adresses et version viennent de
 // telechargements.mjs (seul endroit où sont écrits le serveur de releases, la version et les canaux, #211).
-import { V, adresseRelease } from './telechargements.mjs'
+import { V_AGENTS, adresseRelease } from './telechargements.mjs'
 import { MENTION_MCP } from './tarifs.mjs'
 
 /** Version publique des agents : celle de telechargements.mjs (une seule source). */
-export const AGENTS_VERSION = V
-
-/**
- * Le texte des comparatifs, relu le 17/12/2026, citait la version 0.16.0 (et « version 0.16 »). Les affirmations qui
- * l'accompagnent (téléchargement public, sans compte, SHA-256, macOS non notarisé) valent pour la version publiée :
- * elle remplace la version relue, preuve dans docs/preuves/comparatifs/.
- */
-export function versionPubliee (donnees) {
-  const mineure = V.split('.').slice(0, 2).join('.')
-  return JSON.parse(JSON.stringify(donnees).replaceAll('0.16.0', V).replaceAll('version 0.16', `version ${mineure}`))
-}
+export const AGENTS_VERSION = V_AGENTS
 
 /**
  * Mention MCP : la phrase des comparatifs est celle de la page Tarifs (`MENTION_MCP`, issue #242), jamais une

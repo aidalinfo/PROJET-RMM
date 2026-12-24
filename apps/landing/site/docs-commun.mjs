@@ -4,7 +4,7 @@
 // deploy/compose/, deploy/backup/ et la CLI `console-admin` (apps/console/server/lib/cli/main.ts).
 // Les adresses de téléchargement viennent de telechargements.mjs (seule constante de configuration).
 import { cards, esc } from './composants.mjs'
-import { adresseRelease, IMAGES, TAG, VERSION_NOUVEAUTES } from './telechargements.mjs'
+import { adresseRelease, IMAGES, TAG, V_AGENTS, VERSION_NOUVEAUTES } from './telechargements.mjs'
 import { LIENS } from './textes.mjs'
 
 /**
@@ -450,5 +450,5 @@ chmod 0700 "$AGENT"
 /** Import des agents depuis les releases publiques dans le catalogue de l'instance (tools/release/publish-agents.mjs --from-public). */
 export const CMD_IMPORT_AGENTS = (lang) => `# ${lang === 'en' ? 'From a copy of the repository (Node 20 or later), on the instance administrator workstation.' : 'Depuis une copie du dépôt (Node 20 ou plus), sur le poste de l’administrateur de l’instance.'}
 printf '%s' '${lang === 'en' ? 'API token: ' : 'Jeton API : '}' && IFS= read -rs RMM_JWT && echo && export RMM_JWT
-node tools/release/publish-agents.mjs --from-public --api https://console.example.com/api/v1
+node tools/release/publish-agents.mjs --from-public --version ${V_AGENTS} --api https://console.example.com/api/v1
 unset RMM_JWT`

@@ -19,13 +19,17 @@
 //   - Cargo.lock, la version de chaque paquet du workspace (rmm-*, sans `source`) : la CI tourne en
 //     `--locked`, un Cargo.lock en retard casserait cargo ;
 //   - packages/api-client/openapi.json, `info.version` : utoipa y met CARGO_PKG_VERSION de rmm-server-api
-//     et le test `openapi` compare le fichier engagé au contrat produit.
+//     et le test `openapi` compare le fichier engagé au contrat produit ;
+//   - les pages engagées de la landing (apps/landing), régénérées par apps/landing/site/generer.mjs :
+//     elles citent la version du serveur (tag Git, images). La version des AGENTS qu'elles proposent ne
+//     suit pas : constante de apps/landing/site/telechargements.mjs, montée à la main.
 // Non réécrits, volontairement : les `0.1.0` des tests (versions d'agents SIMULÉS, indépendantes du
 // produit) et des comptes rendus de docs/recette/ (historiques).
 //
 // Procédure de release et effets d'une montée de version : docs/exploitation/release.md.
 import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs'
 import { join, relative } from 'node:path'
+import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*))?$/
@@ -147,6 +151,21 @@ export function locations (root) {
   ]
 }
 
+const SITE_GENERATOR = 'apps/landing/site/generer.mjs'
+const SITE_STALE_EXIT = 3
+
+/**
+ * Lance le générateur de la racine visée (processus à part : ses modules lisent la version de CETTE racine).
+ * Rend les fichiers en retard avec `--check`, rien sans.
+ */
+function site (root, ...args) {
+  if (!existsSync(join(root, SITE_GENERATOR))) return []
+  const res = spawnSync(process.execPath, [join(root, SITE_GENERATOR), ...args], { encoding: 'utf8' })
+  if (res.status === 0) return []
+  if (res.status === SITE_STALE_EXIT) return res.stdout.split('\n').filter(Boolean)
+  throw new VersionError(`${SITE_GENERATOR} en échec :\n${res.stderr || res.error?.message}`)
+}
+
 /** Crates qui n'héritent pas de la version du workspace (elles échapperaient à la montée). */
 function cratesWithOwnVersion (root) {
   const dir = join(root, 'crates')
@@ -176,6 +195,10 @@ export function check (root) {
   for (const file of cratesWithOwnVersion(root)) {
     errors.push(`${relative(root, file)} : version propre, attendu \`version.workspace = true\``)
   }
+  const stale = site(root, '--check')
+  if (stale.length > 0) {
+    errors.push(`apps/landing : pages en retard (${stale.join(', ')}), à régénérer par \`node ${SITE_GENERATOR}\``)
+  }
   return { version, errors }
 }
 
@@ -197,6 +220,9 @@ export function bump (root, next) {
     writeFileSync(loc.file, after)
     changed.push(relative(root, loc.file))
   }
+  const pages = site(root, '--check')
+  site(root)
+  changed.push(...pages.map((file) => `apps/landing/${file}`))
   const after = check(root)
   if (after.errors.length > 0) throw new VersionError(`incohérent après réécriture :\n  ${after.errors.join('\n  ')}`)
   return { from: current, to: next, changed }
