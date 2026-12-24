@@ -1,5 +1,7 @@
 // Jambe spectateur du terminal, avec un faux WebSocket : sous-protocoles (jeton jamais dans l'URL),
 // hello, frappes et sortie, redimensionnement, fin du processus, fin de session et erreurs.
+import { readFileSync } from 'node:fs'
+
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import {
@@ -208,6 +210,10 @@ describe('motifs et erreurs', () => {
     expect(reasonFromCloseFrame('refusée par l\'agent : unsupported')).toBe('unsupported')
     expect(reasonFromCloseFrame('erreur de l\'agent : bureau distant : non pris en charge par cet agent')).toBe('unsupported')
     expect(reasonFromCloseFrame('fermée par un spectateur')).toBe('closedByViewer')
+    // Agent Windows : la console du poste passe à une autre session (#357, ADR 0006 point 7).
+    expect(reasonFromCloseFrame('fin côté agent : la console du poste a changé de session')).toBe('consoleChanged')
+    // Fin voulue par l'utilisateur du poste : jamais confondue avec une bascule (pas de reconnexion).
+    expect(reasonFromCloseFrame('fin côté agent : fermée par l\'utilisateur du poste')).toBe('exited')
     expect(reasonFromCloseFrame("connexion de l'agent perdue")).toBe('agentLost')
     expect(reasonFromCloseFrame("l'agent n'a pas rejoint la session dans le délai")).toBe('agentAbsent')
     expect(reasonFromCloseFrame('aucun spectateur')).toBe('idle')
@@ -219,6 +225,13 @@ describe('motifs et erreurs', () => {
     expect(reasonFromCloseFrame('autorisation du technicien retirée')).toBe('authRevoked')
     expect(reasonFromCloseFrame('durée maximale de session atteinte')).toBe('maxDuration')
     expect(reasonFromCloseFrame('session inactive : aucune saisie dans le délai')).toBe('inactive')
+  })
+
+  it('la bascule de session est reconnue par le texte exact qu’envoie l’agent Windows', () => {
+    const agent = readFileSync(new URL('../../../../crates/agent-windows-host/src/platform.rs', import.meta.url), 'utf8')
+    const text = /ChannelRefusal::NoInteractiveSession => "([^"]+)"/.exec(agent)?.[1]
+    expect(text).toBeDefined()
+    expect(reasonFromCloseFrame(`fin côté agent : ${text}`)).toBe('consoleChanged')
   })
 
   it('cause d’un refus display_unavailable : reconnue sous plusieurs formes, repli si inconnue, absente sinon', () => {

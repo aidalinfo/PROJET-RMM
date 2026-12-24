@@ -32,6 +32,10 @@
 //   pause depuis la bulle de l'agent (`control_paused`) : un bandeau le dit.
 // - « Voir seulement » (`?view_only=true`) : aucune entrée ne part ; le relais les écarte aussi. Une
 //   session rejointe garde le mode choisi par celui qui l'a ouverte.
+// - La console Windows passe à une autre session (`consoleChanged`, ADR 0006 point 7, #357) : l'agent a
+//   fermé la session ; la vue le dit et la rouvre seule, une fois, par l'ouverture normale. L'agent
+//   applique donc de nouveau le consentement, pour l'utilisateur de la nouvelle session. Seul le
+//   technicien qui avait ouvert la session la rouvre, onglet visible ; il peut annuler.
 // - `autoJoin` : la session est ouverte (ou rejointe) dès le montage, sans passer par la carte
 //   « Prendre la main » ; elle ne réapparaît qu'en cas d'échec ou après « Quitter ».
 import type { Schemas } from '@rmm/api-client'
@@ -201,6 +205,51 @@ let pendingMove: { x: number; y: number } | null = null
 let moveScheduled = false
 let unmounted = false
 
+/** Attente avant la reconnexion automatique : la nouvelle session Windows finit de s'afficher. */
+const RECONNECT_DELAY_MS = 2000
+/** Retard toléré de cette minuterie (veille du poste du technicien) : au-delà, il garde le bouton. */
+const RECONNECT_MAX_LATE_MS = 3000
+let reconnectTimer: ReturnType<typeof setTimeout> | null = null
+/** Reconnexion automatique en attente (affichée). */
+const reconnecting = ref(false)
+/** Une seule reconnexion automatique par ouverture demandée par le technicien. */
+let reconnectUsed = false
+/** L'ouverture en cours vient de la reconnexion automatique : elle ne prend pas le focus d'un champ. */
+let automaticStart = false
+
+function cancelReconnect() {
+  if (reconnectTimer) clearTimeout(reconnectTimer)
+  reconnectTimer = null
+  reconnecting.value = false
+}
+
+/**
+ * Seule fin qui rouvre la session : la bascule de console d'un poste Windows. Jamais un refus, un
+ * silence ou « Terminer » (autres raisons). Une session rejointe (celle d'un collègue ou d'un agent
+ * IA) n'est pas rouverte par ses spectateurs : l'un d'eux insisterait après un refus opposé à un autre.
+ */
+function scheduleReconnect(reason: DesktopEnd['reason']) {
+  if (reason !== 'consoleChanged' || reconnectUsed || unmounted || session.value?.joined !== false || props.autoJoin || props.machine.os_family !== 'windows') return
+  reconnectUsed = true
+  reconnecting.value = true
+  const due = Date.now() + RECONNECT_DELAY_MS
+  const viewOnlySession = viewOnly.value
+  reconnectTimer = setTimeout(() => {
+    cancelReconnect()
+    // Onglet masqué : personne ne regarde, on ne prend pas la main (sa minuterie n'a qu'environ 1 s de retard).
+    if (document.visibilityState !== 'visible' || Date.now() - due > RECONNECT_MAX_LATE_MS) return
+    automaticStart = true
+    void start(viewOnlySession)
+  }, RECONNECT_DELAY_MS)
+}
+
+/** Focus au bureau dès l'ouverture ; après une reconnexion automatique, sans le retirer à un autre élément. */
+function focusOnOpen() {
+  const active = document.activeElement
+  if (automaticStart && active && active !== document.body && active !== canvas.value) return
+  canvas.value?.focus()
+}
+
 const PING_PERIOD_MS = 2000
 /** Durée d'affichage du bandeau « l'utilisateur a accepté ». */
 const CONSENT_GRANTED_MS = 5000
@@ -246,7 +295,7 @@ const endText = computed(() => {
   if (android.value && (end.value.reason === 'consentDenied' || end.value.reason === 'consentTimeout')) return t(`desktop.android.end.${end.value.reason}`)
   return t(`desktop.end.${end.value.reason}`)
 })
-const endIsError = computed(() => !!end.value && !['terminated', 'closedByViewer', 'exited'].includes(end.value.reason))
+const endIsError = computed(() => !!end.value && !reconnecting.value && !['terminated', 'closedByViewer', 'exited'].includes(end.value.reason))
 const screenOptions = computed(() => screens.value.map((s) => ({ value: s.index, label: t('desktop.screens.one', { n: s.index + 1, width: s.width, height: s.height }) + (s.primary ? ` · ${t('desktop.screens.primary')}` : '') })))
 
 function now(): number {
@@ -379,7 +428,7 @@ async function connect(access: ViewerAccess, viewOnlySession: boolean) {
         const preset = QUALITY_PRESETS[quality.value]
         viewer?.send({ type: 'quality', ...preset })
         pingTimer = setInterval(sendPing, PING_PERIOD_MS)
-        canvas.value?.focus()
+        focusOnOpen()
       },
       onVideo,
       onControl,
@@ -387,6 +436,7 @@ async function connect(access: ViewerAccess, viewOnlySession: boolean) {
         end.value = e
         phase.value = 'ended'
         closeLive()
+        scheduleReconnect(e.reason)
       },
     },
   })
@@ -395,13 +445,21 @@ async function connect(access: ViewerAccess, viewOnlySession: boolean) {
 
 /** Ouvre la session de bureau de la machine, ou rejoint celle qui est déjà ouverte. */
 async function open() {
+  if (phase.value === 'opening' || phase.value === 'live') return
+  reconnectUsed = false
+  automaticStart = false
+  await start(viewOnlyChoice.value)
+}
+
+async function start(viewOnlySession: boolean) {
   autoPending.value = false
   if (phase.value === 'opening' || phase.value === 'live') return
+  cancelReconnect()
   setupError.value = null
   resetLive()
   phase.value = 'opening'
   try {
-    const query = viewOnlyChoice.value ? { view_only: true } : {}
+    const query = viewOnlySession ? { view_only: true } : {}
     const { data, error, response } = await client.POST('/machines/{id}/desktop-sessions', { params: { path: { id: props.machine.id }, query } })
     if (!data) {
       setupError.value = t(`desktop.errors.${openErrorKey(response?.status, errorCode(error))}`)
@@ -668,6 +726,7 @@ async function fullscreen() {
 
 onBeforeUnmount(() => {
   unmounted = true
+  cancelReconnect()
   document.removeEventListener('pointerdown', onDocumentPointerDown)
   clearConsentTimer()
   // Quitter la page ne coupe pas les autres techniciens : la jambe seule est fermée.
@@ -928,8 +987,9 @@ defineExpose({ open, terminate, leave })
       </div>
 
       <div v-if="phase === 'ended' && end" role="status" class="flex items-center gap-2.5 flex-wrap px-3.5 py-3 rounded-(--radius-sm) text-ui" :class="endIsError ? 'bg-(--err-soft)' : 'bg-(--surface-2)'" data-test="desktop-end">
-        <RmmIcon :name="endIsError ? 'error' : 'check-circle'" :size="18" :class="endIsError ? 'text-(--err)' : 'text-(--text-2)'" />
-        <span class="flex-1" :data-reason="end.reason">{{ endText }}</span>
+        <RmmIcon :name="reconnecting ? 'info' : endIsError ? 'error' : 'check-circle'" :size="18" :class="endIsError ? 'text-(--err)' : 'text-(--text-2)'" />
+        <span class="flex-1" :data-reason="end.reason">{{ endText }}<span v-if="reconnecting" data-test="desktop-reconnecting">{{ ` ${t('desktop.reconnecting')}` }}</span></span>
+        <button v-if="reconnecting" type="button" class="rmm-btn h-8!" data-test="desktop-reconnect-cancel" @click="cancelReconnect">{{ t('common.cancel') }}</button>
         <button type="button" class="rmm-btn h-8!" data-test="desktop-reopen" @click="open">{{ t('desktop.actions.reopen') }}</button>
       </div>
       <p v-if="notice" class="m-0 text-(--text-3) text-ui" role="status" data-test="desktop-notice">{{ notice }}</p>

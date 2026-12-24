@@ -85,7 +85,8 @@ donc pas de note dans `docs/reference/`.
    - la console passe à une **autre session Windows** : l'assistant, rattaché à l'ancienne par son
      jeton, ne peut pas la suivre ; plutôt que de redemander un consentement pour une session qu'il ne
      pourrait pas servir, le bureau se ferme (`no_interactive_session`), quel que soit le mode. Le
-     technicien le rouvre, avec le consentement de l'utilisateur de la nouvelle session ;
+     technicien le rouvre, avec le consentement de l'utilisateur de la nouvelle session (ou la
+     console le rouvre pour lui, une fois : « Reconnexion après une bascule de session ») ;
    - console absente un instant (`WTSGetActiveConsoleSessionId` = `0xFFFFFFFF`, bascule en cours) :
      rien ne change ; déconnexion : la référence redevient « personne », la connexion suivante est
      de nouveau consultée.
@@ -108,6 +109,42 @@ donc pas de note dans `docs/reference/`.
    comme le seau d'audit de la passerelle, #4). Au-delà, la session est fermée (motif « trop de
    consentements de l'agent ») et le contrôle n'est pas diffusé : le technicien ne voit jamais un
    consentement sans trace d'audit. Constantes du code, sans réglage d'exploitation.
+
+### Reconnexion après une bascule de session (complément du 2026-12-24, #357)
+
+**Cas.** Un compte a une session Windows ouverte en arrière-plan (Bureau à distance fermé sans
+déconnexion, par exemple). Le technicien prend la main sur l'écran de connexion et saisit le mot de
+passe de ce compte : Windows ne connecte pas la session de l'écran de connexion, il **rattache la
+console à la session existante**. C'est donc le technicien qui provoque la bascule, et le point 7
+ferme le bureau.
+
+**Décision.** La fermeture reste : l'agent ne maintient ni image ni entrées vers une session dont
+l'utilisateur n'a pas été consulté. La console :
+
+- reconnaît le motif de l'agent (« la console du poste a changé de session ») et l'affiche, au lieu
+  de « La capture s'est arrêtée sur l'appareil » ;
+- **rouvre seule la session, une fois**, 2 s après, par l'ouverture normale
+  (`POST /machines/{id}/desktop-sessions`) : droits, audit `desktop.open` et consentement du groupe
+  s'appliquent comme à toute ouverture (points 1 et 2), pour l'utilisateur de la nouvelle session.
+  La vue seule est conservée. Le relais ne rejoint jamais une session en cours de fermeture. Le
+  technicien peut annuler pendant l'attente.
+
+**Jamais de reconnexion automatique** après « Terminer » sur le poste, un refus ou un silence, une fin
+par un technicien ou une seconde bascule (jusqu'à la prochaine reprise manuelle). Le bouton
+« Reprendre la main » reste proposé dans tous les cas. De plus :
+
+- **seul celui qui a ouvert la session la rouvre.** Un spectateur qui l'avait rejointe ne rouvre rien :
+  sa reconnexion pourrait suivre un refus ou un « Terminer » opposé à un autre technicien. Une session
+  d'agent IA regardée par une personne n'est donc jamais rouverte au nom de cette personne ;
+- **l'onglet doit être visible** à l'échéance : on ne prend pas la main sans technicien devant
+  l'écran. Une minuterie en retard de plus de 3 s (veille) est ignorée aussi.
+
+**Écarté** : relancer l'assistant dans la nouvelle session sans fermer le canal. Il faudrait redonner
+au même canal un second consentement, un second assistant et de nouveaux tubes, pour gagner deux
+secondes ; une erreur y montrerait l'écran d'un utilisateur non consulté.
+
+**Compatibilité.** Seule la console change : le motif est déjà envoyé par les agents installés, qui
+n'ont pas à être mis à jour. Un test lit ce texte dans le code de l'agent.
 
 ### Décisions du commanditaire du 2026-11-27
 
@@ -163,8 +200,8 @@ donc pas de note dans `docs/reference/`.
 ## Conséquences et limites connues
 
 - Changement rapide d'utilisateur (la console passe à une autre session) : la session de bureau en
-  cours se termine (`no_interactive_session`, point 7) ; le technicien la rouvre (nouvel assistant
-  dans la nouvelle session, consentement de son utilisateur).
+  cours se termine (`no_interactive_session`, point 7) ; la console la rouvre une fois, ou le
+  technicien (nouvel assistant dans la nouvelle session, consentement de son utilisateur).
 - Le curseur n'est pas incrusté dans l'image : la console affiche celui du technicien.
 - Écran pivoté : la duplication DXGI rend l'image non pivotée (repli GDI à prévoir si constaté).
 - Encodeur matériel exigeant des surfaces Direct3D (gestionnaire DXGI) : il échoue à la

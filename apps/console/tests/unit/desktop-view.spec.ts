@@ -3,6 +3,7 @@
 // ouverture (ou session rejointe), attente du consentement, encodeur affiché, image décodée, écrans,
 // entrées clavier et souris, Ctrl+Alt+Suppr, bureau sécurisé, consentement redemandé en cours de
 // session, presse-papiers, fins et erreurs.
+import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
@@ -726,6 +727,267 @@ describe('DesktopView', () => {
     await ip.get('[data-test="open-desktop"]').trigger('click')
     await settle()
     expect(ip.text()).toContain('Your IP address is not allowed')
+  })
+})
+
+describe('DesktopView — la console Windows change de session (#357, ADR 0006 point 7)', () => {
+  const CONSOLE_CHANGED = 'fin côté agent : la console du poste a changé de session'
+  const PATH = `/machines/${MACHINE_ID}/desktop-sessions`
+
+  // Seules l'horloge et les minuteries du composant sont simulées ; `flushPromises` passe par
+  // `setImmediate`/`MessageChannel`, laissés réels.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    setVisibility('visible')
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    Reflect.deleteProperty(document, 'visibilityState')
+  })
+
+  function setVisibility(value: DocumentVisibilityState) {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => value })
+  }
+
+  /** Aucune reconnexion armée, et aucune ouverture de plus même longtemps après. */
+  async function expectNoReconnect(w: ReturnType<typeof mountView>, api: FakeApi) {
+    expect(w.find('[data-test="desktop-reconnecting"]').exists()).toBe(false)
+    expect(w.find('[data-test="desktop-reopen"]').exists()).toBe(true)
+    await vi.advanceTimersByTimeAsync(10_000)
+    await flush()
+    expect(api.calls('POST', PATH)).toHaveLength(1)
+  }
+
+  async function flush() {
+    for (let i = 0; i < 6; i++) {
+      await flushPromises()
+      await vi.advanceTimersByTimeAsync(0)
+    }
+  }
+
+  async function live(api: FakeApi, locale: 'fr' | 'en' = 'fr', target: Record<string, unknown> = machine, viewOnly = false) {
+    const w = mountView(api, locale, target)
+    if (viewOnly) await w.get('[data-test="view-only"]').setValue(true)
+    await w.get('[data-test="open-desktop"]').trigger('click')
+    await flush()
+    FakeSocket.last().open()
+    await flush()
+    return w
+  }
+
+  async function end(reason: string) {
+    FakeSocket.last().receive(bytes(2, reason))
+    await flush()
+  }
+
+  it('dit la vraie cause, puis rouvre seule, une fois, par l’ouverture normale (consentement réappliqué)', async () => {
+    const api = fakeApi([openRoute('prompt')])
+    const w = await live(api)
+    const first = FakeSocket.last()
+    await end(CONSOLE_CHANGED)
+    expect(w.get('[data-test="desktop-end"] [data-reason]').attributes('data-reason')).toBe('consoleChanged')
+    expect(w.get('[data-test="desktop-end"]').text()).toContain('est passé à une autre session')
+    expect(w.get('[data-test="desktop-reconnecting"]').text()).toContain('Reconnexion automatique')
+    expect(api.calls('POST', PATH)).toHaveLength(1)
+
+    await vi.advanceTimersByTimeAsync(2000)
+    await flush()
+    // Nouvelle session demandée au serveur (donc consentement du groupe), pas l'ancienne jambe reprise.
+    expect(api.calls('POST', PATH)).toHaveLength(2)
+    expect(FakeSocket.last()).not.toBe(first)
+    expect(w.get('[data-test="desktop-status"]').text()).toContain('accord de l’utilisateur')
+
+    // Seconde bascule : expliquée, mais plus de reconnexion automatique.
+    FakeSocket.last().open()
+    await flush()
+    await end(CONSOLE_CHANGED)
+    expect(w.get('[data-test="desktop-end"] [data-reason]').attributes('data-reason')).toBe('consoleChanged')
+    expect(w.find('[data-test="desktop-reconnecting"]').exists()).toBe(false)
+    await vi.advanceTimersByTimeAsync(10_000)
+    await flush()
+    expect(api.calls('POST', PATH)).toHaveLength(2)
+
+    // Reprise par le technicien : une nouvelle reconnexion automatique redevient possible.
+    await w.get('[data-test="desktop-reopen"]').trigger('click')
+    await flush()
+    FakeSocket.last().open()
+    await end(CONSOLE_CHANGED)
+    expect(w.find('[data-test="desktop-reconnecting"]').exists()).toBe(true)
+  })
+
+  it('en anglais, et en vue seule : le mode de la session est conservé', async () => {
+    const api = fakeApi([openRoute('notify')])
+    const w = await live(api, 'en', machine, true)
+    await end(CONSOLE_CHANGED)
+    expect(w.get('[data-test="desktop-end"]').text()).toContain('switched to another session')
+    expect(w.get('[data-test="desktop-reconnecting"]').text()).toContain('Reconnecting automatically')
+    await vi.advanceTimersByTimeAsync(2000)
+    await flush()
+    const calls = api.calls('POST', PATH)
+    expect(calls).toHaveLength(2)
+    expect(new URL(calls[1]!.url).searchParams.get('view_only')).toBe('true')
+  })
+
+  it.each([
+    ['« Terminer » cliqué sur le poste', 'fin côté agent : fermée par l\'utilisateur du poste'],
+    ['refus en cours de session', 'fin côté agent : consentement refusé par l\'utilisateur du poste'],
+    ['silence en cours de session', 'fin côté agent : pas de réponse de l\'utilisateur du poste'],
+    ['refus à l’ouverture', 'refusée par l\'agent : consent_denied'],
+    ['silence à l’ouverture', 'refusée par l\'agent : consent_timeout'],
+    ['aucune session à l’ouverture', 'refusée par l\'agent : no_interactive_session'],
+    ['autre technicien', 'fermée par un spectateur'],
+  ])('aucune reconnexion automatique : %s', async (_label, reason) => {
+    const api = fakeApi([openRoute('prompt')])
+    const w = await live(api)
+    await end(reason)
+    expect(w.find('[data-test="desktop-end"]').exists()).toBe(true)
+    expect(w.find('[data-test="desktop-reconnecting"]').exists()).toBe(false)
+    await vi.advanceTimersByTimeAsync(10_000)
+    await flush()
+    expect(api.calls('POST', PATH)).toHaveLength(1)
+  })
+
+  it('refus du nouvel utilisateur après la reconnexion : fin expliquée, on n’insiste pas', async () => {
+    const api = fakeApi([openRoute('prompt')])
+    const w = await live(api)
+    await end(CONSOLE_CHANGED)
+    await vi.advanceTimersByTimeAsync(2000)
+    await flush()
+    FakeSocket.last().open()
+    await end('refusée par l\'agent : consent_denied')
+    await vi.advanceTimersByTimeAsync(10_000)
+    await flush()
+    expect(w.get('[data-test="desktop-end"] [data-reason]').attributes('data-reason')).toBe('consentDenied')
+    expect(api.calls('POST', PATH)).toHaveLength(2)
+  })
+
+  it('reprise manuelle pendant l’attente : une seule ouverture ; page quittée : aucune', async () => {
+    const api = fakeApi([openRoute('none')])
+    const w = await live(api)
+    await end(CONSOLE_CHANGED)
+    await w.get('[data-test="desktop-reopen"]').trigger('click')
+    await flush()
+    await vi.advanceTimersByTimeAsync(10_000)
+    await flush()
+    expect(api.calls('POST', PATH)).toHaveLength(2)
+
+    FakeSocket.last().open()
+    await end(CONSOLE_CHANGED)
+    w.unmount()
+    await vi.advanceTimersByTimeAsync(10_000)
+    await flush()
+    expect(api.calls('POST', PATH)).toHaveLength(2)
+  })
+
+  it('minuterie très en retard (veille) : pas de prise en main sans technicien présent', async () => {
+    const api = fakeApi([openRoute('none')])
+    const w = await live(api)
+    await end(CONSOLE_CHANGED)
+    vi.setSystemTime(Date.now() + 60_000)
+    await vi.advanceTimersByTimeAsync(2000)
+    await flush()
+    expect(api.calls('POST', PATH)).toHaveLength(1)
+    expect(w.find('[data-test="desktop-reconnecting"]').exists()).toBe(false)
+    expect(w.find('[data-test="desktop-reopen"]').exists()).toBe(true)
+  })
+
+  it('spectateur d’une session ouverte par un collègue : cause affichée, pas de reconnexion', async () => {
+    const api = fakeApi([openRoute('prompt', true)])
+    const w = await live(api)
+    await end(CONSOLE_CHANGED)
+    expect(w.get('[data-test="desktop-end"] [data-reason]').attributes('data-reason')).toBe('consoleChanged')
+    await expectNoReconnect(w, api)
+  })
+
+  it('session d’un agent IA rejointe depuis l’onglet Bureau (autoJoin faux) : jamais rouverte au nom de la personne', async () => {
+    const api = fakeApi([openRoute('none', true)])
+    const w = await live(api)
+    expect(w.props('autoJoin')).toBe(false)
+    expect(w.find('[data-test="desktop-joined"]').exists()).toBe(true)
+    await end(CONSOLE_CHANGED)
+    await expectNoReconnect(w, api)
+  })
+
+  it('onglet masqué à l’échéance : pas de reconnexion, même une fois revenu au premier plan', async () => {
+    const api = fakeApi([openRoute('none')])
+    const w = await live(api)
+    await end(CONSOLE_CHANGED)
+    expect(w.find('[data-test="desktop-reconnecting"]').exists()).toBe(true)
+    setVisibility('hidden')
+    await vi.advanceTimersByTimeAsync(2000)
+    await flush()
+    setVisibility('visible')
+    await expectNoReconnect(w, api)
+  })
+
+  it.each(['linux', 'macos', 'android', null])('poste %s : cause affichée, pas de reconnexion automatique', async (os) => {
+    const api = fakeApi([openRoute('none')])
+    const w = await live(api, 'fr', { ...machine, os_family: os })
+    await end(CONSOLE_CHANGED)
+    expect(w.get('[data-test="desktop-end"] [data-reason]').attributes('data-reason')).toBe('consoleChanged')
+    await expectNoReconnect(w, api)
+  })
+
+  it.each([['fr', 'Annuler'], ['en', 'Cancel']] as const)('attente en ton neutre, annulable (%s)', async (locale, label) => {
+    const api = fakeApi([openRoute('none')])
+    const w = await live(api, locale)
+    await end(CONSOLE_CHANGED)
+    expect(w.get('[data-test="desktop-end"]').classes()).not.toContain('bg-(--err-soft)')
+    const cancel = w.get('[data-test="desktop-reconnect-cancel"]')
+    expect(cancel.text()).toBe(label)
+    await cancel.trigger('click')
+    expect(w.find('[data-test="desktop-reconnect-cancel"]').exists()).toBe(false)
+    await expectNoReconnect(w, api)
+  })
+
+  it('reconnexion automatique : prend le focus depuis la page, jamais depuis un champ en cours de saisie', async () => {
+    const api = fakeApi([openRoute('none')])
+    const w = await live(api)
+    const canvas = w.get('[data-test="desktop-canvas"]').element as HTMLElement
+    const field = document.createElement('input')
+    document.body.append(field)
+
+    await end(CONSOLE_CHANGED)
+    field.focus()
+    await vi.advanceTimersByTimeAsync(2000)
+    await flush()
+    FakeSocket.last().open()
+    expect(document.activeElement).toBe(field)
+
+    // Reprise manuelle : le bureau prend le focus, comme à toute ouverture demandée.
+    await end(CONSOLE_CHANGED)
+    await w.get('[data-test="desktop-reopen"]').trigger('click')
+    await flush()
+    FakeSocket.last().open()
+    expect(document.activeElement).toBe(canvas)
+
+    await end(CONSOLE_CHANGED)
+    canvas.blur()
+    expect(document.activeElement).toBe(document.body)
+    await vi.advanceTimersByTimeAsync(2000)
+    await flush()
+    FakeSocket.last().open()
+    expect(document.activeElement).toBe(canvas)
+  })
+
+  it('session ouverte d’office (`autoJoin`) : jamais rouverte seule, même si elle n’a pas été rejointe', async () => {
+    const api = fakeApi([openRoute('none', false)])
+    const w = mountWith(DesktopView, api, {
+      machine,
+      apiBase: 'https://console.exemple.fr/api/v1',
+      getToken: async () => 'jwt-better-auth',
+      createSocket: FakeSocket.create,
+      createDecoder: (init: DecoderInit) => new FakeDecoder(init),
+      createChunk: (init: unknown) => init,
+      autoJoin: true,
+    }, 'fr')
+    await flush()
+    FakeSocket.last().open()
+    await end(CONSOLE_CHANGED)
+    expect(w.find('[data-test="desktop-reconnecting"]').exists()).toBe(false)
+    await vi.advanceTimersByTimeAsync(10_000)
+    await flush()
+    expect(api.calls('POST', PATH)).toHaveLength(1)
   })
 })
 

@@ -91,6 +91,8 @@ export class DesktopViewer {
   /** Contrôle impossible sur le poste (`control_available` à `false` : accessibilité désactivée). */
   private controlMissing = false
   private renewal: LegRenewal | null = null
+  /** Une image a été reçue : la session avait commencé sur le poste. */
+  private videoReceived = false
   /** Entrées envoyées : numéro → instant (mesure de latence par l'appelant). */
   onInputSent: ((seq: number) => void) | null = null
 
@@ -246,6 +248,7 @@ export class DesktopViewer {
         } catch {
           return this.protocolError()
         }
+        this.videoReceived = true
         this.options.handlers.onVideo(header, frame.bytes.subarray(VIDEO_HEADER_LEN))
         break
       }
@@ -260,10 +263,19 @@ export class DesktopViewer {
         break
       }
       case 'close':
-        this.finish(reasonFromCloseFrame(frame.reason), displayCauseFromCloseFrame(frame.reason))
+        this.finish(this.closeReason(frame.reason), displayCauseFromCloseFrame(frame.reason))
         this.socket.close(1000)
         break
     }
+  }
+
+  /**
+   * Raison d'une trame de fin. Le refus `no_interactive_session` (canal de contrôle de l'agent) peut
+   * doubler sa trame de fin : après une image, il dit que la console a changé de session.
+   */
+  private closeReason(text: string): EndReason {
+    const reason = reasonFromCloseFrame(text)
+    return reason === 'noInteractiveSession' && this.videoReceived ? 'consoleChanged' : reason
   }
 
   private protocolError(): void {

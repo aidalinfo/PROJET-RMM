@@ -1795,6 +1795,7 @@
       "terminated": "Vous avez terminé la session.",
       "closedByViewer": "Un autre technicien a terminé la session.",
       "noInteractiveSession": "Aucun utilisateur n’a de session ouverte sur l’appareil : choisissez le contexte SYSTEM ou réessayez quand un utilisateur sera connecté.",
+      "consoleChanged": "L’appareil est passé à une autre session : le terminal s’est arrêté.",
       "waylandSession": "Session Wayland d’un bureau non pris en charge sur l’appareil (GNOME et KDE Plasma le sont).",
       "displayUnavailable": "L’agent n’a pas pu ouvrir l’affichage de la session.",
       "consentDenied": "L’utilisateur de l’appareil a refusé la session.",
@@ -2039,11 +2040,13 @@
       "session_locked": "Cause : la session GNOME est verrouillée ; GNOME interdit le partage de l’écran tant qu’elle l’est. L’utilisateur doit déverrouiller sa session.",
       "other": "Cause non détaillée par cette version de la console."
     },
+    "reconnecting": "Reconnexion automatique, avec le consentement prévu pour cette session…",
     "end": {
       "exited": "La capture s’est arrêtée sur l’appareil.",
       "terminated": "Vous avez terminé la session.",
       "closedByViewer": "Un autre technicien a terminé la session.",
       "noInteractiveSession": "Aucun écran à capturer : aucune session console n’est active sur l’appareil.",
+      "consoleChanged": "L’écran de l’appareil est passé à une autre session : la prise en main s’est arrêtée.",
       "waylandSession": "Session Wayland non prise en charge : sous Wayland, le bureau distant de l’agent Linux fonctionne avec GNOME et KDE Plasma (agent 0.4 ou suivant) ; pour un autre bureau, ou un agent plus ancien, une session X11 est requise (par exemple « GNOME sur Xorg » à l’écran de connexion).",
       "displayUnavailable": "Session graphique inaccessible : l’écran de la session n’a pas pu être ouvert sur l’appareil. Le détail est consigné dans le journal d’audit.",
       "consentDenied": "L’utilisateur de l’appareil a refusé la prise en main.",
