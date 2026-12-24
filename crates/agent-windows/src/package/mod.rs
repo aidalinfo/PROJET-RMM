@@ -19,7 +19,8 @@
 //!    et de winget) est rendue dans `log_tail`, bornée à [`MAX_LOG_TAIL`] ([`log`]).
 //! 5. Le répertoire de travail est supprimé. Seule exception : un téléchargement interrompu (réseau)
 //!    laisse son fichier partiel, que le même déploiement relancé complète au lieu de tout
-//!    retélécharger.
+//!    retélécharger. Un agent tué en cours d'installation laisse le répertoire : il est supprimé au
+//!    démarrage suivant ([`discard_work_dirs`]).
 //!
 //! Le déroulé est écrit contre le trait [`System`] (répertoire, lancement de processus, winget) et
 //! le trait [`Transport`] (octets du serveur) : il se teste sous Linux. `WindowsSystem`
@@ -35,6 +36,7 @@ pub mod winget;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use rmm_protocol::ids::DeploymentId;
 use rmm_protocol::messages::{AgentErrorCode, PackageStage};
 use rmm_protocol::package::{
     Artifact, CANCELLED_BEFORE_LAUNCH, CANCELLED_INSTALLER, CANCELLED_SYSTEM_SERVICE,
@@ -536,6 +538,30 @@ fn read_tail(path: &Path) -> Option<Vec<u8>> {
         bytes.remove(0);
     }
     Some(bytes)
+}
+
+/// Au démarrage de l'agent : supprime les répertoires de travail des déploiements interrompus
+/// (agent tué avant d'avoir pu le faire), sous `data_dir\packages` seulement. Un lien ou une
+/// jonction, à la place de `data_dir`, de `packages` ou du répertoire visé, n'est ni suivi ni
+/// touché ; ceux que contient le répertoire sont retirés sans être suivis (`remove_dir_all`). Un
+/// échec est journalisé, sans plus.
+pub fn discard_work_dirs(data_dir: &Path, deployments: &[DeploymentId]) {
+    let packages = data_dir.join(WORK_DIR);
+    if !is_real_dir(data_dir) || !is_real_dir(&packages) {
+        return;
+    }
+    for id in deployments {
+        let dir = packages.join(work_dir_name(&id.to_string()));
+        if is_real_dir(&dir) {
+            tracing::info!(deployment_id = %id, "restes d'une installation interrompue à supprimer");
+            remove_dir(&dir);
+        }
+    }
+}
+
+/// Vrai répertoire : ni fichier, ni lien symbolique, ni jonction.
+fn is_real_dir(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_dir())
 }
 
 fn remove_dir(dir: &Path) {

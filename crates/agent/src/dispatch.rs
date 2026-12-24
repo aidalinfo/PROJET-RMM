@@ -165,10 +165,14 @@ impl Dispatcher {
         self.install_journal.as_ref().filter(|_| !self.on_probation)
     }
 
-    /// Au démarrage : clôt en échec les installations qu'un agent précédent a laissées sans issue.
+    /// Au démarrage, avant tout ordre : clôt en échec les installations qu'un agent précédent a
+    /// laissées sans issue, et fait supprimer leurs restes.
     pub fn close_interrupted_installs(&self) {
         if let Some(journal) = self.journal() {
-            journal.close_interrupted();
+            let closed = journal.close_interrupted();
+            if !closed.is_empty() {
+                self.platform.discard_interrupted_installs(&closed);
+            }
         }
     }
 
@@ -830,6 +834,8 @@ mod tests {
     /// motif de fin qu'ils remettraient au relais.
     struct UntilCancelled {
         reasons: mpsc::UnboundedSender<&'static str>,
+        /// Déploiements dont les restes ont été demandés en suppression.
+        discarded: Arc<Mutex<Vec<DeploymentId>>>,
     }
 
     #[async_trait::async_trait]
@@ -841,6 +847,13 @@ mod tests {
                 hostname: "poste".into(),
                 os_version: "test".into(),
             }
+        }
+
+        fn discard_interrupted_installs(&self, deployments: &[DeploymentId]) {
+            self.discarded
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .extend_from_slice(deployments);
         }
 
         async fn open_channel(
@@ -908,10 +921,20 @@ mod tests {
         mpsc::UnboundedReceiver<&'static str>,
         mpsc::UnboundedReceiver<AgentMessage>,
     ) {
+        dispatcher_discarding(Arc::default())
+    }
+
+    fn dispatcher_discarding(
+        discarded: Arc<Mutex<Vec<DeploymentId>>>,
+    ) -> (
+        Dispatcher,
+        mpsc::UnboundedReceiver<&'static str>,
+        mpsc::UnboundedReceiver<AgentMessage>,
+    ) {
         let (reasons, received) = mpsc::unbounded_channel();
         let (outbox, messages) = Outbox::channel();
         let dispatcher = Dispatcher::new(
-            Arc::new(UntilCancelled { reasons }),
+            Arc::new(UntilCancelled { reasons, discarded }),
             outbox,
             PinnedConnector::new([0; 32], Duration::from_secs(1)).expect("connecteur"),
             "wss://serveur.invalid/agent".into(),
@@ -1042,17 +1065,29 @@ mod tests {
         before.shutdown().await;
         drop(messages);
 
-        let (mut candidate, _reasons, mut messages) = dispatcher_with_outbox();
+        let discarded = Arc::<Mutex<Vec<DeploymentId>>>::default();
+        let (mut candidate, _reasons, mut messages) = dispatcher_discarding(Arc::clone(&discarded));
         candidate.set_install_journal(journal.clone());
         candidate.set_on_probation(true);
         candidate.close_interrupted_installs();
         candidate.resend_install_results();
         candidate.handle(ServerMessage::CancelDeployment { deployment_id });
         assert!(messages.try_recv().is_err());
+        assert!(
+            discarded
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .is_empty(),
+            "l'ancien agent installe encore"
+        );
 
-        let (mut after, _reasons, mut messages) = dispatcher_with_outbox();
+        let (mut after, _reasons, mut messages) = dispatcher_discarding(Arc::clone(&discarded));
         after.set_install_journal(journal.clone());
         after.close_interrupted_installs();
+        assert_eq!(
+            *discarded.lock().unwrap_or_else(PoisonError::into_inner),
+            [deployment_id]
+        );
         after.resend_install_results();
         let result = next_result(&mut messages).await;
         assert_eq!(result.deployment_id, deployment_id);
@@ -1117,6 +1152,7 @@ mod tests {
 
         let (mut after, _reasons, mut messages) = dispatcher_with_outbox();
         after.set_install_journal(journal);
+        // Une installation finie n'est pas un reste à supprimer.
         after.close_interrupted_installs();
         after.resend_install_results();
         assert_eq!(next_result(&mut messages).await, lost);

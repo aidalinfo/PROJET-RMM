@@ -515,3 +515,81 @@ fn une_installation_annulee_avant_son_lancement_n_execute_rien() {
     );
     assert!(system.runs().is_empty());
 }
+
+/// #339 : au démarrage, seuls les répertoires des déploiements interrompus disparaissent.
+#[test]
+fn les_restes_d_un_deploiement_interrompu_sont_supprimes() {
+    let data = tempfile::tempdir().expect("répertoire");
+    let packages = data.path().join(WORK_DIR);
+    let (lost, other) = (DeploymentId::new_random(), DeploymentId::new_random());
+    for id in [lost, other] {
+        let dir = packages.join(id.to_string());
+        std::fs::create_dir_all(&dir).expect("création");
+        std::fs::write(dir.join("package.exe"), b"MZ").expect("écriture");
+    }
+    // Sans répertoire : ignoré.
+    discard_work_dirs(data.path(), &[DeploymentId::new_random(), lost]);
+    assert!(!packages.join(lost.to_string()).exists());
+    assert!(
+        packages
+            .join(other.to_string())
+            .join("package.exe")
+            .exists()
+    );
+}
+
+/// Les liens symboliques tiennent lieu de jonctions : le type de fichier les rapporte de même.
+#[cfg(unix)]
+#[test]
+fn la_suppression_des_restes_ne_suit_aucun_lien() {
+    use std::os::unix::fs::symlink;
+    let id = DeploymentId::new_random();
+    let outside = tempfile::tempdir().expect("répertoire");
+    let target = outside.path().join(id.to_string());
+    std::fs::create_dir_all(&target).expect("création");
+    let kept = target.join("a-garder");
+    std::fs::write(&kept, b"1").expect("écriture");
+
+    // `packages` est un lien.
+    let data = tempfile::tempdir().expect("répertoire");
+    symlink(outside.path(), data.path().join(WORK_DIR)).expect("lien");
+    discard_work_dirs(data.path(), &[id]);
+    assert!(kept.exists());
+
+    // Le répertoire du déploiement est un lien.
+    let data = tempfile::tempdir().expect("répertoire");
+    let packages = data.path().join(WORK_DIR);
+    std::fs::create_dir_all(&packages).expect("création");
+    symlink(&target, packages.join(id.to_string())).expect("lien");
+    discard_work_dirs(data.path(), &[id]);
+    assert!(kept.exists());
+
+    // Un lien à l'intérieur du répertoire est retiré sans être suivi.
+    std::fs::remove_file(packages.join(id.to_string())).expect("retrait");
+    let dir = packages.join(id.to_string());
+    std::fs::create_dir_all(&dir).expect("création");
+    symlink(&target, dir.join("lien")).expect("lien");
+    discard_work_dirs(data.path(), &[id]);
+    assert!(!dir.exists());
+    assert!(kept.exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn un_reste_impossible_a_supprimer_n_arrete_pas_le_nettoyage() {
+    use std::os::unix::fs::PermissionsExt;
+    let data = tempfile::tempdir().expect("répertoire");
+    let packages = data.path().join(WORK_DIR);
+    let (stuck, next) = (DeploymentId::new_random(), DeploymentId::new_random());
+    let locked = packages.join(stuck.to_string()).join("verrou");
+    std::fs::create_dir_all(&locked).expect("création");
+    std::fs::write(locked.join("f"), b"1").expect("écriture");
+    std::fs::create_dir_all(packages.join(next.to_string())).expect("création");
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o500)).expect("droits");
+    discard_work_dirs(data.path(), &[stuck, next]);
+    assert!(!packages.join(next.to_string()).exists());
+    // Droits rendus pour que le répertoire temporaire s'efface.
+    if locked.exists() {
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o700)).expect("droits");
+    }
+}
