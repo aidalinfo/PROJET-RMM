@@ -1509,23 +1509,25 @@ Héberger l’agent et le jeton
 Téléchargez l’agent depuis les releases publiques et vérifiez son empreinte (SHA256SUMS), ou remplissez d’abord le catalogue de l’instance par l’import des releases publiques : la fenêtre Ajouter un appareil propose alors le téléchargement et, depuis la v0.17.0, une variante « Déploiement scripté (sans saisie) » de la commande, avec l’adresse et l’empreinte de votre instance. Référence détaillée : déploiement en masse. Placez le fichier de l’agent et celui du jeton là où les postes les lisent (partage, paquet Intune, serveur d’automatisation) avec des droits de lecture limités aux postes concernés : le jeton ne doit pas être lisible de tous.
 
 Lancer l’installation sur chaque poste
-La commande est celle des pages par système, avec --enrollment-token-file suivi du chemin du fichier au lieu de -. Elle doit tourner en SYSTEM (Windows) ou en root (Linux, macOS). Un fichier créé dans C:\ProgramData ou /etc n’est pas protégé par défaut : restreignez ses droits avant d’y écrire le jeton, puis supprimez-le après l’installation. Sous Windows, SYSTEM et les administrateurs seuls (SID indépendants de la langue de Windows) :
+La commande est celle des pages par système, avec --enrollment-token-file suivi du chemin du fichier au lieu de -. Elle doit tourner en SYSTEM (Windows) ou en root (Linux, macOS). N’utilisez jamais un dossier où tout compte peut créer un fichier (C:\ProgramData, C:\Windows\Temp, /tmp) : un compte du poste pourrait y préparer le fichier d’avance et relire ou remplacer le jeton. Les commandes ci-dessous créent l’emplacement avec ses droits définitifs et refusent un emplacement déjà présent ; supprimez le jeton après l’installation. Sous Windows (Windows PowerShell 5.1 en administrateur), SYSTEM et les administrateurs seuls :
 
 ```
-$f = 'C:\ProgramData\rmm-enrollment.token'
-$token = Read-Host -Prompt "Jeton d’enrôlement : "
-New-Item -ItemType File -Path $f -Force | Out-Null
-icacls $f /inheritance:r /grant:r '*S-1-5-18:(R)' '*S-1-5-32-544:(F)'
-Set-Content -Path $f -Value $token -NoNewline
+& {
+  $ErrorActionPreference = 'Stop'
+  $d = 'C:\Program Files\rmm-enrollment'
+  if (Test-Path -LiteralPath $d) { throw $d }
+  $token = Read-Host -Prompt "Jeton d’enrôlement : "
+  $acl = New-Object System.Security.AccessControl.DirectorySecurity
+  $acl.SetSecurityDescriptorSddlForm('O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)')
+  [void][System.IO.Directory]::CreateDirectory($d, $acl)
+  Set-Content -LiteralPath "$d\token" -Value $token -NoNewline
+}
 ```
 
 Sous Linux et macOS, root seul :
 
 ```
-IFS= read -rs -p 'Jeton d’enrôlement : ' RMM_TOKEN && echo
-sudo install -m 0600 -o root /dev/null /etc/rmm-enrollment.token
-printf '%s' "$RMM_TOKEN" | sudo tee /etc/rmm-enrollment.token > /dev/null
-unset RMM_TOKEN
+printf '%s' 'Jeton d’enrôlement : ' && IFS= read -rs RMM_TOKEN && echo && printf '%s' "$RMM_TOKEN" | sudo sh -c 'umask 077; set -C; cat > /etc/rmm-enrollment.token'; unset RMM_TOKEN
 ```
 
 Les recettes ci-dessous testent d’abord la présence du service ou de sa configuration : elles se rejouent sans effet de bord.
@@ -1551,13 +1553,24 @@ $attendu = 'SHA256-DU-FICHIER-RMM-AGENT-EXE'
 
 if (Get-Service rmm-agent -ErrorAction SilentlyContinue) { exit 0 }   # déjà installé
 
-$exe = Join-Path $env:TEMP 'rmm-agent.exe'
-Copy-Item "$partage\rmm-agent.exe" $exe -Force
-if ((Get-FileHash $exe -Algorithm SHA256).Hash.ToLower() -ne $attendu) { Remove-Item $exe -Force; exit 1 }
-
-& $exe install --server-url $serveur --pin $pin --enrollment-token-file "$partage\jeton.txt"
-$code = $LASTEXITCODE
-Remove-Item $exe -Force
+$ErrorActionPreference = 'Stop'
+# Dossier neuf à nom aléatoire, réservé à SYSTEM et aux administrateurs dès sa création
+$dossier = Join-Path $env:ProgramFiles ('rmm-install-' + [guid]::NewGuid().ToString('N'))
+if (Test-Path -LiteralPath $dossier) { exit 1 }
+$droits = New-Object System.Security.AccessControl.DirectorySecurity
+$droits.SetSecurityDescriptorSddlForm('O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)')
+[void][System.IO.Directory]::CreateDirectory($dossier, $droits)
+$code = 1
+try {
+  $exe = Join-Path $dossier 'rmm-agent.exe'
+  Copy-Item -LiteralPath "$partage\rmm-agent.exe" -Destination $exe
+  if ((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -eq $attendu) {
+    $ErrorActionPreference = 'Continue'
+    $global:LASTEXITCODE = 1
+    & $exe install --server-url $serveur --pin $pin --enrollment-token-file "$partage\jeton.txt"
+    $code = $LASTEXITCODE
+  }
+} finally { Remove-Item -LiteralPath $dossier -Recurse -Force -ErrorAction SilentlyContinue }
 exit $code
 ```
 
@@ -1569,7 +1582,7 @@ Le même script se déploie comme script PowerShell de la plateforme (contexte s
 
 ## Et avec PDQ Deploy ou SCCM ?
 
-Le même script, exécuté en SYSTEM : rmm-agent.exe install avec --server-url, --pin et --enrollment-token-file, le fichier de jeton créé aux droits restreints juste avant et supprimé juste après, ou lu depuis un partage restreint et passé sur l’entrée standard (--enrollment-token-file -). Règle de détection : le service rmm-agent.
+Le même script, exécuté en SYSTEM : rmm-agent.exe install avec --server-url, --pin et --enrollment-token-file, le fichier de jeton créé par la commande ci-dessus juste avant et supprimé juste après, ou lu depuis un partage restreint et passé sur l’entrée standard (--enrollment-token-file -). Règle de détection : le service rmm-agent.
 
 ## Comment déployer avec Ansible sur Linux ?
 
@@ -1586,12 +1599,12 @@ Playbook pour des postes Debian ou Ubuntu : il copie le paquet, l’installe, d
     - name: Copier le paquet de l'agent
       ansible.builtin.copy:
         src: files/rmm-agent.deb
-        dest: /tmp/rmm-agent.deb
+        dest: /root/rmm-agent.deb
         mode: "0644"
 
     - name: Installer le paquet
       ansible.builtin.apt:
-        deb: /tmp/rmm-agent.deb
+        deb: /root/rmm-agent.deb
 
     - name: Déposer le jeton d'enrôlement (lisible de root seul)
       ansible.builtin.copy:
@@ -1615,18 +1628,26 @@ Playbook pour des postes Debian ou Ubuntu : il copie le paquet, l’installe, d
 
 ## Peut-on déployer les Mac par MDM ?
 
-Oui, par script, sans paquet .pkg. L’agent macOS est signé par un certificat interne, sans Developer ID ni notarisation Apple, et un MDM n’installe de .pkg que signé Developer ID : PALMI n’en livre pas. Un MDM (Jamf, Mosyle, Kandji…) qui sait déposer un fichier et exécuter un script en root installe en revanche le binaire universel de la release macOS, avec le jeton déposé dans un fichier root en 0600 :
+Oui, par script, sans paquet .pkg. L’agent macOS est signé par un certificat interne, sans Developer ID ni notarisation Apple, et un MDM n’installe de .pkg que signé Developer ID : PALMI n’en livre pas. Un MDM (Jamf, Mosyle, Kandji…) qui sait déposer un fichier et exécuter un script en root installe en revanche le binaire universel de la release macOS, déposé dans /private/var/root, avec le jeton dans un fichier root en 0600. Le script copie le binaire dans un dossier neuf réservé à root et vérifie son empreinte avant de l’exécuter :
 
 ```
 #!/bin/sh
 # Exécuté en root. Le MDM dépose le binaire et le fichier du jeton (root, 0600) : jamais le jeton dans le script.
 [ -f /Library/LaunchDaemons/fr.aidalinfo.rmm-agent.plist ] && exit 0
-AGENT=/private/tmp/rmm-agent
+set -eu
+SOURCE=/private/var/root/rmm-agent
+SHA256='SHA256-DU-FICHIER-RMM-AGENT'
 TOKEN=/etc/rmm-enrollment.token
-xattr -d com.apple.quarantine "$AGENT" 2>/dev/null
-chmod +x "$AGENT"
+DIR=
+cleanup() { rm -f "$TOKEN" "$SOURCE"; [ -z "$DIR" ] || rm -rf "$DIR"; }
+trap cleanup EXIT
+DIR=$(mktemp -d /private/tmp/rmm-install.XXXXXXXXXX)
+AGENT=$DIR/rmm-agent
+cp "$SOURCE" "$AGENT"
+[ "$(shasum -a 256 < "$AGENT")" = "$SHA256  -" ] || exit 1
+xattr -d com.apple.quarantine "$AGENT" 2>/dev/null || true
+chmod 0700 "$AGENT"
 "$AGENT" install --server-url 'wss://agents.example.com/agent' --pin 'EMPREINTE' --enrollment-token-file "$TOKEN"
-rm -f "$TOKEN" "$AGENT"
 ```
 
 Un fichier déposé par le MDM n’est en général pas en quarantaine ; la ligne xattr est sans effet dans le cas contraire. Pour les autorisations de macOS, un profil PPPC peut viser l’identité de signature de l’agent pour l’accès complet au disque et l’accessibilité, mais c’est à qualifier chez chaque client (un MDM peut exiger un Developer ID). L’enregistrement de l’écran, lui, ne s’accorde pas par profil : un clic reste nécessaire sur le Mac pour la prise en main. Sans MDM, la procédure par poste est ici ; le détail est dans le guide de déploiement en masse et la documentation macOS du dépôt.
@@ -4885,23 +4906,25 @@ Host the agent and the token
 Download the agent from the public releases and check its fingerprint (SHA256SUMS), or first fill the instance catalog with the import of the public releases: the Add a device window then offers the download and, since v0.17.0, a “Scripted deployment (no prompt)” variant of the command, with the address and fingerprint of your instance. Detailed reference: bulk deployment (in French). Put the agent file and the token file where devices read them (share, Intune package, automation server) with read rights limited to the devices concerned: the token must not be readable by everyone.
 
 Run the installation on each device
-The command is the one from the per-system pages, with --enrollment-token-file followed by the file path instead of -. It must run as SYSTEM (Windows) or root (Linux, macOS). A file created in C:\ProgramData or /etc is not protected by default: restrict its rights before writing the token into it, then delete it after the installation. On Windows, SYSTEM and administrators only (SIDs that do not depend on the Windows language):
+The command is the one from the per-system pages, with --enrollment-token-file followed by the file path instead of -. It must run as SYSTEM (Windows) or root (Linux, macOS). Never use a folder where any account can create a file (C:\ProgramData, C:\Windows\Temp, /tmp): an account on the device could prepare the file in advance and read or replace the token. The commands below create the location with its final rights and refuse one that already exists; delete the token after the installation. On Windows (Windows PowerShell 5.1 as administrator), SYSTEM and administrators only:
 
 ```
-$f = 'C:\ProgramData\rmm-enrollment.token'
-$token = Read-Host -Prompt "Enrollment token: "
-New-Item -ItemType File -Path $f -Force | Out-Null
-icacls $f /inheritance:r /grant:r '*S-1-5-18:(R)' '*S-1-5-32-544:(F)'
-Set-Content -Path $f -Value $token -NoNewline
+& {
+  $ErrorActionPreference = 'Stop'
+  $d = 'C:\Program Files\rmm-enrollment'
+  if (Test-Path -LiteralPath $d) { throw $d }
+  $token = Read-Host -Prompt "Enrollment token: "
+  $acl = New-Object System.Security.AccessControl.DirectorySecurity
+  $acl.SetSecurityDescriptorSddlForm('O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)')
+  [void][System.IO.Directory]::CreateDirectory($d, $acl)
+  Set-Content -LiteralPath "$d\token" -Value $token -NoNewline
+}
 ```
 
 On Linux and macOS, root only:
 
 ```
-IFS= read -rs -p 'Enrollment token: ' RMM_TOKEN && echo
-sudo install -m 0600 -o root /dev/null /etc/rmm-enrollment.token
-printf '%s' "$RMM_TOKEN" | sudo tee /etc/rmm-enrollment.token > /dev/null
-unset RMM_TOKEN
+printf '%s' 'Enrollment token: ' && IFS= read -rs RMM_TOKEN && echo && printf '%s' "$RMM_TOKEN" | sudo sh -c 'umask 077; set -C; cat > /etc/rmm-enrollment.token'; unset RMM_TOKEN
 ```
 
 The recipes below first check whether the service or its configuration is present: they can be rerun without side effects.
@@ -4927,13 +4950,24 @@ $expected = 'SHA256-OF-RMM-AGENT-EXE'
 
 if (Get-Service rmm-agent -ErrorAction SilentlyContinue) { exit 0 }   # already installed
 
-$exe = Join-Path $env:TEMP 'rmm-agent.exe'
-Copy-Item "$share\rmm-agent.exe" $exe -Force
-if ((Get-FileHash $exe -Algorithm SHA256).Hash.ToLower() -ne $expected) { Remove-Item $exe -Force; exit 1 }
-
-& $exe install --server-url $server --pin $pin --enrollment-token-file "$share\token.txt"
-$rc = $LASTEXITCODE
-Remove-Item $exe -Force
+$ErrorActionPreference = 'Stop'
+# New folder with a random name, restricted to SYSTEM and administrators from its creation
+$folder = Join-Path $env:ProgramFiles ('rmm-install-' + [guid]::NewGuid().ToString('N'))
+if (Test-Path -LiteralPath $folder) { exit 1 }
+$rights = New-Object System.Security.AccessControl.DirectorySecurity
+$rights.SetSecurityDescriptorSddlForm('O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)')
+[void][System.IO.Directory]::CreateDirectory($folder, $rights)
+$rc = 1
+try {
+  $exe = Join-Path $folder 'rmm-agent.exe'
+  Copy-Item -LiteralPath "$share\rmm-agent.exe" -Destination $exe
+  if ((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -eq $expected) {
+    $ErrorActionPreference = 'Continue'
+    $global:LASTEXITCODE = 1
+    & $exe install --server-url $server --pin $pin --enrollment-token-file "$share\token.txt"
+    $rc = $LASTEXITCODE
+  }
+} finally { Remove-Item -LiteralPath $folder -Recurse -Force -ErrorAction SilentlyContinue }
 exit $rc
 ```
 
@@ -4945,7 +4979,7 @@ The same script deploys as a platform PowerShell script (system context) or insi
 
 ## What about PDQ Deploy or SCCM?
 
-The same script, run as SYSTEM: rmm-agent.exe install with --server-url, --pin and --enrollment-token-file, the token file created with restricted rights just before and deleted just after, or read from a restricted share and passed on standard input (--enrollment-token-file -). Detection rule: the rmm-agent service.
+The same script, run as SYSTEM: rmm-agent.exe install with --server-url, --pin and --enrollment-token-file, the token file created by the command above just before and deleted just after, or read from a restricted share and passed on standard input (--enrollment-token-file -). Detection rule: the rmm-agent service.
 
 ## How do I deploy with Ansible on Linux?
 
@@ -4962,12 +4996,12 @@ Playbook for Debian or Ubuntu devices: it copies the package, installs it, drops
     - name: Copy the agent package
       ansible.builtin.copy:
         src: files/rmm-agent.deb
-        dest: /tmp/rmm-agent.deb
+        dest: /root/rmm-agent.deb
         mode: "0644"
 
     - name: Install the package
       ansible.builtin.apt:
-        deb: /tmp/rmm-agent.deb
+        deb: /root/rmm-agent.deb
 
     - name: Drop the enrollment token (readable by root only)
       ansible.builtin.copy:
@@ -4991,18 +5025,26 @@ Playbook for Debian or Ubuntu devices: it copies the package, installs it, drops
 
 ## Can Macs be deployed through MDM?
 
-Yes, by script, without a .pkg package. The macOS agent is signed with an internal certificate, without Developer ID or Apple notarization, and an MDM only installs a .pkg signed with a Developer ID: PALMI ships none. An MDM (Jamf, Mosyle, Kandji…) that can drop a file and run a script as root can, however, install the universal binary of the macOS release, with the token dropped in a root 0600 file:
+Yes, by script, without a .pkg package. The macOS agent is signed with an internal certificate, without Developer ID or Apple notarization, and an MDM only installs a .pkg signed with a Developer ID: PALMI ships none. An MDM (Jamf, Mosyle, Kandji…) that can drop a file and run a script as root can, however, install the universal binary of the macOS release, dropped in /private/var/root, with the token in a root 0600 file. The script copies the binary to a new folder restricted to root and checks its fingerprint before running it:
 
 ```
 #!/bin/sh
 # Run as root. The MDM drops the binary and the token file (root, 0600): the token is never in the script.
 [ -f /Library/LaunchDaemons/fr.aidalinfo.rmm-agent.plist ] && exit 0
-AGENT=/private/tmp/rmm-agent
+set -eu
+SOURCE=/private/var/root/rmm-agent
+SHA256='SHA256-OF-RMM-AGENT'
 TOKEN=/etc/rmm-enrollment.token
-xattr -d com.apple.quarantine "$AGENT" 2>/dev/null
-chmod +x "$AGENT"
+DIR=
+cleanup() { rm -f "$TOKEN" "$SOURCE"; [ -z "$DIR" ] || rm -rf "$DIR"; }
+trap cleanup EXIT
+DIR=$(mktemp -d /private/tmp/rmm-install.XXXXXXXXXX)
+AGENT=$DIR/rmm-agent
+cp "$SOURCE" "$AGENT"
+[ "$(shasum -a 256 < "$AGENT")" = "$SHA256  -" ] || exit 1
+xattr -d com.apple.quarantine "$AGENT" 2>/dev/null || true
+chmod 0700 "$AGENT"
 "$AGENT" install --server-url 'wss://agents.example.com/agent' --pin 'FINGERPRINT' --enrollment-token-file "$TOKEN"
-rm -f "$TOKEN" "$AGENT"
 ```
 
 A file dropped by the MDM is usually not quarantined; the xattr line does no harm otherwise. For the macOS permissions, a PPPC profile can target the agent signing identity for full disk access and accessibility, but this has to be qualified with each customer (an MDM may require a Developer ID). Screen recording cannot be granted by a profile: a click on the Mac is still needed for remote control. Without an MDM, the per-device procedure is here; the detail is in the bulk deployment guide (in French) and the macOS repository documentation (in French).

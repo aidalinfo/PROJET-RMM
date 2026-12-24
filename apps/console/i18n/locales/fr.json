@@ -1472,7 +1472,13 @@
       },
       "scripted": {
         "title": "Déploiement scripté (sans saisie)",
-        "help": "Pour GPO, Intune, Ansible ou un MDM : créez d’abord {file} avec le jeton et des droits réservés à l’administrateur (ACL sous Windows, chmod 600 ailleurs : voir le guide) ; la commande le lit puis supprime le fichier. Le jeton n’est jamais dans la commande. Détails : docs/exploitation/deploiement-en-masse.md."
+        "help": "Pour GPO, Intune, Ansible ou un MDM : déposez d’abord le jeton dans {file}, créé avec des droits réservés à l’administrateur par la commande du guide (sous Windows, son dossier doit être neuf). La commande copie l’agent dans un dossier réservé, vérifie son empreinte si une version est publiée, installe, puis supprime le jeton. Elle se colle dans Windows PowerShell 5.1 en administrateur, ou dans sh, bash ou zsh. Le jeton n’est jamais dans la commande. Détails : docs/exploitation/deploiement-en-masse.md.",
+        "errors": {
+          "tokenFolder": "Le dossier du jeton est accessible à un autre compte que SYSTEM et les administrateurs : supprimez-le, révoquez le jeton, puis recréez le dossier avec la commande du guide.",
+          "folderExists": "Le dossier de travail existe déjà : relancez la commande.",
+          "hashMismatch": "Le fichier de l’agent n’a pas l’empreinte publiée : installation refusée.",
+          "installFailed": "L’installation de l’agent a échoué, code de retour :"
+        }
       },
       "guide": "Guide d’installation pas à pas",
       "verify": "Vérifier l’empreinte sur l’appareil (doit afficher l’empreinte ci-dessus)",

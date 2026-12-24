@@ -39,7 +39,13 @@ onMounted(async () => {
 const release = computed(() => latestFor(releases.value, target.value))
 const command = computed(() => buildTargetInstallCommand(props.install, target.value, release.value?.file_name ?? null, t('enrollment.install.tokenPrompt')))
 // Variante sans saisie pour un déploiement scripté (GPO, Intune, Ansible, MDM) : jeton lu dans un fichier.
-const scriptedCommand = computed(() => buildScriptedInstallCommand(props.install, target.value, release.value?.file_name ?? null))
+// Affichée seulement une fois le catalogue lu : avant, ou s'il est illisible, l'empreinte à contrôler est inconnue (#299).
+const scriptedCommand = computed(() => releasesState.value !== 'success' ? null : buildScriptedInstallCommand(props.install, target.value, release.value, {
+  tokenFolder: t('enrollment.install.scripted.errors.tokenFolder'),
+  folderExists: t('enrollment.install.scripted.errors.folderExists'),
+  hashMismatch: t('enrollment.install.scripted.errors.hashMismatch'),
+  installFailed: t('enrollment.install.scripted.errors.installFailed'),
+}))
 const tokenFile = computed(() => TOKEN_FILE_PATHS[target.value.os])
 
 // Catalogue vide : l'administrateur de l'instance importe les releases publiques ; l'URL de l'API est celle de

@@ -501,7 +501,7 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>In the ${c('.env')} fil
           },
           {
             t: 'Run the installation on each device',
-            h: prose(`<p>The command is the one from the per-system pages, with ${c('--enrollment-token-file')} followed by the file path instead of ${c('-')}. It must run as SYSTEM (Windows) or root (Linux, macOS). A file created in ${c('C:\\ProgramData')} or ${c('/etc')} is not protected by default: restrict its rights <strong>before</strong> writing the token into it, then delete it after the installation. On Windows, SYSTEM and administrators only (SIDs that do not depend on the Windows language):</p>`) + pre(CMD_FICHIER_JETON_WINDOWS(jeton)) +
+            h: prose(`<p>The command is the one from the per-system pages, with ${c('--enrollment-token-file')} followed by the file path instead of ${c('-')}. It must run as SYSTEM (Windows) or root (Linux, macOS). Never use a folder where any account can create a file (${c('C:\\ProgramData')}, ${c('C:\\Windows\\Temp')}, ${c('/tmp')}): an account on the device could prepare the file in advance and read or replace the token. The commands below create the location with its final rights and refuse one that already exists; delete the token after the installation. On Windows (Windows PowerShell 5.1 as administrator), SYSTEM and administrators only:</p>`) + pre(CMD_FICHIER_JETON_WINDOWS(jeton)) +
               prose('<p>On Linux and macOS, root only:</p>') + pre(CMD_FICHIER_JETON_UNIX(jeton)) +
               prose('<p>The recipes below first check whether the service or its configuration is present: they can be rerun without side effects.</p>')
           },
@@ -525,7 +525,7 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>In the ${c('.env')} fil
       {
         title: 'What about PDQ Deploy or SCCM?',
         id: 'pdq-sccm',
-        html: prose(`<p>The same script, run as SYSTEM: ${c('rmm-agent.exe install')} with ${c('--server-url')}, ${c('--pin')} and ${c('--enrollment-token-file')}, the token file created with restricted rights just before and deleted just after, or read from a restricted share and passed on standard input (${c('--enrollment-token-file -')}). Detection rule: the ${c('rmm-agent')} service.</p>`)
+        html: prose(`<p>The same script, run as SYSTEM: ${c('rmm-agent.exe install')} with ${c('--server-url')}, ${c('--pin')} and ${c('--enrollment-token-file')}, the token file created by the command above just before and deleted just after, or read from a restricted share and passed on standard input (${c('--enrollment-token-file -')}). Detection rule: the ${c('rmm-agent')} service.</p>`)
       },
       {
         title: 'How do I deploy with Ansible on Linux?',
@@ -535,7 +535,7 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>In the ${c('.env')} fil
       {
         title: 'Can Macs be deployed through MDM?',
         id: 'mdm-macos',
-        html: prose(`<p>Yes, by script, without a ${c('.pkg')} package. The macOS agent is signed with an internal certificate, without Developer ID or Apple notarization, and an MDM only installs a ${c('.pkg')} signed with a Developer ID: PALMI ships none. An MDM (Jamf, Mosyle, Kandji…) that can drop a file and run a script as root can, however, install the universal binary of the macOS release, with the token dropped in a root 0600 file:</p>`) + pre(SCRIPT_MDM_MACOS('en')) +
+        html: prose(`<p>Yes, by script, without a ${c('.pkg')} package. The macOS agent is signed with an internal certificate, without Developer ID or Apple notarization, and an MDM only installs a ${c('.pkg')} signed with a Developer ID: PALMI ships none. An MDM (Jamf, Mosyle, Kandji…) that can drop a file and run a script as root can, however, install the universal binary of the macOS release, dropped in ${c('/private/var/root')}, with the token in a root 0600 file. The script copies the binary to a new folder restricted to root and checks its fingerprint before running it:</p>`) + pre(SCRIPT_MDM_MACOS('en')) +
           prose(`<p>A file dropped by the MDM is usually not quarantined; the ${c('xattr')} line does no harm otherwise. For the macOS permissions, a PPPC profile can target the agent signing identity for full disk access and accessibility, but this has to be qualified with each customer (an MDM may require a Developer ID). Screen recording cannot be granted by a profile: a click on the Mac is still needed for remote control. Without an MDM, the per-device procedure is ${a(P.macos, 'here')}; the detail is in the ${depot('docs/exploitation/deploiement-en-masse.md', 'bulk deployment guide')} and the ${depot('docs/exploitation/agent-macos.md', 'macOS repository documentation')}.</p>`)
       }
     ])

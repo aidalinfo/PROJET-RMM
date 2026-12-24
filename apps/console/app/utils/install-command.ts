@@ -140,40 +140,108 @@ export function buildTargetInstallCommand(info: InstallInfo, target: InstallTarg
 
 // ---------------------------------------------------------------- déploiement scripté (issue #210)
 
+// Règle (issue #299) : rien de ce que SYSTEM ou root lit ou exécute n'est à un chemin prévisible d'un dossier
+// où un compte standard peut créer. Un fichier préparé d'avance garderait son propriétaire, donc le droit de
+// relire le jeton, de le remplacer ou de changer le binaire.
+
 /**
- * Fichier où l'administrateur dépose le jeton avant un déploiement scripté (GPO, Intune, Ansible, MDM) :
- * lisible du seul administrateur (`C:\ProgramData` et `/etc` du compte administrateur ; ACL ou `chmod 600`
- * à poser, docs/exploitation/deploiement-en-masse.md). Le jeton n'est jamais dans la commande : l'agent
- * le lit dans ce fichier (`--enrollment-token-file`), qui est supprimé juste après l'installation.
+ * Fichier où l'administrateur dépose le jeton avant un déploiement scripté (GPO, Intune, Ansible, MDM).
+ * Un compte standard ne peut rien créer dans `C:\Program Files` ni dans `/etc` ; sous Windows, le fichier est
+ * seul dans un dossier créé fermé (docs/exploitation/deploiement-en-masse.md § 2). Le jeton n'est jamais dans
+ * la commande : l'agent le lit dans ce fichier (`--enrollment-token-file`), supprimé juste après.
  */
 export const TOKEN_FILE_PATHS: Record<InstallOs, string> = {
-  windows: 'C:\\ProgramData\\rmm-enrollment.token',
+  windows: 'C:\\Program Files\\rmm-enrollment\\token',
   linux: '/etc/rmm-enrollment.token',
   macos: '/etc/rmm-enrollment.token',
 }
 
+/** Dossier réservé à SYSTEM et aux administrateurs, propriétaire imposé (même descripteur que `sddl::PRIVATE_DIR` de l'agent). */
+export const WINDOWS_PRIVATE_DIR_SDDL = 'O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)'
+
+/** Refus affichés par la commande scriptée, dans la langue de la console. */
+export interface ScriptedMessages {
+  /** Dossier du jeton ouvert à un autre compte que SYSTEM et les administrateurs (Windows). */
+  tokenFolder: string
+  /** Le dossier de travail existe déjà (Windows ; ailleurs, `mktemp` le refuse lui-même). */
+  folderExists: string
+  /** Le binaire ou le paquet n'a pas l'empreinte publiée. */
+  hashMismatch: string
+  /** L'agent n'a pas démarré ou a rendu une erreur (Windows) ; suivi du code de retour. */
+  installFailed: string
+}
+
+/** Fichier publié à installer ; `sha256` : son empreinte dans le catalogue. */
+export type ScriptedFile = Pick<PublishedFile, 'file_name' | 'sha256'>
+
 /**
- * Variante non interactive de la commande d'installation : aucune saisie, jeton lu dans `tokenFile` puis
- * fichier supprimé (même si l'installation échoue). `null` si le serveur n'a pas l'URL ou l'empreinte.
- * Une seule ligne, comme la variante interactive.
+ * PowerShell 5.1 : `& { … }` garde `$ErrorActionPreference` et les variables hors de la session. Le dossier de
+ * travail est créé avec sa liste de contrôle d'accès (`CreateDirectory(chemin, droits)`, un seul appel), et le
+ * binaire est comparé puis lancé depuis cette copie, que personne d'autre ne peut remplacer.
  */
-export function buildScriptedInstallCommand(info: InstallInfo, target: InstallTarget, fileName: string | null, tokenFile: string = TOKEN_FILE_PATHS[target.os]): string | null {
+function windowsScripted(args: { url: string; pin: string }, name: string, sha256: string | null, messages: ScriptedMessages): string {
+  const tokenFile = TOKEN_FILE_PATHS.windows
+  const folder = tokenFile.slice(0, tokenFile.lastIndexOf('\\'))
+  const sid = '[System.Security.Principal.SecurityIdentifier]'
+  const check = sha256 ? ` if ((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -ne ${psQuote(sha256)}) { throw ${psDoubleQuote(messages.hashMismatch)} };` : ''
+  return (
+    `& { $ErrorActionPreference = 'Stop'; $jeton = ${psQuote(folder)}; $travail = $null; ` +
+    `$acl = Get-Acl -LiteralPath $jeton; ` +
+    `$comptes = @($acl.GetOwner(${sid}).Value) + @($acl.GetAccessRules($true, $true, ${sid}) | ForEach-Object { $_.IdentityReference.Value }); ` +
+    `if ($comptes | Where-Object { @('S-1-5-18', 'S-1-5-32-544') -notcontains $_ }) { throw ${psDoubleQuote(messages.tokenFolder)} }; ` +
+    `try { $droits = New-Object System.Security.AccessControl.DirectorySecurity; $droits.SetSecurityDescriptorSddlForm(${psQuote(WINDOWS_PRIVATE_DIR_SDDL)}); ` +
+    `$neuf = Join-Path $env:ProgramFiles ('rmm-install-' + [guid]::NewGuid().ToString('N')); ` +
+    `if (Test-Path -LiteralPath $neuf) { throw ${psDoubleQuote(messages.folderExists)} }; ` +
+    `[void][System.IO.Directory]::CreateDirectory($neuf, $droits); $travail = $neuf; ` +
+    `$exe = Join-Path $travail ${psQuote(name)}; Copy-Item -LiteralPath ${psQuote(`.\\${name}`)} -Destination $exe;${check} ` +
+    // Un message de l'agent sur la sortie d'erreur ne doit pas arrêter le script (hôtes qui la redirigent).
+    `$ErrorActionPreference = 'Continue'; ` +
+    // 1 d'avance : un binaire qui ne démarre pas laisserait le code de la commande précédente.
+    `$global:LASTEXITCODE = 1; ` +
+    `& $exe install --server-url ${psQuote(args.url)} --pin ${psQuote(args.pin)} --enrollment-token-file ${psQuote(tokenFile)}; ` +
+    // Une exception, pas `exit` : Intune et SCCM voient l'échec, une console ouverte le reste.
+    `if ($LASTEXITCODE -ne 0) { throw (${psDoubleQuote(messages.installFailed)} + ' ' + $LASTEXITCODE) } } ` +
+    `finally { Remove-Item -LiteralPath $jeton -Recurse -Force -ErrorAction SilentlyContinue; if ($travail) { Remove-Item -LiteralPath $travail -Recurse -Force -ErrorAction SilentlyContinue } } }`
+  )
+}
+
+/**
+ * Linux et macOS : un seul `sudo sh -c '…'`, valeurs en paramètres (aucune n'est secrète). `mktemp -d` crée le
+ * dossier de travail en 0700, au nom de root, et échoue s'il existe ; le fichier y est copié, comparé, puis
+ * installé. Le script n'a ni apostrophe ni `!` : il se colle tel quel dans sh, bash ou zsh.
+ */
+function unixScripted(args: { url: string; pin: string }, os: 'linux' | 'macos', kind: InstallKind, name: string, sha256: string | null, messages: ScriptedMessages): string {
+  const sum = os === 'macos' ? 'shasum -a 256' : 'sha256sum'
+  const check = sha256 ? `[ "$(${sum} < "$f")" = "$5  -" ] || { echo "$6" >&2; exit 1; }; ` : ''
+  const install = os === 'macos'
+    ? 'xattr -d com.apple.quarantine "$f" 2>/dev/null || true; chmod 0700 "$f"; "$f"'
+    : `${kind === 'rpm' ? 'dnf' : 'apt-get'} install -y "$f"; rmm-agent`
+  const script =
+    'set -eu; d=; t=$1; fin() { rm -f "$t"; [ -z "$d" ] || rm -rf "$d"; }; trap fin EXIT; trap "exit 1" HUP INT TERM; ' +
+    `d=$(mktemp -d /tmp/rmm-install.XXXXXXXXXX); f=$d/$2; cp "./$2" "$f"; ${check}` +
+    `${install} install --server-url "$3" --pin "$4" --enrollment-token-file "$t"`
+  const params = [TOKEN_FILE_PATHS[os], name, args.url, args.pin, ...(sha256 ? [sha256, messages.hashMismatch] : [])]
+  return `sudo sh -c ${shQuote(script)} sh ${params.map(shQuote).join(' ')}`
+}
+
+/**
+ * Variante non interactive de la commande d'installation : aucune saisie, jeton lu dans `TOKEN_FILE_PATHS`
+ * puis supprimé (même si l'installation échoue). `file` : version publiée, dont l'empreinte est contrôlée
+ * avant exécution ; `null` si le catalogue est vide. Rend `null` si le serveur n'a pas l'URL ou l'empreinte de
+ * son certificat, ou si le fichier publié a un nom ou une empreinte invalide. Une seule ligne.
+ */
+export function buildScriptedInstallCommand(info: InstallInfo, target: InstallTarget, file: ScriptedFile | null, messages: ScriptedMessages): string | null {
   const args = serverArgs(info)
-  const name = fileName ?? target.defaultFileName
   if (!args) return null
-  if (target.os === 'windows') {
-    if (!name || !isSafeFileName(name)) return null
-    const file = psQuote(tokenFile)
-    return `try { .\\${name} install --server-url ${psQuote(args.url)} --pin ${psQuote(args.pin)} --enrollment-token-file ${file} } finally { Remove-Item -Force -ErrorAction SilentlyContinue ${file} }`
-  }
-  const enroll = (agent: string) => `sudo ${agent} install --server-url ${shQuote(args.url)} --pin ${shQuote(args.pin)} --enrollment-token-file ${shQuote(tokenFile)}; sudo rm -f ${shQuote(tokenFile)}`
-  if (target.os === 'macos') {
-    if (!name || !isSafeFileName(name)) return null
-    return `xattr -d com.apple.quarantine ./${name} 2>/dev/null; chmod +x ./${name} && ${enroll(`./${name}`)}`
-  }
-  if (!name) return enroll('rmm-agent')
-  if (!isSafeFileName(name)) return null
-  return `sudo ${target.kind === 'rpm' ? 'dnf' : 'apt-get'} install -y ./${name} && ${enroll('rmm-agent')}`
+  const sha256 = file ? normalizeFingerprint(file.sha256) : null
+  if (file && !sha256) return null
+  const name = file?.file_name ?? target.defaultFileName
+  if (name && !isSafeFileName(name)) return null
+  if (target.os === 'windows') return name ? windowsScripted(args, name, sha256, messages) : null
+  if (name) return unixScripted(args, target.os, target.kind, name, sha256, messages)
+  if (target.os === 'macos') return null
+  const tokenFile = shQuote(TOKEN_FILE_PATHS.linux)
+  return `sudo rmm-agent install --server-url ${shQuote(args.url)} --pin ${shQuote(args.pin)} --enrollment-token-file ${tokenFile}; sudo rm -f ${tokenFile}`
 }
 
 /**

@@ -236,14 +236,22 @@ test('services, variables, scripts et fichiers cités existent dans deploy/compo
 })
 
 test('déploiement en masse : fichier de jeton et variante scriptée conformes à la console', () => {
+  const SDDL = 'O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)'
   const commandes = lire('apps/console/app/utils/install-command.ts')
-  for (const chemin of ['C:\\\\ProgramData\\\\rmm-enrollment.token', '/etc/rmm-enrollment.token']) assert.ok(commandes.includes(chemin), `install-command.ts : ${chemin}`)
+  for (const chemin of ['C:\\\\Program Files\\\\rmm-enrollment\\\\token', '/etc/rmm-enrollment.token', SDDL]) assert.ok(commandes.includes(chemin), `install-command.ts : ${chemin}`)
   for (const l of LANGS) {
     const texte = codes(l).join('\n')
-    for (const cmd of ['C:\\ProgramData\\rmm-enrollment.token', '/etc/rmm-enrollment.token', "icacls $f /inheritance:r", 'install -m 0600 -o root', 'fr.aidalinfo.rmm-agent.plist']) {
+    for (const cmd of ["'C:\\Program Files\\rmm-enrollment'", '/etc/rmm-enrollment.token', SDDL, 'umask 077; set -C', 'mktemp -d /private/tmp/rmm-install.XXXXXXXXXX', 'Get-FileHash -LiteralPath', 'fr.aidalinfo.rmm-agent.plist']) {
       assert.ok(texte.includes(cmd), `${l} : ${cmd} documenté`)
     }
   }
+  // Issue #299 : aucun chemin prévisible dans un dossier où un compte standard peut créer.
+  const guide = lire('docs/exploitation/deploiement-en-masse.md').match(/```[a-z]+\n[\s\S]*?```/g).join('\n')
+  for (const [nom, texte] of [...LANGS.map((l) => [l, codes(l).join('\n')]), ['guide', guide]]) {
+    for (const interdit of [/ProgramData\\rmm-enrollment/, /\$env:TEMP/, /\/tmp\/rmm-agent/]) assert.ok(!interdit.test(texte), `${nom} : ${interdit}`)
+  }
+  assert.ok(guide.includes(SDDL), 'guide : dossier créé fermé')
+  for (const saisie of ['Read-Host', 'read -rs']) assert.ok(guide.includes(saisie), `guide : jeton saisi par ${saisie}`)
   assert.ok(lire('docs/exploitation/agent-macos.md').includes('fr.aidalinfo.rmm-agent.plist'), 'démon launchd de l’agent macOS')
 })
 
