@@ -39,7 +39,7 @@ Option 2, choisie par le commanditaire le 7 décembre 2026.
   Rust.
 - `postgres/roles.sql`, idempotent, est appliqué en superutilisateur par le service `db-roles` à chaque
   `docker compose up`, avant rmm-server et `console-migrate`. Il traite aussi une installation existante
-  (tout au nom de `rmm`) et une base restaurée (`pg_restore --no-owner --role=rmm`).
+  (tout au nom de `rmm`) et une base restaurée (`pg_restore --username=rmm --no-owner`).
 - Nouveau secret `RMM_DB_SERVER_PASSWORD` : `generate-secrets.sh` l'ajoute à un `.env` existant,
   `restaurer.sh` à une configuration restaurée qui ne l'a pas.
 
@@ -139,3 +139,21 @@ l'isolement de `auth`, et superutilisateur de l'instance).
 - Les données du schéma `rmm` que la console lit restent écrites par rmm-server : un rmm-server
   compromis peut toujours y mentir (accès des agents IA, sessions IA, liste d'IP). Hors du périmètre des
   droits PostgreSQL.
+
+## Révision du 24 décembre 2026 (issue #301)
+
+`restaurer.sh` restaurait avec `pg_restore --username=postgres --role=rmm`, purgeait `auth.session` et
+comptait `rmm.machines` sous `postgres`. Le nom qualifié et le `search_path` figé ne protègent pas de l'objet
+lui-même : une vue ou une contrainte posée par un rmm-server compromis avant la sauvegarde s'y exécutait en
+superutilisateur (`SET ROLE` n'y change rien, le code appelé en sort par `RESET ROLE`).
+
+- `postgres` ne lit plus que le catalogue, avant la restauration. `pg_restore` et la purge des sessions se
+  connectent en `rmm`, propriétaire de la base ; le comptage et la consigne finale, en `rmm_server`, après
+  `db-roles`. Ces connexions passent par la socket locale du conteneur `db`, comme celles de `postgres`.
+- Écarté : vérifier `relkind = 'r'` puis lire sous `postgres`. Une vraie table porte aussi du code (index
+  sur expression, évalué par le planificateur) ; un rôle sans privilège couvre tous les cas.
+- Test : `test-roles.sh`, étape 9 (vidage piégé, témoin avec l'ancienne méthode) ; ordre et rôles des
+  sessions dans `deploy/backup/tests/run.sh`.
+- Limite : pendant la restauration, le schéma `rmm` et le schéma `auth` sont remplis par le même rôle `rmm`.
+  Une contrainte piégée peut donc atteindre `auth` (pas le superutilisateur). Un vidage postérieur à une
+  compromission se relit avant d'être restauré (`docs/exploitation/sauvegarde.md` § 5).

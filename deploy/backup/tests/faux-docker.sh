@@ -10,7 +10,9 @@
 # Variables : FAUX_PG_DUMP_ECHEC=1 (pg_dump échoue), FAUX_TABLES=<n> (tables déjà en base),
 # FAUX_IMAGES="<image> …" (seules images présentes pour `image inspect` ; absente : toutes présentes),
 # FAUX_RECORD_ECHEC=1 (`rmm-server record-backup` refusé).
-# Les psql et pg_restore superutilisateur ne sont reconnus qu'avec le search_path figé (issue #149).
+# Les psql et pg_restore ne sont reconnus qu'avec le search_path figé (issue #149) et sous le rôle attendu
+# (issue #301) : `postgres` pour le catalogue seulement et avant la restauration, `rmm` pour restaurer et
+# purger les sessions, `rmm_server` (créé par db-roles, au démarrage de la pile) pour lire rmm.machines.
 set -eu
 
 etat=${FAUX_ETAT:?FAUX_ETAT manquant}
@@ -57,10 +59,22 @@ if [ "${1:-}" = compose ]; then
       [ "${FAUX_PG_DUMP_ECHEC:-0}" = 0 ] || { echo "pg_dump: erreur simulée" >&2; exit 1; }
       printf 'PGDMP-faux-vidage-%s' "$(date +%s)"
       ;;
-    "exec -T --env PGOPTIONS=-c search_path=pg_catalog,pg_temp db psql"*pg_tables*) echo "${FAUX_TABLES:-0}" ;;
-    "exec -T --env PGOPTIONS=-c search_path=pg_catalog,pg_temp db psql"*machines*) echo 3 ;;
-    "exec -T --env PGOPTIONS=-c search_path=pg_catalog,pg_temp db psql"*"delete from auth.session"*) touch "$etat/sessions-purgees" ;;
-    "exec -T --env PGOPTIONS=-c search_path=pg_catalog,pg_temp db pg_restore"*)
+    "exec "*" db "*postgres*)
+      # Superutilisateur : jamais sur une base restaurée, jamais sur autre chose que le catalogue.
+      [ ! -f "$etat/base-restauree" ] \
+        || { echo "session superutilisateur sur la base restaurée : $*" >&2; exit 98; }
+      case "$*" in
+        "exec -T --env PGOPTIONS=-c search_path=pg_catalog,pg_temp db psql --username=postgres "*"from pg_tables "*)
+          echo "${FAUX_TABLES:-0}" ;;
+        *) echo "session superutilisateur non prévue : $*" >&2; exit 98 ;;
+      esac
+      ;;
+    "exec -T --env PGOPTIONS=-c search_path=pg_catalog,pg_temp db psql --username=rmm_server "*"from rmm.machines")
+      [ -f "$etat/en-marche-rmm-server" ] || { echo 'role "rmm_server" does not exist' >&2; exit 2; }
+      echo 3
+      ;;
+    "exec -T --env PGOPTIONS=-c search_path=pg_catalog,pg_temp db psql --username=rmm "*"delete from auth.session"*) touch "$etat/sessions-purgees" ;;
+    "exec -T --env PGOPTIONS=-c search_path=pg_catalog,pg_temp db pg_restore --username=rmm "*)
       entete=$(dd bs=1 count=5 2>/dev/null)
       cat > /dev/null
       [ "$entete" = PGDMP ] || { echo "pg_restore: entrée invalide" >&2; exit 1; }
