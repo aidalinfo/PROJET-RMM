@@ -12,6 +12,10 @@ describe('journal d’audit : filtres', () => {
     expect(new Date(q.until as string).getTime()).toBe(new Date(2026, 10, 3).getTime())
   })
 
+  it('famille « Bureau » (#48) : préfixe `desktop.` de l’API', () => {
+    expect(toAuditApiQuery(parseAuditQuery({ family: 'desktop' }))).toEqual({ action: 'desktop.', limit: 50, offset: 0 })
+  })
+
   it('origine « Agents IA » : via=mcp, combinable avec une famille ; toute autre valeur ignorée', () => {
     const f = parseAuditQuery({ via: 'mcp', family: 'command' })
     expect(f.via).toBe('mcp')

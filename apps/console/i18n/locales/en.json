@@ -1609,7 +1609,8 @@
       "eventlog": "Windows logs",
       "authz": "Permission denials",
       "operator_ip": "Refused IPs",
-      "terminal": "Terminals"
+      "terminal": "Terminals",
+      "desktop": "Desktop"
     },
     "outcome": {
       "success": "Succeeded",
@@ -1695,7 +1696,8 @@
         "cancelled": "AI agent action withdrawn"
       },
       "mcp": {
-        "tool_call": "Tool call by an AI agent"
+        "tool_call": "Tool call by an AI agent",
+        "denied": "AI agent call denied"
       },
       "ai_access": {
         "update": "AI agent access changed"
@@ -1739,6 +1741,100 @@
         "sessions": {
           "revoke": "Member sessions closed"
         }
+      },
+      "desktop": {
+        "open": "Remote desktop opened",
+        "join": "Technician joined the remote desktop",
+        "leave": "Technician left the remote desktop",
+        "close": "Remote desktop closed",
+        "consent": "Remote desktop consent",
+        "ai_session": {
+          "open": "AI agent desktop session opened",
+          "stop": "AI agent desktop session stop requested",
+          "close": "AI agent desktop session closed"
+        },
+        "ai_input": "AI agent input on the desktop",
+        "ai_screenshot": "Screenshot taken by an AI agent"
+      },
+      "file": {
+        "list": "Folder listed",
+        "mkdir": "Folder created",
+        "delete": "File or folder deleted",
+        "upload": "File sent to the device",
+        "download": "File retrieved from the device"
+      },
+      "files": {
+        "open": "File transfer session opened",
+        "join": "Technician joined the file transfer",
+        "leave": "Technician left the file transfer",
+        "close": "File transfer session closed"
+      },
+      "relay": {
+        "denied": "Remote session access denied"
+      },
+      "auth": {
+        "ai_session": {
+          "denied": "Request refused during an AI agent session"
+        }
+      },
+      "audit": {
+        "denials_throttled": "Repeated denials grouped"
+      },
+      "deployment": {
+        "create": "Deployment created",
+        "retry": "Deployment retried",
+        "cancel": "Deployment cancelled"
+      },
+      "windows_updates": {
+        "scan": "Windows update scan",
+        "install": "Windows update installation started"
+      },
+      "package": {
+        "create": "Package created",
+        "update": "Package updated",
+        "retire": "Package retired"
+      },
+      "package_version": {
+        "create": "Package version created",
+        "upload": "Package version file uploaded",
+        "update": "Package version updated",
+        "retire": "Package version retired"
+      },
+      "scheduled_task": {
+        "create": "Scheduled task created",
+        "update": "Scheduled task updated",
+        "delete": "Scheduled task deleted",
+        "run": "Scheduled task run",
+        "skip": "Scheduled task run skipped"
+      },
+      "maintenance_window": {
+        "create": "Maintenance window created",
+        "update": "Maintenance window updated",
+        "delete": "Maintenance window deleted"
+      },
+      "agent_release": {
+        "publish": "Agent release published",
+        "retire": "Agent release retired",
+        "download": "Agent binary downloaded",
+        "link": "Agent download link created",
+        "link_revoke": "Agent download link revoked"
+      },
+      "agent_update": {
+        "campaign": {
+          "create": "Agent update campaign created",
+          "stop": "Agent update campaign stopped",
+          "cancel": "Agent update campaign cancelled",
+          "expire": "Agent update campaign expired"
+        }
+      },
+      "instance": {
+        "backup": "Instance backup",
+        "retention": {
+          "purge": "Data retention purge"
+        }
+      },
+      "organization": {
+        "data_purged": "Organization data purged"
       }
     },
     "via": {

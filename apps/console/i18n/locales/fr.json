@@ -1609,7 +1609,8 @@
       "eventlog": "Journaux Windows",
       "authz": "Refus de droits",
       "operator_ip": "IP refusées",
-      "terminal": "Terminaux"
+      "terminal": "Terminaux",
+      "desktop": "Bureau"
     },
     "outcome": {
       "success": "Réussi",
@@ -1695,7 +1696,8 @@
         "cancelled": "Action d’un agent IA retirée"
       },
       "mcp": {
-        "tool_call": "Appel d’outil par un agent IA"
+        "tool_call": "Appel d’outil par un agent IA",
+        "denied": "Appel d’un agent IA refusé"
       },
       "ai_access": {
         "update": "Accès des agents IA modifié"
@@ -1739,6 +1741,100 @@
         "sessions": {
           "revoke": "Sessions d’un membre fermées"
         }
+      },
+      "desktop": {
+        "open": "Bureau distant ouvert",
+        "join": "Technicien connecté au bureau distant",
+        "leave": "Technicien parti du bureau distant",
+        "close": "Bureau distant fermé",
+        "consent": "Consentement au bureau distant",
+        "ai_session": {
+          "open": "Session de bureau d’un agent IA ouverte",
+          "stop": "Arrêt d’une session de bureau d’un agent IA demandé",
+          "close": "Session de bureau d’un agent IA fermée"
+        },
+        "ai_input": "Saisie d’un agent IA sur le bureau",
+        "ai_screenshot": "Capture d’écran par un agent IA"
+      },
+      "file": {
+        "list": "Dossier consulté",
+        "mkdir": "Dossier créé",
+        "delete": "Fichier ou dossier supprimé",
+        "upload": "Fichier envoyé vers l’appareil",
+        "download": "Fichier récupéré depuis l’appareil"
+      },
+      "files": {
+        "open": "Session de transfert de fichiers ouverte",
+        "join": "Technicien connecté au transfert de fichiers",
+        "leave": "Technicien parti du transfert de fichiers",
+        "close": "Session de transfert de fichiers fermée"
+      },
+      "relay": {
+        "denied": "Accès à une session à distance refusé"
+      },
+      "auth": {
+        "ai_session": {
+          "denied": "Requête refusée pendant une session d’un agent IA"
+        }
+      },
+      "audit": {
+        "denials_throttled": "Refus répétés regroupés"
+      },
+      "deployment": {
+        "create": "Déploiement créé",
+        "retry": "Déploiement relancé",
+        "cancel": "Déploiement annulé"
+      },
+      "windows_updates": {
+        "scan": "Recherche de mises à jour Windows",
+        "install": "Installation de mises à jour Windows lancée"
+      },
+      "package": {
+        "create": "Paquet créé",
+        "update": "Paquet modifié",
+        "retire": "Paquet retiré"
+      },
+      "package_version": {
+        "create": "Version de paquet créée",
+        "upload": "Fichier d’une version de paquet déposé",
+        "update": "Version de paquet modifiée",
+        "retire": "Version de paquet retirée"
+      },
+      "scheduled_task": {
+        "create": "Tâche planifiée créée",
+        "update": "Tâche planifiée modifiée",
+        "delete": "Tâche planifiée supprimée",
+        "run": "Tâche planifiée exécutée",
+        "skip": "Passage d’une tâche planifiée sauté"
+      },
+      "maintenance_window": {
+        "create": "Fenêtre de maintenance créée",
+        "update": "Fenêtre de maintenance modifiée",
+        "delete": "Fenêtre de maintenance supprimée"
+      },
+      "agent_release": {
+        "publish": "Version d’agent publiée",
+        "retire": "Version d’agent retirée",
+        "download": "Binaire d’agent téléchargé",
+        "link": "Lien de téléchargement d’agent créé",
+        "link_revoke": "Lien de téléchargement d’agent révoqué"
+      },
+      "agent_update": {
+        "campaign": {
+          "create": "Campagne de mise à jour des agents créée",
+          "stop": "Campagne de mise à jour des agents arrêtée",
+          "cancel": "Campagne de mise à jour des agents annulée",
+          "expire": "Campagne de mise à jour des agents expirée"
+        }
+      },
+      "instance": {
+        "backup": "Sauvegarde de l’instance",
+        "retention": {
+          "purge": "Purge de conservation des données"
+        }
+      },
+      "organization": {
+        "data_purged": "Données de l’organisation purgées"
       }
     },
     "via": {

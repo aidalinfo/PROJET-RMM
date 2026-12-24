@@ -174,10 +174,10 @@ jobs:
             - 'packages/user-docs/tsconfig.json'
             - '.gitignore'
       # Specs mises de côté par le lanceur (elles parcourent des dossiers) : une unité ordinaire, refaite
-      # dès que la console change.
+      # dès que la console change, ou les sources serveur (i18n-audit.spec.ts y relève les actions d'audit, #48).
       - name: Specs qui parcourent le code · console
         working-directory: apps/console
-        inputs: ['apps/console/**', '.gitignore', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml']
+        inputs: ['apps/console/**', 'crates/server*/src/**', '.gitignore', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml']
         run: pnpm exec tsx scripts/vitest-code-walkers.ts --config=vitest.config.ts tests/unit
       # Courriels (Maizzle) : le HTML engagé dans server/lib/email/compiled.generated.ts correspond aux
       # gabarits d'apps/console/emails. Compare sans écrire.
