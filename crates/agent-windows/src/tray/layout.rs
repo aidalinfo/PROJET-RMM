@@ -476,7 +476,7 @@ mod tests {
     fn sans_session_le_flyout_le_dit_sans_bouton() {
         let layout = sessions(&flyout(&state(&[]), Lang::Fr), 0, Lang::Fr);
         assert!(layout.hits.is_empty());
-        assert!(texts(&layout).contains(&"Personne n'a accès à ce PC en ce moment."));
+        assert!(texts(&layout).contains(&"Autres actions à distance non affichées ici."));
         assert_eq!(layout.height, 62 + 48 + 4 + 56);
     }
 

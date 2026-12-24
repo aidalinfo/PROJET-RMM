@@ -79,9 +79,9 @@ rien demander.
 - `NSStatusItem` à largeur variable ; image **SF Symbols** en mode modèle (`desktopcomputer` au
   repos, `person.wave.2.fill` quand une session est ouverte), titre de repli (`RMM`, `● RMM`) si le
   symbole manque ; bulle d'aide qui résume l'état.
-- Menu reconstruit à chaque changement : « Assistance à distance », puis « Aucun technicien
-  connecté » ou, pour chaque session, « Terminal (ligne de commande) — alice@exemple.fr — depuis
-  14:32 » et « Mettre fin à cette session ».
+- Menu reconstruit à chaque changement : « Assistance à distance », puis, sans session, le
+  texte de la révision du 24/12/2026 ou, pour chaque session, « Terminal (ligne de commande) —
+  alice@exemple.fr — depuis 14:32 » et « Mettre fin à cette session ».
 - Classe **`RMMStatusController`** déclarée à l'exécution (`objc_allocateClassPair`,
   `class_addMethod`, `objc_registerClassPair`) avec deux méthodes `void (id, SEL, id)` :
   `rmmRefresh:` (redessiner) et `rmmEndSession:` (action des lignes ; la session est l'objet
@@ -152,6 +152,22 @@ dans la barre des menus »).
   client le demande.
 - La console du technicien affiche la fin de session avec le motif ; un message plus explicite
   (« l'utilisateur a mis fin à la session ») est une suite possible côté console.
+
+## Révision du 24/12/2026 : ce que dit l'icône quand le registre est vide (#289)
+
+Le registre ne contient que les canaux du relais (terminal, bureau) et les transferts. Les scripts
+et les opérations de fichiers passés par le canal de contrôle n'y sont pas inscrits, pas plus que
+les autres ordres de ce canal (installations, mises à jour). L'icône affichait pourtant « Aucun
+technicien connecté » et « Personne n'a accès à ce poste en ce moment ».
+
+Sur les trois systèmes, sans session, elle dit désormais ce qu'elle mesure : « Aucune session de
+technicien en cours » et « Autres actions à distance non affichées ici. » (`idle_title` et
+`idle_detail`, `crates/desktop/src/tray/view.rs`). Le menu de repli de macOS n'affiche que le titre, vrai à lui
+seul. C'est un écart voulu avec la maquette.
+
+Signaler ces actions dans le registre reste possible : il faudrait une nouvelle sorte de session
+(protocole entre le service et l'assistant) et décider si l'utilisateur peut arrêter un script
+(décision de produit). Ni l'un ni l'autre n'est pris ici.
 
 ## Révision du 30/11/2026 : popover de la maquette « Barre système »
 

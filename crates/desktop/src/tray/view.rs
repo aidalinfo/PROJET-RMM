@@ -170,8 +170,7 @@ pub fn icon(state: &MenuState, lang: Lang) -> StatusIcon {
         (IconState::Background, _) => active_label(count, lang),
         (IconState::Offline, Lang::Fr) => "serveur injoignable".to_owned(),
         (IconState::Offline, Lang::En) => "server unreachable".to_owned(),
-        (IconState::Idle, Lang::Fr) => "aucun technicien connecté".to_owned(),
-        (IconState::Idle, Lang::En) => "no technician connected".to_owned(),
+        (IconState::Idle, _) => idle_title(lang).to_lowercase(),
     };
     let tooltip = match lang {
         Lang::Fr => format!("{title} : {detail}"),
@@ -199,6 +198,28 @@ fn active_label(count: usize, lang: Lang) -> String {
         (Lang::En, n) => format!("{n} sessions in progress"),
     }
 }
+
+/// Titre affiché quand le registre des sessions est vide. Il ne dit rien de plus que ce que le
+/// registre sait : les scripts et les opérations de fichiers par le canal de contrôle n'y sont pas
+/// inscrits (#289, ADR 0021).
+pub fn idle_title(lang: Lang) -> &'static str {
+    match lang {
+        Lang::Fr => "Aucune session de technicien en cours",
+        Lang::En => "No technician session in progress",
+    }
+}
+
+/// Détail affiché sous [`idle_title`]. Une seule ligne du flyout Windows : au plus
+/// [`IDLE_DETAIL_MAX`] caractères.
+pub fn idle_detail(lang: Lang) -> &'static str {
+    match lang {
+        Lang::Fr => "Autres actions à distance non affichées ici.",
+        Lang::En => "Other remote actions are not shown here.",
+    }
+}
+
+/// Longueur que le flyout Windows (une ligne, coupée au-delà) affiche en entier.
+pub const IDLE_DETAIL_MAX: usize = 48;
 
 /// Nom du technicien tel qu'affiché : caractères de contrôle retirés, 80 caractères au plus.
 pub fn operator_name(operator: &str, lang: Lang) -> String {
@@ -352,16 +373,7 @@ pub fn popover(state: &MenuState, lang: Lang, machine: Machine) -> PopoverModel 
         };
         (text, tint)
     });
-    let empty = (count == 0).then(|| match lang {
-        Lang::Fr => (
-            "Aucun technicien connecté".to_owned(),
-            format!("Personne n'a accès à {this} en ce moment."),
-        ),
-        Lang::En => (
-            "No technician connected".to_owned(),
-            format!("Nobody has access to {this} right now."),
-        ),
-    });
+    let empty = (count == 0).then(|| (idle_title(lang).to_owned(), idle_detail(lang).to_owned()));
     let end_all = (count >= 2).then(|| {
         match lang {
             Lang::Fr => "Tout terminer",
@@ -492,7 +504,7 @@ mod tests {
         assert_eq!(idle.badge, None);
         assert_eq!(
             idle.tooltip,
-            "Assistance à distance : aucun technicien connecté"
+            "Assistance à distance : aucune session de technicien en cours"
         );
 
         let terminal = session(ChannelKind::Terminal, "dev@pulsemyit.fr", 0);
@@ -560,8 +572,8 @@ mod tests {
         assert_eq!(
             model.empty,
             Some((
-                "No technician connected".into(),
-                "Nobody has access to this Mac right now.".into()
+                "No technician session in progress".into(),
+                "Other remote actions are not shown here.".into()
             ))
         );
         assert_eq!(model.footer, ("This Mac · offline".into(), Tint::Gray));
@@ -579,6 +591,29 @@ mod tests {
         assert_eq!(files.cards[0].subtitle, "Un technicien");
     }
 
+    /// #289 : le registre ne voit ni les scripts ni les opérations de fichiers par le canal de
+    /// contrôle ; sans session, l'icône ne conclut donc pas que personne n'agit sur le poste.
+    #[test]
+    fn sans_session_l_icone_n_assure_pas_que_personne_n_agit() {
+        for lang in [Lang::Fr, Lang::En] {
+            for machine in [Machine::Mac, Machine::Windows, Machine::Linux] {
+                let quiet = state(vec![]);
+                let model = popover(&quiet, lang, machine);
+                let (title, detail) = model.empty.expect("vide");
+                let shown = format!("{title} {detail} {}", icon(&quiet, lang).tooltip);
+                for claim in [
+                    "Personne",
+                    "Nobody",
+                    "technicien connecté",
+                    "technician connected",
+                ] {
+                    assert!(!shown.contains(claim), "{claim} : {shown}");
+                }
+                assert!(detail.chars().count() <= IDLE_DETAIL_MAX, "{detail}");
+            }
+        }
+    }
+
     #[test]
     fn chaque_systeme_nomme_sa_machine() {
         let mut quiet = state(vec![]);
@@ -587,7 +622,7 @@ mod tests {
         assert_eq!(windows.subtitle, "Ce PC");
         assert_eq!(
             windows.empty.expect("vide").1,
-            "Personne n'a accès à ce PC en ce moment."
+            "Autres actions à distance non affichées ici."
         );
         assert_eq!(windows.footer.0, "Ce PC");
         let linux = popover(&quiet, Lang::En, Machine::Linux);

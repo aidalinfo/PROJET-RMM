@@ -27,6 +27,7 @@ use rmm_protocol::ids::SessionId;
 use rmm_protocol::relay::ChannelKind;
 
 pub use rmm_desktop::tray::view as popover;
+use rmm_desktop::tray::view::idle_title;
 pub use rmm_desktop::tray::{
     Device, HelperRequest, Lang, MAX_LINE, MenuSession, MenuState, decode_line, encode_line,
     primary_address,
@@ -37,7 +38,7 @@ pub const HELPER_COMMAND: &str = "menubar-helper";
 /// Aspect de l'icône.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Icon {
-    /// Aucun technicien connecté.
+    /// Aucune session de technicien en cours.
     Idle,
     /// Au moins une session ouverte.
     Active,
@@ -118,10 +119,7 @@ pub fn model(state: &MenuState, lang: Lang, clock: &dyn Fn(i64) -> Option<String
     };
     let mut entries = vec![MenuEntry::Label(title.to_owned())];
     if state.sessions.is_empty() {
-        let idle = match lang {
-            Lang::Fr => "Aucun technicien connecté",
-            Lang::En => "No technician connected",
-        };
+        let idle = idle_title(lang);
         entries.push(MenuEntry::Label(idle.to_owned()));
         let tooltip = match lang {
             Lang::Fr => format!("{title} : {}", idle.to_lowercase()),
@@ -199,12 +197,12 @@ mod tests {
             model.entries,
             vec![
                 MenuEntry::Label("Assistance à distance".into()),
-                MenuEntry::Label("Aucun technicien connecté".into()),
+                MenuEntry::Label("Aucune session de technicien en cours".into()),
             ]
         );
         assert_eq!(
             model.tooltip,
-            "Assistance à distance : aucun technicien connecté"
+            "Assistance à distance : aucune session de technicien en cours"
         );
         assert!(
             !model
