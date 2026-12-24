@@ -5,7 +5,7 @@
 import type { LocationQuery, LocationQueryRaw } from 'vue-router'
 
 export const AUDIT_PAGE_SIZE = 50
-export const AUDIT_FAMILIES = ['machine', 'agent', 'group', 'enrollment_token', 'ip_allowlist', 'command', 'script', 'terminal', 'eventlog', 'authz', 'operator_ip'] as const
+export const AUDIT_FAMILIES = ['machine', 'agent', 'group', 'enrollment_token', 'ip_allowlist', 'command', 'script', 'terminal', 'desktop', 'eventlog', 'authz', 'operator_ip'] as const
 export const AUDIT_OUTCOMES = ['success', 'failure', 'denied'] as const
 export const AUDIT_TARGET_KINDS = ['machine', 'group', 'enrollment_token', 'ip_entry', 'script', 'command_job', 'relay_session', 'terminal_recording'] as const
 /** Origines filtrables (`GET /audit?via=`) : `mcp` = actions faites par un agent IA. */

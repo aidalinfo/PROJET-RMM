@@ -68,7 +68,7 @@ describe('Journal d’audit', () => {
     await waitFor(() => w.find('[data-test="empty"]').exists())
     const panel = w.get('[data-test="filters-panel"]')
     expect(panel.classes()).toEqual(expect.arrayContaining(['hidden', 'sm:absolute', 'max-sm:fixed']))
-    for (const test of ['family-all', 'via-mcp', 'filter-target-kind', 'filter-target-id', 'filter-actor', 'filter-since', 'filter-until']) {
+    for (const test of ['family-all', 'family-terminal', 'family-desktop', 'via-mcp', 'filter-target-kind', 'filter-target-id', 'filter-actor', 'filter-since', 'filter-until']) {
       expect(panel.find(`[data-test="${test}"]`).exists(), test).toBe(true)
     }
     expect(panel.find('[data-test="filter-outcome"]').exists()).toBe(false)

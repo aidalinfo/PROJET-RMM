@@ -165,6 +165,7 @@ const FAMILY_ICONS: Record<string, string> = {
   mcp: 'hub',
   terminal: 'terminal',
   terminal_recording: 'terminal',
+  desktop: 'desktop-windows',
 }
 function iconFor(action: string): string {
   return FAMILY_ICONS[auditFamily(action)] ?? 'history'
