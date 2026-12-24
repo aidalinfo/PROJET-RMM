@@ -713,6 +713,7 @@
     "TWO_FACTOR_NOT_ENABLED": "This member has no two-factor authentication to reset.",
     "ACCOUNT_MANAGED_ELSEWHERE": "This account is also used outside this organization: this action would affect its other access. Only the instance administrator can do it.",
     "RESET_LINK_NOT_SENT": "The reset link could not be sent. Try again later.",
+    "RESET_LINK_RATE_LIMITED": "Too many reset links sent: 3 at most in any 10-minute period. Try again in a few minutes.",
     "MEMBER_ACTION_FAILED": "The action did not go through. Try again.",
     "SIGN_UP_LINK_INVALID": "This link is no longer valid. If it has already been used, sign in; otherwise, request another one.",
     "SIGN_UP_ACCOUNT_EXISTS": "This address already has an account: sign in.",

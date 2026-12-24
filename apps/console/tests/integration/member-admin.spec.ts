@@ -19,7 +19,7 @@ import { createMemoryAuditSink } from '../../server/lib/audit'
 import { createAuth, type Auth } from '../../server/lib/auth'
 import { createMembersHandler } from '../../server/lib/console-handlers'
 import { createMemoryMailer } from '../../server/lib/mailer'
-import { createMemberActionHandler } from '../../server/lib/member-admin'
+import { createMemberActionHandler, RESET_LINK_LIMIT } from '../../server/lib/member-admin'
 import { createPool } from '../../server/lib/db'
 import { migrate } from '../../server/scripts/migrate'
 import { BASE_URL, Client, totp, type WebHandler } from './helpers'
@@ -402,6 +402,48 @@ describe('mot de passe et sessions', () => {
     const mail = mailer.sent.slice(before).find((m) => m.to === email('tech'))
     expect(mail?.text).toMatch(new RegExp(`${BASE_URL.replace(/[.:/]/g, '\\$&')}/api/auth/reset-password/`))
     expect(lastAudit('member.password.send_reset')).toMatchObject({ result: 'success', actor: { userId: users.admin } })
+  })
+
+  it('liens de réinitialisation : au plus 3 par administrateur et par personne visée, puis 429 avec Retry-After', async () => {
+    // Route montée à part : ses compteurs partent de zéro.
+    const app = createApp()
+    const router = createRouter()
+    router.post('/api/console/members/:memberId/actions', createMemberActionHandler({ auth: () => auth, pool: () => pool, audit: () => audit, mailer: () => mailer, baseUrl: () => BASE_URL }))
+    app.use(router)
+    const handler = toWebHandler(app)
+    const send = async (client: Client, key: string, action = 'send-password-reset', organizationId = orgs.one as string) =>
+      client.send((request) => handler(request), 'POST', `/api/console/members/${await memberIdOf(organizationId, key)}/actions`, { action })
+    const expectLimited = (res: Awaited<ReturnType<typeof send>>) => {
+      expect([res.status, res.json?.data?.code]).toEqual([429, 'RESET_LINK_RATE_LIMITED'])
+      const wait = Number(res.headers.get('retry-after'))
+      expect(wait).toBeGreaterThan(0)
+      expect(wait).toBeLessThanOrEqual(RESET_LINK_LIMIT.windowMs / 1000)
+    }
+    const admin = await signedIn('admin')
+    const owner = await signedIn('owner')
+    const coowner = await signedIn('coowner')
+    const before = mailer.sent.length
+
+    // Une demande refusée par les règles ne compte pas.
+    expect((await send(admin, 'owner')).status).toBe(403)
+    expect((await send(admin, 'tech')).status).toBe(200)
+    expect((await send(admin, 'tech')).status).toBe(200)
+    expect((await send(owner, 'tech')).status).toBe(200)
+    // Par personne visée, tous administrateurs confondus ; le refus ne consomme pas la place de l'administrateur.
+    expectLimited(await send(admin, 'tech'))
+    expect(lastAudit('member.password.send_reset')).toMatchObject({ result: 'failure', actor: { userId: users.admin }, organizationId: orgs.one, details: { error: 'RESET_LINK_RATE_LIMITED' } })
+    expect((await send(admin, 'shared')).status).toBe(200)
+    // Par administrateur, tous membres confondus.
+    expectLimited(await send(admin, 'device'))
+    expect((await send(coowner, 'device')).status).toBe(200)
+    expect(mailer.sent.length - before).toBe(5)
+    // Même personne visée depuis une autre organisation : un seul compteur.
+    const owner2 = await signedIn('owner2')
+    expect((await send(coowner, 'shared')).status).toBe(200)
+    expect((await send(owner2, 'shared', 'send-password-reset', orgs.two)).status).toBe(200)
+    expectLimited(await send(owner2, 'shared', 'send-password-reset', orgs.two))
+    // Les autres actions ne sont pas concernées.
+    expect((await send(admin, 'device', 'require-two-factor')).status).toBe(200)
   })
 
   it('déconnecter toutes les sessions', async () => {

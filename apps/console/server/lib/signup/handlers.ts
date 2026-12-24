@@ -1,11 +1,12 @@
 // Routes de l'inscription libre (ADR 0035, lot L3), montées par `server/api/public/signup/**`,
 // `server/api/console/signup/**` et par les tests. Inscription fermée (`service()` rend `null`) : 404, comme une
 // route qui n'existe pas.
-import { createError, defineEventHandler, getRequestHeader, getRequestHeaders, readBody, setResponseHeaders, setResponseStatus, type H3Event } from 'h3'
+import { createError, defineEventHandler, getRequestHeader, getRequestHeaders, setResponseHeaders, setResponseStatus, type H3Event } from 'h3'
 
 import type { SignupInfo } from '../../../shared/signup'
 import { ALTCHA_CHALLENGE_GLOBAL_LIMIT, ALTCHA_CHALLENGE_RATE_LIMIT, handleAltchaChallenge } from '../altcha'
 import type { Auth } from '../auth'
+import { CONSOLE_JSON_MAX_BODY_BYTES, readJsonBodyWithin } from '../body-limit'
 import { CLIENT_IP_HEADER } from '../ip-filter-handler'
 import { localeFromHeaders } from '../mail-templates'
 import { clientRateKey, createRateLimiter } from '../rate-limit'
@@ -55,8 +56,8 @@ function assertRate(limiter: ReturnType<typeof createRateLimiter>, event: H3Even
 }
 
 async function bodyOf(event: H3Event): Promise<Record<string, unknown>> {
-  // Corps illisible : traité comme vide, donc refusé par la validation.
-  const body = (await readBody(event).catch(() => null)) as unknown
+  // Corps illisible : traité comme vide, donc refusé par la validation. Trop grand : 413.
+  const body = await readJsonBodyWithin(event, CONSOLE_JSON_MAX_BODY_BYTES)
   return body && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>) : {}
 }
 

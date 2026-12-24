@@ -16,10 +16,11 @@
 // - Le callback Openapi est public (le prestataire n'a pas de session) : secret d'en-tête vérifié en temps
 //   constant, corps utilisé seulement pour désigner la demande, état relu chez le prestataire.
 
-import { createError, defineEventHandler, getRequestHeaders, getRouterParam, readBody, setResponseHeader, setResponseStatus, type H3Event } from 'h3'
+import { createError, defineEventHandler, getRequestHeaders, getRouterParam, setResponseHeader, setResponseStatus, type H3Event } from 'h3'
 
 import { isInstanceAdmin } from '../../../shared/access'
 import type { Auth } from '../auth'
+import { CONSOLE_JSON_MAX_BODY_BYTES, ESIGN_CALLBACK_MAX_BODY_BYTES, readJsonBodyWithin } from '../body-limit'
 import { inCidrs, parseIp, type Cidr } from '../ip-filter'
 import { CLIENT_IP_HEADER } from '../ip-filter-handler'
 import { createRateLimiter, type RateLimiter } from '../rate-limit'
@@ -160,7 +161,7 @@ async function withService<T>(deps: OnboardingHandlerDeps, event: H3Event, bucke
 }
 
 async function bodyOf(event: H3Event): Promise<Record<string, unknown>> {
-  const body = (await readBody(event).catch(() => null)) as unknown
+  const body = await readJsonBodyWithin(event, CONSOLE_JSON_MAX_BODY_BYTES)
   return body && typeof body === 'object' ? (body as Record<string, unknown>) : {}
 }
 
@@ -305,7 +306,7 @@ export function createOpenapiCallbackHandler(deps: {
     }
     const presented = getRequestHeaders(event)[OPENAPI_CALLBACK_SECRET_HEADER]
     if (!verifyCallbackSecret(presented, secret)) throw createError({ statusCode: 401, statusMessage: 'Unauthorized' })
-    const requestId = callbackRequestId(await readBody(event).catch(() => null))
+    const requestId = callbackRequestId(await readJsonBodyWithin(event, ESIGN_CALLBACK_MAX_BODY_BYTES))
     if (!requestId) throw createError({ statusCode: 400, statusMessage: 'Bad Request' })
     try {
       await service.onProviderCallback(requestId)
