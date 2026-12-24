@@ -1,30 +1,55 @@
 // Preuve de travail ALTCHA (issue #205) : défi signé, expirant, à usage unique ; route de défi.
-import { createHash } from 'node:crypto'
+import { createHash, createHmac } from 'node:crypto'
 
 import { describe, expect, it } from 'vitest'
 
-import { ALTCHA_MAX_NUMBER, ALTCHA_TTL_MS, createAltchaChallenge, createUsedChallenges, handleAltchaChallenge, verifyAltchaPayload, type AltchaChallenge } from '../../server/lib/altcha'
+import { ALTCHA_MAX_NUMBER, ALTCHA_SIGNUP_MAX_NUMBER, ALTCHA_TTL_MS, createAltchaChallenge, createUsedChallenges, handleAltchaChallenge, verifyAltchaPayload, type AltchaChallenge, type AltchaUse } from '../../server/lib/altcha'
 import { createRateLimiter, type LeadConfig } from '../../server/lib/lead'
 
 const KEY = 'k'.repeat(32)
 const sha = (t: string) => createHash('sha256').update(t).digest('hex')
 
-/** Ce que fait le widget : retrouver le nombre par essais successifs, puis encoder la solution. */
+// Le nombre secret est fixé à la création du défi : la solution est connue sans la recherche par essais
+// successifs du widget (jusqu'à 1 000 000 de hachages, plusieurs secondes sur un runner chargé).
+const SECRET = 4242
 const numbers = new WeakMap<AltchaChallenge, number>()
+function challenge(key = KEY, secret = SECRET, use: AltchaUse = 'form'): AltchaChallenge {
+  const c = createAltchaChallenge(key, 1_000_000, use, secret)
+  numbers.set(c, secret)
+  return c
+}
+/** Ce que renvoie le widget : la solution encodée (base64 d'un JSON). */
 function solve(c: AltchaChallenge, over: Record<string, unknown> = {}): string {
-  // Une seule recherche par défi (jusqu'à 1 000 000 de hachages) : les variantes altérées réutilisent le nombre.
-  let number = numbers.get(c)
-  if (number === undefined) {
-    number = 0
-    while (sha(`${c.salt}${number}`) !== c.challenge) number++
-    numbers.set(c, number)
-  }
+  const number = numbers.get(c)
+  if (number === undefined) throw new Error('défi créé hors de challenge()')
   return Buffer.from(JSON.stringify({ algorithm: c.algorithm, challenge: c.challenge, number, salt: c.salt, signature: c.signature, ...over })).toString('base64')
 }
 
 describe('défi et vérification', () => {
+  it('le défi est SHA-256(sel + nombre secret), signé par HMAC', () => {
+    const c = challenge()
+    expect(c.challenge).toBe(sha(`${c.salt}${SECRET}`))
+    expect(c.signature).toBe(createHmac('sha256', KEY).update(c.challenge).digest('hex'))
+  })
+  it('le nombre secret est tiré au hasard par défaut, borné sinon', () => {
+    const [a, b] = [createAltchaChallenge(KEY), createAltchaChallenge(KEY)]
+    expect(a.challenge).not.toBe(b.challenge)
+    expect(a.salt).not.toBe(b.salt)
+    for (const bad of [-1, ALTCHA_MAX_NUMBER + 1, 1.5]) expect(() => createAltchaChallenge(KEY, 1_000_000, 'form', bad)).toThrow(RangeError)
+  })
+  it.each([0, ALTCHA_MAX_NUMBER])('une solution aux bornes (%i) est acceptée', (secret) => {
+    expect(verifyAltchaPayload(solve(challenge(KEY, secret)), KEY, createUsedChallenges(), 1_000_001)).toBe(true)
+  })
+  it('inscription : le nombre secret suit la borne de son usage', () => {
+    const c = challenge(KEY, ALTCHA_SIGNUP_MAX_NUMBER, 'signup')
+    expect(verifyAltchaPayload(solve(c), KEY, createUsedChallenges(), 1_000_001, 'signup')).toBe(true)
+    expect(() => createAltchaChallenge(KEY, 1_000_000, 'signup', ALTCHA_SIGNUP_MAX_NUMBER + 1)).toThrow(RangeError)
+  })
+  it('un nombre au-delà de maxnumber est refusé', () => {
+    expect(verifyAltchaPayload(solve(challenge(), { number: ALTCHA_MAX_NUMBER + 1 }), KEY, createUsedChallenges(), 1_000_001)).toBe(false)
+  })
   it('une solution valable est acceptée une seule fois', () => {
-    const c = createAltchaChallenge(KEY, 1_000_000)
+    const c = challenge()
     const used = createUsedChallenges()
     const payload = solve(c)
     expect(c.maxnumber).toBe(ALTCHA_MAX_NUMBER)
@@ -32,17 +57,16 @@ describe('défi et vérification', () => {
     expect(verifyAltchaPayload(payload, KEY, used, 1_000_002)).toBe(false)
   })
   it('un défi expiré est refusé', () => {
-    const c = createAltchaChallenge(KEY, 1_000_000)
-    expect(verifyAltchaPayload(solve(c), KEY, createUsedChallenges(), 1_000_000 + ALTCHA_TTL_MS + 1000)).toBe(false)
+    expect(verifyAltchaPayload(solve(challenge()), KEY, createUsedChallenges(), 1_000_000 + ALTCHA_TTL_MS + 1000)).toBe(false)
   })
   it('un défi signé avec une autre clé est refusé', () => {
-    expect(verifyAltchaPayload(solve(createAltchaChallenge('x'.repeat(32), 1_000_000)), KEY, createUsedChallenges(), 1_000_001)).toBe(false)
+    expect(verifyAltchaPayload(solve(challenge('x'.repeat(32))), KEY, createUsedChallenges(), 1_000_001)).toBe(false)
   })
   it('un mauvais nombre, un sel ou une signature altérés, un autre algorithme : refusés', () => {
-    const c = createAltchaChallenge(KEY, 1_000_000)
+    const c = challenge()
     const used = createUsedChallenges()
     const ok = solve(c)
-    expect(verifyAltchaPayload(solve(c, { number: (numbers.get(c) ?? 0) + 1 }), KEY, used, 1_000_001)).toBe(false)
+    expect(verifyAltchaPayload(solve(c, { number: SECRET + 1 }), KEY, used, 1_000_001)).toBe(false)
     expect(verifyAltchaPayload(solve(c, { signature: '0'.repeat(64) }), KEY, used, 1_000_001)).toBe(false)
     expect(verifyAltchaPayload(solve(c, { salt: `${c.salt}x` }), KEY, used, 1_000_001)).toBe(false)
     expect(verifyAltchaPayload(solve(c, { algorithm: 'SHA-1' }), KEY, used, 1_000_001)).toBe(false)

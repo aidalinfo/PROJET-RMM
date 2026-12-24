@@ -37,11 +37,15 @@ export interface AltchaChallenge {
 const sha256 = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex')
 const hmac = (key: string, text: string) => createHmac('sha256', key).update(text, 'utf8').digest('hex')
 
-/** Émet un défi signé, valable `ALTCHA_TTL_MS`. */
-export function createAltchaChallenge(key: string, now = Date.now(), use: AltchaUse = 'form'): AltchaChallenge {
+/**
+ * Émet un défi signé, valable `ALTCHA_TTL_MS`. `secret` est le nombre à retrouver, tiré au hasard entre 0 et
+ * le maximum de l'usage ; les tests le fixent pour connaître la solution sans la chercher.
+ */
+export function createAltchaChallenge(key: string, now = Date.now(), use: AltchaUse = 'form', secret = randomInt(0, maxNumber(use) + 1)): AltchaChallenge {
+  if (!Number.isInteger(secret) || secret < 0 || secret > maxNumber(use)) throw new RangeError(`secret ALTCHA hors de [0, ${maxNumber(use)}]`)
   const expires = Math.floor((now + ALTCHA_TTL_MS) / 1000)
   const salt = `${randomBytes(12).toString('hex')}?expires=${expires}&${use === 'form' ? '' : `use=${use}&`}`
-  const challenge = sha256(`${salt}${randomInt(0, maxNumber(use) + 1)}`)
+  const challenge = sha256(`${salt}${secret}`)
   return { algorithm: 'SHA-256', challenge, maxnumber: maxNumber(use), salt, signature: hmac(key, challenge) }
 }
 
