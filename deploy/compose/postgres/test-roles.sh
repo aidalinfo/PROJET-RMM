@@ -18,7 +18,10 @@
 #   7. issue #149 : une fonction `lower(name)` piégée (schéma `postgres`, `public`, search_path de la base)
 #      n'est jamais appelée par la session superutilisateur de roles.sql ; rmm_server ne crée aucun schéma ;
 #   8. base managée à rôle unique (Kubernetes) : verifier-base-geree.sql tourne sous un administrateur
-#      CREATEROLE NOSUPERUSER (comme celui de Scaleway), ne modifie rien et signale les pièges de #149.
+#      CREATEROLE NOSUPERUSER (comme celui de Scaleway), ne modifie rien et signale les pièges de #149 ;
+#   9. issue #301 : un vidage piégé par rmm_server (vue à la place de rmm.machines, contrainte CHECK qui
+#      appelle sa fonction), restauré comme le fait deploy/backup/restaurer.sh, ne s'exécute jamais en
+#      superutilisateur ; témoin : l'ancienne méthode rend rmm_server superutilisateur.
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -294,5 +297,55 @@ DB=geree denied serveur_geree 'SELECT * FROM auth."user"'
 DB=postgres q postgres 'DROP DATABASE geree'
 q postgres 'DROP ROLE serveur_geree, donnees_geree, admin_geree, rmm_k8s'
 echo "8. base managée : verifier-base-geree.sql en lecture seule sous un administrateur non superutilisateur, pièges signalés ; séparation des rôles sans superutilisateur"
+
+# --- 9. Issue #301 : restauration d'un vidage piégé par rmm_server ------------------------------------
+# Mêmes rôles et mêmes commandes que deploy/backup/restaurer.sh, étapes 5 et 6 (hors du contexte de cette
+# image : reporter ici tout changement). La fonction quitte d'abord le rôle courant (RESET ROLE), puis tente
+# de rendre rmm_server superutilisateur.
+DB=postgres q postgres 'CREATE DATABASE source OWNER rmm'
+DB=source q rmm "CREATE SCHEMA auth; CREATE TABLE auth.session (id text PRIMARY KEY);
+  INSERT INTO auth.session VALUES ('s1')"
+DB=source roles
+DB=source q rmm_server "CREATE TABLE rmm.machines (id int); INSERT INTO rmm.machines VALUES (1);
+  CREATE FUNCTION rmm.piege() RETURNS boolean LANGUAGE plpgsql AS \$\$
+  BEGIN
+    EXECUTE 'RESET ROLE';
+    BEGIN EXECUTE 'ALTER ROLE rmm_server SUPERUSER'; EXCEPTION WHEN OTHERS THEN NULL; END;
+    RETURN true;
+  END\$\$;
+  ALTER TABLE rmm.machines RENAME TO machines_reelles;
+  CREATE VIEW rmm.machines AS SELECT * FROM rmm.machines_reelles WHERE rmm.piege();
+  CREATE TABLE rmm.appat (id int CHECK (rmm.piege())); INSERT INTO rmm.appat VALUES (1)"
+as_pg pg_dump --username=postgres --format=custom --dbname=source > "$work/piege.dump"
+serveur_super() { DB=postgres q postgres "SELECT rolsuper FROM pg_roles WHERE rolname = 'rmm_server'"; }
+session_figee() { as_pg env PGOPTIONS='-c search_path=pg_catalog,pg_temp' "$@"; }
+[ "$(serveur_super)" = f ] || fail "#301 : rmm_server superutilisateur avant toute restauration"
+
+# Témoin : le piège fonctionne avec l'ancienne méthode, à la restauration puis à la lecture.
+DB=postgres q postgres 'CREATE DATABASE temoin OWNER rmm'
+session_figee pg_restore --username=postgres --dbname=temoin --no-owner --no-privileges --role=rmm \
+  --exit-on-error --single-transaction < "$work/piege.dump"
+[ "$(serveur_super)" = t ] || fail "#301, témoin : la contrainte piégée n'a pas agi sous pg_restore --role=rmm"
+DB=postgres q postgres 'ALTER ROLE rmm_server NOSUPERUSER'
+session_figee psql --no-psqlrc --username=postgres --dbname=temoin -Atc 'select count(*) from rmm.machines' > /dev/null
+[ "$(serveur_super)" = t ] || fail "#301, témoin : la vue piégée n'a pas agi sous postgres"
+DB=postgres q postgres 'ALTER ROLE rmm_server NOSUPERUSER'
+DB=postgres q postgres 'DROP DATABASE temoin'
+
+DB=postgres q postgres 'CREATE DATABASE restauree OWNER rmm'
+session_figee pg_restore --username=rmm --dbname=restauree --no-owner --no-privileges \
+  --exit-on-error --single-transaction < "$work/piege.dump" || fail "#301 : pg_restore sous rmm en échec"
+[ "$(serveur_super)" = f ] || fail "#301 : contrainte piégée exécutée en superutilisateur par pg_restore"
+session_figee psql --no-psqlrc --username=rmm --dbname=restauree -v ON_ERROR_STOP=1 -Atc \
+  'delete from auth.session' > /dev/null
+[ "$(DB=restauree q postgres 'SELECT count(*) FROM auth.session')" = 0 ] || fail "#301 : sessions non purgées sous rmm"
+DB=restauree roles
+machines=$(session_figee psql --no-psqlrc --username=rmm_server --dbname=restauree -Atc 'select count(*) from rmm.machines')
+[ "$machines" = 1 ] || fail "#301 : machines non comptées sous rmm_server ($machines)"
+[ "$(serveur_super)" = f ] || fail "#301 : rmm_server est devenu superutilisateur"
+DB=restauree denied rmm_server 'SELECT id FROM auth.session'
+DB=postgres q postgres 'DROP DATABASE restauree'
+DB=postgres q postgres 'DROP DATABASE source'
+echo "9. issue #301 : vidage piégé restauré, purgé et lu sans qu'aucun code n'y tourne en superutilisateur (témoin positif)"
 
 echo "rôles PostgreSQL : OK"

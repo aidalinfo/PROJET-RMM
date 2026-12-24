@@ -193,8 +193,8 @@ docker compose config --images | sort -u
 sudo ss -Hltnu | awk '{print $1, $5}' | sort -u
 # D. compte et restrictions de chaque conteneur
 for c in $(docker compose ps -aq); do docker inspect "$c" --format '{{index .Config.Labels "com.docker.compose.service"}} compte={{.Config.User}} lecture-seule={{.HostConfig.ReadonlyRootfs}} retirées={{.HostConfig.CapDrop}} ajoutées={{.HostConfig.CapAdd}} {{.HostConfig.SecurityOpt}} processus={{.HostConfig.PidsLimit}} mémoire={{.HostConfig.Memory}}'; done
-# E. rôles PostgreSQL, puis comptes de la console
-sql() { docker compose exec -T -e PGOPTIONS='-c search_path=pg_catalog' db psql -U postgres -d rmm -Atc "$1" </dev/null; }
+# E. rôles PostgreSQL, puis comptes de la console (sous `rmm`, propriétaire de auth, jamais sous `postgres`)
+sql() { docker compose exec -T -e PGOPTIONS='-c search_path=pg_catalog' db psql -U rmm -d rmm -Atc "$1" </dev/null; }
 sql "select rolname, rolcanlogin, rolsuper from pg_roles where rolname !~ '^pg_' order by 1"
 sql "select r, n, has_schema_privilege(r, n, 'USAGE') from unnest(array['rmm','rmm_console_data','rmm_server']) r, unnest(array['auth','rmm']) n order by 1, 2"
 sql 'select email, role from auth."user" order by 1'

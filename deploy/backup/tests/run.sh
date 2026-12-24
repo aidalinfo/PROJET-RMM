@@ -348,6 +348,17 @@ purge=$(line_of 'delete from auth.session')
 [ "$purge" -gt "$(line_of 'pg_restore')" ] && [ "$purge" -lt "$(line_of 'compose up -d$')" ] \
   || fail "journal : purge des sessions hors de l'ordre (après la base, avant le démarrage)"
 ok "sessions de la console purgées après la base, avant le démarrage"
+# Issue #301 : le vidage peut porter une vue ou une contrainte piégée. Le superutilisateur ne se connecte
+# qu'une fois, avant la restauration, pour lire le catalogue ; la consigne finale ne le propose pas non plus.
+super=$(grep -n -e '--username=postgres' -e '-U postgres' -e '--role' "$journal" || true)
+[ "$(printf '%s\n' "$super" | grep -c .)" = 1 ] || fail "sessions superutilisateur inattendues : $super"
+case $super in *"from pg_tables "*) ;; *) fail "le superutilisateur lit autre chose que le catalogue : $super" ;; esac
+[ "${super%%:*}" -lt "$(line_of 'pg_restore')" ] || fail "session superutilisateur après la restauration"
+grep -q '3 machine(s) inscrite(s)' "$work/sortie" || fail "machines restaurées non comptées"
+! grep -q -e '-U postgres' -e '--username=postgres' "$work/sortie" \
+  || fail "la consigne finale fait lire la base restaurée au superutilisateur"
+grep -q -- '-U rmm_server -d rmm' "$work/sortie" || fail "consigne finale : suivi du parc sans le rôle rmm_server"
+ok "aucune session superutilisateur sur la base restaurée, ni dans la consigne finale"
 vp="$FAUX_ETAT/volumes/rmm_packages-data"
 [ "$(cat "$vp/sha256/$pkg1")" = MSI-faux-premier-paquet ] || fail "paquet 1 non restauré"
 [ "$(cat "$vp/sha256/$pkg2")" = EXE-faux-second-paquet ] || fail "paquet 2 non restauré"

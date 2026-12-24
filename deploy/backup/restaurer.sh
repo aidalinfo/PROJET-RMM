@@ -391,29 +391,33 @@ log "4 bis. dépôt de paquets → $packages_volume"
 restore_packages "$packages_volume"
 
 # 5. Base : démarrée seule, vérifiée vide, remplie.
-#    Sessions superutilisateur : search_path figé (issue #149). Le vidage restaure des objets de la
-#    console, propriétaire de la base ; aucun nom ne doit se résoudre dans un schéma qu'elle écrit.
-pg_superuser_env='PGOPTIONS=-c search_path=pg_catalog,pg_temp'
+#    Le vidage peut porter du code posé par un rmm-server compromis avant la sauvegarde (vue, fonction,
+#    contrainte, déclencheur, index sur expression) : il s'exécute avec les droits de la session qui
+#    touche l'objet. AUCUNE session superutilisateur ne touche donc un objet restauré (issue #301) :
+#    `postgres` ne lit que le catalogue, avant la restauration ; ensuite, vraies connexions des rôles
+#    applicatifs, par la socket locale du conteneur (sans mot de passe). Une session `postgres` passée en
+#    `rmm` (SET ROLE, `pg_restore --role`) ne suffit pas : le code appelé en sort par RESET ROLE.
+#    search_path figé partout (issue #149) : aucun nom ne se résout dans un schéma restauré.
+pg_session_env='PGOPTIONS=-c search_path=pg_catalog,pg_temp'
 log "5. base PostgreSQL"
 dc up -d --wait db > /dev/null || die "$EXIT_ERROR" "démarrage de db en échec"
-tables=$(dc exec -T --env "$pg_superuser_env" db psql --username=postgres --dbname=rmm -Atc \
+tables=$(dc exec -T --env "$pg_session_env" db psql --username=postgres --dbname=rmm -Atc \
   "select count(*) from pg_tables where schemaname in ('public', 'rmm', 'auth')" | tr -d '\r') \
   || die "$EXIT_ERROR" "lecture de la base en échec"
 [ "$tables" = 0 ] || die "$EXIT_REFUSED" "la base rmm contient déjà $tables table(s) : volume db-data \
 non vierge. Rien n'est écrasé (docker compose down, docker volume rm ${project}_db-data, puis relancer)."
 echo 1 > "$status_file"
 if ! { age_decrypt "$identity" "$backup/$DUMP_FILE"; echo $? > "$status_file"; } \
-  | dc exec -T --env "$pg_superuser_env" db pg_restore --username=postgres --dbname=rmm --no-owner --no-privileges --role=rmm \
+  | dc exec -T --env "$pg_session_env" db pg_restore --username=rmm --dbname=rmm --no-owner --no-privileges \
       --exit-on-error --single-transaction; then
   die "$EXIT_ERROR" "pg_restore en échec (transaction annulée : la base est restée vide)"
 fi
 [ "$(cat "$status_file")" = 0 ] || die "$EXIT_ERROR" "déchiffrement du vidage en échec"
-machines=$(dc exec -T --env "$pg_superuser_env" db psql --username=postgres --dbname=rmm -Atc \
-  "select count(*) from rmm.machines" | tr -d '\r') || machines="?"
-log "  base restaurée : $machines machine(s) inscrite(s)"
+log "  base restaurée"
 # Sessions de la console purgées (issue #35) : une session volée avant la sauvegarde, ou ouverte depuis
-# par un membre retiré, ne doit pas revivre avec la base restaurée. Chacun se reconnecte.
-dc exec -T --env "$pg_superuser_env" db psql --username=postgres --dbname=rmm -v ON_ERROR_STOP=1 -Atc \
+# par un membre retiré, ne doit pas revivre avec la base restaurée. Chacun se reconnecte. Session du rôle
+# `rmm`, à qui la restauration vient de donner la table.
+dc exec -T --env "$pg_session_env" db psql --username=rmm --dbname=rmm -v ON_ERROR_STOP=1 -Atc \
   "do \$\$ begin if to_regclass('auth.session') is not null then delete from auth.session; end if; end \$\$" \
   > /dev/null || die "$EXIT_ERROR" "purge des sessions de la console en échec"
 log "  sessions de la console purgées : chacun se reconnecte"
@@ -442,6 +446,12 @@ while [ "$stable" -lt 3 ]; do
   sleep 2
 done
 
+# Machines comptées seulement maintenant : db-roles vient de créer `rmm_server`, qui n'a aucun droit sur le
+# schéma `auth` (`rmm`, lui, le possède). Information seulement : un échec n'arrête rien.
+machines=$(dc exec -T --env "$pg_session_env" db psql --username=rmm_server --dbname=rmm -Atc \
+  "select count(*) from rmm.machines") || machines="?"
+log "  $(printf '%s' "$machines" | tr -d '\r') machine(s) inscrite(s) dans la base restaurée"
+
 log "7. empreinte du certificat agents servie par rmm-server"
 served=$(dc exec -T rmm-server /usr/local/bin/rmm-server cert-fingerprint 2>/dev/null \
   | tr -d '\r' | tail -n 1) || served=""
@@ -456,7 +466,7 @@ cat <<EOF
 Restauration terminée. Reste à faire :
   1. DNS : console.<domaine> et agents.<domaine> vers CE serveur (ports 80 et 443 ouverts).
   2. Suivre le retour du parc (reconnexion seule, repli plafonné à 30 s ; P6 : moins de 5 min) :
-       docker compose exec -e PGOPTIONS="-c search_path=pg_catalog" db psql -U postgres -d rmm -Atc \\
+       docker compose exec -e PGOPTIONS="-c search_path=pg_catalog" db psql -U rmm_server -d rmm -Atc \\
          "select status, count(*) from rmm.machines group by status"
   3. Se connecter à la console avec un compte existant (comptes, organisations et jetons restaurés).
   4. Le dossier amorcage/ (fichier d'amorçage, jetons écrits par la CLI) n'est pas sauvegardé : le
