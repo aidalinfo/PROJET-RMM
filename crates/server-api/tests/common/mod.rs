@@ -120,6 +120,9 @@ pub fn random_key() -> [u8; 32] {
 
 // ---------------------------------------------------------------- passerelle simulée
 
+/// Action intercalée par [`FakeHub::at_presence_check`].
+type PresenceAction = Box<dyn FnOnce() + Send>;
+
 /// Passerelle des agents en mémoire.
 pub struct FakeHub {
     online: Mutex<HashSet<AgentId>>,
@@ -132,6 +135,8 @@ pub struct FakeHub {
     updates_error: Mutex<Option<DispatchError>>,
     /// Agent qui ne joue pas le jeu à la lecture d'un journal (#114), à la place du journal servi.
     rogue_event_log: Mutex<Option<RogueEventLog>>,
+    /// Action jouée une fois, à la `n`-ième vérification de présence d'un agent.
+    on_presence: Mutex<Option<(usize, PresenceAction)>>,
     tx: broadcast::Sender<AgentEvent>,
 }
 
@@ -147,6 +152,7 @@ impl FakeHub {
             event_log_error: Mutex::new(None),
             updates_error: Mutex::new(None),
             rogue_event_log: Mutex::new(None),
+            on_presence: Mutex::new(None),
             tx,
         })
     }
@@ -163,6 +169,12 @@ impl FakeHub {
         } else {
             set.remove(&agent);
         }
+    }
+
+    /// Joue `action` à la `nth` vérification de présence (à partir de 1) qui suit, avant sa réponse :
+    /// intercale de façon déterministe un événement au milieu d'une requête.
+    pub fn at_presence_check(&self, nth: usize, action: impl FnOnce() + Send + 'static) {
+        *self.on_presence.lock().expect("verrou") = Some((nth, Box::new(action)));
     }
 
     /// Ordres reçus par l'agent, dans l'ordre.
@@ -231,6 +243,21 @@ impl FakeHub {
 
 impl AgentHub for FakeHub {
     fn is_online(&self, agent: &AgentId) -> bool {
+        let action = {
+            let mut slot = self.on_presence.lock().expect("verrou");
+            match slot.take() {
+                Some((nth, action)) if nth <= 1 => Some(action),
+                Some((nth, action)) => {
+                    *slot = Some((nth - 1, action));
+                    None
+                }
+                None => None,
+            }
+        };
+        // Verrou rendu : l'action peut elle-même interroger la passerelle.
+        if let Some(action) = action {
+            action();
+        }
         self.online.lock().expect("verrou").contains(agent)
     }
 

@@ -1104,6 +1104,86 @@ async fn le_reglage_coupe_ferme_la_session_et_une_seconde_session_sur_la_machine
     );
 }
 
+/// ADR 0022 : la session d'un agent IA est toujours la sienne. Un technicien ouvre le bureau entre
+/// les vérifications préalables et l'ouverture : la demande est refusée, la session du technicien
+/// reste telle quelle.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn l_agent_ia_n_ouvre_pas_de_session_si_un_technicien_vient_d_ouvrir_le_bureau() {
+    let app = app().await;
+    let f = fleet(&app, "PC-DEJA-OUVERT").await;
+    enable_desktop(&app, &f.org).await;
+    let user = random_user();
+    let mcp = app.mcp_actions_token(&user, &[(&f.org, "technician")]);
+    let proposed = app
+        .mcp_tool(
+            &mcp,
+            "desktop_session_propose",
+            json!({ "machine_id": f.machine.id, "reason": "dépannage" }),
+        )
+        .await;
+    let id = ok(&proposed)["request_id"].as_str().expect("id").to_owned();
+
+    // Première vérification de présence : celle d'avant la réservation. Seconde : l'ouverture.
+    let (relay, org) = (app.relay.clone(), f.org.clone());
+    let (machine, agent_id) = (f.machine.id, f.agent());
+    app.hub.at_presence_check(2, move || {
+        let params = ChannelParams::Desktop(rmm_protocol::relay::DesktopParams {
+            consent: rmm_protocol::relay::ConsentMode::Ask,
+            operator_name: "tech@exemple.fr".into(),
+            view_only: false,
+        });
+        tokio::task::block_in_place(|| {
+            tokio::runtime::Handle::current().block_on(relay.open_session(
+                &OrgScope::system_for(org, "test"),
+                machine,
+                agent_id,
+                params,
+            ))
+        })
+        .expect("bureau du technicien");
+    });
+    let token = app.token(&f.org, &user, "technician");
+    let approved = app
+        .post(&format!("/ai-actions/{id}/approve"), &token, json!({}))
+        .await;
+    approved.expect(StatusCode::CONFLICT);
+    assert_eq!(approved.code(), "desktop_in_use");
+
+    // Session du technicien intacte : seul ordre envoyé au poste, à son nom, aucun spectateur.
+    let (open, operator) = desktop_open(&app, &f).expect("bureau du technicien");
+    assert_eq!(operator, "tech@exemple.fr");
+    assert_eq!(app.relay.session_count(), 1);
+    let status = app
+        .relay
+        .status(&f.org, open.session_id)
+        .expect("session toujours ouverte");
+    assert_eq!(status.viewers, 0);
+
+    // Rien ne reste de l'agent IA ; le motif du refus est lisible.
+    let read = app.get(&format!("/ai-actions/{id}"), &token).await;
+    let read = read.json();
+    assert_eq!(read["status"], "refused");
+    assert_ne!(read["session_open"], true);
+    assert!(
+        read["decision_note"]
+            .as_str()
+            .is_some_and(|note| note.contains("déjà ouverte")),
+        "{read}"
+    );
+    refused(
+        &app.mcp_tool(&mcp, "desktop_screenshot", json!({ "id": id }))
+            .await,
+        "session_not_open",
+    );
+    assert!(
+        audited(&app, &f.org, "desktop.ai_session.open")
+            .await
+            .is_empty()
+    );
+    assert!(audited(&app, &f.org, "desktop.join").await.is_empty());
+}
+
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
 async fn un_refus_de_consentement_ferme_la_session_et_l_agent_le_lit() {

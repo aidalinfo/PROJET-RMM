@@ -202,7 +202,9 @@ Outils : `desktop_session_propose`, `desktop_screenshot`, `desktop_click`, `desk
 `desktop_scroll`, `desktop_type`, `desktop_key`, `desktop_select_screen`, `desktop_session_end`. Refus
 propres : `ai_desktop_disabled`, `desktop_busy`, `too_many_sessions`, `session_not_open`,
 `session_closed`, `session_expired`, `screenshot_required`, `screen_changed`, `no_image`,
-`untypable`. Route de la console : `POST /api/v1/ai-actions/{id}/stop`.
+`untypable`. Route de la console : `POST /api/v1/ai-actions/{id}/stop`. L'agent IA ne rejoint jamais
+une session de bureau existante : si une s'ouvre pendant la validation, la demande est refusée
+(`desktop_in_use`, motif dans `decision_note`).
 
 ## 6. Traçabilité (journalisation)
 

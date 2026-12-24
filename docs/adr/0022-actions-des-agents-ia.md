@@ -189,7 +189,9 @@ modèle d'une prise en main par un technicien.
   borne des demandes en attente, même écran et mêmes règles de validation (personne, connexion de
   moins de 15 minutes). Avant la réservation : machine en ligne, aucune session de bureau déjà ouverte
   sur la machine, une session d'agent IA par machine et trois par personne (409, la demande reste en
-  attente) ; ces bornes sont revérifiées sous un verrou à l'ouverture.
+  attente) ; ces bornes sont revérifiées sous un verrou à l'ouverture. L'agent IA ne rejoint jamais une
+  session de bureau existante : si une s'ouvre entre la réservation et l'ouverture, la demande est
+  refusée (`desktop_in_use`) et cette session reste inchangée.
 - **Ouverture** (`ai_desktop.rs`) : session de bureau du relais avec le consentement du **groupe**
   (inchangé) ; le nom présenté au poste est « Agent IA / AI agent (<adresse de la personne>) » dans le
   champ existant `operator_name` (aucun nouveau champ de protocole : les agents déjà déployés

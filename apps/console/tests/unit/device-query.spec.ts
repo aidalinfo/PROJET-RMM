@@ -57,4 +57,28 @@ describe('csvCell', () => {
     expect(csvCell('a,b')).toBe('"a,b"')
     expect(csvCell(null)).toBe('')
   })
+
+  it('neutralise aussi après des espaces de tête', () => {
+    expect(csvCell('  =1+1')).toBe(`'  =1+1`)
+    expect(csvCell('\u00a0@x')).toBe(`'\u00a0@x`)
+    expect(csvCell('\n+1')).toBe(`"'\n'+1"`)
+    expect(csvCell('  texte')).toBe('  texte')
+  })
+
+  it('met entre guillemets tout champ qui contient un séparateur', () => {
+    expect(csvCell('a;b')).toBe('"a;b"')
+    expect(csvCell('a\tb')).toBe('"a\tb"')
+    expect(csvCell('\ta')).toBe(`"'\ta"`)
+  })
+
+  it('neutralise aussi après un séparateur dans la valeur', () => {
+    expect(csvCell('a;=1+1')).toBe(`"a;'=1+1"`)
+    expect(csvCell('a; =1')).toBe(`"a; '=1"`)
+    expect(csvCell('a\t+1')).toBe(`"a\t'+1"`)
+    expect(csvCell('a\r\n-1')).toBe(`"a\r\n'-1"`)
+    expect(csvCell('a;\t@x;=2')).toBe(`"a;\t'@x;'=2"`)
+    expect(csvCell('a;"=1')).toBe(`"a;""'=1"`)
+    expect(csvCell('a;b=1-2')).toBe('"a;b=1-2"')
+    expect(csvCell('a,=1')).toBe('"a,=1"')
+  })
 })

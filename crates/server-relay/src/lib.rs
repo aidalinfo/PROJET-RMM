@@ -150,6 +150,9 @@ pub enum RelayError {
     /// Plafond de l'organisation atteint ([`RelayConfig::max_sessions_per_org`]).
     #[error("trop de sessions ouvertes pour cette organisation")]
     OrgBusy,
+    /// Une session de même nature est déjà ouverte sur la machine ([`Relay::open_exclusive_session`]).
+    #[error("une session est déjà ouverte sur la machine")]
+    AlreadyOpen,
     #[error("ordre non remis à l'agent : {0}")]
     Dispatch(DispatchError),
     #[error(transparent)]
@@ -195,6 +198,17 @@ impl Opening {
             Self::Transfer(spec) => json!({ "machine_id": machine, "transfer": spec.details() }),
         }
     }
+}
+
+/// Que faire si une session de même nature est déjà ouverte sur la machine.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum IfOpen {
+    /// En ouvrir une autre à côté (terminal, transfert).
+    OpenAnother,
+    /// La rejoindre ([`Relay::open_or_join_session`]).
+    Join,
+    /// Refuser, sans rien changer à celle qui est ouverte ([`Relay::open_exclusive_session`]).
+    Refuse,
 }
 
 /// Issue de [`Relay::open_or_join_session`].
@@ -593,7 +607,13 @@ impl Relay {
         params: ChannelParams,
     ) -> Result<ViewerGrant, RelayError> {
         match self
-            .open(scope, machine, agent, Opening::Channel(params), false)
+            .open(
+                scope,
+                machine,
+                agent,
+                Opening::Channel(params),
+                IfOpen::OpenAnother,
+            )
             .await?
         {
             Opened::New(grant) | Opened::Joined(grant) => Ok(grant),
@@ -611,7 +631,13 @@ impl Relay {
         spec: TransferSpec,
     ) -> Result<ViewerGrant, RelayError> {
         match self
-            .open(scope, machine, agent, Opening::Transfer(spec), false)
+            .open(
+                scope,
+                machine,
+                agent,
+                Opening::Transfer(spec),
+                IfOpen::OpenAnother,
+            )
             .await?
         {
             Opened::New(grant) | Opened::Joined(grant) => Ok(grant),
@@ -630,8 +656,39 @@ impl Relay {
         agent: AgentId,
         params: ChannelParams,
     ) -> Result<Opened, RelayError> {
-        self.open(scope, machine, agent, Opening::Channel(params), true)
-            .await
+        self.open(
+            scope,
+            machine,
+            agent,
+            Opening::Channel(params),
+            IfOpen::Join,
+        )
+        .await
+    }
+
+    /// Ouvre une session comme [`Relay::open_session`], seulement si aucune de même nature n'est
+    /// ouverte sur la machine dans l'organisation de `scope` ; sinon [`RelayError::AlreadyOpen`] :
+    /// la session ouverte est inchangée, aucun jeton n'est émis, rien n'est envoyé à l'agent.
+    /// Atomique, comme [`Relay::open_or_join_session`].
+    pub async fn open_exclusive_session(
+        &self,
+        scope: &OrgScope,
+        machine: MachineId,
+        agent: AgentId,
+        params: ChannelParams,
+    ) -> Result<ViewerGrant, RelayError> {
+        match self
+            .open(
+                scope,
+                machine,
+                agent,
+                Opening::Channel(params),
+                IfOpen::Refuse,
+            )
+            .await?
+        {
+            Opened::New(grant) | Opened::Joined(grant) => Ok(grant),
+        }
     }
 
     async fn open(
@@ -640,7 +697,7 @@ impl Relay {
         machine: MachineId,
         agent: AgentId,
         opening: Opening,
-        join_open: bool,
+        if_open: IfOpen,
     ) -> Result<Opened, RelayError> {
         let kind = opening.kind();
         let actions = audit_actions(kind);
@@ -741,7 +798,7 @@ impl Relay {
         {
             // Trouver ou réserver, sous un seul verrou : aucun second appel ne peut s'intercaler.
             let mut sessions = lock(&self.inner.sessions);
-            if join_open
+            if if_open != IfOpen::OpenAnother
                 && let Some(open) = sessions.values().find(|open| {
                     open.org == *scope.org_id()
                         && open.machine == machine
@@ -749,6 +806,9 @@ impl Relay {
                         && !open.closed.is_cancelled()
                 })
             {
+                if if_open == IfOpen::Refuse {
+                    return Err(RelayError::AlreadyOpen);
+                }
                 lock(&open.state).viewer_grants.push(join_grant);
                 return Ok(Opened::Joined(ViewerGrant {
                     session_id: open.id,
