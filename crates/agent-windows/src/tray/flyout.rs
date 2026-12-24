@@ -5,7 +5,7 @@
 //! minutes, bouton « Arrêter » ; pied : poste, adresse et état de la connexion, et « Tout arrêter »
 //! à partir de deux sessions.
 
-use rmm_desktop::tray::view::{Glyph, Tint, duration_text, operator_name};
+use rmm_desktop::tray::view::{Glyph, Tint, duration_text, idle_detail, operator_name};
 use rmm_desktop::tray::{Lang, MenuSession, MenuState};
 use rmm_protocol::ids::SessionId;
 use rmm_protocol::relay::ChannelKind;
@@ -89,20 +89,14 @@ pub fn flyout(state: &MenuState, lang: Lang) -> Flyout {
     }
     .to_owned();
     let subtitle = match (lang, count) {
-        (Lang::Fr, 0) => "Aucun technicien connecté à ce PC".to_owned(),
+        (Lang::Fr, 0) => "Aucune session de technicien sur ce PC".to_owned(),
         (Lang::Fr, 1) => "1 session de technicien sur ce PC".to_owned(),
         (Lang::Fr, n) => format!("{n} sessions de techniciens sur ce PC"),
-        (Lang::En, 0) => "No technician connected to this PC".to_owned(),
+        (Lang::En, 0) => "No technician session on this PC".to_owned(),
         (Lang::En, 1) => "1 technician session on this PC".to_owned(),
         (Lang::En, n) => format!("{n} technician sessions on this PC"),
     };
-    let empty = (count == 0).then(|| {
-        match lang {
-            Lang::Fr => "Personne n'a accès à ce PC en ce moment.",
-            Lang::En => "Nobody has access to this PC right now.",
-        }
-        .to_owned()
-    });
+    let empty = (count == 0).then(|| idle_detail(lang).to_owned());
     let rows = state
         .sessions
         .iter()
@@ -290,10 +284,10 @@ mod tests {
         quiet.connected = false;
         quiet.device = None;
         let model = flyout(&quiet, Lang::En);
-        assert_eq!(model.subtitle, "No technician connected to this PC");
+        assert_eq!(model.subtitle, "No technician session on this PC");
         assert_eq!(
             model.empty.as_deref(),
-            Some("Nobody has access to this PC right now.")
+            Some("Other remote actions are not shown here.")
         );
         assert_eq!(model.stop_all, None);
         assert_eq!(model.footer, ("This PC · offline".into(), Tint::Gray));

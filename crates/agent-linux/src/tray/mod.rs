@@ -257,8 +257,8 @@ mod tests {
             entries,
             vec![
                 Entry::Label("Assistance à distance".into()),
-                Entry::Label("Aucun technicien connecté".into()),
-                Entry::Label("Personne n'a accès à ce poste en ce moment.".into()),
+                Entry::Label("Aucune session de technicien en cours".into()),
+                Entry::Label("Autres actions à distance non affichées ici.".into()),
                 Entry::Separator,
                 Entry::Label("ubuntu-ks · 10.0.4.30".into()),
             ]

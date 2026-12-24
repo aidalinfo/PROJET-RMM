@@ -69,7 +69,8 @@ flyout (2a). Le récapitulatif 2e est une notification Windows plutôt qu'un fly
 
 1. Agent de la tâche installé et en ligne ; une session ouverte sur le PC.
 2. Dans la zone de notification (éventuellement sous ^, à épingler dans Paramètres → Personnalisation
-   → Barre des tâches) : la bouée. Clic : « Aucun technicien connecté à ce PC », pied avec le poste.
+   → Barre des tâches) : la bouée. Clic : « Aucune session de technicien sur ce PC », « Autres actions à
+   distance non affichées ici. », pied avec le poste.
 3. Console : ouvrir un terminal → pastille orange, notification « Terminal ouvert », ligne
    « Terminal — technicien · à l'instant » ; « Arrêter » → le terminal se ferme, notification
    « Session terminée », audit `terminal.close` « fin côté agent : fermée par l'utilisateur du poste ».
