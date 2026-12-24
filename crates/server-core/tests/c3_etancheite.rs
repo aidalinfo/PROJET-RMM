@@ -56,7 +56,7 @@ use rmm_server_core::repo::terminal_recordings::{
 use rmm_server_core::store::StoredFile;
 use rmm_server_core::{
     AuditEvent, AuditFilter, Database, GroupId, MachineId, MaintenanceWindowId, OrgFeatures, OrgId,
-    OrgRole, OrgScope, PackageId, PackageVersionId, PageRequest, UpdateCampaignId,
+    OrgRole, OrgScope, PackageId, PackageVersionId, PageRequest, UpdateCampaignId, UserId,
 };
 use time::{Duration, OffsetDateTime};
 
@@ -536,6 +536,7 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
         &db,
         (&a, &agent_a.scope),
         (machine_a, machine_b),
+        (&b, group_b.id),
         agent_b.machine.agent_id,
         &lot5_b,
         &mut covered,
@@ -548,6 +549,7 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
         &db,
         (&a, &agent_a.scope),
         (machine_a, machine_b),
+        (&b, group_b.id),
         (campaign_b, &version_b),
         &mut covered,
     )
@@ -907,29 +909,86 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
         db.get_ai_action_request(&a, request_b).await,
         "get_ai_action_request",
     );
+    // La même personne, membre des deux organisations, avec la portée de A : les requêtes qui
+    // filtrent aussi la personne ne sont alors arrêtées que par le filtre d'organisation.
+    let same_person_in_a = OrgScope::from_verified_claims(
+        org_a.clone(),
+        UserId::new(b.actor().id()).expect("personne de B"),
+        OrgRole::Owner,
+    );
     // Lecture de l'agent IA (issue #66), même avec le client OAuth de la demande de B.
     assert_not_found(
-        db.get_agent_ai_action_request(&a, request_b, "client-b")
+        db.get_agent_ai_action_request(&same_person_in_a, request_b, "client-b")
             .await,
         "get_agent_ai_action_request",
     );
     assert_not_found(
-        db.reserve_ai_action_request(&a, request_b).await,
+        db.reserve_ai_action_request(&same_person_in_a, request_b)
+            .await,
         "reserve_ai_action_request",
     );
     assert_not_found(
-        db.refuse_ai_action_request(&a, request_b, Some("non"))
+        db.refuse_ai_action_request(&same_person_in_a, request_b, Some("non"))
             .await,
         "refuse_ai_action_request",
     );
     assert_not_found(
-        db.cancel_ai_action_request(&a, request_b, "client-b").await,
+        db.cancel_ai_action_request(&same_person_in_a, request_b, "client-b")
+            .await,
         "cancel_ai_action_request",
     );
+    // Une demande de B en cours de validation et une session de bureau ouverte dans B : les états
+    // qu'attendent la fin de validation, la clôture et le balayage du planificateur.
+    let approving_b = db
+        .create_ai_action_request(
+            &b,
+            NewAiActionRequest {
+                client_id: "client-b".into(),
+                reason: "Vider la file d'impression de B".into(),
+                shell: Shell::PowerShell,
+                context: ExecContext::System,
+                timeout_secs: 60,
+                script_id: None,
+                script_body: "Get-Date".into(),
+                parameters: Vec::new(),
+                targets: AiActionTargets::Machines(vec![machine_b]),
+            },
+        )
+        .await
+        .expect("demande B à valider")
+        .id;
+    db.reserve_ai_action_request(&b, approving_b)
+        .await
+        .expect("réservation par B");
+    let session_b = db
+        .create_ai_desktop_request(
+            &b,
+            NewAiDesktopRequest {
+                client_id: "client-b".into(),
+                reason: "Dépanner le poste de B".into(),
+                machine: machine_b,
+                duration_minutes: 15,
+            },
+        )
+        .await
+        .expect("demande de session B")
+        .id;
+    db.reserve_ai_action_request(&b, session_b)
+        .await
+        .expect("réservation de la session par B");
+    db.finish_ai_action_request(
+        &b,
+        session_b,
+        AiActionOutcome::SessionOpened {
+            session_id: uuid::Uuid::new_v4(),
+        },
+    )
+    .await
+    .expect("session de B ouverte");
     assert_not_found(
         db.finish_ai_action_request(
             &a,
-            request_b,
+            approving_b,
             AiActionOutcome::Approved {
                 execution_id: job_b.id.0,
             },
@@ -954,8 +1013,9 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
         .await
         .expect("list_ai_action_requests (client de B)");
     assert!(listed.items.is_empty());
+    // Deux jours plus tard, les trois écritures du balayage auraient chacune une ligne de B.
     assert_eq!(
-        db.expire_ai_action_requests(&a, OffsetDateTime::now_utc() + Duration::hours(1))
+        db.expire_ai_action_requests(&a, OffsetDateTime::now_utc() + Duration::days(2))
             .await
             .expect("expire A"),
         0
@@ -1011,7 +1071,7 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
         "create_ai_desktop_request (machine de B)",
     );
     assert!(
-        !db.close_ai_desktop_session(&a, request_b, "fin", 0)
+        !db.close_ai_desktop_session(&a, session_b, "fin", 0)
             .await
             .expect("close_ai_desktop_session depuis A")
     );
@@ -1053,6 +1113,17 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
         .expect("demande B intacte");
     assert_eq!(intact.status, AiActionStatus::Pending);
     assert!(intact.decided_by.is_none());
+    let intact = db
+        .get_ai_action_request(&b, approving_b)
+        .await
+        .expect("validation de B intacte");
+    assert_eq!(intact.status, AiActionStatus::Approving);
+    let intact = db
+        .get_ai_action_request(&b, session_b)
+        .await
+        .expect("session de B intacte");
+    assert_eq!(intact.status, AiActionStatus::Approved);
+    assert!(intact.session_closed_at.is_none());
     covered.insert("ai_action_request");
 
     // --- org_terminal_recording : le réglage de B ne se lit ni ne s'écrit avec la portée de A.
@@ -2100,6 +2171,7 @@ async fn lot5_a_reaches_nothing_of_b(
     db: &Database,
     (a, agent_a): (&OrgScope, &OrgScope),
     (machine_a, machine_b): (MachineId, MachineId),
+    (scope_b, group_b): (&OrgScope, GroupId),
     agent_b: AgentId,
     b: &Lot5B,
     covered: &mut BTreeSet<&'static str>,
@@ -2287,6 +2359,18 @@ async fn lot5_a_reaches_nothing_of_b(
         "create_deployment sur une machine de B",
     );
     assert_not_found(
+        db.create_deployment(
+            a,
+            NewDeployment {
+                targets: DeploymentTargets::Group(group_b),
+                ..package_deployment(own_version.id, Vec::new(), None)
+            },
+            now,
+        )
+        .await,
+        "create_deployment sur un groupe de B",
+    );
+    assert_not_found(
         db.claim_targets(
             a,
             b.deployment,
@@ -2301,11 +2385,29 @@ async fn lot5_a_reaches_nothing_of_b(
         .await,
         "claim_targets",
     );
+    // La cible de B du lot est réservée : il faut un déploiement de B encore en attente pour que
+    // seul le filtre d'organisation puisse vider la liste vue de A.
+    let waiting_b = db
+        .create_deployment(
+            scope_b,
+            package_deployment(b.version, vec![machine_b], None),
+            now,
+        )
+        .await
+        .expect("déploiement de B en attente");
+    assert_eq!(
+        db.deployment_candidates(scope_b, waiting_b.id)
+            .await
+            .expect("candidats de B")
+            .len(),
+        1
+    );
     assert!(
-        db.deployment_candidates(a, b.deployment)
+        db.deployment_candidates(a, waiting_b.id)
             .await
             .expect("candidats")
-            .is_empty()
+            .is_empty(),
+        "deployment_candidates"
     );
     // Vise directement le filtre d'organisation de `expire_overdue_targets` : la cible de B est
     // `running` et son échéance est passée de loin. Sa sélection verrouillée est le seul filtre
@@ -2692,6 +2794,7 @@ async fn agent_updates_a_reach_nothing_of_b(
     db: &Database,
     (a, agent_a): (&OrgScope, &OrgScope),
     (machine_a, machine_b): (MachineId, MachineId),
+    (b, group_b): (&OrgScope, GroupId),
     (campaign_b, version_b): (UpdateCampaignId, &str),
     covered: &mut BTreeSet<&'static str>,
 ) {
@@ -2733,6 +2836,36 @@ async fn agent_updates_a_reach_nothing_of_b(
         .await,
         "create_agent_update_campaign (machine de B)",
     );
+    let campaigns_of_b = db
+        .list_agent_update_campaigns(b, page())
+        .await
+        .expect("campagnes B")
+        .items
+        .len();
+    assert_not_found(
+        db.create_agent_update_campaign(
+            a,
+            NewCampaign {
+                name: "pirate".into(),
+                version: version_b.to_owned(),
+                targets: CampaignTargets::Group(group_b),
+                batch_size: None,
+                failure_threshold_percent: None,
+                rollback_after_secs: None,
+                deadline_hours: None,
+            },
+        )
+        .await,
+        "create_agent_update_campaign (groupe de B)",
+    );
+    assert_eq!(
+        db.list_agent_update_campaigns(b, page())
+            .await
+            .expect("campagnes B")
+            .items
+            .len(),
+        campaigns_of_b
+    );
     covered.insert("agent_update_campaigns");
 
     // --- agent_update_targets
@@ -2740,11 +2873,46 @@ async fn agent_updates_a_reach_nothing_of_b(
         db.list_agent_update_targets(a, campaign_b).await,
         "list_agent_update_targets",
     );
+    // La cible de B de `campaign_b` est réservée : il faut une cible de B encore en attente pour
+    // que seul le filtre d'organisation puisse vider la liste vue de A.
+    let other_b = enrolled_machine(
+        db,
+        b,
+        &db.get_group(b, group_b).await.expect("groupe B"),
+        "PC-B-2",
+    )
+    .await
+    .machine
+    .id;
+    let waiting_b = db
+        .create_agent_update_campaign(
+            b,
+            NewCampaign {
+                name: "Campagne Bravo en attente".into(),
+                version: version_b.to_owned(),
+                targets: CampaignTargets::Machines(vec![other_b]),
+                batch_size: None,
+                failure_threshold_percent: None,
+                rollback_after_secs: None,
+                deadline_hours: None,
+            },
+        )
+        .await
+        .expect("campagne B en attente");
+    let system_b = OrgScope::system_for(b.org_id().clone(), "c3");
+    assert_eq!(
+        db.campaign_candidates(&system_b, waiting_b.id)
+            .await
+            .expect("candidats de B")
+            .len(),
+        1
+    );
     assert!(
-        db.campaign_candidates(&system_a, campaign_b)
+        db.campaign_candidates(&system_a, waiting_b.id)
             .await
             .expect("candidats")
-            .is_empty()
+            .is_empty(),
+        "campaign_candidates"
     );
     assert_not_found(
         db.claim_update_targets(&system_a, campaign_b, &[(machine_b, [7; 32])], now, now)
@@ -2918,6 +3086,54 @@ async fn scheduled_tasks_a_reach_nothing_of_b(
         );
     }
 
+    // Modifier sa propre tâche avec une ressource de B : introuvable, et la tâche ne change pas.
+    let task_a = db
+        .create_scheduled_task(a, request(script_a.id, mine.clone(), None), created)
+        .await
+        .expect("tâche A");
+    let before = db.get_scheduled_task(a, task_a.id).await.expect("tâche A");
+    for (what, update) in [
+        (
+            "script de B",
+            ScheduledTaskUpdate {
+                script_id: Some(script_b),
+                ..ScheduledTaskUpdate::default()
+            },
+        ),
+        (
+            "groupe de B",
+            ScheduledTaskUpdate {
+                targets: Some(ScheduledTargets::Group(group_b)),
+                ..ScheduledTaskUpdate::default()
+            },
+        ),
+        (
+            "machine de B",
+            ScheduledTaskUpdate {
+                targets: Some(ScheduledTargets::Machines(vec![machine_a, machine_b])),
+                ..ScheduledTaskUpdate::default()
+            },
+        ),
+        (
+            "fenêtre de B",
+            ScheduledTaskUpdate {
+                maintenance_window_id: Some(Some(window_b)),
+                ..ScheduledTaskUpdate::default()
+            },
+        ),
+    ] {
+        assert_not_found(
+            db.update_scheduled_task(a, task_a.id, update, created)
+                .await,
+            &format!("update_scheduled_task avec un(e) {what}"),
+        );
+        assert_eq!(
+            db.get_scheduled_task(a, task_a.id).await.expect("tâche A"),
+            before,
+            "tâche A modifiée ({what})"
+        );
+    }
+
     // Le planificateur dans la portée de A ne touche rien de B.
     let system_a = OrgScope::system_for(a.org_id().clone(), "test");
     let later = occurrence + Duration::days(30);
@@ -2949,9 +3165,32 @@ async fn scheduled_tasks_a_reach_nothing_of_b(
             .expect("réservation"),
         "claim_queued_command"
     );
+    assert!(
+        !db.fail_queued_command_unsupported(&system_a, job_b, machine_b, occurrence)
+            .await
+            .expect("échec pour agent trop ancien"),
+        "fail_queued_command_unsupported"
+    );
+    // La remise en attente n'agit que sur un passage réservé : B réserve le sien d'abord.
+    assert!(
+        db.claim_queued_command(&system_b, job_b, machine_b, occurrence)
+            .await
+            .expect("réservation par B")
+    );
     db.requeue_command(&system_a, job_b, machine_b)
         .await
-        .expect("remise en attente");
+        .expect("remise en attente sans effet");
+    assert_eq!(
+        db.get_command_result(b, job_b, machine_b)
+            .await
+            .expect("passage réservé de B")
+            .status,
+        ResultStatus::Pending,
+        "requeue_command"
+    );
+    db.requeue_command(&system_b, job_b, machine_b)
+        .await
+        .expect("remise en attente par B");
     assert_eq!(
         db.expire_queued_commands(&system_a, later)
             .await

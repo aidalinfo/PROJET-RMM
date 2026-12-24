@@ -13,13 +13,15 @@ use axum::http::{Method, StatusCode};
 use common::*;
 use rmm_protocol::command::{ExecContext, Shell};
 use rmm_server_core::repo::ai_access::AiAccessSettings;
-use rmm_server_core::repo::ai_actions::{AiActionTargets, NewAiActionRequest};
+use rmm_server_core::repo::ai_actions::{
+    AiActionOutcome, AiActionTargets, NewAiActionRequest, NewAiDesktopRequest,
+};
 use rmm_server_core::repo::commands::NewCommandJob;
 use rmm_server_core::repo::deployments::{DeploymentPayload, DeploymentTargets, NewDeployment};
 use rmm_server_core::repo::maintenance::{NewMaintenanceWindow, WindowRule};
 use rmm_server_core::repo::packages::NewPackage;
 use rmm_server_core::repo::scripts::NewScript;
-use rmm_server_core::{OrgId, OrgScope, PageRequest};
+use rmm_server_core::{OrgId, OrgRole, OrgScope, PageRequest, UserId};
 use serde_json::{Value, json};
 use time::OffsetDateTime;
 
@@ -740,12 +742,21 @@ async fn c3_mcp_un_jeton_de_a_n_atteint_aucune_ressource_de_b() {
         .await
         .expect("déploiement B");
 
+    // Demandes de B proposées par la même personne et le même client OAuth que le jeton de A : la
+    // lecture d'une demande par l'agent filtre aussi les deux, seul le filtre d'organisation doit
+    // donc l'arrêter.
+    let user = random_user();
+    let same_person_in_b = OrgScope::from_verified_claims(
+        b.org.clone(),
+        UserId::new(user.clone()).expect("personne"),
+        OrgRole::Owner,
+    );
     let request_b = app
         .db
         .create_ai_action_request(
-            &b.scope,
+            &same_person_in_b,
             NewAiActionRequest {
-                client_id: "client-bravo".into(),
+                client_id: MCP_CLIENT.into(),
                 reason: "Justification Bravo MCP".into(),
                 shell: Shell::PowerShell,
                 context: ExecContext::System,
@@ -758,13 +769,42 @@ async fn c3_mcp_un_jeton_de_a_n_atteint_aucune_ressource_de_b() {
         )
         .await
         .expect("demande B");
+    // Une session de dépannage visuel ouverte dans B, pour les outils `desktop_*`.
+    let session_b = app
+        .db
+        .create_ai_desktop_request(
+            &same_person_in_b,
+            NewAiDesktopRequest {
+                client_id: MCP_CLIENT.into(),
+                reason: "Justification Bravo MCP, écran".into(),
+                machine: b.machine.id,
+                duration_minutes: 15,
+            },
+        )
+        .await
+        .expect("demande de session B")
+        .id;
+    app.db
+        .reserve_ai_action_request(&same_person_in_b, session_b)
+        .await
+        .expect("réservation de la session");
+    app.db
+        .finish_ai_action_request(
+            &same_person_in_b,
+            session_b,
+            AiActionOutcome::SessionOpened {
+                session_id: uuid::Uuid::new_v4(),
+            },
+        )
+        .await
+        .expect("session de B ouverte");
     // A ouvre aussi les actions : les outils d'action vont jusqu'à la couche d'accès aux données.
     enable_ai_actions(&app, &a.org).await;
 
-    let user = random_user();
     let token = app.mcp_actions_token(&user, &[(&a.org, "owner")]);
     let markers = [
         request_b.id.to_string(),
+        session_b.to_string(),
         "Justification Bravo MCP".to_owned(),
         "Script-Bravo-MCP".to_owned(),
         b.org.as_str().to_owned(),
@@ -881,7 +921,7 @@ async fn c3_mcp_un_jeton_de_a_n_atteint_aucune_ressource_de_b() {
         )
         .await
         .expect("dépannage visuel de A");
-    let rb = request_b.id.to_string();
+    let rb = session_b.to_string();
     let desktop_by_id: [(&'static str, Value); 9] = [
         (
             "desktop_session_propose",
@@ -919,6 +959,16 @@ async fn c3_mcp_un_jeton_de_a_n_atteint_aucune_ressource_de_b() {
         intact.status,
         rmm_server_core::repo::ai_actions::AiActionStatus::Pending
     );
+    let intact = app
+        .db
+        .get_ai_action_request(&b.scope, session_b)
+        .await
+        .expect("session B");
+    assert_eq!(
+        intact.status,
+        rmm_server_core::repo::ai_actions::AiActionStatus::Approved
+    );
+    assert!(intact.session_closed_at.is_none());
 
     // Listes et recherches de A : rien de B (marqueurs vérifiés par `call`).
     for (tool, args) in [
