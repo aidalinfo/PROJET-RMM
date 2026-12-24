@@ -6,7 +6,7 @@
 //! - [`inventory`] : inventaire complet du lot 1 (version de macOS et build, modèle, numéro de
 //!   série, processeur, mémoire, disques, interfaces, utilisateurs connectés, démarrage,
 //!   applications et paquets `pkgutil`) ;
-//! - [`session`] : utilisateur de la console (`scutil`) et lancement d'un programme dans sa session
+//! - [`session`] : utilisateur de la console (SystemConfiguration) et lancement d'un programme dans sa session
 //!   (`launchctl asuser` puis `sudo -u`) ;
 //! - [`package`] : installation d'un `.pkg` téléchargé (`installer -pkg … -target /`), taille et
 //!   SHA-256 vérifiées **avant** toute exécution, délai, journal borné ;

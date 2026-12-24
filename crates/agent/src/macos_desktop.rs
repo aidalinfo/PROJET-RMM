@@ -1,7 +1,7 @@
 //! Bureau distant de l'agent macOS, côté démon (lot 10, phase 2 ; décisions :
 //! `docs/adr/0019-bureau-distant-macos.md`).
 //!
-//! 1. Utilisateur de la console (`scutil`) : personne ou fenêtre de connexion →
+//! 1. Utilisateur de la console ([`session::console_user`]) : personne ou fenêtre de connexion →
 //!    `no_interactive_session` (pas de capture de la fenêtre de connexion dans cette phase).
 //! 2. Consentement du groupe (`ask`, `notify`, `none`) : dialogue `osascript` dans la session de
 //!    l'utilisateur ([`rmm_agent_macos::desktop::consent`]).
@@ -133,8 +133,7 @@ pub async fn open_desktop(
     tracing::info!(%session_id, user = %user.name, "bureau distant macOS : assistant lancé");
 
     let initial = user.uid;
-    let watch: ConsoleWatch =
-        Arc::new(move || session::console_user().is_some_and(|now| now.uid == initial));
+    let watch: ConsoleWatch = Arc::new(move || session::still_at_console(initial));
     desktop_helper::relay(
         relay,
         context,

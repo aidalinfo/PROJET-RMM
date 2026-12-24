@@ -8,7 +8,11 @@
   X11 : ADR 0010 ; signature de l'agent macOS : ADR 0017.
 - **Révisé par** : ADR 0033 (issue #52, 16/12/2026) : l'assistant est relié au démon par une paire
   de sockets Unix (plus par des tubes) et vérifie que le pair est root avant tout appel TCC ; le
-  binaire est signé avec le *hardened runtime*.
+  binaire est signé avec le *hardened runtime*. Issue #285 (24/12/2026) : l'utilisateur de la console
+  n'est plus lu dans le texte de `scutil`, mais par `SCDynamicStoreCopyConsoleUser`
+  (SystemConfiguration, chargé à l'exécution comme les autres frameworks). L'UID fait foi, le nom
+  vient de la base des comptes ; si elle se contredit ou ne répond pas, aucun utilisateur. Une prise en
+  main ouverte ne surveille que l'UID.
 
 ## Question
 
@@ -47,7 +51,7 @@ framework ?
 | **LaunchAgent** par utilisateur (`/Library/LaunchAgents`, `launchctl bootstrap gui/<uid>`), relié au démon par une socket Unix (pair authentifié par `getpeereid`) | Écarté pour cette phase : un plist de plus à installer et désinstaller, une socket hors du répertoire 0700 de l'agent, un processus résident dans chaque session. Garde un intérêt (voir « TCC : quel processus est responsable ») : **solution de repli** si la recette montre que l'autorisation n'est pas attribuée au binaire de l'agent. Le transport de la boucle commune est déjà abstrait (`Read` + `Write`). |
 | **Assistant lancé à la demande** dans la session (retenu) | Même schéma que Linux : `launchctl asuser <uid> sudo -n -H -u <nom> -- rmm-agent desktop-helper` (la ligne des commandes `LoggedOnUser`, déjà recettée sur un Mac : `launchctl asuser` place le processus dans l'espace d'amorçage de la session, `sudo` change d'identité). Ses entrée et sortie standard sont **deux tubes anonymes** créés par le démon : pas de port réseau, pas de socket nommée, personne d'autre ne les tient (`sudo` ne transmet que les descripteurs 0 à 2, c'est tout ce qu'il faut). L'assistant a exactement les droits de l'utilisateur et meurt avec la session. |
 
-**Fenêtre de connexion** (personne n'est connecté : `scutil` donne `loginwindow`) : **pas de capture
+**Fenêtre de connexion** (personne n'est connecté : le système donne `loginwindow`) : **pas de capture
 dans cette phase**, refus explicite `no_interactive_session`, comme sous Linux. Capturer la fenêtre de
 connexion exige un processus dans le contexte `LoginWindow` de launchd (`LimitLoadToSessionType`) et
 d'autres autorisations ; c'est une suite possible.
@@ -182,7 +186,7 @@ macOS les partagent ; les tests existants de Linux les couvrent toujours.
 
 ## Décision
 
-1. Démon : utilisateur de la console (`scutil`) ; personne ou fenêtre de connexion →
+1. Démon : utilisateur de la console (SystemConfiguration, issue #285) ; personne ou fenêtre de connexion →
    `no_interactive_session` ; consentement `osascript` ; assistant `rmm-agent desktop-helper` lancé
    par `launchctl asuser <uid> sudo -n -H -u <nom>`, tubes anonymes, compte rendu de démarrage
    attendu 20 s ; observation de la console chaque seconde (changement d'utilisateur → fermeture,
