@@ -2964,6 +2964,7 @@
       "integrity": "Checksum mismatch: the file was discarded.",
       "changed": "The file changed while being read.",
       "cancelled": "Transfer cancelled.",
+      "cancelled_by_user": "The device user ended the transfer.",
       "unsupported": "Not supported by this agent.",
       "protocol": "Unexpected exchange with the relay.",
       "io": "Read or write error on the device (disk full?).",

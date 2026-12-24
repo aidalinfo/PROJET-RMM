@@ -51,6 +51,8 @@ export const FILES_ERROR_KEYS = [
   'integrity',
   'changed',
   'cancelled',
+  // Fin par l'utilisateur du poste : définitive, jamais reprise (#288).
+  'cancelled_by_user',
   'unsupported',
   'protocol',
   'io',

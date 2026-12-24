@@ -226,6 +226,9 @@ pub enum FilesErrorCode {
     Changed,
     /// Abandon demandé par le technicien.
     Cancelled,
+    /// Fin demandée par l'utilisateur du poste (icône des sessions, ADR 0021) : définitive, à ne pas
+    /// reprendre. Un pair antérieur la lit [`FilesErrorCode::Other`], un échec sans reprise aussi.
+    CancelledByUser,
     /// Contexte non pris en charge (`LoggedOnUser`) ou fonction absente de ce système.
     Unsupported,
     /// Trame inattendue ou hors bornes sur le relais.
@@ -392,6 +395,16 @@ mod tests {
                 reason: "x".into(),
                 code: Some(FilesErrorCode::Other)
             }
+        );
+    }
+
+    #[test]
+    fn la_fin_par_l_utilisateur_du_poste_a_son_propre_code() {
+        let json = serde_json::to_value(FilesErrorCode::CancelledByUser).expect("json");
+        assert_eq!(json, "cancelled_by_user");
+        assert_eq!(
+            serde_json::from_value::<FilesErrorCode>(json).expect("lecture"),
+            FilesErrorCode::CancelledByUser
         );
     }
 

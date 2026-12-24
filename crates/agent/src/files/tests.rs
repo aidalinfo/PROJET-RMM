@@ -30,6 +30,8 @@ impl Leg for TestLeg {
     async fn recv(&mut self) -> Option<RelayFrame> {
         self.incoming.recv().await
     }
+
+    async fn close(&mut self, _reason: &str) {}
 }
 
 /// Le spectateur.
@@ -86,10 +88,18 @@ fn start(
     prepared: Prepared,
     cancel: CancellationToken,
 ) -> (Viewer, tokio::task::JoinHandle<TransferStatus>) {
+    start_with(prepared, cancel, CloseOrigin::default())
+}
+
+fn start_with(
+    prepared: Prepared,
+    cancel: CancellationToken,
+    origin: CloseOrigin,
+) -> (Viewer, tokio::task::JoinHandle<TransferStatus>) {
     let (to_agent, incoming) = mpsc::channel(64);
     let (outgoing, from_agent) = mpsc::unbounded_channel();
     let mut leg = TestLeg { incoming, outgoing };
-    let task = tokio::spawn(async move { drive(prepared, &mut leg, &cancel).await });
+    let task = tokio::spawn(async move { drive(prepared, &mut leg, &cancel, &origin).await });
     (
         Viewer {
             to_agent: Some(to_agent),
@@ -915,14 +925,18 @@ async fn une_execution_qui_ne_s_arrete_pas_rend_la_reprise_busy() {
     assert!(again.is_ok(), "la place est rendue");
 }
 
-/// Jambe dont le relais ne lit plus rien (spectateur disparu sans fermeture) : tout envoi reste en
-/// attente.
-struct StalledLeg;
+/// Jambe dont le relais ne lit plus rien à partir du premier morceau (spectateur disparu sans
+/// fermeture) : tout envoi reste alors en attente, contrôles compris.
+#[derive(Default)]
+struct StalledLeg {
+    stalled: bool,
+}
 
 #[async_trait]
 impl Leg for StalledLeg {
     async fn send(&mut self, frame: RelayFrame) -> Result<(), LegLost> {
-        if matches!(frame, RelayFrame::Data(_)) {
+        self.stalled |= matches!(frame, RelayFrame::Data(_));
+        if self.stalled {
             std::future::pending::<()>().await;
         }
         Ok(())
@@ -931,6 +945,8 @@ impl Leg for StalledLeg {
     async fn recv(&mut self) -> Option<RelayFrame> {
         std::future::pending().await
     }
+
+    async fn close(&mut self, _reason: &str) {}
 }
 
 /// Récupération bloquée sur l'envoi d'un morceau : l'annulation (reprise, `CloseChannel`)
@@ -944,7 +960,10 @@ async fn une_recuperation_bloquee_sur_le_relais_s_interrompt_a_l_annulation() {
     let cancel = CancellationToken::new();
     let task = {
         let cancel = cancel.clone();
-        tokio::spawn(async move { drive(prepared, &mut StalledLeg, &cancel).await })
+        tokio::spawn(async move {
+            let origin = CloseOrigin::default();
+            drive(prepared, &mut StalledLeg::default(), &cancel, &origin).await
+        })
     };
     tokio::time::sleep(Duration::from_millis(100)).await;
     assert!(!task.is_finished(), "bloquée sur le relais");
@@ -954,4 +973,258 @@ async fn une_recuperation_bloquee_sur_le_relais_s_interrompt_a_l_annulation() {
         .expect("interrompue dans le délai")
         .expect("tâche");
     assert_eq!(status, TransferStatus::Interrupted { received: 0 });
+}
+
+/// Clic « Terminer » de l'utilisateur du poste : l'origine d'abord, puis le jeton, comme
+/// `Activity::close_by_user`.
+fn end_from_tray(origin: &CloseOrigin, cancel: &CancellationToken) {
+    origin.set_by_user();
+    cancel.cancel();
+}
+
+/// Attend que le poste ait vraiment écrit des octets dans le temporaire.
+async fn part_written(dir: &Path) {
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while !parts(dir)
+            .iter()
+            .any(|part| fs::metadata(part).is_ok_and(|metadata| metadata.len() > 0))
+        {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("octets écrits dans le délai");
+}
+
+/// #288 : la fin demandée par l'utilisateur du poste est un abandon, pas une coupure. La console
+/// reçoit `failed` (elle ne reprend pas) et rien ne reste sur le disque.
+#[tokio::test]
+async fn la_fin_par_l_utilisateur_du_poste_abandonne_un_envoi() {
+    let (_guard, dir) = workdir();
+    let data = content(400_000);
+    let target = dir.join("refuse.bin");
+    let order = order(TransferDirection::ToAgent, &target, Some(digest_of(&data)));
+    let (cancel, origin) = (CancellationToken::new(), CloseOrigin::default());
+    let (mut viewer, task) = start_with(
+        prepare(FLAVOR, &order).await,
+        cancel.clone(),
+        origin.clone(),
+    );
+    viewer.control().await;
+    send_all(&viewer, &data[..100_000], 50_000).await;
+    // Des octets sont sur le disque : une simple coupure les garderait.
+    part_written(&dir).await;
+    end_from_tray(&origin, &cancel);
+
+    let status = task.await.expect("tâche");
+    assert!(is_ended(&status), "{status:?}");
+    let FilesControl::Failed { error } = viewer.control().await else {
+        panic!("échec attendu");
+    };
+    assert_eq!(error.code, FilesErrorCode::CancelledByUser);
+    assert!(parts(&dir).is_empty(), "aucun fichier partiel");
+    assert!(!target.exists());
+}
+
+#[tokio::test]
+async fn la_fin_par_l_utilisateur_du_poste_abandonne_une_recuperation() {
+    let (_guard, dir) = workdir();
+    let source = dir.join("gros.bin");
+    fs::write(&source, content(3 * rmm_protocol::files::FILE_CHUNK_BYTES)).expect("source");
+    let prepared = prepare(FLAVOR, &order(TransferDirection::FromAgent, &source, None)).await;
+    let (cancel, origin) = (CancellationToken::new(), CloseOrigin::default());
+    // Avant le premier morceau : l'annulation passe avant la lecture (`biased`).
+    end_from_tray(&origin, &cancel);
+    let (mut viewer, task) = start_with(prepared, cancel, origin);
+    assert!(matches!(viewer.control().await, FilesControl::Ready { .. }));
+    let (received, end) = viewer.data_until_control().await;
+    assert!(received.is_empty());
+    let FilesControl::Failed { error } = end else {
+        panic!("échec attendu : {end:?}");
+    };
+    assert_eq!(error.code, FilesErrorCode::CancelledByUser);
+    let status = task.await.expect("tâche");
+    assert!(is_ended(&status), "{status:?}");
+}
+
+/// Contexte d'un transfert dont le relais est injoignable.
+fn unreachable_relay(cancel: CancellationToken, origin: CloseOrigin) -> ChannelContext {
+    let (outbox, _messages) = crate::Outbox::channel();
+    ChannelContext {
+        connector: crate::tls::PinnedConnector::new([0; 32], Duration::from_secs(1))
+            .expect("connecteur"),
+        cancel,
+        outbox,
+        origin,
+    }
+}
+
+/// #288 : la console peut ne pas avoir reçu `failed` (ici, jambe jamais ouverte). Sa reprise du même
+/// transfert est refusée par l'agent ; un autre transfert, lui, n'est pas concerné.
+#[tokio::test]
+async fn un_transfert_arrete_par_l_utilisateur_du_poste_ne_se_reprend_pas() {
+    let (_guard, dir) = workdir();
+    let data = content(1_000);
+    let mut order = order(
+        TransferDirection::ToAgent,
+        &dir.join("refuse.bin"),
+        Some(digest_of(&data)),
+    );
+    order.relay.url = "wss://127.0.0.1:1/relay".into();
+    let (cancel, origin) = (CancellationToken::new(), CloseOrigin::default());
+    end_from_tray(&origin, &cancel);
+    let ended = run_transfer(order.clone(), unreachable_relay(cancel, origin)).await;
+    assert!(is_ended(&ended.status), "{:?}", ended.status);
+    assert!(parts(&dir).is_empty());
+
+    let fresh = || unreachable_relay(CancellationToken::new(), CloseOrigin::default());
+    let resumed = run_transfer(order.clone(), fresh()).await;
+    assert!(is_ended(&resumed.status), "{:?}", resumed.status);
+    assert!(parts(&dir).is_empty());
+
+    order.transfer_id = TransferId::new_random();
+    let other = run_transfer(order, fresh()).await;
+    assert!(
+        matches!(other.status, TransferStatus::Interrupted { .. }),
+        "{:?}",
+        other.status
+    );
+}
+
+/// Le relais ne lit plus : `failed` ne part pas, mais la fin par l'utilisateur reste bornée.
+#[tokio::test]
+async fn la_fin_par_l_utilisateur_est_bornee_quand_le_relais_ne_lit_plus() {
+    let (_guard, dir) = workdir();
+    let source = dir.join("gros.bin");
+    fs::write(&source, content(3 * rmm_protocol::files::FILE_CHUNK_BYTES)).expect("source");
+    let prepared = prepare(FLAVOR, &order(TransferDirection::FromAgent, &source, None)).await;
+    let (cancel, origin) = (CancellationToken::new(), CloseOrigin::default());
+    let task = {
+        let (cancel, origin) = (cancel.clone(), origin.clone());
+        tokio::spawn(
+            async move { drive(prepared, &mut StalledLeg::default(), &cancel, &origin).await },
+        )
+    };
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert!(!task.is_finished(), "bloquée sur le relais");
+    end_from_tray(&origin, &cancel);
+    let status = tokio::time::timeout(CLOSE_WAIT + Duration::from_secs(3), task)
+        .await
+        .expect("finie dans le délai")
+        .expect("tâche");
+    assert!(is_ended(&status), "{status:?}");
+}
+
+/// Clic une fois toutes les données passées (ici, fichier vide : aucune attente de données) : rien
+/// n'est mis en place.
+#[tokio::test]
+async fn la_fin_par_l_utilisateur_vaut_encore_quand_tout_est_recu() {
+    let (_guard, dir) = workdir();
+    let target = dir.join("vide.bin");
+    let order = order(TransferDirection::ToAgent, &target, Some(digest_of(&[])));
+    let (cancel, origin) = (CancellationToken::new(), CloseOrigin::default());
+    end_from_tray(&origin, &cancel);
+    let (_viewer, task) = start_with(prepare(FLAVOR, &order).await, cancel, origin);
+    let status = task.await.expect("tâche");
+    assert!(is_ended(&status), "{status:?}");
+    assert!(!target.exists());
+    assert!(parts(&dir).is_empty());
+}
+
+/// Clic pendant la synchronisation finale : l'origine est relue juste avant la mise en place.
+#[tokio::test]
+async fn la_mise_en_place_relit_la_fin_par_l_utilisateur() {
+    let (_guard, dir) = workdir();
+    let data = content(1_000);
+    let target = dir.join("refuse.bin");
+    let order = order(TransferDirection::ToAgent, &target, Some(digest_of(&data)));
+    let Prepared::Upload(mut upload) = prepare(FLAVOR, &order).await else {
+        panic!("réception attendue");
+    };
+    upload.write(&data).expect("écriture");
+    let origin = CloseOrigin::default();
+    origin.set_by_user();
+    let result = upload.commit(&origin);
+    assert!(
+        matches!(result, Err(CommitError::EndedByUser)),
+        "{result:?}"
+    );
+    assert!(!target.exists());
+    assert!(parts(&dir).is_empty());
+}
+
+/// Moment du clic de l'utilisateur sur une jambe déjà coupée.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Click {
+    Never,
+    /// Pendant l'envoi de `ready`, qui échoue.
+    OnReady,
+    /// Pendant la fermeture de la jambe.
+    OnClose,
+}
+
+/// Jambe qui remet un morceau puis se coupe, avec un clic de l'utilisateur à un moment choisi.
+struct CutLeg {
+    chunk: Option<Vec<u8>>,
+    click: Click,
+    origin: CloseOrigin,
+}
+
+#[async_trait]
+impl Leg for CutLeg {
+    async fn send(&mut self, _frame: RelayFrame) -> Result<(), LegLost> {
+        if self.click == Click::OnReady {
+            self.origin.set_by_user();
+            return Err(LegLost);
+        }
+        Ok(())
+    }
+
+    async fn recv(&mut self) -> Option<RelayFrame> {
+        self.chunk.take().map(RelayFrame::Data)
+    }
+
+    async fn close(&mut self, _reason: &str) {
+        if self.click == Click::OnClose {
+            self.origin.set_by_user();
+        }
+    }
+}
+
+/// #288 : une coupure garde le temporaire pour la reprise ; un clic tardif (à l'échec de `ready`, ou
+/// pendant la fermeture de la jambe) le supprime et rend la fin définitive.
+#[tokio::test]
+async fn un_clic_tardif_sur_une_jambe_coupee_rend_la_fin_definitive() {
+    for click in [Click::OnReady, Click::OnClose] {
+        let (_guard, dir) = workdir();
+        let data = content(1_000);
+        let target = dir.join("refuse.bin");
+        let mut order = order(TransferDirection::ToAgent, &target, Some(digest_of(&data)));
+        let id = order.transfer_id;
+        let cancel = CancellationToken::new();
+        let leg = |chunk: &[u8], click| CutLeg {
+            chunk: Some(chunk.to_vec()),
+            click,
+            origin: CloseOrigin::default(),
+        };
+
+        // Vraie coupure : 400 octets gardés, reprise permise.
+        let mut cut = leg(&data[..400], Click::Never);
+        let origin = cut.origin.clone();
+        let prepared = prepare(FLAVOR, &order).await;
+        let status = run_on_leg(prepared, &mut cut, id, &cancel, &origin).await;
+        assert_eq!(status, TransferStatus::Interrupted { received: 400 });
+        assert_eq!(parts(&dir).len(), 1);
+        assert!(!ended_by_user(id));
+
+        // Reprise, coupée elle aussi, avec le clic.
+        order.resume_from = 1_000;
+        let mut cut = leg(&data[400..500], click);
+        let origin = cut.origin.clone();
+        let prepared = prepare(FLAVOR, &order).await;
+        let status = run_on_leg(prepared, &mut cut, id, &cancel, &origin).await;
+        assert!(is_ended(&status), "{status:?}");
+        assert!(parts(&dir).is_empty(), "aucun fichier partiel");
+        assert!(ended_by_user(id), "reprise refusée");
+    }
 }

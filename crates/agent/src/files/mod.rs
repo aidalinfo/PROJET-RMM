@@ -17,10 +17,15 @@
 //! l'exécution en cours de ce transfert (sa jambe peut sembler vivante longtemps après la coupure du
 //! navigateur) : l'ancienne est annulée, rend `interrupted` en gardant son fichier temporaire, et la
 //! nouvelle reprend ensuite ([`take_turn`]). Chaque résultat nomme sa session du relais.
+//!
+//! **Fin par l'utilisateur du poste** (icône des sessions, ADR 0021) : un abandon définitif, pas une
+//! coupure. Le fichier temporaire est supprimé, la console reçoit `failed` (`cancelled_by_user`), et
+//! une reprise du même `transfer_id` est refusée ([`remember_ended`]).
 
 mod disk;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -32,17 +37,17 @@ use rmm_protocol::files::{
     FileTransfer, FileTransferResult, FilesControl, FilesError, FilesErrorCode, FilesRequest,
     FilesResponse, TransferDirection, TransferStatus,
 };
-use rmm_protocol::ids::TransferId;
+use rmm_protocol::ids::{SessionId, TransferId};
 use rmm_protocol::relay::{LegRole, RelayFrame};
 use tokio::sync::mpsc;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_util::sync::CancellationToken;
 
-use crate::platform::ChannelContext;
+use crate::platform::{ChannelContext, CloseOrigin};
 use crate::relay::{close_leg, connect_leg};
 use crate::tls::WsStream;
 
-use disk::{CommitError, Download, Upload};
+use disk::{CommitError, Download, Upload, remove_part};
 
 /// Morceaux en attente entre la jambe du relais et la tâche disque.
 const CHUNK_QUEUE: usize = 8;
@@ -52,6 +57,9 @@ const SUPERSEDE_WAIT: Duration = Duration::from_secs(10);
 /// Délai de fermeture de la jambe en fin de transfert : celle d'une exécution supplantée peut ne
 /// plus rien accepter (le relais attend un spectateur disparu).
 const CLOSE_WAIT: Duration = Duration::from_secs(2);
+/// Transferts arrêtés par l'utilisateur du poste retenus pour refuser leur reprise (les plus anciens
+/// sont oubliés au-delà).
+const MAX_ENDED: usize = 256;
 
 /// Place d'un transfert : une seule exécution à la fois, la plus récente demandée l'emporte.
 struct Slot {
@@ -65,6 +73,8 @@ struct Slot {
 struct Turns {
     slots: HashMap<TransferId, Slot>,
     next: u64,
+    /// Transferts arrêtés par l'utilisateur du poste, du plus ancien au plus récent.
+    ended: VecDeque<TransferId>,
 }
 
 static TURNS: LazyLock<Mutex<Turns>> = LazyLock::new(Mutex::default);
@@ -96,6 +106,23 @@ fn release(transfer_id: TransferId, generation: u64) {
     {
         turns.slots.remove(&transfer_id);
     }
+}
+
+/// Retient que l'utilisateur du poste a mis fin à `transfer_id` : la console peut ne pas avoir reçu
+/// `failed` (jambe pas encore ouverte, ou relais qui ne lit plus) et redemander le transfert.
+fn remember_ended(transfer_id: TransferId) {
+    let mut turns = turns();
+    if turns.ended.contains(&transfer_id) {
+        return;
+    }
+    if turns.ended.len() >= MAX_ENDED {
+        turns.ended.pop_front();
+    }
+    turns.ended.push_back(transfer_id);
+}
+
+fn ended_by_user(transfer_id: TransferId) -> bool {
+    turns().ended.contains(&transfer_id)
 }
 
 /// Prend le tour du transfert `transfer_id` pour une exécution annulable par `holder`.
@@ -203,17 +230,22 @@ pub(crate) trait Leg: Send {
     async fn send(&mut self, frame: RelayFrame) -> Result<(), LegLost>;
     /// Trame suivante ; `None` quand la jambe est fermée ou perdue. Annulable sans perte.
     async fn recv(&mut self) -> Option<RelayFrame>;
+    /// Annonce la fin et ferme la jambe, en un temps borné.
+    async fn close(&mut self, reason: &str);
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct LegLost;
 
-struct WsLeg<'a>(&'a mut WsStream);
+struct WsLeg<'a> {
+    ws: &'a mut WsStream,
+    session_id: SessionId,
+}
 
 #[async_trait]
 impl Leg for WsLeg<'_> {
     async fn send(&mut self, frame: RelayFrame) -> Result<(), LegLost> {
-        self.0
+        self.ws
             .send(Message::binary(frame.encode()))
             .await
             .map_err(|_| LegLost)
@@ -221,7 +253,7 @@ impl Leg for WsLeg<'_> {
 
     async fn recv(&mut self) -> Option<RelayFrame> {
         loop {
-            match self.0.next().await {
+            match self.ws.next().await {
                 Some(Ok(Message::Binary(bytes))) => match RelayFrame::decode(&bytes) {
                     Ok(frame) => return Some(frame),
                     Err(error) => tracing::debug!(%error, "trame du relais illisible"),
@@ -235,6 +267,14 @@ impl Leg for WsLeg<'_> {
             }
         }
     }
+
+    async fn close(&mut self, reason: &str) {
+        let session_id = self.session_id;
+        let closing = close_leg(self.ws, session_id, reason);
+        if tokio::time::timeout(CLOSE_WAIT, closing).await.is_err() {
+            tracing::debug!(%session_id, "jambe du transfert abandonnée sans fermeture");
+        }
+    }
 }
 
 /// Préparation d'un transfert, faite avant d'ouvrir la jambe du relais.
@@ -242,6 +282,16 @@ enum Prepared {
     Upload(Upload),
     Download(Download),
     Refused(FilesError),
+}
+
+impl Prepared {
+    /// Fichier temporaire d'une réception.
+    fn part(&self) -> Option<PathBuf> {
+        match self {
+            Self::Upload(upload) => Some(upload.part().to_owned()),
+            Self::Download(_) | Self::Refused(_) => None,
+        }
+    }
 }
 
 async fn prepare(flavor: PathFlavor, order: &FileTransfer) -> Prepared {
@@ -270,7 +320,7 @@ fn failed(error: FilesError) -> TransferStatus {
 /// Fait un transfert de bout en bout : préparation, jambe du relais, échange, résultat. Annulé par
 /// `context.cancel` (`CloseChannel`, arrêt de l'agent) ou par une nouvelle demande du même
 /// transfert (reprise, [`take_turn`]) : vers le poste, le fichier temporaire est gardé pour la
-/// reprise.
+/// reprise, sauf si c'est l'utilisateur du poste qui a mis fin au transfert.
 pub async fn run_transfer(order: FileTransfer, context: ChannelContext) -> FileTransferResult {
     run_transfer_with(order, context, SUPERSEDE_WAIT).await
 }
@@ -290,6 +340,7 @@ async fn run_transfer_with(
     // Gardé jusqu'au retour : la reprise suivante attend que cette exécution ait tout rendu.
     let turn = take_turn(transfer_id, cancel.clone(), supersede_wait).await;
     let prepared = match &turn {
+        Ok(_) if ended_by_user(transfer_id) => Prepared::Refused(ended_error()),
         Ok(_) => prepare(PathFlavor::native(), &order).await,
         // Le refus passe quand même par la jambe : le spectateur reçoit `failed` et son motif.
         Err(error) => Prepared::Refused(error.clone()),
@@ -297,6 +348,7 @@ async fn run_transfer_with(
     let mut ws = match connect_leg(order.relay, &context).await {
         Ok(Some(ws)) => ws,
         Ok(None) | Err(_) => {
+            let part = prepared.part();
             let status = match prepared {
                 Prepared::Upload(upload) => keep(upload).await,
                 Prepared::Download(download) => TransferStatus::Interrupted {
@@ -304,6 +356,7 @@ async fn run_transfer_with(
                 },
                 Prepared::Refused(error) => failed(error),
             };
+            let status = settle(status, transfer_id, &context.origin, part.as_deref()).await;
             tracing::warn!(%transfer_id, "jambe du transfert non ouverte");
             return FileTransferResult {
                 transfer_id,
@@ -313,17 +366,11 @@ async fn run_transfer_with(
         }
     };
     tracing::info!(%transfer_id, %session_id, direction = ?order.direction, "transfert ouvert");
-    let status = drive(prepared, &mut WsLeg(&mut ws), &cancel).await;
-    tracing::info!(%transfer_id, status = ?status, "transfert terminé");
-    let reason = if context.origin.by_user() {
-        "transfert interrompu par l'utilisateur du poste"
-    } else {
-        "transfert terminé"
+    let mut leg = WsLeg {
+        ws: &mut ws,
+        session_id,
     };
-    let closing = close_leg(&mut ws, session_id, reason);
-    if tokio::time::timeout(CLOSE_WAIT, closing).await.is_err() {
-        tracing::debug!(%transfer_id, %session_id, "jambe du transfert abandonnée sans fermeture");
-    }
+    let status = run_on_leg(prepared, &mut leg, transfer_id, &cancel, &context.origin).await;
     drop(turn);
     FileTransferResult {
         transfer_id,
@@ -332,11 +379,69 @@ async fn run_transfer_with(
     }
 }
 
+/// Échange, puis ferme la jambe. L'utilisateur du poste peut mettre fin au transfert jusqu'au bout :
+/// son origine est relue après l'échange, puis après la fermeture (qui peut durer [`CLOSE_WAIT`]).
+async fn run_on_leg(
+    prepared: Prepared,
+    leg: &mut dyn Leg,
+    transfer_id: TransferId,
+    cancel: &CancellationToken,
+    origin: &CloseOrigin,
+) -> TransferStatus {
+    let part = prepared.part();
+    let status = drive(prepared, leg, cancel, origin).await;
+    let status = settle(status, transfer_id, origin, part.as_deref()).await;
+    tracing::info!(%transfer_id, status = ?status, "transfert terminé");
+    // Le motif suit l'issue : un fichier déjà en place n'a pas été interrompu.
+    let reason = if is_ended(&status) {
+        "transfert interrompu par l'utilisateur du poste"
+    } else {
+        "transfert terminé"
+    };
+    leg.close(reason).await;
+    settle(status, transfer_id, origin, part.as_deref()).await
+}
+
+/// Applique une fin demandée par l'utilisateur du poste après l'arrêt de l'échange (sans elle, rend
+/// `status` tel quel). À appeler avant de rendre le tour : la reprise est refusée, et le temporaire
+/// gardé pour elle est supprimé.
+async fn settle(
+    status: TransferStatus,
+    transfer_id: TransferId,
+    origin: &CloseOrigin,
+    part: Option<&Path>,
+) -> TransferStatus {
+    if !origin.by_user() {
+        return status;
+    }
+    remember_ended(transfer_id);
+    if let Some(part) = part.map(Path::to_owned)
+        && let Err(error) = tokio::task::spawn_blocking(move || remove_part(&part)).await
+    {
+        tracing::warn!(%error, "fichier temporaire non supprimé");
+    }
+    match status {
+        TransferStatus::Interrupted { .. } => failed(ended_error()),
+        status => status,
+    }
+}
+
+fn is_ended(status: &TransferStatus) -> bool {
+    matches!(
+        status,
+        TransferStatus::Failed {
+            code: Some(FilesErrorCode::CancelledByUser),
+            ..
+        }
+    )
+}
+
 /// Échange les trames d'un transfert préparé et rend son issue.
 async fn drive(
     prepared: Prepared,
     leg: &mut dyn Leg,
     cancel: &CancellationToken,
+    origin: &CloseOrigin,
 ) -> TransferStatus {
     match prepared {
         Prepared::Refused(error) => {
@@ -349,8 +454,8 @@ async fn drive(
             .await;
             failed(error)
         }
-        Prepared::Upload(upload) => receive(upload, leg, cancel).await,
-        Prepared::Download(download) => send(download, leg, cancel).await,
+        Prepared::Upload(upload) => receive(upload, leg, cancel, origin).await,
+        Prepared::Download(download) => send(download, leg, cancel, origin).await,
     }
 }
 
@@ -381,10 +486,23 @@ enum Stop {
     Interrupted,
     /// Abandon demandé par le spectateur.
     Aborted,
+    /// Fin demandée par l'utilisateur du poste : définitive.
+    EndedByUser,
     /// Trame inattendue.
     Protocol,
     /// La tâche disque s'est arrêtée (son erreur suit).
     DiskStopped,
+}
+
+impl Stop {
+    /// Une fin demandée par l'utilisateur du poste n'est pas une coupure à reprendre ; elle vaut aussi
+    /// quand toutes les données sont passées mais que rien n'est encore conclu.
+    fn attributed_to(self, origin: &CloseOrigin) -> Self {
+        match self {
+            Self::Interrupted | Self::Complete if origin.by_user() => Self::EndedByUser,
+            stop => stop,
+        }
+    }
 }
 
 /// Lit un contrôle du spectateur : seul `Abort` arrête l'échange ; un contrôle illisible ou qui
@@ -408,8 +526,36 @@ fn cancelled_error() -> FilesError {
     FilesError::new(FilesErrorCode::Cancelled, "transfert abandonné")
 }
 
+fn ended_error() -> FilesError {
+    FilesError::new(
+        FilesErrorCode::CancelledByUser,
+        "transfert interrompu par l'utilisateur du poste",
+    )
+}
+
+/// Annonce la fin demandée par l'utilisateur du poste. Bornée : le relais peut ne plus lire (la
+/// reprise éventuelle est alors refusée, [`remember_ended`]).
+async fn end_by_user(leg: &mut dyn Leg) -> TransferStatus {
+    let error = ended_error();
+    let control = FilesControl::Failed {
+        error: error.clone(),
+    };
+    if tokio::time::timeout(CLOSE_WAIT, report(leg, control))
+        .await
+        .is_err()
+    {
+        tracing::debug!("fin par l'utilisateur non remise au relais dans le délai");
+    }
+    failed(error)
+}
+
 /// Vers le poste : reçoit les octets dans le fichier temporaire, puis vérifie et met en place.
-async fn receive(upload: Upload, leg: &mut dyn Leg, cancel: &CancellationToken) -> TransferStatus {
+async fn receive(
+    upload: Upload,
+    leg: &mut dyn Leg,
+    cancel: &CancellationToken,
+    origin: &CloseOrigin,
+) -> TransferStatus {
     let size = upload.expected().size;
     let mut received = upload.received();
     let ready = FilesControl::Ready {
@@ -482,9 +628,13 @@ async fn receive(upload: Upload, leg: &mut dyn Leg, cancel: &CancellationToken) 
         .await;
         return failed(error);
     }
-    match stop {
-        Stop::Complete => commit(upload, leg).await,
+    match stop.attributed_to(origin) {
+        Stop::Complete => commit(upload, leg, origin).await,
         Stop::Interrupted | Stop::DiskStopped => keep(upload).await,
+        Stop::EndedByUser => {
+            discard(upload).await;
+            end_by_user(leg).await
+        }
         Stop::Aborted => {
             discard(upload).await;
             report(
@@ -523,12 +673,14 @@ async fn discard(upload: Upload) {
     }
 }
 
-async fn commit(upload: Upload, leg: &mut dyn Leg) -> TransferStatus {
-    match tokio::task::spawn_blocking(move || upload.commit()).await {
+async fn commit(upload: Upload, leg: &mut dyn Leg, origin: &CloseOrigin) -> TransferStatus {
+    let origin = origin.clone();
+    match tokio::task::spawn_blocking(move || upload.commit(&origin)).await {
         Ok(Ok((path, digest))) => {
             report(leg, FilesControl::Done { path, digest }).await;
             TransferStatus::Completed { digest }
         }
+        Ok(Err(CommitError::EndedByUser)) => end_by_user(leg).await,
         Ok(Err(CommitError::Integrity)) => {
             let error = FilesError::new(
                 FilesErrorCode::Integrity,
@@ -562,7 +714,12 @@ async fn commit(upload: Upload, leg: &mut dyn Leg) -> TransferStatus {
 }
 
 /// Depuis le poste : lit le fichier et l'envoie, puis donne son empreinte.
-async fn send(download: Download, leg: &mut dyn Leg, cancel: &CancellationToken) -> TransferStatus {
+async fn send(
+    download: Download,
+    leg: &mut dyn Leg,
+    cancel: &CancellationToken,
+    origin: &CloseOrigin,
+) -> TransferStatus {
     let size = download.size();
     let mut sent = download.position();
     let path = download.path().to_owned();
@@ -608,7 +765,7 @@ async fn send(download: Download, leg: &mut dyn Leg, cancel: &CancellationToken)
         Ok(read) => read,
         Err(error) => Err(interrupted_task(&error)),
     };
-    match (stop, read) {
+    match (stop.attributed_to(origin), read) {
         (Stop::Complete | Stop::DiskStopped, Ok(digest)) => {
             report(leg, FilesControl::Done { path, digest }).await;
             TransferStatus::Completed { digest }
@@ -624,6 +781,7 @@ async fn send(download: Download, leg: &mut dyn Leg, cancel: &CancellationToken)
             failed(error)
         }
         (Stop::Interrupted, _) => TransferStatus::Interrupted { received: sent },
+        (Stop::EndedByUser, _) => end_by_user(leg).await,
         (Stop::Aborted, _) => {
             report(
                 leg,

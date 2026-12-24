@@ -66,7 +66,7 @@ refuse.
 | Option | Verdict |
 |---|---|
 | Menu en lecture seule | Écarté par le commanditaire. |
-| **Ligne « Mettre fin à cette session »** par session (retenu) | L'assistant écrit `{"type":"end_session","session_id":…}` sur sa sortie ; le démon marque l'origine du canal (« utilisateur du poste ») **puis** annule son jeton, exactement comme un `CloseChannel` du serveur. Le motif remis au relais devient « fermée par l'utilisateur du poste » (« transfert interrompu par l'utilisateur du poste » pour un fichier) : le serveur l'enregistre tel quel dans l'audit (`fin côté agent : …`), **sans changement côté serveur**. |
+| **Ligne « Mettre fin à cette session »** par session (retenu) | L'assistant écrit `{"type":"end_session","session_id":…}` sur sa sortie ; le démon marque l'origine du canal (« utilisateur du poste ») **puis** annule son jeton, exactement comme un `CloseChannel` du serveur. Le motif remis au relais devient « fermée par l'utilisateur du poste » (« transfert interrompu par l'utilisateur du poste » pour un fichier) : le serveur l'enregistre tel quel dans l'audit (`fin côté agent : …`), **sans changement côté serveur**. Un transfert ainsi arrêté ne se reprend pas (ADR 0008, #288). |
 
 Une demande ne peut viser qu'une session du registre (identifiant inconnu ou déjà fini : ignoré). Le
 pouvoir donné est celui que l'utilisateur a déjà : couper ce qui se passe sur **son** poste. Les
