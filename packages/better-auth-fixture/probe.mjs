@@ -43,7 +43,7 @@ const auth = betterAuth({
       jwt: {
         issuer: ISSUER,
         audience: AUDIENCE,
-        expirationTime: "15m",
+        expirationTime: "300s",
         // Le payload porte l'identité, le rôle global (plugin admin), l'organisation active et le rôle
         // dans cette organisation (CDC §4.6.2, « ce qui circule »). `sub` = identifiant utilisateur,
         // ajouté par le plugin.

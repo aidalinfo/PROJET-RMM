@@ -128,6 +128,8 @@ services:
       # API de la console sous /api/v1 (rmm-server-api) : jeton Better Auth vérifié par le JWKS de la
       # console, lu en interne (pas par Caddy). `iss` = URL publique de la console (son défaut).
       RMM_CONSOLE_JWKS_URL: http://console:3000/api/auth/jwks
+      # Âge maximal des clés de jetons si la console ne répond plus, en secondes (300 à 3600, ADR 0040).
+      RMM_CONSOLE_JWKS_MAX_STALE_SECS: ${RMM_CONSOLE_JWKS_MAX_STALE_SECS:-900}
       RMM_JWT_ISSUER: ${RMM_CONSOLE_URL:-https://${RMM_CONSOLE_HOST:-console.${RMM_DOMAIN:?RMM_DOMAIN manquant}}}
       RMM_JWT_AUDIENCE: rmm-server
       # URL du plan agent donnée par l'API aux installeurs (avec l'empreinte du certificat). Le

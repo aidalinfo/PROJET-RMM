@@ -49,7 +49,7 @@ local et de la chaîne de construction sont considérées.
 | CR-05 | Jetons d'ouverture de relais | 32 octets aléatoires, base64url ; empreinte SHA-256 ; comparaison en temps constant ; échéance et consommation dans le relais | `server-relay/src/token.rs:13–65`. Distinguer validité du jeton d'ouverture et durée de la session déjà ouverte |
 | CR-06 | Empreintes de contenus | SHA-256 sur téléchargements, paquets et fichiers ; contrôles de taille associés | `agent/src/update/fetch.rs`, `agent/src/files/disk.rs`, `agent-windows/src/package/download.rs`. Une empreinte obtenue du même serveur que le contenu n'est pas une signature de l'éditeur |
 | CR-07 | Protection locale Windows | DPAPI dans la portée utilisateur du compte de service `SYSTEM` ; ACL du répertoire d'état ; fichier de format versionné | `agent-windows/src/keystore.rs:1–10,73–124`, `agent-windows/src/acl.rs`. Collecter configuration et essais Windows réels ; ne pas assimiler DPAPI à un stockage matériel non exportable |
-| CR-08 | Authentification API et MCP | JWT `EdDSA` uniquement côté vérificateur Rust, clé Ed25519 JWKS, `verify_strict`, contrôles d'émetteur, audience et temps ; séparation `typ: at+jwt` pour OAuth | `server-auth/src/verifier.rs:17–18,174–198`, `apps/console/server/lib/auth.ts:565–585`. Relever génération, stockage et rotation effective de Better Auth |
+| CR-08 | Authentification API et MCP | JWT `EdDSA` uniquement côté vérificateur Rust, clé Ed25519 JWKS, `verify_strict`, contrôles d'émetteur, audience et temps ; séparation `typ: at+jwt` pour OAuth | `server-auth/src/verifier.rs` (`verified_payload`, `key`), `apps/console/server/lib/auth.ts` (plugin `jwt`). Rotation à 90 jours, recouvrement d'un jour, clés de 15 minutes au plus sans relecture (ADR 0040) |
 | CR-09 | Mots de passe de pages publiques Android | NFKC, scrypt `N=16384`, `r=16`, `p=1`, sortie 64 octets ; sel de 16 octets aléatoires encodé en hexadécimal, la chaîne hexadécimale étant le sel passé à scrypt ; comparaison en temps constant | `server-core/src/password.rs:1–29,74–105`. Ce mécanisme Rust comporte une fixture de compatibilité Better Auth 1.7.28 ; ce n'est pas une revue complète de la bibliothèque d'authentification |
 | CR-10 | Authentification humaine et second facteur | Better Auth 1.7.28 ; longueur minimale de mot de passe console de 12 caractères ; plugin `twoFactor` sans paramètres cryptographiques personnalisés dans l'appel examiné | `apps/console/package.json`, `apps/console/server/lib/auth.ts:476–481,564`. Documenter algorithmes et paramètres effectifs du hachage, du TOTP, des codes de secours et de la protection des secrets depuis le paquet verrouillé |
 | CR-11 | Sauvegardes | Chiffrement par `age` vers destinataires ; SHA-256 des fichiers ; signature du manifeste avec `ssh-keygen -Y`, espace de noms `rmm-sauvegarde` | `deploy/backup/lib.sh:29–30,61–63,219–275`. Figer versions des outils, formats, types et tailles de clés réellement déployés ; chiffrement et authenticité sont deux contrôles distincts |
@@ -113,7 +113,7 @@ applicatives la protection fournie par TLS.
 | Identité serveur | Graine Ed25519 de 32 octets dans `server-identity.key`, droits `0600`/répertoire `0700` à la création | Un matériel absent peut être généré au démarrage ; restaurer les fichiers attendus avant redémarrage. Définir propriétaires, sauvegarde séparée, rotation et réponse à compromission |
 | Clé et certificat TLS du plan agent | PEM `agent-tls.key` et `agent-tls.crt`, ou fichiers fournis par configuration ; génération `rcgen` ; paire incomplète refusée | Le guide d'exploitation décrit la clé générée comme ECDSA P-256 ; joindre le certificat public extrait du binaire/déploiement retenu pour confirmer. Le certificat généré est annoncé valide jusqu'en 4096 et l'agent ne vérifie pas cette échéance |
 | Jeton d'enrôlement | Secret généré côté serveur ; seul SHA-256 conservé en base ; validité/usages et révocation contrôlés atomiquement | Effacement du jeton de la configuration après enrôlement prévu dans l'agent ; vérifier les copies dans fichiers d'installation, QR codes et journaux sur toute la chaîne de distribution |
-| Clés JWT/JWKS et secrets Better Auth | Gestion déléguée à Better Auth et au stockage console ; vérification par le serveur Rust | Inventorier protection au repos, rotation, suppression et restauration ; borner et éprouver la confiance maintenue en cas d'indisponibilité JWKS |
+| Clés JWT/JWKS et secrets Better Auth | Gestion déléguée à Better Auth et au stockage console ; vérification par le serveur Rust | Protection au repos, rotation, suppression, restauration et borne en cas d'indisponibilité du JWKS décrites au § JWKS et dans le [guide d'exploitation](../../exploitation/cles-de-jetons.md) ; exercice sur la configuration candidate à joindre |
 | Clés de sauvegarde et de signature de publication | Fournies par l'exploitant ou les secrets de construction selon la fonction | Identifier responsables, accès, procédures hors ligne, sauvegardes séparées, renouvellement et procédure de perte/compromission ; ne joindre que les données publiques au dossier diffusable |
 
 Sources : [keystore commun](../../../crates/agent/src/keystore.rs), lignes 40–148 ;
@@ -137,11 +137,23 @@ maîtrisée et éprouvée, soit un mécanisme de transition authentifié, puis e
 compromission, agent durablement hors ligne, restauration d'ancienne sauvegarde et échec pendant la
 transition. Ne pas présenter l'ajout d'une PKI ou d'un HSM comme une obligation automatique de la CSPN.
 
-Pour les JWKS, le code conserve les clés connues et redémarre un cycle de cache lorsque le
-rafraîchissement échoue (`server-auth/src/verifier.rs:215–223`). La limite maximale de confiance
-dans une clé ancienne et l'effet d'une révocation d'urgence doivent être explicités et testés. Les
-JWT API durent 300 secondes avec 10 secondes de tolérance par défaut ; cela ne suffit pas à borner
-la durée d'un canal établi qui n'est plus réauthentifié.
+Pour les JWKS, la politique est fixée par
+l'[ADR 0040](../../adr/0040-rotation-et-revocation-des-cles-de-jetons.md) :
+
+| Situation | Délai maximal d'acceptation d'une clé retirée |
+|---|---|
+| révocation d'urgence (`SIGHUP`) | immédiat à la réception du signal ; accès fermé si la relecture échoue |
+| retrait sans signal, JWKS lisible | 300 secondes (cycle du cache) |
+| retrait sans signal, JWKS illisible | 900 secondes depuis la dernière lecture réussie (réglable de 300 à 3600) |
+
+Les clés Ed25519 tournent tous les 90 jours et restent publiées un jour de plus. Elles sont chiffrées au
+repos par Better Auth 1.7.28 (XChaCha20-Poly1305, clé dérivée de `BETTER_AUTH_SECRET` par SHA-256), qui
+protège de même les secrets TOTP et les codes de secours. Procédures de révocation, de changement de secret
+et de restauration : [clés de jetons](../../exploitation/cles-de-jetons.md). Les JWT durent 300 secondes
+avec 10 secondes de tolérance ; le vérificateur refuse une durée plus longue et exige la date d'émission,
+pour l'API comme pour le MCP. Une session du relais ouverte avec une clé révoquée se ferme donc au plus
+320 secondes après le signal ; le redémarrage la coupe aussitôt. L'exercice du runbook sur la
+configuration candidate reste à mener.
 
 ### Cas particulier du conteneur de clé macOS
 
@@ -206,7 +218,7 @@ sensibles sont conservées dans l'espace prévu pour l'évaluation.
 | Configuration TLS effective | Suites, groupes, schémas, certificats publics, séparation des écouteurs, refus des versions non admises, vérification de possession et de l'épinglage | Code lu ; négociation et certificats réels non collectés dans cette revue |
 | Analyse du protocole applicatif | Transcription exacte, séparation des rôles, liaison TLS, bootstrap, rejet du rejeu et d'une mauvaise identité, états et erreurs | Construction décrite ; analyse spécialisée et résultats reproductibles à joindre |
 | Conservation des clés par OS | Droits/ACL réels, compte de service, DPAPI, protection des sauvegardes, comportement après permissions altérées, clonage et corruption | Code lu ; essais sur Windows, Linux, macOS et Android de référence à produire |
-| Rotation et réponse à compromission | Procédures et exercices pour identité serveur, agent, pin TLS, signature de publication, JWKS et sauvegardes | Procédures partielles de sauvegarde présentes ; politique et exercices de transition à compléter |
+| Rotation et réponse à compromission | Procédures et exercices pour identité serveur, agent, pin TLS, signature de publication, JWKS et sauvegardes | JWKS : politique, procédure et tests automatisés présents (ADR 0040), exercice à joindre. Autres clés : procédures partielles de sauvegarde ; politique et exercices de transition à compléter |
 | Authenticité des mises à jour | Preuve de validation de la signature attendue ; refus d'une signature absente/fausse/révoquée, mauvais produit/OS/architecture, reprise autorisée | Android dispose de contrôles spécifiques ; politique désactivée dans l'updater des agents de bureau, suivi #39 |
 | Enrôlement et révocation | Échéance, quota concurrent, retrait du jeton local, absence de secrets dans journaux, reconnexion d'une machine désactivée | Contrôles de base présents ; revalidation des courses et autorisations résiduelles suivie dans #17 et #18 |
 | Traçabilité des versions et essais | Nomenclature, provenance des artefacts, empreintes, résultats Sève, couverture des propriétés annoncées et OS réels | Le verrou et les tests source existent ; ne pas les confondre avec une campagne de certification |

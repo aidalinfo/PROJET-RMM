@@ -19,7 +19,7 @@
 
 use serde::Deserialize;
 
-use crate::claims::{Audience, OrgId, Registered, check_registered};
+use crate::claims::{Audience, OrgId, Registered, TimeRules, check_registered};
 use crate::error::AuthError;
 
 /// Portée OAuth qui permet à un client de **proposer** des actions (ADR 0022) : chaque action reste
@@ -103,8 +103,7 @@ impl RawMcpClaims {
         self,
         issuer: &str,
         audience: &str,
-        now: i64,
-        leeway: i64,
+        rules: TimeRules,
     ) -> Result<McpClaims, AuthError> {
         check_registered(
             &Registered {
@@ -112,11 +111,11 @@ impl RawMcpClaims {
                 aud: &self.aud,
                 exp: self.exp,
                 nbf: self.nbf,
+                iat: self.iat,
             },
             issuer,
             audience,
-            now,
-            leeway,
+            rules,
         )?;
         if self.sub.is_empty() {
             return Err(AuthError::InvalidClaims("sub vide".to_owned()));
@@ -204,7 +203,12 @@ mod tests {
     fn validate(payload: Value) -> Result<McpClaims, AuthError> {
         let raw: RawMcpClaims =
             serde_json::from_value(payload).map_err(|e| AuthError::InvalidClaims(e.to_string()))?;
-        raw.validate(ISS, RESOURCE, NOW, 10)
+        let rules = TimeRules {
+            now: NOW,
+            leeway: 10,
+            max_lifetime: 300,
+        };
+        raw.validate(ISS, RESOURCE, rules)
     }
 
     #[test]
@@ -295,5 +299,36 @@ mod tests {
         let mut expired = payload();
         expired["exp"] = json!(NOW - 60);
         assert_eq!(validate(expired), Err(AuthError::Expired));
+    }
+
+    #[test]
+    fn duree_de_vie_et_date_d_emission_bornees() {
+        let dated = |iat: Value, exp: i64| {
+            let mut payload = payload();
+            payload["iat"] = iat;
+            payload["exp"] = json!(exp);
+            validate(payload)
+        };
+        // Durée des jetons légitimes : acceptée ; une seconde de plus : refusée.
+        assert!(dated(json!(NOW), NOW + 300).is_ok());
+        let long = dated(json!(NOW), NOW + 301);
+        assert_eq!(long, Err(AuthError::LifetimeTooLong));
+        // Émis il y a longtemps, encore valable : la durée totale compte, pas le reste à vivre.
+        let old = dated(json!(NOW - 3600), NOW + 60);
+        assert_eq!(old, Err(AuthError::LifetimeTooLong));
+        let ancient = dated(json!(i64::MIN), NOW + 60);
+        assert_eq!(ancient, Err(AuthError::LifetimeTooLong));
+        // Date d'émission future : 10 s d'écart d'horloge au plus.
+        assert!(dated(json!(NOW + 10), NOW + 310).is_ok());
+        let future = dated(json!(NOW + 11), NOW + 311);
+        assert_eq!(future, Err(AuthError::NotYetValid));
+        // Date d'émission absente ou nulle.
+        assert!(matches!(
+            dated(Value::Null, NOW + 300),
+            Err(AuthError::InvalidClaims(_))
+        ));
+        let mut absent = payload();
+        absent.as_object_mut().expect("objet").remove("iat");
+        assert!(matches!(validate(absent), Err(AuthError::InvalidClaims(_))));
     }
 }

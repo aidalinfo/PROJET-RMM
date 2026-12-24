@@ -132,6 +132,8 @@ struct Server {
     agents_origin: String,
     pin: [u8; 32],
     key: SigningKey,
+    /// Réponse du JWKS de la console simulée : statut et corps, modifiables en cours de test.
+    jwks: Arc<Mutex<(u16, String)>>,
     db: Database,
     shutdown: CancellationToken,
     handle: std::thread::JoinHandle<()>,
@@ -148,8 +150,27 @@ fn app_config(vars: &[(&str, String)]) -> AppConfig {
     .expect("configuration")
 }
 
+/// JWKS à une clé.
+fn jwks_of(kid: &str, key: &SigningKey) -> String {
+    json!({
+        "keys": [{
+            "kty": "OKP",
+            "crv": "Ed25519",
+            "alg": "EdDSA",
+            "kid": kid,
+            "x": URL_SAFE_NO_PAD.encode(key.verifying_key().as_bytes()),
+        }]
+    })
+    .to_string()
+}
+
 impl Server {
     async fn start() -> Self {
+        Self::start_with(&[]).await
+    }
+
+    /// Comme [`Server::start`], avec des variables de plus.
+    async fn start_with(extra: &[(&str, String)]) -> Self {
         let db = database().await;
         let data = tempfile::tempdir().expect("répertoire");
         let identity = ServerIdentity::load_or_create(&IdentityFiles {
@@ -163,23 +184,16 @@ impl Server {
         let mut seed = [0u8; 32];
         getrandom::fill(&mut seed).expect("aléa");
         let key = SigningKey::from_bytes(&seed);
-        let jwks = json!({
-            "keys": [{
-                "kty": "OKP",
-                "crv": "Ed25519",
-                "alg": "EdDSA",
-                "kid": "test",
-                "x": URL_SAFE_NO_PAD.encode(key.verifying_key().as_bytes()),
-            }]
-        })
-        .to_string();
+        let jwks = Arc::new(Mutex::new((200, jwks_of("test", &key))));
         let jwks_listener = TcpListener::bind("127.0.0.1:0").await.expect("JWKS");
         let jwks_addr = jwks_listener.local_addr().expect("adresse");
+        let served = Arc::clone(&jwks);
         let jwks_router = axum::Router::new().route(
             "/jwks",
             axum::routing::get(move || {
-                let jwks = jwks.clone();
-                async move { jwks }
+                let (status, body) = served.lock().expect("JWKS").clone();
+                let status = axum::http::StatusCode::from_u16(status).expect("statut");
+                async move { (status, body) }
             }),
         );
         let jwks_task = tokio::spawn(async move {
@@ -197,7 +211,7 @@ impl Server {
             metrics: Some(metrics_listener),
         };
         let url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
-        let config = app_config(&[
+        let mut vars = vec![
             ("DATABASE_URL", url),
             ("RMM_DB_MAX_CONNECTIONS", "5".into()),
             ("RMM_TRUSTED_PROXIES", "127.0.0.2".into()),
@@ -210,7 +224,9 @@ impl Server {
             ("RMM_CONSOLE_JWKS_URL", format!("http://{jwks_addr}/jwks")),
             ("RMM_JWT_ISSUER", ISSUER.into()),
             ("RMM_JWT_AUDIENCE", AUDIENCE.into()),
-        ]);
+        ];
+        vars.extend(extra.iter().cloned());
+        let config = app_config(&vars);
         let shutdown = CancellationToken::new();
         let token = shutdown.clone();
         let handle = std::thread::spawn(move || {
@@ -235,6 +251,7 @@ impl Server {
             agents_origin: format!("wss://127.0.0.1:{agent_port}"),
             pin,
             key,
+            jwks,
             db,
             shutdown,
             handle,
@@ -260,6 +277,23 @@ impl Server {
 
     /// Jeton Better Auth d'un membre de `org`.
     fn token(&self, org: &OrgId, user: &str, role: &str) -> String {
+        Self::token_signed(&self.key, "test", org, user, role)
+    }
+
+    /// Même jeton, signé par une clé donnée.
+    fn token_signed(key: &SigningKey, kid: &str, org: &OrgId, user: &str, role: &str) -> String {
+        Self::token_dated(key, kid, org, user, role, (0, 300))
+    }
+
+    /// Même jeton, avec `iat` et `exp` en secondes relatives à maintenant.
+    fn token_dated(
+        key: &SigningKey,
+        kid: &str,
+        org: &OrgId,
+        user: &str,
+        role: &str,
+        (iat, exp): (i64, i64),
+    ) -> String {
         let now = time::OffsetDateTime::now_utc().unix_timestamp();
         let payload = json!({
             "sub": user,
@@ -269,16 +303,16 @@ impl Server {
             "org_role": role,
             "iss": ISSUER,
             "aud": AUDIENCE,
-            "iat": now,
-            "exp": now + 900,
+            "iat": now + iat,
+            "exp": now + exp,
         });
-        let header = json!({ "alg": "EdDSA", "kid": "test" });
+        let header = json!({ "alg": "EdDSA", "kid": kid });
         let input = format!(
             "{}.{}",
             URL_SAFE_NO_PAD.encode(header.to_string()),
             URL_SAFE_NO_PAD.encode(payload.to_string())
         );
-        let signature = self.key.sign(input.as_bytes());
+        let signature = key.sign(input.as_bytes());
         format!("{input}.{}", URL_SAFE_NO_PAD.encode(signature.to_bytes()))
     }
 
@@ -706,6 +740,7 @@ const LABEL_NAMES: &[&str] = &[
     "route",
     "status",
     "state",
+    "verifier",
     "le",
 ];
 
@@ -1111,4 +1146,216 @@ async fn aucun_secret_dans_les_journaux() {
             "secret n° {rank} présent dans les journaux"
         );
     }
+}
+
+/// Révocation d'urgence (ADR 0040) : `SIGHUP` fait refuser une clé retirée du JWKS sans redémarrer ni
+/// couper un agent, dans les deux caches du processus ; JWKS illisible, l'accès se ferme (503) puis
+/// se rétablit seul. Le délai de prise d'effet est mesuré et affiché.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn sighup_revoque_a_chaud_les_cles_de_jetons() {
+    logs();
+    let _serial = SERIAL.lock().await;
+    // Serveur MCP monté : second vérificateur, second cache JWKS.
+    let server = Server::start_with(&[("RMM_MCP_RESOURCE", format!("{ISSUER}/mcp"))]).await;
+    let org = organisation(&server.db).await;
+    let secret = enrollment_secret(&server.db, &org).await;
+    let agent = enrolled_agent(&server, &secret).await;
+    let connected = |text: &str| total(text, "rmm_agents_connected", &[("os", "linux")]);
+    let reads = |text: &str, verifier: &str| {
+        total(
+            text,
+            "rmm_jwks_refreshes_total",
+            &[("verifier", verifier), ("result", "ok")],
+        )
+    };
+    let before = scrape_until(&server, "agent connecté", |text| connected(text) >= 1.0).await;
+    let accepted_before = total(
+        &before,
+        "rmm_agent_handshakes_total",
+        &[("result", "accepted")],
+    );
+
+    let leaked = server.token(&org.id, "admin-1", "admin");
+    assert_eq!(server.api("GET", "/machines", &leaked, None).await.0, 200);
+
+    // La clé est retirée du JWKS : le cache l'accepte encore.
+    let mut seed = [0u8; 32];
+    getrandom::fill(&mut seed).expect("aléa");
+    let new_key = SigningKey::from_bytes(&seed);
+    let fresh = Server::token_signed(&new_key, "neuve", &org.id, "admin-1", "admin");
+    *server.jwks.lock().expect("JWKS") = (200, jwks_of("neuve", &new_key));
+    assert_eq!(server.api("GET", "/machines", &leaked, None).await.0, 200);
+
+    let sent = std::time::Instant::now();
+    hang_up();
+    let (status, body) = loop {
+        let answer = server.api("GET", "/machines", &leaked, None).await;
+        if answer.0 != 200 {
+            break answer;
+        }
+        assert!(sent.elapsed() < STEP, "clé révoquée toujours acceptée");
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    };
+    println!(
+        "révocation par SIGHUP effective en {} ms",
+        sent.elapsed().as_millis()
+    );
+    assert_eq!(status, 401, "{body}");
+    assert_eq!(server.api("GET", "/machines", &fresh, None).await.0, 200);
+    // Le cache du serveur MCP, jamais sollicité jusque-là, a été relu aussi.
+    let after = scrape_until(&server, "deux caches relus", |text| {
+        reads(text, "mcp") >= 1.0 && reads(text, "api") >= 2.0
+    })
+    .await;
+    assert_eq!(
+        total(&after, "rmm_jwks_usable", &[]),
+        2.0,
+        "deux caches utilisables"
+    );
+
+    // JWKS illisible au moment de la révocation : accès fermé, sans repli sur les clés d'avant.
+    *server.jwks.lock().expect("JWKS") = (500, String::new());
+    hang_up();
+    scrape_until(&server, "caches vidés", |text| {
+        total(text, "rmm_jwks_usable", &[]) == 0.0 && total(text, "rmm_jwks_degraded", &[]) == 2.0
+    })
+    .await;
+    let (status, body) = server.api("GET", "/machines", &fresh, None).await;
+    assert_eq!(status, 503, "{body}");
+    assert_eq!(body["code"], "auth_unavailable");
+
+    // Console rétablie : reprise sans intervention (nouvelle tentative après 10 s).
+    *server.jwks.lock().expect("JWKS") = (200, jwks_of("neuve", &new_key));
+    let restored = std::time::Instant::now();
+    while server.api("GET", "/machines", &fresh, None).await.0 != 200 {
+        assert!(restored.elapsed() < STEP, "accès non rétabli");
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+    assert_eq!(server.api("GET", "/machines", &leaked, None).await.0, 401);
+
+    // L'agent n'a pas été coupé, et ni jeton ni clé ne sont dans les journaux ou les métriques.
+    let end = server.scrape().await;
+    assert_eq!(connected(&end), connected(&before));
+    assert_eq!(
+        total(
+            &end,
+            "rmm_agent_handshakes_total",
+            &[("result", "accepted")]
+        ),
+        accepted_before
+    );
+    let public = URL_SAFE_NO_PAD.encode(new_key.verifying_key().as_bytes());
+    for text in [logs().text(), end] {
+        for known in [&leaked, &fresh, &public] {
+            assert!(!text.contains(known.as_str()), "jeton ou clé divulgué");
+        }
+    }
+    agent.stop().await;
+    server.stop().await;
+}
+
+/// Une session de terminal ouverte avec une clé volée ne survit pas à la révocation de cette clé : un
+/// jeton de longue durée est refusé d'emblée, un renouvellement signé par la clé révoquée ferme la
+/// jambe, et sans renouvellement elle se ferme à l'échéance de son jeton. Le bureau et les fichiers
+/// passent par la même autorisation (`viewer_lease.rs`).
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn une_session_ouverte_avec_une_cle_volee_ne_survit_pas_a_sa_revocation() {
+    logs();
+    let _serial = SERIAL.lock().await;
+    let server = Server::start().await;
+    let org = organisation(&server.db).await;
+    let secret = enrollment_secret(&server.db, &org).await;
+    let agent = enrolled_agent(&server, &secret).await;
+    let machine = agent.machine(&server.db).await;
+    let forge = |dates| Server::token_dated(&server.key, "test", &org.id, "voleur", "owner", dates);
+
+    // La clé volée signe ce qu'elle veut : 8 h de validité, ou une émission dans le futur.
+    for dates in [(0, 8 * 3600), (8 * 3600, 8 * 3600 + 300)] {
+        let (status, body) = server.api("GET", "/machines", &forge(dates), None).await;
+        assert_eq!(status, 401, "{dates:?} : {body}");
+    }
+
+    // Deux sessions vivantes. La seconde s'ouvre avec un jeton de durée légitime en fin de vie :
+    // échéance 5 s + 10 s de tolérance, au lieu de 5 min d'attente.
+    let opener = forge((0, 300));
+    let (renewed_id, renewed_leg, renewed_path) = open_terminal(&server, &opener, &machine).await;
+    let (silent_id, silent_leg, silent_path) = open_terminal(&server, &opener, &machine).await;
+    let mut renewed = viewer(&server, &renewed_path, &opener, &renewed_id, &renewed_leg).await;
+    let ending = forge((-295, 5));
+    let opened = std::time::Instant::now();
+    let mut silent = viewer(&server, &silent_path, &ending, &silent_id, &silent_leg).await;
+    for ws in [&mut renewed, &mut silent] {
+        let typed = RelayFrame::Data(b"echo \"vi\"vant\n".to_vec()).encode();
+        ws.send(Message::binary(typed)).await.expect("saisie");
+        read_until(ws, "vivant").await;
+    }
+
+    // Révocation.
+    let mut seed = [0u8; 32];
+    getrandom::fill(&mut seed).expect("aléa");
+    let new_key = SigningKey::from_bytes(&seed);
+    *server.jwks.lock().expect("JWKS") = (200, jwks_of("neuve", &new_key));
+    hang_up();
+    let sent = std::time::Instant::now();
+    while server.api("GET", "/machines", &opener, None).await.0 == 200 {
+        assert!(sent.elapsed() < STEP, "clé révoquée toujours acceptée");
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+
+    // Prolonger avec la clé révoquée : refusé, jambe fermée aussitôt.
+    let renewal = json!({ "type": "renew", "token": forge((0, 300)) }).to_string();
+    renewed
+        .send(Message::text(renewal))
+        .await
+        .expect("renouvellement");
+    assert_eq!(
+        close_reason(&mut renewed).await,
+        rmm_server_relay::authority::AUTHORIZATION_REVOKED_REASON
+    );
+    // Ne rien envoyer : fermée à l'échéance.
+    assert_eq!(
+        close_reason(&mut silent).await,
+        rmm_server_relay::authority::AUTHORIZATION_EXPIRED_REASON
+    );
+    assert!(
+        opened.elapsed() < Duration::from_secs(18),
+        "fermée après l'échéance : {:?}",
+        opened.elapsed()
+    );
+    println!(
+        "session ouverte avec une clé révoquée : fermée {} ms après son ouverture (échéance 15 s)",
+        opened.elapsed().as_millis()
+    );
+
+    agent.stop().await;
+    server.stop().await;
+}
+
+/// Motif de fin (trame `Close` du relais) reçu avant la fermeture du WebSocket.
+async fn close_reason(ws: &mut Ws) -> String {
+    let reason = tokio::time::timeout(STEP, async {
+        while let Some(Ok(message)) = ws.next().await {
+            if let Message::Binary(bytes) = message
+                && let Ok(RelayFrame::Close(reason)) = RelayFrame::decode(&bytes)
+            {
+                return Some(reason);
+            }
+        }
+        None
+    })
+    .await;
+    reason
+        .expect("fin de la jambe dans les temps")
+        .expect("motif de fin")
+}
+
+/// `SIGHUP` au processus de test, qui héberge le serveur.
+fn hang_up() {
+    let status = std::process::Command::new("sh")
+        .args(["-c", &format!("kill -HUP {}", std::process::id())])
+        .status()
+        .expect("kill");
+    assert!(status.success());
 }

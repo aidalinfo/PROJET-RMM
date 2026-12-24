@@ -59,6 +59,19 @@ impl ApiError {
         )
     }
 
+    /// Refus d'un jeton. Clés de vérification indisponibles (console injoignable au-delà de la borne,
+    /// ADR 0040) : 503, le jeton n'est pas en cause ; sinon 401.
+    pub fn from_auth(error: &rmm_server_auth::AuthError) -> Self {
+        if error.is_unavailable() {
+            return Self::new(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "auth_unavailable",
+                "vérification des jetons momentanément indisponible",
+            );
+        }
+        Self::unauthenticated()
+    }
+
     pub fn forbidden() -> Self {
         Self::new(
             StatusCode::FORBIDDEN,

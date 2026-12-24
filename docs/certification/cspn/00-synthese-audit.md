@@ -75,7 +75,7 @@ Les budgets de connexion, les entrées agent, les enregistrements longs et les d
 
 ### F. Clés, exploitation et retour à un état connu
 
-Le plan agent épingle le certificat et mémorise une identité serveur distincte. La procédure normale de renouvellement, la perte et la compromission sont à décrire et éprouver ([#70](https://github.com/pulsemyit/Palmi/issues/70)). Le cache JWKS a également besoin d'une borne de maintien d'anciennes clés et d'une procédure d'urgence ([#69](https://github.com/pulsemyit/Palmi/issues/69)) ; cela ne signifie pas que des JWT expirés sont actuellement acceptés.
+Le plan agent épingle le certificat et mémorise une identité serveur distincte. La procédure normale de renouvellement, la perte et la compromission sont à décrire et éprouver ([#70](https://github.com/pulsemyit/Palmi/issues/70)). Le cache JWKS a depuis reçu une borne d'âge des clés, une rotation et une procédure d'urgence ([ADR 0040](../../adr/0040-rotation-et-revocation-des-cles-de-jetons.md), [#69](https://github.com/pulsemyit/Palmi/issues/69)) ; l'exercice de cette procédure sur la configuration candidate reste à mener.
 
 La restauration doit rétablir l'identité applicative serveur et le matériel TLS avant le premier démarrage, avec contrôle d'ancienneté et des droits restaurés. Le durcissement Compose, le rôle SQL partagé, les contextes de construction et les secrets nécessitent des décisions et des essais précis. [#79](https://github.com/pulsemyit/Palmi/issues/79) exige une installation puis une reprise depuis les seuls guides et fournitures par un relecteur extérieur.
 

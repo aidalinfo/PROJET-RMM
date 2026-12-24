@@ -32,9 +32,12 @@ pub enum AuthError {
     /// `exp` dépassé (au-delà de la tolérance).
     #[error("jeton expiré")]
     Expired,
-    /// `nbf` dans le futur (au-delà de la tolérance).
+    /// `nbf` ou `iat` dans le futur (au-delà de la tolérance).
     #[error("jeton pas encore valide")]
     NotYetValid,
+    /// Durée de vie (`exp` − `iat`) au-delà du plafond : aucun émetteur légitime n'en signe (ADR 0040).
+    #[error("durée de vie du jeton trop longue")]
+    LifetimeTooLong,
     /// `iss` différent de l'émetteur attendu.
     #[error("émetteur inattendu")]
     InvalidIssuer,
@@ -56,6 +59,10 @@ pub enum AuthError {
     /// JWKS illisible.
     #[error("JWKS illisible : {0}")]
     JwksParse(String),
+    /// Aucune clé assez récente : le JWKS n'a pas pu être relu depuis trop longtemps, ou depuis une
+    /// invalidation (ADR 0040).
+    #[error("JWKS indisponible : aucune clé assez récente")]
+    JwksUnavailable,
     /// Jeton valide, mais sans organisation active (C1) : la requête doit être refusée.
     #[error("aucune organisation active dans le jeton")]
     NoActiveOrganization,
@@ -78,6 +85,7 @@ impl AuthError {
             Self::InvalidSignature => "invalid_signature",
             Self::Expired => "expired",
             Self::NotYetValid => "not_yet_valid",
+            Self::LifetimeTooLong => "lifetime_too_long",
             Self::InvalidIssuer => "invalid_issuer",
             Self::InvalidAudience => "invalid_audience",
             Self::InvalidClaims(_) => "invalid_claims",
@@ -85,8 +93,18 @@ impl AuthError {
             Self::JwksFetch(_) => "jwks_fetch",
             Self::JwksUrl(_) => "jwks_url",
             Self::JwksParse(_) => "jwks_parse",
+            Self::JwksUnavailable => "jwks_unavailable",
             Self::NoActiveOrganization => "no_active_organization",
             Self::MissingOrgRole => "missing_org_role",
         }
+    }
+
+    /// Vrai si le refus tient au JWKS (console injoignable, document invalide) et non au jeton :
+    /// l'appelant répond « service indisponible », pas « jeton refusé ».
+    pub fn is_unavailable(&self) -> bool {
+        matches!(
+            self,
+            Self::EmptyJwks | Self::JwksFetch(_) | Self::JwksParse(_) | Self::JwksUnavailable
+        )
     }
 }

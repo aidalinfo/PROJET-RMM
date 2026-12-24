@@ -19,6 +19,8 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use rmm_server_core::{Database, metrics};
 
+use crate::jwks::JwksCaches;
+
 /// Seul chemin de l'écouteur des métriques.
 pub const METRICS_PATH: &str = "/metrics";
 /// Étiquette `route` d'une requête qui ne correspond à aucune route (jamais le chemin reçu).
@@ -42,19 +44,20 @@ pub fn mark_started() {
 }
 
 /// Routes de l'écouteur des métriques : `GET /metrics`, rien d'autre.
-pub fn metrics_router(db: Database) -> Router {
+pub fn metrics_router(db: Database, jwks: JwksCaches) -> Router {
     Router::new()
         .route(METRICS_PATH, get(scrape))
-        .with_state(db)
+        .with_state((db, jwks))
 }
 
-async fn scrape(State(db): State<Database>) -> Response {
+async fn scrape(State((db, jwks)): State<(Database, JwksCaches)>) -> Response {
     let (size, idle, max) = db.pool_stats();
     let idle = i64::try_from(idle).unwrap_or(i64::MAX);
     metrics::DB_POOL_CONNECTIONS.set(&["idle"], idle);
     metrics::DB_POOL_CONNECTIONS.set(&["in_use"], i64::from(size).saturating_sub(idle).max(0));
     metrics::DB_POOL_MAX_CONNECTIONS.set(&[], i64::from(max));
     let mut body = metrics::render();
+    body.push_str(&jwks.render());
     body.push_str(&process_metrics());
     ([(header::CONTENT_TYPE, CONTENT_TYPE)], body).into_response()
 }

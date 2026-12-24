@@ -216,7 +216,7 @@ impl Server {
             "iss": ISSUER,
             "aud": AUDIENCE,
             "iat": now,
-            "exp": now + 900,
+            "exp": now + 300,
         });
         let header = json!({ "alg": "EdDSA", "kid": "test" });
         let input = format!(

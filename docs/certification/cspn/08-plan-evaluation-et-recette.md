@@ -72,7 +72,7 @@ Chaque ligne exige un résultat constaté, pas simplement l'existence d'une asse
 | TEST-31 | Limites d'enregistrement terminal et relecture | Taille/mémoire bornées, état de troncature et audit exacts | #51/#55, terminal_recordings.rs |
 | TEST-32 | Volumes et fréquences de messages au-delà du nominal | Mémoire/CPU/disque bornés, autres agents servis, alertes | #3/#4/#5/#31/#59, load.rs |
 | TEST-33 | Trames et images malformées, tailles limites | Refus avant allocation disproportionnée ; absence de crash privilégié | #15/#54, fuzzing de parsers proposé |
-| TEST-34 | Cache JWKS, rotation et indisponibilité de console | Borne explicite d'acceptation d'ancienne clé et récupération sûre | verifier.rs/jwks.rs, décision de disponibilité à fixer |
+| TEST-34 | Cache JWKS, rotation et indisponibilité de console | Borne explicite d'acceptation d'ancienne clé et récupération sûre | Borne de 15 min, rotation à 90 jours, `SIGHUP`, jetons de 300 s au plus (ADR 0040) ; tests automatisés dans `server-auth/src/verifier.rs`, `server/tests/observabilite.rs` et `console/tests/integration/jwks-rotation.spec.ts` ; exercice du runbook à mener sur la configuration candidate |
 | TEST-35 | Fichiers et contexte Docker contenant secrets de test | Aucun secret embarqué/consigné ; détection et refus | #37/#38, scan contexte/artefacts |
 | TEST-36 | Construction depuis source non approuvée ou contexte non autorisé | Aucune clé de livraison remise et aucune publication autorisée | #10/#12/#40/#50, preuve configuration Sève |
 | TEST-37 | Nouvelle vulnérabilité de dépendance sans commit produit | Veille la détecte ; exception expirée bloque selon politique | #41, workflow planifié à réaliser |

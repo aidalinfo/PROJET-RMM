@@ -198,6 +198,10 @@ async fn authenticate(
         Err(error) => {
             // Variante seule : ni `kid`, ni algorithme, ni message de lecture venus de l'appelant.
             tracing::debug!(target: "mcp", reason = error.kind(), "jeton MCP refusé");
+            // Sans `WWW-Authenticate` : le client n'a pas à refaire son autorisation.
+            if error.is_unavailable() {
+                return ApiError::from_auth(&error).into_response();
+            }
             return unauthorized(&guard.config.metadata_url);
         }
     };

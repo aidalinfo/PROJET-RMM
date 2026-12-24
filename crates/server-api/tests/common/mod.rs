@@ -688,7 +688,7 @@ impl TestApp {
             "iss": ISS,
             "aud": AUD,
             "iat": now,
-            "exp": now + 900,
+            "exp": now + 300,
             // Connexion de la session (`session.createdAt`) : récente, la validation d'une action
             // d'agent IA l'exige (ADR 0022).
             "auth_time": now,

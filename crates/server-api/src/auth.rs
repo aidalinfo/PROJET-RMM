@@ -390,7 +390,7 @@ pub(crate) async fn authenticate_token(
 ) -> Result<Ctx, ApiError> {
     let claims = state.verifier().verify(token).await.map_err(|error| {
         tracing::debug!(reason = error.kind(), "jeton refusé");
-        ApiError::unauthenticated()
+        ApiError::from_auth(&error)
     })?;
 
     // 3. Organisation active et rôle (C1).

@@ -131,16 +131,35 @@ pub(crate) struct Registered<'a> {
     pub aud: &'a Audience,
     pub exp: i64,
     pub nbf: Option<i64>,
+    pub iat: Option<i64>,
 }
 
-/// Contrôle émetteur, audience et dates ; `now` en secondes Unix, `leeway` en secondes.
+/// Règles de dates, en secondes ; `now` en secondes Unix.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct TimeRules {
+    pub now: i64,
+    pub leeway: i64,
+    /// Durée de vie maximale, de `iat` à `exp`.
+    pub max_lifetime: i64,
+}
+
+/// Contrôle émetteur, audience et dates.
+///
+/// `iat` est exigé, ne peut être dans le futur au-delà de la tolérance, et `exp` le suit de
+/// `max_lifetime` au plus : quelle que soit la charge utile signée, un jeton ne vaut donc jamais au-delà
+/// de `now + leeway + max_lifetime` (ADR 0040). La tolérance ne s'ajoute pas à la durée : `iat` et `exp`
+/// viennent de la même horloge.
 pub(crate) fn check_registered(
     claims: &Registered<'_>,
     issuer: &str,
     audience: &str,
-    now: i64,
-    leeway: i64,
+    rules: TimeRules,
 ) -> Result<(), AuthError> {
+    let TimeRules {
+        now,
+        leeway,
+        max_lifetime,
+    } = rules;
     if claims.iss != issuer {
         return Err(AuthError::InvalidIssuer);
     }
@@ -154,17 +173,25 @@ pub(crate) fn check_registered(
     if nbf.saturating_sub(leeway) > now {
         return Err(AuthError::NotYetValid);
     }
+    let iat = claims
+        .iat
+        .ok_or_else(|| AuthError::InvalidClaims("iat absent".to_owned()))?;
+    if iat.saturating_sub(leeway) > now {
+        return Err(AuthError::NotYetValid);
+    }
+    if claims.exp.saturating_sub(iat) > max_lifetime {
+        return Err(AuthError::LifetimeTooLong);
+    }
     Ok(())
 }
 
 impl RawClaims {
-    /// Contrôle émetteur, audience et dates ; `now` en secondes Unix, `leeway` en secondes.
+    /// Contrôle émetteur, audience et dates.
     pub fn validate(
         self,
         issuer: &str,
         audience: &str,
-        now: i64,
-        leeway: i64,
+        rules: TimeRules,
     ) -> Result<Claims, AuthError> {
         check_registered(
             &Registered {
@@ -172,11 +199,11 @@ impl RawClaims {
                 aud: &self.aud,
                 exp: self.exp,
                 nbf: self.nbf,
+                iat: self.iat,
             },
             issuer,
             audience,
-            now,
-            leeway,
+            rules,
         )?;
         if self.sub.is_empty() {
             return Err(AuthError::InvalidClaims("sub vide".to_owned()));

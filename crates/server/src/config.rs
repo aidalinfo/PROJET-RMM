@@ -16,6 +16,7 @@
 //! | `RMM_LOG` | `info` | niveau des journaux (syntaxe `EnvFilter`) |
 //! | `RMM_CONSOLE_JWKS_URL` | **obligatoire** sauf API désactivée | JWKS de la console (`https://<console>/api/auth/jwks`) ; absent : démarrage refusé. `http://` admis seulement vers une adresse de bouclage, privée ou un nom sans point (réseau compose : `http://console:3000/api/auth/jwks`) |
 //! | `RMM_CONSOLE_JWKS_ALLOW_HTTP` | `false` | `true` : admet un JWKS en `http://` vers une adresse publique (déconseillé : un JWKS falsifié en chemin fait accepter de faux jetons) |
+//! | `RMM_CONSOLE_JWKS_MAX_STALE_SECS` | `900` | âge maximal des clés de vérification quand le JWKS n'est plus lisible, compté depuis sa dernière lecture réussie (300 à 3600). Au-delà, les jetons sont refusés (`503 auth_unavailable`) : c'est la borne de prise d'effet du retrait d'une clé (ADR 0040) |
 //! | `RMM_CONSOLE_API_DISABLED` | `false` | `true` : API de la console volontairement non montée (instance sans console) ; exclut `RMM_CONSOLE_JWKS_URL` |
 //! | `RMM_JWT_ISSUER` | obligatoire avec le JWKS | `iss` attendu, égal au `jwt.issuer` de la console |
 //! | `RMM_JWT_AUDIENCE` | `rmm-server` | `aud` attendu, égal au `jwt.audience` de la console |
@@ -43,7 +44,9 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use rmm_server_auth::{JWKS_ALLOW_PUBLIC_HTTP_ENV, check_jwks_url};
+use rmm_server_auth::{
+    DEFAULT_JWKS_MAX_STALE_AGE, JWKS_ALLOW_PUBLIC_HTTP_ENV, JWKS_CACHE_TTL, check_jwks_url,
+};
 use rmm_server_core::hosting::HOSTING_MODE_ENV;
 use rmm_server_core::ip::{IpNet, parse_cidr};
 use rmm_server_core::{HostingMode, ServerConfig};
@@ -117,6 +120,8 @@ pub struct ApiSettings {
     pub jwks_url: String,
     /// `RMM_CONSOLE_JWKS_ALLOW_HTTP` : JWKS en `http://` admis vers une adresse publique.
     pub jwks_allow_http: bool,
+    /// `RMM_CONSOLE_JWKS_MAX_STALE_SECS` : âge maximal des clés en fonctionnement dégradé (ADR 0040).
+    pub jwks_max_stale: Duration,
     pub issuer: String,
     pub audience: String,
     pub agent_public_url: Option<String>,
@@ -242,6 +247,10 @@ fn mcp_from_lookup(
     }))
 }
 
+/// Plafond de `RMM_CONSOLE_JWKS_MAX_STALE_SECS` : au-delà, le retrait d'une clé n'aurait plus d'effet
+/// dans un délai utile.
+const JWKS_MAX_STALE_LIMIT: Duration = Duration::from_secs(3600);
+
 /// Motif du refus de démarrer sans JWKS : il dit quoi faire.
 const JWKS_REQUIRED: &str = "obligatoire (JWKS de la console, ex. http://console:3000/api/auth/jwks) ; RMM_CONSOLE_API_DISABLED=true pour une instance sans API de la console";
 
@@ -296,6 +305,21 @@ fn api_from_lookup(
             reason: error.to_string(),
         });
     }
+    let jwks_max_stale = Duration::from_secs(number(
+        lookup,
+        "RMM_CONSOLE_JWKS_MAX_STALE_SECS",
+        DEFAULT_JWKS_MAX_STALE_AGE.as_secs(),
+    )?);
+    if !(JWKS_CACHE_TTL..=JWKS_MAX_STALE_LIMIT).contains(&jwks_max_stale) {
+        return Err(AppConfigError::Invalid {
+            name: "RMM_CONSOLE_JWKS_MAX_STALE_SECS",
+            reason: format!(
+                "de {} à {} secondes",
+                JWKS_CACHE_TTL.as_secs(),
+                JWKS_MAX_STALE_LIMIT.as_secs()
+            ),
+        });
+    }
     let issuer = value(lookup, "RMM_JWT_ISSUER").ok_or(AppConfigError::Invalid {
         name: "RMM_JWT_ISSUER",
         reason: "obligatoire avec RMM_CONSOLE_JWKS_URL".into(),
@@ -304,6 +328,7 @@ fn api_from_lookup(
     Ok(Some(ApiSettings {
         jwks_url,
         jwks_allow_http,
+        jwks_max_stale,
         issuer,
         audience: value(lookup, "RMM_JWT_AUDIENCE").unwrap_or_else(|| "rmm-server".to_owned()),
         agent_public_url: value(lookup, "RMM_AGENT_PUBLIC_URL"),
@@ -909,6 +934,26 @@ mod tests {
             ("RMM_JWT_ISSUER", "https://console.example"),
         ]);
         assert!(bad_url.is_err());
+    }
+
+    #[test]
+    fn l_age_maximal_des_cles_jwks_est_borne() {
+        let with = |age: Option<&str>| {
+            let mut vars = vec![
+                ("DATABASE_URL", URL),
+                ("RMM_CONSOLE_JWKS_URL", "http://console:3000/api/auth/jwks"),
+                ("RMM_JWT_ISSUER", "https://console.example"),
+            ];
+            vars.extend(age.map(|age| ("RMM_CONSOLE_JWKS_MAX_STALE_SECS", age)));
+            config(&vars).map(|cfg| cfg.api.expect("API").jwks_max_stale.as_secs())
+        };
+        assert_eq!(with(None).expect("défaut"), 900);
+        assert_eq!(with(Some("300")).expect("minimum"), 300);
+        assert_eq!(with(Some("3600")).expect("maximum"), 3600);
+        for refused in ["0", "299", "3601", "-1", "15min"] {
+            let error = with(Some(refused)).expect_err(refused).to_string();
+            assert!(error.contains("RMM_CONSOLE_JWKS_MAX_STALE_SECS"), "{error}");
+        }
     }
 
     fn mcp_config(vars: &[(&str, &str)]) -> Result<Option<McpSettings>, AppConfigError> {

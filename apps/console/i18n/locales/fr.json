@@ -1088,7 +1088,8 @@
       "ai_session_open": "Une session de dépannage visuel d’un agent IA est ouverte pour vous : arrêtez-la avant d’agir depuis la console. L’agent tient le clavier et la souris d’un appareil, peut-être celui-ci.",
       "organization_closed": "Cette organisation a été résiliée : son accès est fermé. Choisissez une autre organisation, ou contactez l’opérateur de l’instance.",
       "campaign_limit": "Trop de campagnes de mise à jour sont en cours dans votre organisation. Attendez qu’une campagne se termine, ou annulez-en une, puis réessayez.",
-      "deployment_limit": "Trop de déploiements sont programmés ou en cours dans votre organisation. Attendez qu’un déploiement se termine, ou annulez-en un, puis réessayez."
+      "deployment_limit": "Trop de déploiements sont programmés ou en cours dans votre organisation. Attendez qu’un déploiement se termine, ou annulez-en un, puis réessayez.",
+      "auth_unavailable": "La vérification des accès est momentanément indisponible. Réessayez dans un instant ; si le problème dure, contactez l’opérateur de l’instance."
     }
   },
   "devices": {

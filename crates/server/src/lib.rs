@@ -28,17 +28,16 @@
 
 pub mod admin;
 pub mod config;
+pub mod jwks;
 pub mod logging;
 pub mod operator;
 pub mod probes;
 pub mod telemetry;
 
 use std::sync::Arc;
-use std::time::Duration;
 
 use axum::Router;
 use rmm_server_api::{ApiConfig, ApiState, CertificateValidity, McpConfig, PackageRepository};
-use rmm_server_auth::{HttpJwksFetcher, JwksVerifier, VerifierConfig};
 use rmm_server_core::Database;
 use rmm_server_core::repo::retention::PurgeMode;
 use rmm_server_core::store::PackageStore;
@@ -48,6 +47,7 @@ use rmm_server_tasks::{ArtifactService, Scheduler, SystemClock, Throttle};
 use tokio_util::sync::CancellationToken;
 
 use crate::config::AppConfig;
+use crate::jwks::JwksCaches;
 use crate::probes::Probes;
 
 /// Préfixe des chemins du dépôt des binaires (`/packages/{déploiement}/{machine}/{jeton}`), servis
@@ -86,6 +86,8 @@ pub enum RunError {
     },
     #[error("tâche du planificateur interrompue")]
     TasksTask,
+    #[error("tâche d'écoute de SIGHUP interrompue")]
+    HangupTask,
     #[error("écouteur des métriques : {0}")]
     Metrics(std::io::Error),
     #[error("tâche de l'écouteur des métriques interrompue")]
@@ -144,6 +146,7 @@ pub async fn run_with_listeners(
     shutdown: CancellationToken,
 ) -> Result<(), RunError> {
     telemetry::mark_started();
+    let hangup = jwks::hangup_signal();
     config.core.log_summary();
     if config.hosting.is_hosted() {
         tracing::info!("mode hébergé : relevé quotidien des appareils facturables actif");
@@ -199,18 +202,12 @@ pub async fn run_with_listeners(
         Err(error) => tracing::warn!(%error, "dépôt des paquets : temporaires non supprimés"),
     }
 
+    let mut jwks_caches = JwksCaches::default();
     let mut mcp = None;
     let api = match &config.api {
         Some(settings) => {
-            let fetcher = HttpJwksFetcher::new(
-                &settings.jwks_url,
-                Duration::from_secs(10),
-                settings.jwks_allow_http,
-            )?;
-            let verifier = JwksVerifier::new(
-                fetcher,
-                VerifierConfig::new(&settings.issuer, &settings.audience),
-            );
+            let verifier =
+                jwks_caches.add("api", settings, &settings.issuer, &settings.audience)?;
             let api_config = ApiConfig {
                 agent_url: settings.agent_public_url.clone(),
                 server_cert_fingerprint: Some(fingerprint),
@@ -227,7 +224,7 @@ pub async fn run_with_listeners(
             tracing::info!("API de la console montée sous /api/v1");
             let state = ApiState::new(
                 db.clone(),
-                Arc::new(verifier),
+                verifier,
                 gateway.hub(),
                 config.core.trusted_proxies.clone(),
                 api_config,
@@ -241,21 +238,18 @@ pub async fn run_with_listeners(
             });
             if let Some(mcp_settings) = &settings.mcp {
                 // Second vérificateur sur le même JWKS : émetteur OAuth, audience = ressource MCP.
-                let fetcher = HttpJwksFetcher::new(
-                    &settings.jwks_url,
-                    Duration::from_secs(10),
-                    settings.jwks_allow_http,
+                let verifier = jwks_caches.add(
+                    "mcp",
+                    settings,
+                    &mcp_settings.issuer,
+                    &mcp_settings.resource,
                 )?;
-                let verifier = JwksVerifier::new(
-                    fetcher,
-                    VerifierConfig::new(&mcp_settings.issuer, &mcp_settings.resource),
-                );
                 mcp = Some(rmm_server_api::mcp_router(
                     state.clone(),
                     McpConfig {
                         resource: mcp_settings.resource.clone(),
                         metadata_url: mcp_settings.metadata_url.clone(),
-                        verifier: Arc::new(verifier),
+                        verifier,
                         allowed_cidrs: mcp_settings.allowed_cidrs.clone(),
                         allowed_hosts: mcp_settings.allowed_hosts.clone(),
                     },
@@ -325,11 +319,20 @@ pub async fn run_with_listeners(
 
     let metrics = metrics_listener.map(|listener| {
         tokio::spawn(
-            axum::serve(listener, telemetry::metrics_router(db.clone()))
-                .with_graceful_shutdown(shutdown.clone().cancelled_owned())
-                .into_future(),
+            axum::serve(
+                listener,
+                telemetry::metrics_router(db.clone(), jwks_caches.clone()),
+            )
+            .with_graceful_shutdown(shutdown.clone().cancelled_owned())
+            .into_future(),
         )
     });
+
+    let hangup_task = tokio::spawn(jwks::invalidate_on_hangup(
+        hangup,
+        jwks_caches,
+        shutdown.clone(),
+    ));
 
     let probes = Probes::new(db);
     let router = operator_router(&probes, api, mcp);
@@ -352,6 +355,9 @@ pub async fn run_with_listeners(
     }
     if scheduler_task.await.is_err() {
         return Err(RunError::TasksTask);
+    }
+    if hangup_task.await.is_err() {
+        return Err(RunError::HangupTask);
     }
     if let Some(metrics) = metrics {
         match metrics.await {

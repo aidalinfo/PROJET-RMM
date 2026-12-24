@@ -59,9 +59,18 @@ export const RESET_TTL_SECONDS = 30 * 60
  * Durée de validité du JWT de la couture vers les services Rust (ADR 0002) : 5 minutes. `org_role` y est
  * figé à l'émission et les services Rust ne relisent pas `member` : un membre retiré ou rétrogradé garde
  * ses droits côté API jusqu'à l'expiration du jeton déjà émis (plus la tolérance d'horloge du
- * vérificateur). Fenêtre résiduelle documentée dans l'ADR 0002.
+ * vérificateur). Fenêtre résiduelle documentée dans l'ADR 0002. rmm-server refuse un jeton plus long :
+ * relever d'abord `MAX_TOKEN_LIFETIME` (`crates/server-auth`, ADR 0040).
  */
 export const API_TOKEN_TTL_SECONDS = 5 * 60
+/** Rotation automatique des clés de signature des jetons (API et MCP) : 90 jours (ADR 0040). */
+export const JWKS_ROTATION_SECONDS = 90 * 24 * 3600
+/**
+ * Une clé remplacée reste publiée 1 jour : bien plus que la vie d'un jeton (5 min) et du cache de
+ * rmm-server. Ce délai ne sert qu'à la rotation : une clé compromise se SUPPRIME de la table `jwks`
+ * (docs/exploitation/cles-de-jetons.md), l'expirer la laisserait publiée.
+ */
+export const JWKS_GRACE_SECONDS = 24 * 3600
 
 /**
  * Limitation des requêtes de Better Auth, explicite : sans clé `rateLimit`, Better Auth ne l'active que
@@ -1144,6 +1153,7 @@ export function buildAuthOptions(deps: AuthDeps) {
       admin(),
       twoFactor({ issuer: APP_NAME }),
       jwt({
+        jwks: { rotationInterval: JWKS_ROTATION_SECONDS, gracePeriod: JWKS_GRACE_SECONDS },
         jwt: {
           issuer: config.jwtIssuer,
           audience: config.jwtAudience,

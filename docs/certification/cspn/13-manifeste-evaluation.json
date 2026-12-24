@@ -54,8 +54,8 @@
   "documents": [
     {
       "path": "docs/certification/cspn/00-synthese-audit.md",
-      "sha256": "5f389a59a4fb1e94435b4531ce43dbdca8032194a89ee2aa4d77ea914cb8c392",
-      "bytes": 14488,
+      "sha256": "f30f80043bed5b6186769ec4d0da9dc1325db4af68d8be5a4a0d42610ed7083d",
+      "bytes": 14560,
       "status": "draft_not_approved"
     },
     {
@@ -72,14 +72,14 @@
     },
     {
       "path": "docs/certification/cspn/03-architecture-et-flux.md",
-      "sha256": "9aa18d3dea5c53512c16bca9dc811c7f4351d12b8085359db7cbbc0560573159",
-      "bytes": 26792,
+      "sha256": "a00f7c862f1252857edaa5c619bb47494a72a5e2840d571e39b8f7ff9ca622a5",
+      "bytes": 27182,
       "status": "draft_not_approved"
     },
     {
       "path": "docs/certification/cspn/04-mecanismes-cryptographiques.md",
-      "sha256": "d5c7e248737c0821bd60278ad2c70f0f0cc6f58e5c142b9c1a26f61585c68d72",
-      "bytes": 25844,
+      "sha256": "c108ad415f4f07b97a727cae533a2189da0693f83902a3f0968fc5e2ca8c3f56",
+      "bytes": 26915,
       "status": "draft_not_approved"
     },
     {
@@ -102,8 +102,8 @@
     },
     {
       "path": "docs/certification/cspn/08-plan-evaluation-et-recette.md",
-      "sha256": "c3df0eb67804c4d5bbe86eb8fd119d4076f3963a0e8a9f56f2aed516ea4a86b4",
-      "bytes": 14066,
+      "sha256": "e96a8a37c52441a322aa7fbc8f5113bef445460fe46ab20739cef7347dd5307d",
+      "bytes": 14296,
       "status": "draft_not_approved"
     },
     {
@@ -120,8 +120,8 @@
     },
     {
       "path": "docs/certification/cspn/11-vulnerabilites-et-maintenance.md",
-      "sha256": "1fdf8859a777751f721c1d29aa54802d2e053a7e2e738daddc080c00a756773d",
-      "bytes": 17046,
+      "sha256": "e23bb66b58cfd230936d5fba1930d56a25fee82254d320e3091b00c1cfa97002",
+      "bytes": 17279,
       "status": "draft_not_approved"
     },
     {
@@ -132,8 +132,8 @@
     },
     {
       "path": "docs/certification/cspn/14-registre-issues.md",
-      "sha256": "e964215f89bffea8425c3f80cbee59638ea6920cc214b58b84021716a5219570",
-      "bytes": 31784,
+      "sha256": "336fd0480aeef361a7b083cef1d39036cfbfaa4bbf17bbc75e056d8173cb544e",
+      "bytes": 31787,
       "status": "draft_not_approved"
     },
     {

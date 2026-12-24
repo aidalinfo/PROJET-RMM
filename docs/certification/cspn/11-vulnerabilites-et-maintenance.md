@@ -131,6 +131,7 @@ Ces fiches décrivent les décisions à préparer. Elles ne garantissent pas que
 
 ### 7.2 Clé de signature de jetons, secret interservices ou clé TLS compromis
 
+- Clé de signature de jetons ou `BETTER_AUTH_SECRET` : appliquer la procédure [clés de jetons](../../exploitation/cles-de-jetons.md) (suppression de la clé, `SIGHUP`, contrôle, redémarrage si un usage frauduleux est possible).
 - Identifier chaque consommateur, cache, racine de confiance et durée d'acceptation résiduelle.
 - Bloquer les émissions et opérations sensibles concernées ; générer un nouveau secret dans l'environnement maîtrisé.
 - Préparer l'ordre de bascule et la révocation de l'ancien secret. Un agent épinglant un certificat peut nécessiter un reprovisionnement contrôlé ; ne pas remplacer cette vérification par une acceptation TLS permissive.

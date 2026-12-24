@@ -28,4 +28,7 @@ pub use jwks::{
     HttpJwksFetcher, JWKS_ALLOW_PUBLIC_HTTP_ENV, JwksFetcher, StaticJwks, check_jwks_url,
 };
 pub use mcp::{McpClaims, McpOrg, SCOPE_ACTIONS};
-pub use verifier::{JwksVerifier, VerifierConfig};
+pub use verifier::{
+    DEFAULT_JWKS_MAX_STALE_AGE, JWKS_CACHE_TTL, JwksStatus, JwksVerifier, MAX_TOKEN_LIFETIME,
+    VerifierConfig,
+};

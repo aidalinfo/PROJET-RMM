@@ -161,8 +161,8 @@ Linux et n'entre pas dans la vérification Windows de la CI.
   2026 ». À rediscuter si un besoin de révocation immédiate apparaît.
 - **Changement d'organisation active :** la console doit redemander un jeton après `set-active` ; l'ancien
   porte l'ancienne organisation jusqu'à son expiration.
-- **Rotation de clés :** si `jwks.rotationInterval` est activé côté console, l'ancienne clé reste publiée
-  pendant `gracePeriod` (30 jours par défaut) ; le vérificateur suit la rotation par `kid`.
+- **Rotation de clés :** automatique depuis l'ADR 0040 (90 jours, ancienne clé publiée 1 jour) ; le
+  vérificateur suit la rotation par `kid`. Révocation d'urgence et âge maximal du cache : ADR 0040.
 - Les identifiants d'organisation sont des chaînes (pas des UUID) : `OrgId` est une chaîne opaque. Si le
   protocole impose des UUID, configurer `advanced.database.generateId: "uuid"` côté console.
 - Le rôle dans l'organisation est lu dans la table `member` au moment de l'émission du jeton : la console
@@ -187,6 +187,7 @@ droits côté API jusqu'à environ 15 min 30 s.
   jeton neuf (`useRmmApi`). Testé dans `apps/console/tests/unit/token-cache.spec.ts`.
 - Tolérance d'horloge du vérificateur Rust (`crates/server-auth`, `VerifierConfig::leeway`) ramenée à
   **10 s** (changement porté par la tâche des services Rust).
+- Depuis l'ADR 0040, le vérificateur refuse aussi tout jeton de plus de 300 s ou sans `iat`.
 
 **Fenêtre résiduelle.** Après le retrait ou la rétrogradation d'un membre :
 

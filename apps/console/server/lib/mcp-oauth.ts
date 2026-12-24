@@ -41,7 +41,10 @@ export function requestedScopes(scope: string | null | undefined): string[] {
   return [...new Set((scope ?? '').split(/\s+/).filter(Boolean))]
 }
 
-/** Durée de vie du jeton d'accès MCP : 5 minutes, même fenêtre résiduelle que l'ADR 0002. */
+/**
+ * Durée de vie du jeton d'accès MCP : 5 minutes, même fenêtre résiduelle que l'ADR 0002. rmm-server refuse
+ * un jeton plus long : relever d'abord `MAX_TOKEN_LIFETIME` (`crates/server-auth`, ADR 0040).
+ */
 export const MCP_ACCESS_TOKEN_TTL_SECONDS = 300
 
 /**

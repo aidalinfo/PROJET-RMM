@@ -11,6 +11,7 @@
 //    transaction, sous verrou.
 // 3. Crée les tables et colonnes manquantes (`getMigrations`), dans `auth`.
 // 4. Donne la portée `rmm:actions` aux clients OAuth inscrits avant elle (`ensureMcpClientScopes`).
+// 5. Donne une échéance aux clés de jetons créées avant la rotation automatique (`ensureJwksExpiry`).
 //
 // Migration programmatique (`getMigrations` de `better-auth/db/migration`), plutôt que la CLI : elle tourne avec
 // les seules dépendances de la console et un rôle PostgreSQL non superutilisateur. Idempotente : seules
@@ -24,7 +25,7 @@ import { getMigrations } from 'better-auth/db/migration'
 import type pg from 'pg'
 
 import { createMemoryAuditSink } from '../lib/audit'
-import { buildAuthOptions } from '../lib/auth'
+import { buildAuthOptions, JWKS_ROTATION_SECONDS } from '../lib/auth'
 import { ensureBillingConstraints } from '../lib/billing'
 import { AUTH_SCHEMA, checkSchemaName, createPool } from '../lib/db'
 import { createMemoryMailer } from '../lib/mailer'
@@ -267,6 +268,22 @@ export function authTableNames(options: BetterAuthOptions): string[] {
 }
 
 /**
+ * Échéance des clés de jetons qui n'en ont pas (ADR 0040). Better Auth tient une clé sans `expiresAt` pour
+ * valable indéfiniment : sans ce rattrapage, activer la rotation ne remplacerait jamais la clé d'une
+ * instance existante. Échéance = création + 90 jours, et au moins dans une heure : pendant la mise à jour,
+ * l'ancienne console tourne encore et remplacerait une clé déjà échue par une nouvelle clé sans échéance.
+ */
+export async function ensureJwksExpiry(pool: pg.Pool): Promise<number> {
+  const result = await pool.query(
+    `update "jwks"
+        set "expiresAt" = greatest("createdAt" + make_interval(secs => $1), now() + interval '1 hour')
+      where "expiresAt" is null`,
+    [JWKS_ROTATION_SECONDS],
+  )
+  return result.rowCount ?? 0
+}
+
+/**
  * `schemas` n'est donné que par les tests : schéma cible et anciens schémas propres à un scénario, dans la
  * base partagée du job. Par défaut : `auth`, et `public` et `rmm`.
  */
@@ -287,6 +304,7 @@ export async function migrate(databaseUrl: string, schemas: { target?: string; l
     await runMigrations()
     await ensureBillingConstraints(pool)
     await ensureMcpClientScopes(pool)
+    await ensureJwksExpiry(pool)
     return { created: toBeCreated.map((t) => t.table), altered: toBeAdded.map((t) => t.table), moved }
   } finally {
     await pool.end()
