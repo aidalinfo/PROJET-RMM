@@ -136,6 +136,34 @@ pub enum AgentMessage {
     Unknown,
 }
 
+impl AgentMessage {
+    /// Demande dont ce message est la réponse finale ; `None` pour un envoi spontané ou un simple
+    /// avancement (la vraie réponse suit). Le `match` est exhaustif : une variante ajoutée au
+    /// protocole doit dire ici à quoi elle répond.
+    pub fn answers(&self) -> Option<Correlation> {
+        match self {
+            Self::Inventory { request_id, .. } => request_id.map(Correlation::Request),
+            Self::EventLogPage { request_id, .. }
+            | Self::WindowsUpdates { request_id, .. }
+            | Self::FilesResponse { request_id, .. } => Some(Correlation::Request(*request_id)),
+            Self::CommandFinished(finished) => Some(Correlation::Job(finished.job_id)),
+            Self::WindowsUpdatesInstalled(result) => {
+                Some(Correlation::Deployment(result.deployment_id))
+            }
+            Self::PackageResult(result) => Some(Correlation::Deployment(result.deployment_id)),
+            Self::FileTransferResult(result) => Some(Correlation::Transfer(result.transfer_id)),
+            Self::ChannelRefused { session_id, .. } => Some(Correlation::Session(*session_id)),
+            Self::Error { correlation, .. } => Some(correlation.clone()),
+            Self::Pong { .. }
+            | Self::CommandOutput(_)
+            | Self::PackageProgress { .. }
+            | Self::UpdateStatus(_)
+            | Self::HelpRequest(_)
+            | Self::Unknown => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PackageStage {

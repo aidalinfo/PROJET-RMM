@@ -3,7 +3,8 @@
 //! Découpage :
 //! - [`query`] construit la requête XPath à partir d'un [`EventFilter`] et d'un curseur ;
 //! - [`xml`] analyse le XML rendu par `EvtRender` (`EvtRenderEventXml`) vers un [`EventRecord`] ;
-//! - [`page`] applique la pagination côté agent (jamais plus de `taille + 1` enregistrements lus) ;
+//! - [`page`] applique la pagination côté agent (jamais plus de `taille + 1` enregistrements lus,
+//!   ni une page plus grosse que la trame de contrôle) ;
 //! - `native` (Windows seulement) appelle `EvtQuery`, `EvtNext`, `EvtRender` et `EvtFormatMessage`.
 //!
 //! Les types publics de ce module sont propres à l'agent Windows : l'agent les traduira vers ceux

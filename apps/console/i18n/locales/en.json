@@ -1015,7 +1015,7 @@
     "unknownTime": "unreadable date",
     "reduced": {
       "badge": "Unreadable",
-      "hint": "The agent could not parse this event: only the record number, the source and the date, when readable, were extracted. The raw XML is complete."
+      "hint": "The agent could not parse this event: only the record number, the source and the date, when readable, were extracted. The raw XML is complete unless marked as truncated."
     },
     "pagination": {
       "page": "Page {page} · up to {size} events",
