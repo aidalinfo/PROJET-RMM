@@ -38,6 +38,9 @@ export PATH
 age --version
 shellcheck --version | sed -n 's/^version: /shellcheck /p'
 
+# Essai réel (reel.sh, lancé par deploiement.yml) : vérifié ici à la lecture seulement.
+shellcheck --shell=sh "$root/deploy/backup/tests/reel.sh" "$root/deploy/backup/tests/docker-postgres.sh"
+
 cd "$root"
 shellcheck --shell=sh --external-sources --source-path=SCRIPTDIR \
   deploy/backup/lib.sh deploy/backup/sauvegarder.sh deploy/backup/verifier.sh \

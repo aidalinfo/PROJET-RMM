@@ -409,6 +409,22 @@ export const CMD_FICHIER_JETON_WINDOWS = (prompt) => `& {
   Set-Content -LiteralPath "$d\\token" -Value $token -NoNewline
 }`
 
+/**
+ * Même dépôt, sans opérateur (issue #372) : le script tourne en SYSTEM, sans session interactive, et lit le
+ * jeton dans un partage réservé aux comptes d'ordinateur visés au lieu de le demander au clavier.
+ */
+export const CMD_FICHIER_JETON_WINDOWS_PARTAGE = (partage, vide) => `& {
+  $ErrorActionPreference = 'Stop'
+  $d = 'C:\\Program Files\\rmm-enrollment'
+  if (Test-Path -LiteralPath $d) { throw $d }
+  $token = ([string](Get-Content -Raw -LiteralPath '${partage}')).Trim()
+  if (-not $token) { throw '${vide}' }
+  $acl = New-Object System.Security.AccessControl.DirectorySecurity
+  $acl.SetSecurityDescriptorSddlForm('${SDDL_DOSSIER_PRIVE}')
+  [void][System.IO.Directory]::CreateDirectory($d, $acl)
+  Set-Content -LiteralPath "$d\\token" -Value $token -NoNewline
+}`
+
 /** Fichier de jeton lisible de root seul (Linux, macOS) : créé en 0600, refusé s'il existe ; bash et zsh. */
 export const CMD_FICHIER_JETON_UNIX = (prompt) => `printf '%s' '${prompt}' && IFS= read -rs RMM_TOKEN && echo && printf '%s' "$RMM_TOKEN" | sudo sh -c 'umask 077; set -C; cat > /etc/rmm-enrollment.token'; unset RMM_TOKEN`
 
