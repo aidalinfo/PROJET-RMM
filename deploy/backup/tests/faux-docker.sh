@@ -11,8 +11,10 @@
 # FAUX_IMAGES="<image> …" (seules images présentes pour `image inspect` ; absente : toutes présentes),
 # FAUX_RECORD_ECHEC=1 (`rmm-server record-backup` refusé).
 # Les psql et pg_restore ne sont reconnus qu'avec le search_path figé (issue #149) et sous le rôle attendu
-# (issue #301) : `postgres` pour le catalogue seulement et avant la restauration, `rmm` pour restaurer et
-# purger les sessions, `rmm_server` (créé par db-roles, au démarrage de la pile) pour lire rmm.machines.
+# (issues #301, #368) : `postgres` pour le catalogue seulement et avant la restauration, `rmm_server` (créé par
+# db-roles, lancé avant) pour restaurer le schéma rmm et lire rmm.machines, `rmm` pour restaurer auth et public
+# et purger les sessions. FAUX_SOMMAIRE=<fichier> : lignes ajoutées au sommaire du vidage (faux-pg_restore.sh) ;
+# FAUX_SANS_AUTH=1 : vidage antérieur au schéma auth.
 set -eu
 
 etat=${FAUX_ETAT:?FAUX_ETAT manquant}
@@ -57,7 +59,9 @@ if [ "${1:-}" = compose ]; then
       ;;
     "exec -T db pg_dump"*)
       [ "${FAUX_PG_DUMP_ECHEC:-0}" = 0 ] || { echo "pg_dump: erreur simulée" >&2; exit 1; }
+      # Plus gros qu'un tube : un lecteur qui s'arrête tôt interrompt vraiment age.
       printf 'PGDMP-faux-vidage-%s' "$(date +%s)"
+      head -c 1048576 /dev/zero
       ;;
     "exec "*" db "*postgres*)
       # Superutilisateur : jamais sur une base restaurée, jamais sur autre chose que le catalogue.
@@ -74,12 +78,20 @@ if [ "${1:-}" = compose ]; then
       echo 3
       ;;
     "exec -T --env PGOPTIONS=-c search_path=pg_catalog,pg_temp db psql --username=rmm "*"delete from auth.session"*) touch "$etat/sessions-purgees" ;;
-    "exec -T --env PGOPTIONS=-c search_path=pg_catalog,pg_temp db pg_restore --username=rmm "*)
-      entete=$(dd bs=1 count=5 2>/dev/null)
-      cat > /dev/null
-      [ "$entete" = PGDMP ] || { echo "pg_restore: entrée invalide" >&2; exit 1; }
-      touch "$etat/base-restauree"
+    "run --rm --no-deps -T db-roles") touch "$etat/roles-poses" ;;
+    "exec -T --env PGOPTIONS=-c search_path=pg_catalog,pg_temp db sh -c pg_restore "*)
+      # La vraie commande du conteneur, avec un faux pg_restore (faux-pg_restore.sh) dans le PATH.
+      mkdir -p "$etat/bin"
+      cp "$(dirname "$0")/faux-pg_restore.sh" "$etat/bin/pg_restore"
+      chmod +x "$etat/bin/pg_restore"
+      shift 6
+      PATH="$etat/bin:$PATH" sh "$@"
       ;;
+    "exec -T --env PGOPTIONS=-c search_path=pg_catalog,pg_temp db psql --username=rmm_server "*"revoke all on schema rmm from public, rmm")
+      [ -f "$etat/base-restauree" ] || { echo "schéma rmm fermé avant sa restauration" >&2; exit 98; } ;;
+    "exec -T --env PGOPTIONS=-c search_path=pg_catalog,pg_temp db psql --username=rmm "*"create schema auth")
+      [ -f "$etat/base-restauree" ] || { echo "schéma auth créé avant la restauration de rmm" >&2; exit 98; }
+      touch "$etat/auth-cree" ;;
     "exec -T rmm-server /usr/local/bin/rmm-server cert-fingerprint")
       serveur_demarre
       empreinte "$volumes/rmm_server-data/agent-tls.crt"

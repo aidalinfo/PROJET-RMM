@@ -42,7 +42,7 @@ cd "$root"
 shellcheck --shell=sh --external-sources --source-path=SCRIPTDIR \
   deploy/backup/lib.sh deploy/backup/sauvegarder.sh deploy/backup/verifier.sh \
   deploy/backup/restaurer.sh deploy/backup/migrer-paquets.sh deploy/backup/tests/run.sh \
-  deploy/backup/tests/faux-docker.sh \
+  deploy/backup/tests/faux-docker.sh deploy/backup/tests/faux-pg_restore.sh \
   deploy/backup/tests/ci.sh
 echo "shellcheck : aucun avertissement"
 sh deploy/backup/tests/run.sh

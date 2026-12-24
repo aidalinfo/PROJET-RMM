@@ -397,6 +397,9 @@ restore_packages "$packages_volume"
 #    `postgres` ne lit que le catalogue, avant la restauration ; ensuite, vraies connexions des rôles
 #    applicatifs, par la socket locale du conteneur (sans mot de passe). Une session `postgres` passée en
 #    `rmm` (SET ROLE, `pg_restore --role`) ne suffit pas : le code appelé en sort par RESET ROLE.
+#    `rmm` possède aussi les comptes (schéma `auth`) : le schéma `rmm`, que rmm-server écrit, n'est donc pas
+#    restauré par lui mais par `rmm_server`, sans aucun droit sur `auth`, et AVANT que `auth` existe (issue
+#    #368). Séquence rejouée sur un vrai PostgreSQL par deploy/compose/postgres/test-roles.sh.
 #    search_path figé partout (issue #149) : aucun nom ne se résout dans un schéma restauré.
 pg_session_env='PGOPTIONS=-c search_path=pg_catalog,pg_temp'
 log "5. base PostgreSQL"
@@ -406,13 +409,64 @@ tables=$(dc exec -T --env "$pg_session_env" db psql --username=postgres --dbname
   || die "$EXIT_ERROR" "lecture de la base en échec"
 [ "$tables" = 0 ] || die "$EXIT_REFUSED" "la base rmm contient déjà $tables table(s) : volume db-data \
 non vierge. Rien n'est écrasé (docker compose down, docker volume rm ${project}_db-data, puis relancer)."
-echo 1 > "$status_file"
-if ! { age_decrypt "$identity" "$backup/$DUMP_FILE"; echo $? > "$status_file"; } \
-  | dc exec -T --env "$pg_session_env" db pg_restore --username=rmm --dbname=rmm --no-owner --no-privileges \
-      --exit-on-error --single-transaction; then
-  die "$EXIT_ERROR" "pg_restore en échec (transaction annulée : la base est restée vide)"
+retry_hint="Pour relancer : docker compose down (SANS -v), docker volume rm ${project}_db-data, rm .env"
+# pg_restore_dump OPTION… : vidage déchiffré, passé par tube à pg_restore. pg_restore s'arrête dès qu'il a lu
+# le dernier objet demandé : le reste (les données de `rmm` suivent celles de `auth` et `public`) est vidé dans
+# le conteneur, sinon age, interrompu, ferait passer une sauvegarde saine pour un déchiffrement en échec.
+pg_restore_dump() {
+  echo 1 > "$status_file"
+  # shellcheck disable=SC2016 # développé par le shell du conteneur
+  { age_decrypt "$identity" "$backup/$DUMP_FILE"; echo $? > "$status_file"; } \
+    | dc exec -T --env "$pg_session_env" db sh -c 'pg_restore "$@"; rc=$?; cat > /dev/null; exit "$rc"' \
+      pg_restore "$@"
+}
+decrypted() { [ "$(cat "$status_file")" = 0 ]; }
+# Sommaire du vidage, lu sans rien exécuter. Dans `public` et `auth`, l'instance n'a jamais eu que des tables
+# (celles de la console, ADR 0013) : une fonction SECURITY DEFINER laissée là rouvrirait `auth` à rmm-server
+# pour de bon, roles.sql ne la retirerait pas. Une ligne : « id; oid oid TYPE schéma nom ».
+toc=$(pg_restore_dump --list) || die "$EXIT_ERROR" "sommaire du vidage illisible (pg_restore --list)"
+decrypted || die "$EXIT_ERROR" "déchiffrement du vidage en échec"
+toc=$(printf '%s\n' "$toc" | tr -cd '[:print:]\n')
+toc_id='^[0-9]+; [0-9]+ [0-9]+'
+printf '%s\n' "$toc" | grep -qE "$toc_id" || die "$EXIT_ERROR" "sommaire du vidage vide"
+account_code=$(printf '%s\n' "$toc" | grep -E "$toc_id [A-Z][A-Z ]* (public|auth) " | grep -vE "$toc_id \
+(TABLE|TABLE DATA|SEQUENCE|SEQUENCE OWNED BY|SEQUENCE SET|DEFAULT|CONSTRAINT|FK CONSTRAINT|INDEX|COMMENT|ACL) (public|auth) " \
+  || true)
+if [ -n "$account_code" ]; then
+  printf '%s\n' "$account_code" | sed 's/^/    /' >&2
+  die "$EXIT_REFUSED" "le vidage porte dans les schémas public ou auth les objets ci-dessus, que l'instance ne crée \
+jamais : sauvegarde peut-être piégée. La base est restée vide. Prendre une sauvegarde antérieure, ou \
+relire celle-ci (docs/exploitation/sauvegarde.md § 5, « Contenu du vidage »). $retry_hint"
 fi
-[ "$(cat "$status_file")" = 0 ] || die "$EXIT_ERROR" "déchiffrement du vidage en échec"
+other_schemas=$(printf '%s\n' "$toc" | sed -nE "s/$toc_id SCHEMA - (.*) [^ ]+\$/\1/p" \
+  | grep -vxE 'rmm|auth|public' || true)
+[ -z "$other_schemas" ] || warn "schéma(s) étranger(s) à l'instance, NON restauré(s) : \
+$(printf '%s' "$other_schemas" | tr '\n' ' ')"
+
+# Rôles et schéma `rmm` (à rmm_data) posés sur la base encore vide, par le service qui les repasse à chaque
+# démarrage : rmm_server existe avant la restauration, et n'a aucun droit sur `public` ni sur la base.
+dc run --rm --no-deps -T db-roles < /dev/null > /dev/null || die "$EXIT_ERROR" "création des rôles en échec (db-roles)"
+
+# restore_schemas ROLE OPTION… : une transaction, connectée en ROLE. `--schema` ne crée pas le schéma.
+restore_schemas() {
+  _role=$1
+  shift
+  pg_restore_dump "--username=$_role" --dbname=rmm --no-owner --no-privileges --exit-on-error \
+    --single-transaction "$@" \
+    || die "$EXIT_ERROR" "pg_restore ($*) en échec, transaction annulée : base incomplète. $retry_hint"
+  decrypted || die "$EXIT_ERROR" "déchiffrement du vidage en échec : base incomplète. $retry_hint"
+}
+restore_schemas rmm_server --schema=rmm
+# Le code qui vient de s'exécuter a pu ouvrir le schéma `rmm` : refermé, pour qu'aucune contrainte ni valeur par
+# défaut de `auth` ou `public` n'en appelle une fonction en `rmm`. db-roles le refait à chaque démarrage.
+dc exec -T --env "$pg_session_env" db psql --username=rmm_server --dbname=rmm -v ON_ERROR_STOP=1 -Atqc \
+  "revoke all on schema rmm from public, rmm" > /dev/null \
+  || die "$EXIT_ERROR" "fermeture du schéma rmm en échec. $retry_hint"
+if printf '%s\n' "$toc" | grep -qE "$toc_id SCHEMA - auth "; then
+  dc exec -T --env "$pg_session_env" db psql --username=rmm --dbname=rmm -v ON_ERROR_STOP=1 -Atqc \
+    "create schema auth" > /dev/null || die "$EXIT_ERROR" "création du schéma auth en échec. $retry_hint"
+fi
+restore_schemas rmm --schema=auth --schema=public
 log "  base restaurée"
 # Sessions de la console purgées (issue #35) : une session volée avant la sauvegarde, ou ouverte depuis
 # par un membre retiré, ne doit pas revivre avec la base restaurée. Chacun se reconnecte. Session du rôle
@@ -446,8 +500,8 @@ while [ "$stable" -lt 3 ]; do
   sleep 2
 done
 
-# Machines comptées seulement maintenant : db-roles vient de créer `rmm_server`, qui n'a aucun droit sur le
-# schéma `auth` (`rmm`, lui, le possède). Information seulement : un échec n'arrête rien.
+# Machines comptées par `rmm_server`, qui n'a aucun droit sur le schéma `auth`. Information seulement : un
+# échec n'arrête rien.
 machines=$(dc exec -T --env "$pg_session_env" db psql --username=rmm_server --dbname=rmm -Atc \
   "select count(*) from rmm.machines") || machines="?"
 log "  $(printf '%s' "$machines" | tr -d '\r') machine(s) inscrite(s) dans la base restaurée"
