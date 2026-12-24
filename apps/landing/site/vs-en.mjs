@@ -1,7 +1,7 @@
 // Contenu des comparatifs « PALMI vs X » (issue #212), anglais. Texte validé après relecture juridique,
 // repris mot pour mot de pages-vs-v2.md : ne pas reformuler ici. Le balisage est du Markdown léger (**gras**,
 // adresses nues), rendu par vs.mjs. Source : issue #212 (commentaires).
-import { mentionMcp, versionPubliee } from './agents.mjs'
+import { mentionMcp } from './agents.mjs'
 import { GEO } from './vs-geo.mjs'
 import { prixDans } from './tarifs.mjs'
 
@@ -889,8 +889,7 @@ const BRUT_EN = [
   }
 ]
 
-// La version citée (0.16.0 dans le texte relu le 17/12/2026) suit la version publiée, voir agents.mjs.
-const TOUS_EN = prixDans(mentionMcp(versionPubliee(BRUT_EN), 'en'), 'en')
+const TOUS_EN = prixDans(mentionMcp(BRUT_EN, 'en'), 'en')
 
 // Aucun comparatif reporté (Atera remis le 18/12/2026 : relevé manuel de ses sources). Liste prévue pour un report futur.
 // Atera reporté (décision de Killian, 18/12/2026) : texte conservé, non publié.

@@ -868,7 +868,7 @@ Oui, par un serveur MCP désactivé par défaut. L’assistant lit le parc et pe
 # Installer PALMI sur votre serveur, pas à pas.
 URL: {{SITE_URL}}/documentation/
 
-Cette documentation mène d’un serveur Linux vierge à un parc enrôlé : prérequis, installation avec Docker Compose, premier administrateur, agents, déploiement en masse, mises à jour et sauvegardes. Elle décrit la version 0.17.0, sans compte tiers.
+Cette documentation mène d’un serveur Linux vierge à un parc enrôlé : prérequis, installation avec Docker Compose, premier administrateur, agents, déploiement en masse, mises à jour et sauvegardes. Elle décrit la version 0.17.23, sans compte tiers.
 
 ## Quelles sont les étapes pour auto-héberger PALMI ?
 
@@ -890,23 +890,23 @@ Cette documentation mène d’un serveur Linux vierge à un parc enrôlé : pr�
 
 - 8. Dépannage : Les erreurs réelles : certificat, empreinte, liste d’IP, agent hors ligne.
 
-## Où télécharger la version 0.17.0 ?
+## Où télécharger les agents 0.17.17 ?
 
-- Windows x64 : rmm-agent.exe, SHA256SUMS : Release 0.17.0
+- Windows x64 : rmm-agent.exe, SHA256SUMS : Release 0.17.17
 
-- Windows ARM64 : rmm-agent.exe, SHA256SUMS : Release 0.17.0
+- Windows ARM64 : rmm-agent.exe, SHA256SUMS : Release 0.17.17
 
-- Linux (.deb, .rpm) : Paquets .deb et .rpm, x86_64 et aarch64 : Release 0.17.0
+- Linux (.deb, .rpm) : Paquets .deb et .rpm, x86_64 et aarch64 : Release 0.17.17
 
-- Linux x86_64 (binaire) : Binaire rmm-agent nu (mise à jour de l’agent) : Release 0.17.0
+- Linux x86_64 (binaire) : Binaire rmm-agent nu (mise à jour de l’agent) : Release 0.17.17
 
-- Linux aarch64 (binaire) : Binaire rmm-agent nu (mise à jour de l’agent) : Release 0.17.0
+- Linux aarch64 (binaire) : Binaire rmm-agent nu (mise à jour de l’agent) : Release 0.17.17
 
-- macOS : Archive d’installation .tar.gz et binaire universel : Release 0.17.0
+- macOS : Archive d’installation .tar.gz et binaire universel : Release 0.17.17
 
-- Android : APK universel : Release 0.17.0
+- Android : APK universel : Release 0.17.17
 
-Chaque release contient un fichier SHA256SUMS : vérifiez l’empreinte de ce que vous téléchargez. Les images rmm-server, rmm-console et rmm-caddy se tirent du registre public, au tag v0.17.0 (voir Installation).
+Chaque release contient un fichier SHA256SUMS : vérifiez l’empreinte de ce que vous téléchargez. Un agent fonctionne avec un serveur de version égale ou plus récente. Les images rmm-server, rmm-console et rmm-caddy se tirent du registre public, au tag v0.17.23 (voir Installation).
 
 ## Et pour aller plus loin ?
 
@@ -976,7 +976,7 @@ Sur un hôte où le réseau en double pile ne se crée pas (IPv6 désactivé dan
 # Installer PALMI en une commande.
 URL: {{SITE_URL}}/documentation/installation/
 
-Le script install.sh tire les images publiques v0.17.0 de PALMI, démarre PostgreSQL, le serveur, la console et le proxy Caddy, puis crée le premier administrateur. Quatre étapes en ligne de commande, sans interface graphique et sans secret en argument.
+Le script install.sh tire les images publiques v0.17.23 de PALMI, démarre PostgreSQL, le serveur, la console et le proxy Caddy, puis crée le premier administrateur. Quatre étapes en ligne de commande, sans interface graphique et sans secret en argument.
 
 ## Avant de déployer
 
@@ -997,7 +997,7 @@ Lancer l’installation
 sudo sh install.sh --domain example.com --admin-email alice@example.com
 ```
 
-Le script vérifie les prérequis (version de Docker, architecture, ports 80 et 443 libres, DNS des deux noms en simple avertissement), récupère les fichiers de déploiement au tag de la dernière version dans /opt/rmm, écrit .env en 0600 (secrets générés, jamais affichés, trois images publiques au tag choisi), tire les images et démarre la pile sans rien construire. Il crée ensuite le premier administrateur, l’organisation interne et un jeton d’enrôlement par la CLI d’amorçage. Le mot de passe de l’administrateur est saisi deux fois sans écho au terminal : jamais en argument. Par défaut, le script installe la dernière version publiée (aujourd’hui 0.17.0). D’autres noms d’hôte que console. et agents. suivis du domaine se donnent avec --console-host et --agents-host, depuis la v0.17.0 (voir prérequis).
+Le script vérifie les prérequis (version de Docker, architecture, ports 80 et 443 libres, DNS des deux noms en simple avertissement), récupère les fichiers de déploiement au tag de la dernière version dans /opt/rmm, écrit .env en 0600 (secrets générés, jamais affichés, trois images publiques au tag choisi), tire les images et démarre la pile sans rien construire. Il crée ensuite le premier administrateur, l’organisation interne et un jeton d’enrôlement par la CLI d’amorçage. Le mot de passe de l’administrateur est saisi deux fois sans écho au terminal : jamais en argument. Par défaut, le script installe la dernière version publiée. D’autres noms d’hôte que console. et agents. suivis du domaine se donnent avec --console-host et --agents-host, depuis la v0.17.0 (voir prérequis).
 
 Noter l’adresse et l’empreinte
 À la fin, le script affiche l’adresse de la console, l’adresse du plan agent et l’empreinte à épingler (--pin) : notez-la, c’est la valeur --pin de tous les agents. Connectez-vous à la console avec l’adresse et le mot de passe de l’administrateur. Le jeton d’enrôlement de l’organisation interne est dans /opt/rmm/deploy/compose/amorcage/ (fichier jeton-interne-postes, groupe « Postes », valable 7 jours pour 50 postes). Avant d’ajouter un appareil depuis la console, remplissez son catalogue d’agents : une commande importe les releases publiques.
@@ -1043,7 +1043,7 @@ Oui : le script automatise ces commandes, qui restent la référence pour un ca
 sudo install -d -o "$(id -u)" -g "$(id -g)" /opt/rmm
 git clone https://github.com/pulsemyit/Palmi.git /opt/rmm
 cd /opt/rmm
-git checkout v0.17.0
+git checkout v0.17.23
 cd deploy/compose
 ```
 
@@ -1055,9 +1055,9 @@ $EDITOR .env
 
 ```
 RMM_DOMAIN=example.com
-RMM_SERVER_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-server:v0.17.0
-RMM_CONSOLE_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-console:v0.17.0
-RMM_CADDY_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-caddy:v0.17.0
+RMM_SERVER_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-server:v0.17.23
+RMM_CONSOLE_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-console:v0.17.23
+RMM_CADDY_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-caddy:v0.17.23
 ```
 
 ```
@@ -1090,7 +1090,7 @@ La première commande doit répondre 200 (ou 403 hors liste d’IP), la deuxièm
 
 - console-admin : CLI d’amorçage et d’administration, lancée à la demande avec docker compose run
 
-Cette page suit la procédure de la version 0.17.0. Le détail exhaustif (variables, cas particuliers, reprise après incident) est dans le guide d’installation du dépôt.
+Cette page suit la procédure de la version 0.17.23. Le détail exhaustif (variables, cas particuliers, reprise après incident) est dans le guide d’installation du dépôt.
 
 ## Pour continuer
 
@@ -1234,19 +1234,19 @@ Installer l’agent PALMI demande trois choses : l’adresse des agents, l’em
 
 ## Où télécharger les agents ?
 
-- Windows x64 : rmm-agent.exe, SHA256SUMS : Release 0.17.0
+- Windows x64 : rmm-agent.exe, SHA256SUMS : Release 0.17.17
 
-- Windows ARM64 : rmm-agent.exe, SHA256SUMS : Release 0.17.0
+- Windows ARM64 : rmm-agent.exe, SHA256SUMS : Release 0.17.17
 
-- Linux (.deb, .rpm) : Paquets .deb et .rpm, x86_64 et aarch64 : Release 0.17.0
+- Linux (.deb, .rpm) : Paquets .deb et .rpm, x86_64 et aarch64 : Release 0.17.17
 
-- Linux x86_64 (binaire) : Binaire rmm-agent nu (mise à jour de l’agent) : Release 0.17.0
+- Linux x86_64 (binaire) : Binaire rmm-agent nu (mise à jour de l’agent) : Release 0.17.17
 
-- Linux aarch64 (binaire) : Binaire rmm-agent nu (mise à jour de l’agent) : Release 0.17.0
+- Linux aarch64 (binaire) : Binaire rmm-agent nu (mise à jour de l’agent) : Release 0.17.17
 
-- macOS : Archive d’installation .tar.gz et binaire universel : Release 0.17.0
+- macOS : Archive d’installation .tar.gz et binaire universel : Release 0.17.17
 
-- Android : APK universel : Release 0.17.0
+- Android : APK universel : Release 0.17.17
 
 La fenêtre Ajouter un appareil de la console propose aussi le téléchargement, à une condition : que le catalogue de l’instance contienne l’agent pour ce système. Sur une instance neuve il est vide, et l’administrateur de l’instance l’importe en une commande depuis les releases publiques (voir mises à jour) ; depuis la v0.17.0, la console affiche cette commande tant que le catalogue est vide. Sinon, téléchargez depuis la release et installez avec les commandes des pages ci-dessus. Le jeton ne s’écrit jamais en argument d’une commande : il se lit au clavier ou dans un fichier.
 
@@ -1276,7 +1276,7 @@ docker compose exec rmm-server /usr/local/bin/rmm-server cert-fingerprint
 Le jeton se crée dans la console (Appareils › Ajouter un appareil, il n’est affiché qu’une fois) ou en ligne de commande, comme à la page précédente.
 
 Télécharger l’agent et vérifier son empreinte
-Téléchargez rmm-agent.exe et SHA256SUMS depuis la release Windows x64 0.17.0 ou Windows ARM64 0.17.0. Dans PowerShell, dans le dossier du fichier, le résultat doit être identique à la ligne rmm-agent.exe de SHA256SUMS :
+Téléchargez rmm-agent.exe et SHA256SUMS depuis la release Windows x64 0.17.17 ou Windows ARM64 0.17.17. Dans PowerShell, dans le dossier du fichier, le résultat doit être identique à la ligne rmm-agent.exe de SHA256SUMS :
 
 ```
 (Get-FileHash .\rmm-agent.exe -Algorithm SHA256).Hash.ToLower()
@@ -1349,7 +1349,7 @@ docker compose exec rmm-server /usr/local/bin/rmm-server cert-fingerprint
 Le jeton se crée dans la console (Appareils › Ajouter un appareil, il n’est affiché qu’une fois) ou en ligne de commande, comme à la page précédente.
 
 Télécharger le paquet et vérifier son empreinte
-Depuis la release Linux 0.17.0, ne téléchargez que le paquet de votre architecture, plus SHA256SUMS, puis dans le même dossier :
+Depuis la release Linux 0.17.17, ne téléchargez que le paquet de votre architecture, plus SHA256SUMS, puis dans le même dossier :
 
 ```
 sha256sum --ignore-missing -c SHA256SUMS
@@ -1410,7 +1410,7 @@ docker compose exec rmm-server /usr/local/bin/rmm-server cert-fingerprint
 Le jeton se crée dans la console (Appareils › Ajouter un appareil, il n’est affiché qu’une fois) ou en ligne de commande, comme à la page précédente.
 
 Télécharger l’archive et vérifier son empreinte
-Depuis la release macOS 0.17.0, téléchargez l’archive .tar.gz et SHA256SUMS. Dans le Terminal, le résultat doit être identique à la ligne de l’archive dans SHA256SUMS :
+Depuis la release macOS 0.17.17, téléchargez l’archive .tar.gz et SHA256SUMS. Dans le Terminal, le résultat doit être identique à la ligne de l’archive dans SHA256SUMS :
 
 ```
 shasum -a 256 rmm-agent-macos-*.tar.gz
@@ -1464,7 +1464,7 @@ L’application myIT Agent s’installe depuis un fichier APK, hors du Play Stor
 ## Comment installer l’agent sur un téléphone ou une tablette ?
 
 Télécharger l’APK
-Téléchargez l’APK universel depuis la release Android 0.17.0 (avec SHA256SUMS pour contrôler le fichier), ou activez la page de téléchargement de l’organisation dans la console (Paramètres › Politiques de sécurité), un lien permanent à envoyer à l’utilisateur.
+Téléchargez l’APK universel depuis la release Android 0.17.17 (avec SHA256SUMS pour contrôler le fichier), ou activez la page de téléchargement de l’organisation dans la console (Paramètres › Politiques de sécurité), un lien permanent à envoyer à l’utilisateur.
 
 Installer l’application
 Ouvrez le fichier sur le téléphone. Android demande d’autoriser l’installation depuis cette source (« Applications inconnues »), puis Play Protect peut afficher un avertissement : « Plus de détails » › « Installer quand même ». L’application s’appelle myIT Agent.
@@ -1688,7 +1688,7 @@ Avant tout déploiement, évaluez les risques liés aux privilèges d’administ
 ## Comment mettre à jour l’instance ?
 
 Mettre à jour avec le script
-Faites une sauvegarde complète (page dédiée) avant toute montée. Le script install.sh (voir installation) refuse de mettre à jour sans sauvegarde de moins de 24 heures dans RMM_BACKUP_DIR, refuse une version antérieure, bascule les fichiers de déploiement au nouveau tag, met à jour les trois images, relance la pile, vérifie que l’empreinte du certificat des agents n’a pas changé puis lance check. Remplacez X.Y.Z par la version visée (par exemple 0.17.0).
+Faites une sauvegarde complète (page dédiée) avant toute montée. Le script install.sh (voir installation) refuse de mettre à jour sans sauvegarde de moins de 24 heures dans RMM_BACKUP_DIR, refuse une version antérieure, bascule les fichiers de déploiement au nouveau tag, met à jour les trois images, relance la pile, vérifie que l’empreinte du certificat des agents n’a pas changé puis lance check. Remplacez X.Y.Z par la version visée (par exemple 0.17.23).
 
 ```
 sudo RMM_BACKUP_DIR=/srv/sauvegardes-rmm sh install.sh update --version X.Y.Z
@@ -1756,11 +1756,11 @@ Lancez ensuite l’import et collez le jeton quand il est demandé (lu sans éch
 ```
 # Depuis une copie du dépôt (Node 20 ou plus), sur le poste de l’administrateur de l’instance.
 printf '%s' 'Jeton API : ' && IFS= read -rs RMM_JWT && echo && export RMM_JWT
-node tools/release/publish-agents.mjs --from-public --api https://console.example.com/api/v1
+node tools/release/publish-agents.mjs --from-public --version 0.17.17 --api https://console.example.com/api/v1
 unset RMM_JWT
 ```
 
---version fige la version (par défaut la dernière release publique) et --dry-run télécharge et vérifie sans rien publier. Pour chaque système, le script vérifie le SHA-256 de chaque fichier contre la page publique et le manifeste avant le premier envoi : une empreinte qui ne correspond pas arrête l’import sans rien publier. Il est rejouable : un fichier déjà publié avec la même empreinte est sauté. Pour un miroir des releases, --public-url. Depuis la v0.17.0, la console affiche cette commande avec l’adresse de votre instance quand le catalogue est vide. Relancez l’import à chaque nouvelle version. Ce qu’il publie :
+La commande ci-dessus fige avec --version la version des agents de cette documentation ; sans cette option, elle prend la dernière release publique. L’option --dry-run télécharge et vérifie sans rien publier. Pour chaque système, le script vérifie le SHA-256 de chaque fichier contre la page publique et le manifeste avant le premier envoi : une empreinte qui ne correspond pas arrête l’import sans rien publier. Il est rejouable : un fichier déjà publié avec la même empreinte est sauté. Pour un miroir des releases, --public-url. Depuis la v0.17.0, la console affiche cette commande, sans --version, avec l’adresse de votre instance quand le catalogue est vide. Relancez l’import à chaque nouvelle version, avec son numéro. Ce qu’il publie :
 
 - Windows : rmm-agent.exe, x64 et ARM64 (type Binaire : mise à jour et installeur)
 
@@ -2260,15 +2260,15 @@ Tactical RMM Non vérifié
 
 ## Télécharger les agents PALMI
 
-Les agents PALMI 0.17.0 sont téléchargeables publiquement, sans compte, avec l'empreinte SHA-256 de chaque fichier. L'agent macOS n'est pas notarisé par Apple.
+Les agents PALMI 0.17.17 sont téléchargeables publiquement, sans compte, avec l'empreinte SHA-256 de chaque fichier. L'agent macOS n'est pas notarisé par Apple.
 
-- Windows x64 : https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.0
-- Windows arm64 : https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.0
-- Linux, paquets .deb et .rpm : https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.0
-- Linux x86_64, binaire : https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.0
-- Linux aarch64, binaire : https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.0
-- macOS (non notarisé) : https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.0
-- Android (APK) : https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.0
+- Windows x64 : https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.17
+- Windows arm64 : https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.17
+- Linux, paquets .deb et .rpm : https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.17
+- Linux x86_64, binaire : https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.17
+- Linux aarch64, binaire : https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.17
+- macOS (non notarisé) : https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.17
+- Android (APK) : https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.17
 
 ## Questions fréquentes
 
@@ -2551,15 +2551,15 @@ TeamViewer propose des solutions d'assistance à distance, dont les fonctions va
 
 ## Télécharger les agents PALMI
 
-Les agents PALMI 0.17.0 sont téléchargeables publiquement, sans compte, avec l'empreinte SHA-256 de chaque fichier. L'agent macOS n'est pas notarisé par Apple.
+Les agents PALMI 0.17.17 sont téléchargeables publiquement, sans compte, avec l'empreinte SHA-256 de chaque fichier. L'agent macOS n'est pas notarisé par Apple.
 
-- Windows x64 : https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.0
-- Windows arm64 : https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.0
-- Linux, paquets .deb et .rpm : https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.0
-- Linux x86_64, binaire : https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.0
-- Linux aarch64, binaire : https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.0
-- macOS (non notarisé) : https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.0
-- Android (APK) : https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.0
+- Windows x64 : https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.17
+- Windows arm64 : https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.17
+- Linux, paquets .deb et .rpm : https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.17
+- Linux x86_64, binaire : https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.17
+- Linux aarch64, binaire : https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.17
+- macOS (non notarisé) : https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.17
+- Android (APK) : https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.17
 
 ## Questions fréquentes
 
@@ -2830,15 +2830,15 @@ MeshCentral Non vérifié
 
 ## Télécharger les agents PALMI
 
-Les agents PALMI 0.17.0 sont téléchargeables publiquement, sans compte, avec l'empreinte SHA-256 de chaque fichier. L'agent macOS n'est pas notarisé par Apple.
+Les agents PALMI 0.17.17 sont téléchargeables publiquement, sans compte, avec l'empreinte SHA-256 de chaque fichier. L'agent macOS n'est pas notarisé par Apple.
 
-- Windows x64 : https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.0
-- Windows arm64 : https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.0
-- Linux, paquets .deb et .rpm : https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.0
-- Linux x86_64, binaire : https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.0
-- Linux aarch64, binaire : https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.0
-- macOS (non notarisé) : https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.0
-- Android (APK) : https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.0
+- Windows x64 : https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.17
+- Windows arm64 : https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.17
+- Linux, paquets .deb et .rpm : https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.17
+- Linux x86_64, binaire : https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.17
+- Linux aarch64, binaire : https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.17
+- macOS (non notarisé) : https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.17
+- Android (APK) : https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.17
 
 ## Questions fréquentes
 
@@ -3095,15 +3095,15 @@ RustDesk Partiel Journal d'audit dans les offres payantes Server Pro
 
 ## Télécharger les agents PALMI
 
-Les agents PALMI 0.17.0 sont téléchargeables publiquement, sans compte, avec l'empreinte SHA-256 de chaque fichier. L'agent macOS n'est pas notarisé par Apple.
+Les agents PALMI 0.17.17 sont téléchargeables publiquement, sans compte, avec l'empreinte SHA-256 de chaque fichier. L'agent macOS n'est pas notarisé par Apple.
 
-- Windows x64 : https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.0
-- Windows arm64 : https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.0
-- Linux, paquets .deb et .rpm : https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.0
-- Linux x86_64, binaire : https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.0
-- Linux aarch64, binaire : https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.0
-- macOS (non notarisé) : https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.0
-- Android (APK) : https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.0
+- Windows x64 : https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.17
+- Windows arm64 : https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.17
+- Linux, paquets .deb et .rpm : https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.17
+- Linux x86_64, binaire : https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.17
+- Linux aarch64, binaire : https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.17
+- macOS (non notarisé) : https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.17
+- Android (APK) : https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.17
 
 ## Questions fréquentes
 
@@ -3387,15 +3387,15 @@ Hors tableau : NinjaOne propose aussi sauvegarde, MDM et ticketing (https://www
 
 ## Télécharger les agents PALMI
 
-Les agents PALMI 0.17.0 sont téléchargeables publiquement, sans compte, avec l'empreinte SHA-256 de chaque fichier. L'agent macOS n'est pas notarisé par Apple.
+Les agents PALMI 0.17.17 sont téléchargeables publiquement, sans compte, avec l'empreinte SHA-256 de chaque fichier. L'agent macOS n'est pas notarisé par Apple.
 
-- Windows x64 : https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.0
-- Windows arm64 : https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.0
-- Linux, paquets .deb et .rpm : https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.0
-- Linux x86_64, binaire : https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.0
-- Linux aarch64, binaire : https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.0
-- macOS (non notarisé) : https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.0
-- Android (APK) : https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.0
+- Windows x64 : https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.17
+- Windows arm64 : https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.17
+- Linux, paquets .deb et .rpm : https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.17
+- Linux x86_64, binaire : https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.17
+- Linux aarch64, binaire : https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.17
+- macOS (non notarisé) : https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.17
+- Android (APK) : https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.17
 
 ## Questions fréquentes
 
@@ -4281,7 +4281,7 @@ Yes, through an MCP server that is off by default. The assistant reads the fleet
 # Install PALMI on your server, step by step.
 URL: {{SITE_URL}}/en/docs/
 
-This documentation goes from a blank Linux server to an enrolled fleet: requirements, Docker Compose installation, first administrator, agents, bulk deployment, updates and backups. It describes version 0.17.0, with no third-party account.
+This documentation goes from a blank Linux server to an enrolled fleet: requirements, Docker Compose installation, first administrator, agents, bulk deployment, updates and backups. It describes version 0.17.23, with no third-party account.
 
 ## What are the steps to self-host PALMI?
 
@@ -4303,23 +4303,23 @@ This documentation goes from a blank Linux server to an enrolled fleet: requirem
 
 - 8. Troubleshooting : Real errors: certificate, fingerprint, IP list, offline agent.
 
-## Where do I download version 0.17.0?
+## Where do I download the 0.17.17 agents?
 
-- Windows x64 : rmm-agent.exe, SHA256SUMS : Release 0.17.0
+- Windows x64 : rmm-agent.exe, SHA256SUMS : Release 0.17.17
 
-- Windows ARM64 : rmm-agent.exe, SHA256SUMS : Release 0.17.0
+- Windows ARM64 : rmm-agent.exe, SHA256SUMS : Release 0.17.17
 
-- Linux (.deb, .rpm) : .deb and .rpm packages, x86_64 and aarch64 : Release 0.17.0
+- Linux (.deb, .rpm) : .deb and .rpm packages, x86_64 and aarch64 : Release 0.17.17
 
-- Linux x86_64 (binary) : Bare rmm-agent binary (agent update) : Release 0.17.0
+- Linux x86_64 (binary) : Bare rmm-agent binary (agent update) : Release 0.17.17
 
-- Linux aarch64 (binary) : Bare rmm-agent binary (agent update) : Release 0.17.0
+- Linux aarch64 (binary) : Bare rmm-agent binary (agent update) : Release 0.17.17
 
-- macOS : Installation archive .tar.gz and universal binary : Release 0.17.0
+- macOS : Installation archive .tar.gz and universal binary : Release 0.17.17
 
-- Android : Universal APK : Release 0.17.0
+- Android : Universal APK : Release 0.17.17
 
-Every release contains a SHA256SUMS file: check the fingerprint of what you download. The rmm-server, rmm-console and rmm-caddy images are pulled from the public registry at tag v0.17.0 (see Installation).
+Every release contains a SHA256SUMS file: check the fingerprint of what you download. An agent works with a server of the same or a newer version. The rmm-server, rmm-console and rmm-caddy images are pulled from the public registry at tag v0.17.23 (see Installation).
 
 ## Where to go from here?
 
@@ -4389,7 +4389,7 @@ On a host where the dual-stack network cannot be created (IPv6 disabled in the k
 # Install PALMI with one command.
 URL: {{SITE_URL}}/en/docs/installation/
 
-The install.sh script pulls the public v0.17.0 images of PALMI, starts PostgreSQL, the server, the console and the Caddy proxy, then creates the first administrator. Four command-line steps, no graphical interface and no secret passed as an argument.
+The install.sh script pulls the public v0.17.23 images of PALMI, starts PostgreSQL, the server, the console and the Caddy proxy, then creates the first administrator. Four command-line steps, no graphical interface and no secret passed as an argument.
 
 ## Before you deploy
 
@@ -4410,7 +4410,7 @@ Run the installation
 sudo sh install.sh --domain example.com --admin-email alice@example.com
 ```
 
-The script checks the requirements (Docker version, architecture, free ports 80 and 443, DNS of both names as a simple warning), fetches the deployment files at the tag of the latest version into /opt/rmm, writes .env at 0600 (generated secrets, never printed, three public images at the chosen tag), pulls the images and starts the stack without building anything. It then creates the first administrator, the internal organization and an enrollment token through the bootstrap CLI. The administrator password is typed twice without echo at the terminal: never as an argument. By default, the script installs the latest published version (currently 0.17.0). Host names other than console. and agents. followed by the domain are given with --console-host and --agents-host, since v0.17.0 (see requirements).
+The script checks the requirements (Docker version, architecture, free ports 80 and 443, DNS of both names as a simple warning), fetches the deployment files at the tag of the latest version into /opt/rmm, writes .env at 0600 (generated secrets, never printed, three public images at the chosen tag), pulls the images and starts the stack without building anything. It then creates the first administrator, the internal organization and an enrollment token through the bootstrap CLI. The administrator password is typed twice without echo at the terminal: never as an argument. By default, the script installs the latest published version. Host names other than console. and agents. followed by the domain are given with --console-host and --agents-host, since v0.17.0 (see requirements).
 
 Note the address and the fingerprint
 At the end, the script prints the console address, the agent plane address and the fingerprint to pin (--pin): write it down, it is the --pin value of every agent. Sign in to the console with the administrator address and password. The enrollment token of the internal organization is in /opt/rmm/deploy/compose/amorcage/ (file jeton-interne-postes, group “Postes”, valid 7 days for 50 devices). Before adding a device from the console, fill its agent catalog: one command imports the public releases.
@@ -4456,7 +4456,7 @@ Yes: the script automates these commands, which remain the reference for a speci
 sudo install -d -o "$(id -u)" -g "$(id -g)" /opt/rmm
 git clone https://github.com/pulsemyit/Palmi.git /opt/rmm
 cd /opt/rmm
-git checkout v0.17.0
+git checkout v0.17.23
 cd deploy/compose
 ```
 
@@ -4468,9 +4468,9 @@ $EDITOR .env
 
 ```
 RMM_DOMAIN=example.com
-RMM_SERVER_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-server:v0.17.0
-RMM_CONSOLE_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-console:v0.17.0
-RMM_CADDY_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-caddy:v0.17.0
+RMM_SERVER_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-server:v0.17.23
+RMM_CONSOLE_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-console:v0.17.23
+RMM_CADDY_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-caddy:v0.17.23
 ```
 
 ```
@@ -4503,7 +4503,7 @@ The first command should answer 200 (or 403 outside the IP list), the second 200
 
 - console-admin : bootstrap and administration CLI, run on demand with docker compose run
 
-This page follows the procedure for version 0.17.0. The exhaustive reference (variables, edge cases, incident recovery) is in the installation guide of the repository (in French).
+This page follows the procedure for version 0.17.23. The exhaustive reference (variables, edge cases, incident recovery) is in the installation guide of the repository (in French).
 
 ## Keep going
 
@@ -4647,19 +4647,19 @@ Installing the PALMI agent takes three things: the agents address, the fingerpri
 
 ## Where do I download the agents?
 
-- Windows x64 : rmm-agent.exe, SHA256SUMS : Release 0.17.0
+- Windows x64 : rmm-agent.exe, SHA256SUMS : Release 0.17.17
 
-- Windows ARM64 : rmm-agent.exe, SHA256SUMS : Release 0.17.0
+- Windows ARM64 : rmm-agent.exe, SHA256SUMS : Release 0.17.17
 
-- Linux (.deb, .rpm) : .deb and .rpm packages, x86_64 and aarch64 : Release 0.17.0
+- Linux (.deb, .rpm) : .deb and .rpm packages, x86_64 and aarch64 : Release 0.17.17
 
-- Linux x86_64 (binary) : Bare rmm-agent binary (agent update) : Release 0.17.0
+- Linux x86_64 (binary) : Bare rmm-agent binary (agent update) : Release 0.17.17
 
-- Linux aarch64 (binary) : Bare rmm-agent binary (agent update) : Release 0.17.0
+- Linux aarch64 (binary) : Bare rmm-agent binary (agent update) : Release 0.17.17
 
-- macOS : Installation archive .tar.gz and universal binary : Release 0.17.0
+- macOS : Installation archive .tar.gz and universal binary : Release 0.17.17
 
-- Android : Universal APK : Release 0.17.0
+- Android : Universal APK : Release 0.17.17
 
 The console Add a device window also offers the download, on one condition: the instance catalog must contain the agent for that system. On a new instance it is empty, and the instance administrator imports it with one command from the public releases (see updates); since v0.17.0, the console shows that command while the catalog is empty. Otherwise, download from the release and install with the commands of the pages above. The token is never written as a command argument: it is read from the keyboard or from a file.
 
@@ -4689,7 +4689,7 @@ docker compose exec rmm-server /usr/local/bin/rmm-server cert-fingerprint
 Create the token in the console (Devices › Add a device, shown only once) or on the command line, as on the previous page.
 
 Download the agent and check its fingerprint
-Download rmm-agent.exe and SHA256SUMS from the Windows x64 0.17.0 or Windows ARM64 0.17.0 release. In PowerShell, in the file folder, the result must match the rmm-agent.exe line of SHA256SUMS:
+Download rmm-agent.exe and SHA256SUMS from the Windows x64 0.17.17 or Windows ARM64 0.17.17 release. In PowerShell, in the file folder, the result must match the rmm-agent.exe line of SHA256SUMS:
 
 ```
 (Get-FileHash .\rmm-agent.exe -Algorithm SHA256).Hash.ToLower()
@@ -4762,7 +4762,7 @@ docker compose exec rmm-server /usr/local/bin/rmm-server cert-fingerprint
 Create the token in the console (Devices › Add a device, shown only once) or on the command line, as on the previous page.
 
 Download the package and check its fingerprint
-From the Linux 0.17.0 release, download only the package for your architecture, plus SHA256SUMS, then in the same folder:
+From the Linux 0.17.17 release, download only the package for your architecture, plus SHA256SUMS, then in the same folder:
 
 ```
 sha256sum --ignore-missing -c SHA256SUMS
@@ -4823,7 +4823,7 @@ docker compose exec rmm-server /usr/local/bin/rmm-server cert-fingerprint
 Create the token in the console (Devices › Add a device, shown only once) or on the command line, as on the previous page.
 
 Download the archive and check its fingerprint
-From the macOS 0.17.0 release, download the .tar.gz archive and SHA256SUMS. In Terminal, the result must match the archive line in SHA256SUMS:
+From the macOS 0.17.17 release, download the .tar.gz archive and SHA256SUMS. In Terminal, the result must match the archive line in SHA256SUMS:
 
 ```
 shasum -a 256 rmm-agent-macos-*.tar.gz
@@ -4877,7 +4877,7 @@ The myIT Agent app installs from an APK file, outside the Play Store, on Android
 ## How do I install the agent on a phone or tablet?
 
 Download the APK
-Download the universal APK from the Android 0.17.0 release (with SHA256SUMS to check the file), or enable the organization download page in the console (Settings › Security policies), a permanent link to send to the user.
+Download the universal APK from the Android 0.17.17 release (with SHA256SUMS to check the file), or enable the organization download page in the console (Settings › Security policies), a permanent link to send to the user.
 
 Install the app
 Open the file on the phone. Android asks to allow installing from this source (“Unknown apps”), then Play Protect may show a warning: “More details” › “Install anyway”. The app is called myIT Agent.
@@ -5101,7 +5101,7 @@ Before any deployment, assess the risks associated with PALMI’s administration
 ## How do I update the instance?
 
 Update with the script
-Make a full backup (dedicated page) before any upgrade. The install.sh script (see installation) refuses to update without a backup under 24 hours old in RMM_BACKUP_DIR, refuses an older version, switches the deployment files to the new tag, updates the three images, restarts the stack, checks that the agents certificate fingerprint has not changed, then runs check. Replace X.Y.Z with the target version (for example 0.17.0).
+Make a full backup (dedicated page) before any upgrade. The install.sh script (see installation) refuses to update without a backup under 24 hours old in RMM_BACKUP_DIR, refuses an older version, switches the deployment files to the new tag, updates the three images, restarts the stack, checks that the agents certificate fingerprint has not changed, then runs check. Replace X.Y.Z with the target version (for example 0.17.23).
 
 ```
 sudo RMM_BACKUP_DIR=/srv/sauvegardes-rmm sh install.sh update --version X.Y.Z
@@ -5169,11 +5169,11 @@ Then run the import and paste the token when prompted (read without echo, passed
 ```
 # From a copy of the repository (Node 20 or later), on the instance administrator workstation.
 printf '%s' 'API token: ' && IFS= read -rs RMM_JWT && echo && export RMM_JWT
-node tools/release/publish-agents.mjs --from-public --api https://console.example.com/api/v1
+node tools/release/publish-agents.mjs --from-public --version 0.17.17 --api https://console.example.com/api/v1
 unset RMM_JWT
 ```
 
---version pins the version (default: the latest public release) and --dry-run downloads and checks without publishing anything. For each system, the script checks the SHA-256 of every file against the public page and the manifest before the first upload: a mismatching fingerprint stops the import without publishing anything. It can be rerun: a file already published with the same fingerprint is skipped. For a mirror of the releases, --public-url. Since v0.17.0, the console shows this command with your instance address while the catalog is empty. Run the import again for every new version. What it publishes:
+The command above uses --version to pin the agent version of this documentation; without it, the latest public release is taken. The --dry-run option downloads and checks without publishing anything. For each system, the script checks the SHA-256 of every file against the public page and the manifest before the first upload: a mismatching fingerprint stops the import without publishing anything. It can be rerun: a file already published with the same fingerprint is skipped. For a mirror of the releases, --public-url. Since v0.17.0, the console shows this command, without --version, with your instance address while the catalog is empty. Run the import again for every new version, with its number. What it publishes:
 
 - Windows : rmm-agent.exe, x64 and ARM64 (Binary type: update and installer)
 
@@ -5676,15 +5676,15 @@ Tactical RMM Not verified
 
 ## Download the PALMI agents
 
-PALMI 0.17.0 agents are publicly downloadable, with no account, with the SHA-256 fingerprint of each file. The macOS agent is not notarized by Apple.
+PALMI 0.17.17 agents are publicly downloadable, with no account, with the SHA-256 fingerprint of each file. The macOS agent is not notarized by Apple.
 
-- Windows x64: https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.0
-- Windows arm64: https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.0
-- Linux .deb and .rpm packages: https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.0
-- Linux x86_64 binary: https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.0
-- Linux aarch64 binary: https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.0
-- macOS (not notarized): https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.0
-- Android (APK): https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.0
+- Windows x64: https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.17
+- Windows arm64: https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.17
+- Linux .deb and .rpm packages: https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.17
+- Linux x86_64 binary: https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.17
+- Linux aarch64 binary: https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.17
+- macOS (not notarized): https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.17
+- Android (APK): https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.17
 
 ## FAQ
 
@@ -5970,15 +5970,15 @@ TeamViewer offers remote-support solutions; the features available depend on the
 
 ## Download the PALMI agents
 
-PALMI 0.17.0 agents are publicly downloadable, with no account, with the SHA-256 fingerprint of each file. The macOS agent is not notarized by Apple.
+PALMI 0.17.17 agents are publicly downloadable, with no account, with the SHA-256 fingerprint of each file. The macOS agent is not notarized by Apple.
 
-- Windows x64: https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.0
-- Windows arm64: https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.0
-- Linux .deb and .rpm packages: https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.0
-- Linux x86_64 binary: https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.0
-- Linux aarch64 binary: https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.0
-- macOS (not notarized): https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.0
-- Android (APK): https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.0
+- Windows x64: https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.17
+- Windows arm64: https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.17
+- Linux .deb and .rpm packages: https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.17
+- Linux x86_64 binary: https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.17
+- Linux aarch64 binary: https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.17
+- macOS (not notarized): https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.17
+- Android (APK): https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.17
 
 ## FAQ
 
@@ -6252,15 +6252,15 @@ MeshCentral Not verified
 
 ## Download the PALMI agents
 
-PALMI 0.17.0 agents are publicly downloadable, with no account, with the SHA-256 fingerprint of each file. The macOS agent is not notarized by Apple.
+PALMI 0.17.17 agents are publicly downloadable, with no account, with the SHA-256 fingerprint of each file. The macOS agent is not notarized by Apple.
 
-- Windows x64: https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.0
-- Windows arm64: https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.0
-- Linux .deb and .rpm packages: https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.0
-- Linux x86_64 binary: https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.0
-- Linux aarch64 binary: https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.0
-- macOS (not notarized): https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.0
-- Android (APK): https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.0
+- Windows x64: https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.17
+- Windows arm64: https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.17
+- Linux .deb and .rpm packages: https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.17
+- Linux x86_64 binary: https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.17
+- Linux aarch64 binary: https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.17
+- macOS (not notarized): https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.17
+- Android (APK): https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.17
 
 ## FAQ
 
@@ -6520,15 +6520,15 @@ RustDesk Partial Audit log in paid Server Pro plans
 
 ## Download the PALMI agents
 
-PALMI 0.17.0 agents are publicly downloadable, with no account, with the SHA-256 fingerprint of each file. The macOS agent is not notarized by Apple.
+PALMI 0.17.17 agents are publicly downloadable, with no account, with the SHA-256 fingerprint of each file. The macOS agent is not notarized by Apple.
 
-- Windows x64: https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.0
-- Windows arm64: https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.0
-- Linux .deb and .rpm packages: https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.0
-- Linux x86_64 binary: https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.0
-- Linux aarch64 binary: https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.0
-- macOS (not notarized): https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.0
-- Android (APK): https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.0
+- Windows x64: https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.17
+- Windows arm64: https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.17
+- Linux .deb and .rpm packages: https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.17
+- Linux x86_64 binary: https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.17
+- Linux aarch64 binary: https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.17
+- macOS (not notarized): https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.17
+- Android (APK): https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.17
 
 ## FAQ
 
@@ -6815,15 +6815,15 @@ Outside the table: NinjaOne also offers backup, MDM and ticketing (https://www.n
 
 ## Download the PALMI agents
 
-PALMI 0.17.0 agents are publicly downloadable, with no account, with the SHA-256 fingerprint of each file. The macOS agent is not notarized by Apple.
+PALMI 0.17.17 agents are publicly downloadable, with no account, with the SHA-256 fingerprint of each file. The macOS agent is not notarized by Apple.
 
-- Windows x64: https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.0
-- Windows arm64: https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.0
-- Linux .deb and .rpm packages: https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.0
-- Linux x86_64 binary: https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.0
-- Linux aarch64 binary: https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.0
-- macOS (not notarized): https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.0
-- Android (APK): https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.0
+- Windows x64: https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.17
+- Windows arm64: https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.17
+- Linux .deb and .rpm packages: https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.17
+- Linux x86_64 binary: https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.17
+- Linux aarch64 binary: https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.17
+- macOS (not notarized): https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.17
+- Android (APK): https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.17
 
 ## FAQ
 

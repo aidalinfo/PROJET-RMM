@@ -5,7 +5,7 @@
 //   node --test tools/release/version.test.mjs
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { cpSync, existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
@@ -27,6 +27,16 @@ function copy (t) {
     mkdirSync(dirname(join(root, rel)), { recursive: true })
     cpSync(join(repo, rel), join(root, rel))
   }
+  // La landing entière : le générateur et les pages qu'il réécrit.
+  cpSync(join(repo, 'apps/landing'), join(root, 'apps/landing'), {
+    recursive: true,
+    filter: (source) => !source.endsWith('node_modules'),
+  })
+  // Seul fichier que le générateur lit hors de la landing : les preuves des comparatifs (site/vs.mjs).
+  cpSync(join(repo, 'docs/preuves/comparatifs'), join(root, 'docs/preuves/comparatifs'), {
+    recursive: true,
+    filter: (source) => statSync(source).isDirectory() || source.endsWith('.md'),
+  })
   return root
 }
 
@@ -112,4 +122,31 @@ test('ordre SemVer, pré-versions comprises', () => {
     assert.ok(compareSemver(ordered[i], ordered[i - 1]) > 0)
   }
   assert.equal(compareSemver('1.2.3', '1.2.3'), 0)
+})
+
+const INSTALL_PAGE = 'apps/landing/documentation/installation/index.html'
+const AGENT_PAGE = 'apps/landing/documentation/ajouter-un-appareil/windows/index.html'
+
+test('une montée régénère les pages du site : version du serveur suivie, version des agents inchangée', (t) => {
+  const root = copy(t)
+  const agentLinks = (html) => [...new Set(html.match(/\/releases\/\d+\.\d+\.\d+/g))]
+  const agents = agentLinks(readFileSync(join(root, AGENT_PAGE), 'utf8'))
+  assert.equal(agents.length, 1)
+  const res = run('--root', root, '99.0.0')
+  assert.equal(res.status, 0, res.stderr)
+  assert.match(res.stdout, new RegExp(`^  ${INSTALL_PAGE}$`, 'm'))
+  const install = readFileSync(join(root, INSTALL_PAGE), 'utf8')
+  assert.ok(install.includes('v99.0.0'), 'tag du serveur')
+  assert.ok(!install.includes(`v${current}`), 'ancienne version restée')
+  assert.deepEqual(agentLinks(readFileSync(join(root, AGENT_PAGE), 'utf8')), agents)
+  assert.equal(run('--root', root, '--check').status, 0)
+})
+
+test('--check est rouge si une page du site est en retard, et dit la commande à lancer', (t) => {
+  const root = copy(t)
+  edit(root, INSTALL_PAGE, (s) => s.replaceAll(`v${current}`, 'v0.0.1'))
+  const res = run('--root', root, '--check')
+  assert.equal(res.status, 1)
+  assert.match(res.stderr, /pages en retard \(documentation\/installation\/index\.html\)/)
+  assert.match(res.stderr, /node apps\/landing\/site\/generer\.mjs/)
 })

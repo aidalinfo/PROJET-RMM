@@ -8,6 +8,7 @@ import { ordinaire } from './ordinaire.mjs'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { compareSemver } from '../../../tools/release/version.mjs'
 import { SITE_URL } from '../serve.mjs'
 import { APRES_VERSION, STRUCTURE_DOCS } from '../site/docs-commun.mjs'
 import { fileOf, page, pages } from '../site/pages.mjs'
@@ -106,7 +107,6 @@ test('adresses de téléchargement : une seule constante, jamais répétée dans
   const ids = Object.values(RELEASES.canaux)
   assert.equal(ids.length, 7)
   for (const id of ids) assert.match(id, /^[0-9a-f]{32}$/)
-  assert.equal(RELEASES.version, '0.17.0')
   // les sources du site ne contiennent ni l'adresse du serveur de releases, ni un identifiant de canal
   // ni le registre public (hors telechargements.mjs)
   const hote = new URL(base).host
@@ -129,12 +129,24 @@ test('adresses de téléchargement : une seule constante, jamais répétée dans
     }
   }
   assert.equal(vues.size, attendues.size, 'les sept canaux sont liés depuis la documentation')
-  // les pages ne désignent que la version de la configuration
+  // les pages ne désignent que les versions de la configuration
   for (const l of LANGS) {
     const hub = read(fileOf('doc', l))
-    assert.ok(hub.includes(`${RELEASES.version}`) && hub.includes(`v${RELEASES.version}`), `doc/${l} : version publiée`)
+    assert.ok(hub.includes(RELEASES.serveur) && hub.includes(`v${RELEASES.serveur}`) && hub.includes(RELEASES.agents), `doc/${l} : versions publiées`)
   }
-  assert.equal(IMAGES.RMM_SERVER_IMAGE, `${RELEASES.registre}/rmm-server:v${RELEASES.version}`)
+  assert.equal(IMAGES.RMM_SERVER_IMAGE, `${RELEASES.registre}/rmm-server:v${RELEASES.serveur}`)
+})
+
+test('deux versions (#383) : le serveur suit le produit, les agents ne le dépassent jamais', () => {
+  assert.equal(RELEASES.serveur, JSON.parse(lire('apps/console/package.json')).version)
+  assert.match(RELEASES.agents, /^\d+\.\d+\.\d+$/)
+  assert.ok(compareSemver(RELEASES.agents, RELEASES.serveur) <= 0, 'la passerelle refuse un agent plus récent qu’elle')
+  for (const l of LANGS) {
+    const installation = read(fileOf('doc-installation', l))
+    assert.ok(installation.includes(`git checkout v${RELEASES.serveur}`), `${l} : tag du serveur`)
+    assert.doesNotMatch(installation, /(dernière version publiée|latest published version)\s*\(/, `${l} : numéro à côté de « dernière version publiée »`)
+    assert.ok(read(fileOf('doc-maj', l)).includes(`--from-public --version ${RELEASES.agents} `), `${l} : import figé sur la version des agents`)
+  }
 })
 
 test('l’installation du site : LIENS.installation mène à la page, depuis l’accueil, Hébergement et Open source', () => {
@@ -301,7 +313,7 @@ test('noms d’hôte libres : documentés dans les deux langues avec la version 
   const avant = (a, b) => { const [x, y] = [num(a), num(b)]; return x[0] < y[0] || (x[0] === y[0] && (x[1] < y[1] || (x[1] === y[1] && x[2] < y[2]))) }
   for (const v of [VERSION_NOUVEAUTES, VERSION_SANS_NOUVEAUTES]) assert.match(v, /^\d+\.\d+\.\d+$/)
   assert.ok(avant(VERSION_SANS_NOUVEAUTES, VERSION_NOUVEAUTES), 'la version sans les nouveautés précède celle qui les apporte')
-  assert.ok(!avant(RELEASES.version, VERSION_NOUVEAUTES), 'la version documentée porte les nouveautés qu’elle décrit')
+  for (const v of [RELEASES.serveur, RELEASES.agents]) assert.ok(!avant(v, VERSION_NOUVEAUTES), 'les versions documentées portent les nouveautés qu’elles décrivent')
   for (const l of LANGS) {
     assert.ok(APRES_VERSION[l].includes(`v${VERSION_NOUVEAUTES}`), `${l} : mention de version`)
     for (const k of ['doc-prerequis', 'doc-installation', 'doc-appareil', 'doc-masse', 'doc-maj', 'doc-depannage']) {

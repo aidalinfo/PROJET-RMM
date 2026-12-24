@@ -13,19 +13,19 @@ import {
   CMD_RESTAURER, CMD_SAUVEGARDE_CLES, CMD_SAUVEGARDER, CMD_VERIFIER, CMD_VERIFIER_SAUVEGARDE, CMD_WINDOWS, construire,
   CRON_SAUVEGARDE, ENV_IMAGES, pre, releaseLien, SCRIPT_MDM_MACOS, SCRIPT_WINDOWS, STRUCTURE_DOCS, tableauTelechargements
 } from './docs-commun.mjs'
-import { TAG, V, VERSION_SANS_NOUVEAUTES } from './telechargements.mjs'
+import { TAG, V_AGENTS, V_SERVEUR, VERSION_SANS_NOUVEAUTES } from './telechargements.mjs'
 import { LIENS } from './textes.mjs'
 
 const a = (href, text) => `<a href="${href}">${text}</a>`
 const ext = (href, text) => `<a href="${href}" rel="noopener">${text}</a>`
 const depot = (chemin, texte) => ext(`${LIENS.code}/blob/main/${chemin}`, texte)
-const tel = tableauTelechargements('fr', V)
+const tel = tableauTelechargements('fr', V_AGENTS)
 const TABLE_TELECHARGEMENTS = table(tel.tete, tel.lignes, tel.legende)
 const jeton = 'Jeton d’enrôlement : '
 const APRES = APRES_VERSION.fr
 const VA = `v${VERSION_SANS_NOUVEAUTES}`
 
-const NOTE_REFERENCE = `<p>Cette page suit la procédure de la version ${V}. Le détail exhaustif (variables, cas particuliers, reprise après incident) est dans ${depot('docs/exploitation/installation.md', 'le guide d’installation du dépôt')}.</p>`
+const NOTE_REFERENCE = `<p>Cette page suit la procédure de la version ${V_SERVEUR}. Le détail exhaustif (variables, cas particuliers, reprise après incident) est dans ${depot('docs/exploitation/installation.md', 'le guide d’installation du dépôt')}.</p>`
 
 const P = {
   doc: '/documentation/',
@@ -58,7 +58,7 @@ export const DOCS_FR = {
     description: 'Installer PALMI sur votre serveur avec Docker Compose : prérequis, installation, premier administrateur, agents Windows, Linux, macOS, Android, mises à jour, sauvegardes.',
     kick: 'Documentation',
     h1: 'Installer PALMI sur votre serveur, pas à pas.',
-    lede: `Cette documentation mène d’un serveur Linux vierge à un parc enrôlé : prérequis, installation avec Docker Compose, premier administrateur, agents, déploiement en masse, mises à jour et sauvegardes. Elle décrit la version ${V}, sans compte tiers.`,
+    lede: `Cette documentation mène d’un serveur Linux vierge à un parc enrôlé : prérequis, installation avec Docker Compose, premier administrateur, agents, déploiement en masse, mises à jour et sauvegardes. Elle décrit la version ${V_SERVEUR}, sans compte tiers.`,
     resume: 'Du serveur vierge au parc enrôlé : prérequis, installation, agents, mises à jour, sauvegardes.',
     ctas: [{ href: P.prerequis, text: 'Commencer par les prérequis', primary: true }, { href: LIENS.docs, text: 'Documentation du dépôt' }],
     body: construire([
@@ -77,10 +77,10 @@ export const DOCS_FR = {
         ], 'fr')
       },
       {
-        title: `Où télécharger la version ${V} ?`,
+        title: `Où télécharger les agents ${V_AGENTS} ?`,
         id: 'telechargements',
         intro: 'Les images du serveur sont publiques ; les agents sont publiés en releases publiques, lisibles sans compte.',
-        html: TABLE_TELECHARGEMENTS + prose(`<p>Chaque release contient un fichier ${c('SHA256SUMS')} : vérifiez l’empreinte de ce que vous téléchargez. Les images ${c('rmm-server')}, ${c('rmm-console')} et ${c('rmm-caddy')} se tirent du registre public, au tag ${c(TAG)} (voir ${a(P.installation, 'Installation')}).</p>`)
+        html: TABLE_TELECHARGEMENTS + prose(`<p>Chaque release contient un fichier ${c('SHA256SUMS')} : vérifiez l’empreinte de ce que vous téléchargez. Un agent fonctionne avec un serveur de version égale ou plus récente. Les images ${c('rmm-server')}, ${c('rmm-console')} et ${c('rmm-caddy')} se tirent du registre public, au tag ${c(TAG)} (voir ${a(P.installation, 'Installation')}).</p>`)
       },
       {
         title: 'Et pour aller plus loin ?',
@@ -158,7 +158,7 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>Dans le fichier ${c('.e
           },
           {
             t: 'Lancer l’installation',
-            h: pre(CMD_INSTALL) + prose(`<p>Le script vérifie les prérequis (version de Docker, architecture, ports 80 et 443 libres, DNS des deux noms en simple avertissement), récupère les fichiers de déploiement au tag de la dernière version dans ${c('/opt/rmm')}, écrit ${c('.env')} en 0600 (secrets générés, jamais affichés, trois images publiques au tag choisi), tire les images et démarre la pile sans rien construire. Il crée ensuite le premier administrateur, l’organisation interne et un jeton d’enrôlement par la CLI d’amorçage. Le mot de passe de l’administrateur est saisi deux fois sans écho au terminal : jamais en argument. Par défaut, le script installe la dernière version publiée (aujourd’hui ${V}). D’autres noms d’hôte que ${c('console.')} et ${c('agents.')} suivis du domaine se donnent avec ${c('--console-host')} et ${c('--agents-host')}, ${APRES} (voir ${a(P.prerequis + '#dns', 'prérequis')}).</p>`)
+            h: pre(CMD_INSTALL) + prose(`<p>Le script vérifie les prérequis (version de Docker, architecture, ports 80 et 443 libres, DNS des deux noms en simple avertissement), récupère les fichiers de déploiement au tag de la dernière version dans ${c('/opt/rmm')}, écrit ${c('.env')} en 0600 (secrets générés, jamais affichés, trois images publiques au tag choisi), tire les images et démarre la pile sans rien construire. Il crée ensuite le premier administrateur, l’organisation interne et un jeton d’enrôlement par la CLI d’amorçage. Le mot de passe de l’administrateur est saisi deux fois sans écho au terminal : jamais en argument. Par défaut, le script installe la dernière version publiée. D’autres noms d’hôte que ${c('console.')} et ${c('agents.')} suivis du domaine se donnent avec ${c('--console-host')} et ${c('--agents-host')}, ${APRES} (voir ${a(P.prerequis + '#dns', 'prérequis')}).</p>`)
           },
           {
             t: 'Noter l’adresse et l’empreinte',
@@ -299,7 +299,7 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>Dans le fichier ${c('.e
       {
         title: 'Où télécharger les agents ?',
         id: 'telechargements',
-        intro: `Releases publiques de la version ${V}, lisibles sans compte.`,
+        intro: `Releases publiques des agents ${V_AGENTS}, lisibles sans compte.`,
         html: TABLE_TELECHARGEMENTS + prose(`<p>La fenêtre ${c('Ajouter un appareil')} de la console propose aussi le téléchargement, à une condition : que le catalogue de l’instance contienne l’agent pour ce système. Sur une instance neuve il est vide, et l’administrateur de l’instance l’importe en une commande depuis les releases publiques (voir ${a(P.maj + '#agents', 'mises à jour')}) ; ${APRES}, la console affiche cette commande tant que le catalogue est vide. Sinon, téléchargez depuis la release et installez avec les commandes des pages ci-dessus. Le jeton ne s’écrit jamais en argument d’une commande : il se lit au clavier ou dans un fichier.</p>`)
       }
     ])
@@ -323,7 +323,7 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>Dans le fichier ${c('.e
           OBTENIR_JETON_EMPREINTE('Windows'),
           {
             t: 'Télécharger l’agent et vérifier son empreinte',
-            h: prose(`<p>Téléchargez ${c('rmm-agent.exe')} et ${c('SHA256SUMS')} depuis la release ${releaseLien('windows-x64', `Windows x64 ${V}`)} ou ${releaseLien('windows-arm64', `Windows ARM64 ${V}`)}. Dans PowerShell, dans le dossier du fichier, le résultat doit être identique à la ligne ${c('rmm-agent.exe')} de ${c('SHA256SUMS')} :</p>`) +
+            h: prose(`<p>Téléchargez ${c('rmm-agent.exe')} et ${c('SHA256SUMS')} depuis la release ${releaseLien('windows-x64', `Windows x64 ${V_AGENTS}`)} ou ${releaseLien('windows-arm64', `Windows ARM64 ${V_AGENTS}`)}. Dans PowerShell, dans le dossier du fichier, le résultat doit être identique à la ligne ${c('rmm-agent.exe')} de ${c('SHA256SUMS')} :</p>`) +
               pre('(Get-FileHash .\\rmm-agent.exe -Algorithm SHA256).Hash.ToLower()\nSelect-String rmm-agent.exe .\\SHA256SUMS') +
               prose('<p>S’il diffère, n’installez pas ce fichier.</p>')
           },
@@ -371,7 +371,7 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>Dans le fichier ${c('.e
           OBTENIR_JETON_EMPREINTE('Linux'),
           {
             t: 'Télécharger le paquet et vérifier son empreinte',
-            h: prose(`<p>Depuis la release ${releaseLien('linux-paquets', `Linux ${V}`)}, ne téléchargez que le paquet de votre architecture, plus ${c('SHA256SUMS')}, puis dans le même dossier :</p>`) + pre('sha256sum --ignore-missing -c SHA256SUMS')
+            h: prose(`<p>Depuis la release ${releaseLien('linux-paquets', `Linux ${V_AGENTS}`)}, ne téléchargez que le paquet de votre architecture, plus ${c('SHA256SUMS')}, puis dans le même dossier :</p>`) + pre('sha256sum --ignore-missing -c SHA256SUMS')
           },
           {
             t: 'Installer le paquet',
@@ -410,7 +410,7 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>Dans le fichier ${c('.e
           OBTENIR_JETON_EMPREINTE('macOS'),
           {
             t: 'Télécharger l’archive et vérifier son empreinte',
-            h: prose(`<p>Depuis la release ${releaseLien('macos', `macOS ${V}`)}, téléchargez l’archive ${c('.tar.gz')} et ${c('SHA256SUMS')}. Dans le Terminal, le résultat doit être identique à la ligne de l’archive dans ${c('SHA256SUMS')} :</p>`) + pre('shasum -a 256 rmm-agent-macos-*.tar.gz\ngrep tar.gz SHA256SUMS')
+            h: prose(`<p>Depuis la release ${releaseLien('macos', `macOS ${V_AGENTS}`)}, téléchargez l’archive ${c('.tar.gz')} et ${c('SHA256SUMS')}. Dans le Terminal, le résultat doit être identique à la ligne de l’archive dans ${c('SHA256SUMS')} :</p>`) + pre('shasum -a 256 rmm-agent-macos-*.tar.gz\ngrep tar.gz SHA256SUMS')
           },
           {
             t: 'Décompresser et installer',
@@ -451,7 +451,7 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>Dans le fichier ${c('.e
         steps: [
           {
             t: 'Télécharger l’APK',
-            h: prose(`<p>Téléchargez l’APK universel depuis la release ${releaseLien('android', `Android ${V}`)} (avec ${c('SHA256SUMS')} pour contrôler le fichier), ou activez la page de téléchargement de l’organisation dans la console (Paramètres › Politiques de sécurité), un lien permanent à envoyer à l’utilisateur.</p>`)
+            h: prose(`<p>Téléchargez l’APK universel depuis la release ${releaseLien('android', `Android ${V_AGENTS}`)} (avec ${c('SHA256SUMS')} pour contrôler le fichier), ou activez la page de téléchargement de l’organisation dans la console (Paramètres › Politiques de sécurité), un lien permanent à envoyer à l’utilisateur.</p>`)
           },
           {
             t: 'Installer l’application',
@@ -566,7 +566,7 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>Dans le fichier ${c('.e
         steps: [
           {
             t: 'Mettre à jour avec le script',
-            h: prose(`<p>Faites une sauvegarde complète (${a(P.sauvegarde, 'page dédiée')}) avant toute montée. Le script ${c('install.sh')} (voir ${a(P.installation, 'installation')}) refuse de mettre à jour sans sauvegarde de moins de 24 heures dans ${c('RMM_BACKUP_DIR')}, refuse une version antérieure, bascule les fichiers de déploiement au nouveau tag, met à jour les trois images, relance la pile, vérifie que l’empreinte du certificat des agents n’a pas changé puis lance ${c('check')}. Remplacez ${c('X.Y.Z')} par la version visée (par exemple ${c(V)}).</p>`) + pre(CMD_MAJ_SCRIPT('X.Y.Z')) +
+            h: prose(`<p>Faites une sauvegarde complète (${a(P.sauvegarde, 'page dédiée')}) avant toute montée. Le script ${c('install.sh')} (voir ${a(P.installation, 'installation')}) refuse de mettre à jour sans sauvegarde de moins de 24 heures dans ${c('RMM_BACKUP_DIR')}, refuse une version antérieure, bascule les fichiers de déploiement au nouveau tag, met à jour les trois images, relance la pile, vérifie que l’empreinte du certificat des agents n’a pas changé puis lance ${c('check')}. Remplacez ${c('X.Y.Z')} par la version visée (par exemple ${c(V_SERVEUR)}).</p>`) + pre(CMD_MAJ_SCRIPT('X.Y.Z')) +
               prose(`<p>Pour que le script fasse lui-même la sauvegarde quand il n’en trouve pas de récente, donnez-lui aussi les clés publiques age et la clé de signature (${a(P.sauvegarde, 'sauvegarde')}) :</p>`) + pre(CMD_MAJ_AVEC_SAUVEGARDE('X.Y.Z')) +
               prose(`<p>${c('--sans-sauvegarde')} lève cette exigence, sans aucun retour arrière possible : à réserver à une instance de test.</p>`) + pre(CMD_MAJ_SANS_SAUVEGARDE('X.Y.Z')) +
               prose(`<p>Le script de mise à jour est la copie téléchargée à l’${a(P.installation, 'installation')} (téléchargez à nouveau la dernière, même commande) ; ${APRES}, il est aussi dans ${c('/opt/rmm/deploy/install.sh')}. Il refuse une instance dont les images ne sont pas les images publiques (construites sur place avec ${c('--construire')}), un dossier qui n’est pas un clone git ou dont des fichiers suivis ont été modifiés : la mise à jour se fait alors à la main.</p>`) +
@@ -588,7 +588,7 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>Dans le fichier ${c('.e
             h: prose(`<p>Depuis la version ${VA}, les agents sont publics sur le serveur de releases : une commande les importe dans le catalogue de l’instance (${c('Mises à jour de l’agent')} › ${c('Versions publiées')}). Elle se lance sur le poste de l’administrateur de l’instance, avec Node 20 ou plus : le serveur n’ouvre aucune connexion sortante. Il faut une copie complète du dépôt, sur sa branche par défaut ou au tag de votre version ${APRES} (le script d’import n’est pas dans le tag ${VA}) : ${c('/opt/rmm')} ne contient que le déploiement.</p>`) + pre(CMD_CLONE_OUTILS(LIENS.code, 'fr')) +
               prose(`<p>Le jeton d’API est le JWT d’un administrateur de l’instance. Il s’obtient avec ${c('tools/recette/api.sh')}, le mot de passe seul dans un fichier en 0600 (jamais en argument) ; la dernière commande affiche le jeton :</p>`) + pre(CMD_JETON_API('fr')) +
               prose('<p>Lancez ensuite l’import et collez le jeton quand il est demandé (lu sans écho, passé par l’environnement, jamais en argument) :</p>') + pre(CMD_IMPORT_AGENTS('fr')) +
-              prose(`<p>${c('--version')} fige la version (par défaut la dernière release publique) et ${c('--dry-run')} télécharge et vérifie sans rien publier. Pour chaque système, le script vérifie le SHA-256 de chaque fichier contre la page publique et le manifeste avant le premier envoi : une empreinte qui ne correspond pas arrête l’import sans rien publier. Il est rejouable : un fichier déjà publié avec la même empreinte est sauté. Pour un miroir des releases, ${c('--public-url')}. ${APRES[0].toUpperCase() + APRES.slice(1)}, la console affiche cette commande avec l’adresse de votre instance quand le catalogue est vide. Relancez l’import à chaque nouvelle version. Ce qu’il publie :</p>`) +
+              prose(`<p>La commande ci-dessus fige avec ${c('--version')} la version des agents de cette documentation ; sans cette option, elle prend la dernière release publique. L’option ${c('--dry-run')} télécharge et vérifie sans rien publier. Pour chaque système, le script vérifie le SHA-256 de chaque fichier contre la page publique et le manifeste avant le premier envoi : une empreinte qui ne correspond pas arrête l’import sans rien publier. Il est rejouable : un fichier déjà publié avec la même empreinte est sauté. Pour un miroir des releases, ${c('--public-url')}. ${APRES[0].toUpperCase() + APRES.slice(1)}, la console affiche cette commande, sans ${c('--version')}, avec l’adresse de votre instance quand le catalogue est vide. Relancez l’import à chaque nouvelle version, avec son numéro. Ce qu’il publie :</p>`) +
               table(['Système', 'Publié'], [
                 ['Windows', `${c('rmm-agent.exe')}, x64 et ARM64 (type Binaire : mise à jour et installeur)`],
                 ['Linux', 'le binaire nu, x86_64 et aarch64 : c’est lui que les campagnes envoient. Les paquets .deb et .rpm (type Paquet) servent seulement à installer depuis « Ajouter un appareil »'],

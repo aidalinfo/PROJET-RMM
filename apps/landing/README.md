@@ -162,10 +162,11 @@ en masse, mises à jour, sauvegarde et restauration, dépannage. Elles sont gén
 le contenu vit dans `site/docs-fr.mjs`, `site/docs-en.mjs` et `site/docs-commun.mjs` (commandes partagées),
 le manifeste dans `site/pages.mjs` ; on ne retouche jamais le HTML.
 
-- **Téléchargements des agents** : l'adresse du serveur de releases publiques, la version et les identifiants
-  de canaux sont dans **un seul fichier**, `site/telechargements.mjs`. Pour publier une nouvelle version,
-  changer `RELEASES.version` (et le tag) puis `pnpm --filter @rmm/landing pages` ; un test refuse ces
-  valeurs écrites ailleurs dans `site/`.
+- **Téléchargements des agents** : l'adresse du serveur de releases publiques, les versions et les identifiants
+  de canaux sont dans **un seul fichier**, `site/telechargements.mjs` ; un test refuse ces valeurs écrites
+  ailleurs dans `site/`. Deux versions (#383) : celle du **serveur** (tag, images) est celle du produit et
+  `tools/release/version.mjs` régénère les pages ; celle des **agents** (`VERSION_AGENTS`) se monte à la main,
+  puis `pnpm --filter @rmm/landing pages` (docs/exploitation/release.md § 2).
 - **Étapes** : chaque page procédurale numérote ses étapes (`<li id="etape-N">`) ; le même tableau alimente
   le JSON-LD `HowTo`. Les dates de mise à jour (`MAJ_DOCS`) sont constantes, pas lues sur l'horloge.
 - **Tests** : `tests/docs.test.mjs` (sitemap, JSON-LD, adresses, `llms.txt`, et recoupement des commandes

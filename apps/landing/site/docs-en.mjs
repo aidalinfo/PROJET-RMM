@@ -10,20 +10,20 @@ import {
   CMD_RESTAURER, CMD_SAUVEGARDE_CLES, CMD_SAUVEGARDER, CMD_VERIFIER, CMD_VERIFIER_SAUVEGARDE, CMD_WINDOWS, construire,
   CRON_SAUVEGARDE, ENV_IMAGES, pre, releaseLien, SCRIPT_MDM_MACOS, SCRIPT_WINDOWS_EN, tableauTelechargements
 } from './docs-commun.mjs'
-import { TAG, V, VERSION_SANS_NOUVEAUTES } from './telechargements.mjs'
+import { TAG, V_AGENTS, V_SERVEUR, VERSION_SANS_NOUVEAUTES } from './telechargements.mjs'
 import { LIENS } from './textes.mjs'
 
 const a = (href, text) => `<a href="${href}">${text}</a>`
 const ext = (href, text) => `<a href="${href}" rel="noopener">${text}</a>`
 const depot = (chemin, texte) => ext(`${LIENS.code}/blob/main/${chemin}`, `${texte} (in French)`)
-const tel = tableauTelechargements('en', V)
+const tel = tableauTelechargements('en', V_AGENTS)
 const TABLE_DOWNLOADS = table(tel.tete, tel.lignes, tel.legende)
 const jeton = 'Enrollment token: '
 const empreinte = (cmd) => cmd.replace('EMPREINTE', 'FINGERPRINT')
 const APRES = APRES_VERSION.en
 const VA = `v${VERSION_SANS_NOUVEAUTES}`
 
-const NOTE_REFERENCE = `<p>This page follows the procedure for version ${V}. The exhaustive reference (variables, edge cases, incident recovery) is in the ${depot('docs/exploitation/installation.md', 'installation guide of the repository')}.</p>`
+const NOTE_REFERENCE = `<p>This page follows the procedure for version ${V_SERVEUR}. The exhaustive reference (variables, edge cases, incident recovery) is in the ${depot('docs/exploitation/installation.md', 'installation guide of the repository')}.</p>`
 
 const P = {
   doc: '/en/docs/',
@@ -56,7 +56,7 @@ export const DOCS_EN = {
     description: 'Install PALMI on your own server with Docker Compose: requirements, installation, first administrator, Windows, Linux, macOS and Android agents, updates and backups.',
     kick: 'Documentation',
     h1: 'Install PALMI on your server, step by step.',
-    lede: `This documentation goes from a blank Linux server to an enrolled fleet: requirements, Docker Compose installation, first administrator, agents, bulk deployment, updates and backups. It describes version ${V}, with no third-party account.`,
+    lede: `This documentation goes from a blank Linux server to an enrolled fleet: requirements, Docker Compose installation, first administrator, agents, bulk deployment, updates and backups. It describes version ${V_SERVEUR}, with no third-party account.`,
     resume: 'From a blank server to an enrolled fleet: requirements, installation, agents, updates, backups.',
     ctas: [{ href: P.prerequis, text: 'Start with the requirements', primary: true }, { href: LIENS.docs, text: 'Repository documentation (French)' }],
     body: construire([
@@ -75,10 +75,10 @@ export const DOCS_EN = {
         ], 'en')
       },
       {
-        title: `Where do I download version ${V}?`,
+        title: `Where do I download the ${V_AGENTS} agents?`,
         id: 'telechargements',
         intro: 'The server images are public; the agents are published as public releases, readable without an account.',
-        html: TABLE_DOWNLOADS + prose(`<p>Every release contains a ${c('SHA256SUMS')} file: check the fingerprint of what you download. The ${c('rmm-server')}, ${c('rmm-console')} and ${c('rmm-caddy')} images are pulled from the public registry at tag ${c(TAG)} (see ${a(P.installation, 'Installation')}).</p>`)
+        html: TABLE_DOWNLOADS + prose(`<p>Every release contains a ${c('SHA256SUMS')} file: check the fingerprint of what you download. An agent works with a server of the same or a newer version. The ${c('rmm-server')}, ${c('rmm-console')} and ${c('rmm-caddy')} images are pulled from the public registry at tag ${c(TAG)} (see ${a(P.installation, 'Installation')}).</p>`)
       },
       {
         title: 'Where to go from here?',
@@ -156,7 +156,7 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>In the ${c('.env')} fil
           },
           {
             t: 'Run the installation',
-            h: pre(CMD_INSTALL) + prose(`<p>The script checks the requirements (Docker version, architecture, free ports 80 and 443, DNS of both names as a simple warning), fetches the deployment files at the tag of the latest version into ${c('/opt/rmm')}, writes ${c('.env')} at 0600 (generated secrets, never printed, three public images at the chosen tag), pulls the images and starts the stack without building anything. It then creates the first administrator, the internal organization and an enrollment token through the bootstrap CLI. The administrator password is typed twice without echo at the terminal: never as an argument. By default, the script installs the latest published version (currently ${V}). Host names other than ${c('console.')} and ${c('agents.')} followed by the domain are given with ${c('--console-host')} and ${c('--agents-host')}, ${APRES} (see ${a(P.prerequis + '#dns', 'requirements')}).</p>`)
+            h: pre(CMD_INSTALL) + prose(`<p>The script checks the requirements (Docker version, architecture, free ports 80 and 443, DNS of both names as a simple warning), fetches the deployment files at the tag of the latest version into ${c('/opt/rmm')}, writes ${c('.env')} at 0600 (generated secrets, never printed, three public images at the chosen tag), pulls the images and starts the stack without building anything. It then creates the first administrator, the internal organization and an enrollment token through the bootstrap CLI. The administrator password is typed twice without echo at the terminal: never as an argument. By default, the script installs the latest published version. Host names other than ${c('console.')} and ${c('agents.')} followed by the domain are given with ${c('--console-host')} and ${c('--agents-host')}, ${APRES} (see ${a(P.prerequis + '#dns', 'requirements')}).</p>`)
           },
           {
             t: 'Note the address and the fingerprint',
@@ -297,7 +297,7 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>In the ${c('.env')} fil
       {
         title: 'Where do I download the agents?',
         id: 'telechargements',
-        intro: `Public releases of version ${V}, readable without an account.`,
+        intro: `Public releases of the ${V_AGENTS} agents, readable without an account.`,
         html: TABLE_DOWNLOADS + prose(`<p>The console ${c('Add a device')} window also offers the download, on one condition: the instance catalog must contain the agent for that system. On a new instance it is empty, and the instance administrator imports it with one command from the public releases (see ${a(P.maj + '#agents', 'updates')}); ${APRES}, the console shows that command while the catalog is empty. Otherwise, download from the release and install with the commands of the pages above. The token is never written as a command argument: it is read from the keyboard or from a file.</p>`)
       }
     ])
@@ -321,7 +321,7 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>In the ${c('.env')} fil
           GET_TOKEN_FINGERPRINT('Windows'),
           {
             t: 'Download the agent and check its fingerprint',
-            h: prose(`<p>Download ${c('rmm-agent.exe')} and ${c('SHA256SUMS')} from the ${releaseLien('windows-x64', `Windows x64 ${V}`)} or ${releaseLien('windows-arm64', `Windows ARM64 ${V}`)} release. In PowerShell, in the file folder, the result must match the ${c('rmm-agent.exe')} line of ${c('SHA256SUMS')}:</p>`) +
+            h: prose(`<p>Download ${c('rmm-agent.exe')} and ${c('SHA256SUMS')} from the ${releaseLien('windows-x64', `Windows x64 ${V_AGENTS}`)} or ${releaseLien('windows-arm64', `Windows ARM64 ${V_AGENTS}`)} release. In PowerShell, in the file folder, the result must match the ${c('rmm-agent.exe')} line of ${c('SHA256SUMS')}:</p>`) +
               pre('(Get-FileHash .\\rmm-agent.exe -Algorithm SHA256).Hash.ToLower()\nSelect-String rmm-agent.exe .\\SHA256SUMS') +
               prose('<p>If it differs, do not install this file.</p>')
           },
@@ -369,7 +369,7 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>In the ${c('.env')} fil
           GET_TOKEN_FINGERPRINT('Linux'),
           {
             t: 'Download the package and check its fingerprint',
-            h: prose(`<p>From the ${releaseLien('linux-paquets', `Linux ${V}`)} release, download only the package for your architecture, plus ${c('SHA256SUMS')}, then in the same folder:</p>`) + pre('sha256sum --ignore-missing -c SHA256SUMS')
+            h: prose(`<p>From the ${releaseLien('linux-paquets', `Linux ${V_AGENTS}`)} release, download only the package for your architecture, plus ${c('SHA256SUMS')}, then in the same folder:</p>`) + pre('sha256sum --ignore-missing -c SHA256SUMS')
           },
           {
             t: 'Install the package',
@@ -408,7 +408,7 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>In the ${c('.env')} fil
           GET_TOKEN_FINGERPRINT('macOS'),
           {
             t: 'Download the archive and check its fingerprint',
-            h: prose(`<p>From the ${releaseLien('macos', `macOS ${V}`)} release, download the ${c('.tar.gz')} archive and ${c('SHA256SUMS')}. In Terminal, the result must match the archive line in ${c('SHA256SUMS')}:</p>`) + pre('shasum -a 256 rmm-agent-macos-*.tar.gz\ngrep tar.gz SHA256SUMS')
+            h: prose(`<p>From the ${releaseLien('macos', `macOS ${V_AGENTS}`)} release, download the ${c('.tar.gz')} archive and ${c('SHA256SUMS')}. In Terminal, the result must match the archive line in ${c('SHA256SUMS')}:</p>`) + pre('shasum -a 256 rmm-agent-macos-*.tar.gz\ngrep tar.gz SHA256SUMS')
           },
           {
             t: 'Extract and install',
@@ -449,7 +449,7 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>In the ${c('.env')} fil
         steps: [
           {
             t: 'Download the APK',
-            h: prose(`<p>Download the universal APK from the ${releaseLien('android', `Android ${V}`)} release (with ${c('SHA256SUMS')} to check the file), or enable the organization download page in the console (Settings › Security policies), a permanent link to send to the user.</p>`)
+            h: prose(`<p>Download the universal APK from the ${releaseLien('android', `Android ${V_AGENTS}`)} release (with ${c('SHA256SUMS')} to check the file), or enable the organization download page in the console (Settings › Security policies), a permanent link to send to the user.</p>`)
           },
           {
             t: 'Install the app',
@@ -564,7 +564,7 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>In the ${c('.env')} fil
         steps: [
           {
             t: 'Update with the script',
-            h: prose(`<p>Make a full backup (${a(P.sauvegarde, 'dedicated page')}) before any upgrade. The ${c('install.sh')} script (see ${a(P.installation, 'installation')}) refuses to update without a backup under 24 hours old in ${c('RMM_BACKUP_DIR')}, refuses an older version, switches the deployment files to the new tag, updates the three images, restarts the stack, checks that the agents certificate fingerprint has not changed, then runs ${c('check')}. Replace ${c('X.Y.Z')} with the target version (for example ${c(V)}).</p>`) + pre(CMD_MAJ_SCRIPT('X.Y.Z')) +
+            h: prose(`<p>Make a full backup (${a(P.sauvegarde, 'dedicated page')}) before any upgrade. The ${c('install.sh')} script (see ${a(P.installation, 'installation')}) refuses to update without a backup under 24 hours old in ${c('RMM_BACKUP_DIR')}, refuses an older version, switches the deployment files to the new tag, updates the three images, restarts the stack, checks that the agents certificate fingerprint has not changed, then runs ${c('check')}. Replace ${c('X.Y.Z')} with the target version (for example ${c(V_SERVEUR)}).</p>`) + pre(CMD_MAJ_SCRIPT('X.Y.Z')) +
               prose(`<p>For the script to make the backup itself when it finds no recent one, also give it the age public keys and the signing key (${a(P.sauvegarde, 'backup')}):</p>`) + pre(CMD_MAJ_AVEC_SAUVEGARDE('X.Y.Z')) +
               prose(`<p>${c('--sans-sauvegarde')} lifts this requirement, with no possible rollback: keep it for a test instance.</p>`) + pre(CMD_MAJ_SANS_SAUVEGARDE('X.Y.Z')) +
               prose(`<p>The update script is the copy downloaded at ${a(P.installation, 'installation')} (download the latest again, same command); ${APRES}, it is also in ${c('/opt/rmm/deploy/install.sh')}. It refuses an instance whose images are not the public images (built on the host with ${c('--construire')}), a folder that is not a git clone or whose tracked files were modified: the update is then done by hand.</p>`) +
@@ -586,7 +586,7 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>In the ${c('.env')} fil
             h: prose(`<p>Since version ${VA}, the agents are public on the release server: one command imports them into the instance catalog (${c('Agent updates')} › ${c('Published versions')}). It runs on the instance administrator workstation, with Node 20 or later: the server opens no outbound connection. It needs a full copy of the repository, on its default branch or at the tag of your version ${APRES} (the import script is not in tag ${VA}): ${c('/opt/rmm')} only holds the deployment.</p>`) + pre(CMD_CLONE_OUTILS(LIENS.code, 'en')) +
               prose(`<p>The API token is the JWT of an instance administrator. Get it with ${c('tools/recette/api.sh')}, the password alone in a 0600 file (never as an argument); the last command prints the token:</p>`) + pre(CMD_JETON_API('en')) +
               prose('<p>Then run the import and paste the token when prompted (read without echo, passed through the environment, never as an argument):</p>') + pre(CMD_IMPORT_AGENTS('en')) +
-              prose(`<p>${c('--version')} pins the version (default: the latest public release) and ${c('--dry-run')} downloads and checks without publishing anything. For each system, the script checks the SHA-256 of every file against the public page and the manifest before the first upload: a mismatching fingerprint stops the import without publishing anything. It can be rerun: a file already published with the same fingerprint is skipped. For a mirror of the releases, ${c('--public-url')}. ${APRES[0].toUpperCase() + APRES.slice(1)}, the console shows this command with your instance address while the catalog is empty. Run the import again for every new version. What it publishes:</p>`) +
+              prose(`<p>The command above uses ${c('--version')} to pin the agent version of this documentation; without it, the latest public release is taken. The ${c('--dry-run')} option downloads and checks without publishing anything. For each system, the script checks the SHA-256 of every file against the public page and the manifest before the first upload: a mismatching fingerprint stops the import without publishing anything. It can be rerun: a file already published with the same fingerprint is skipped. For a mirror of the releases, ${c('--public-url')}. ${APRES[0].toUpperCase() + APRES.slice(1)}, the console shows this command, without ${c('--version')}, with your instance address while the catalog is empty. Run the import again for every new version, with its number. What it publishes:</p>`) +
               table(['System', 'Published'], [
                 ['Windows', `${c('rmm-agent.exe')}, x64 and ARM64 (Binary type: update and installer)`],
                 ['Linux', 'the bare binary, x86_64 and aarch64: it is what campaigns send. The .deb and .rpm packages (Package type) only serve to install from “Add a device”'],
