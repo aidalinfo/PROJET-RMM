@@ -127,29 +127,124 @@ $$;
 -- Tables Better Auth restées dans `rmm` (installation antérieure au schéma `auth`, recette du
 -- 2026-11-28) : elles vont dans `auth` AVANT que le schéma rmm passe à rmm_data. Les remettre à
 -- rmm_data les ouvrirait à rmm-server, et `console-migrate`, qui les déplaçait, n'a plus accès à `rmm`.
--- Reconnues à leurs colonnes en camelCase (`userId`, `expiresAt`…) : les migrations de rmm-server
--- n'écrivent que des noms en minuscules. Une table présente dans les deux schémas arrête tout.
+--
+-- Une table déplacée passe à la console, avec le code qu'elle porte : or rmm-server écrit dans `rmm`
+-- (issue #300). Deux conditions donc :
+--   1. son nom est dans la liste FERMÉE `known` : les tables que la console créait avant le schéma `auth`
+--      (ADR 0013). Ne JAMAIS y ajouter une table plus récente : elle naît dans `auth`, et son nom ici
+--      permettrait de la créer d'avance dans `rmm`. Toute autre table à colonne en majuscules reste dans
+--      `rmm`, avec un avertissement ;
+--   2. elle ne porte que ce que `db:migrate` posait : colonnes de types et collations intégrés, défauts
+--      constants ou date courante, clés, index sur colonnes. Déclencheur, règle, politique, contrainte CHECK, expression…
+--      arrêtent tout, sans rien modifier. Une expression n'est pas jugée à ses fonctions : certaines, de
+--      pg_catalog (`query_to_xml`), exécutent le SQL qu'on leur passe.
+-- Une table présente dans les deux schémas arrête tout aussi.
+-- Joué aussi par apps/console/tests/integration/roles-sql.spec.ts sur les vraies tables de Better Auth, qui
+-- remplace les trois premières constantes : tout nom de schéma ou de rôle passe par elles.
+-- >>> tables Better Auth historiques
 DO $$
 DECLARE
-  obj record;
+  src CONSTANT text := 'rmm';
+  dst CONSTANT text := 'auth';
+  dst_owner CONSTANT text := 'rmm';
+  known CONSTANT text[] := ARRAY['user', 'session', 'account', 'verification', 'organization', 'member',
+    'invitation', 'twoFactor', 'jwks', 'subscription', 'billingEvent'];
+  -- Défauts admis, tels que pg_get_expr les écrit avec le search_path figé plus haut.
+  plain_default CONSTANT text :=
+    '^(CURRENT_TIMESTAMP|now[(][)]|true|false|[0-9]+([.][0-9]+)?|''([^'']|'''')*''::[a-z ]+)$';
+  -- Seul index partiel posé par la console (ensureBillingConstraints, billing.ts).
+  billing_predicate CONSTANT text := '(status = ANY (ARRAY[''active''::text, ''trialing''::text]))';
+  tbl text;
+  rel oid;
+  unexpected text;
 BEGIN
-  FOR obj IN
+  FOREACH tbl IN ARRAY known LOOP
+    CONTINUE WHEN NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class c
+      WHERE c.relnamespace = src::regnamespace AND c.relname = tbl AND c.relkind IN ('r', 'p'));
+    IF pg_catalog.to_regclass(pg_catalog.format('%I.%I', dst, tbl)) IS NOT NULL THEN
+      RAISE EXCEPTION 'table Better Auth « % » présente dans les schémas % et % : rien n''a été modifié (docs/exploitation/installation.md, schéma des tables Better Auth)', tbl, src, dst;
+    END IF;
+    -- Verrou AVANT le contrôle : rmm-server peut tourner pendant un `up` et poser un déclencheur entre
+    -- le contrôle et le déplacement.
+    EXECUTE pg_catalog.format('LOCK TABLE ONLY %I.%I IN ACCESS EXCLUSIVE MODE', src, tbl);
+    rel := pg_catalog.to_regclass(pg_catalog.format('%I.%I', src, tbl))::oid;
+    SELECT pg_catalog.string_agg(found.what, ', ' ORDER BY found.what) INTO unexpected FROM (
+      SELECT 'partition/inheritance' AS what
+        WHERE EXISTS (SELECT 1 FROM pg_catalog.pg_class c WHERE c.oid = rel AND c.relkind <> 'r')
+          OR EXISTS (SELECT 1 FROM pg_catalog.pg_inherits i WHERE rel IN (i.inhrelid, i.inhparent))
+      UNION ALL
+      SELECT pg_catalog.format('trigger %I', t.tgname) FROM pg_catalog.pg_trigger t
+        WHERE t.tgrelid = rel AND NOT t.tgisinternal
+      UNION ALL
+      SELECT pg_catalog.format('rule %I', r.rulename) FROM pg_catalog.pg_rewrite r WHERE r.ev_class = rel
+      UNION ALL
+      SELECT pg_catalog.format('policy %I', p.polname) FROM pg_catalog.pg_policy p WHERE p.polrelid = rel
+      UNION ALL
+      SELECT 'row level security' FROM pg_catalog.pg_class c
+        WHERE c.oid = rel AND (c.relrowsecurity OR c.relforcerowsecurity)
+      UNION ALL
+      -- Clé primaire, unicité, NOT NULL (PostgreSQL 18) et clés étrangères entre tables de la liste.
+      SELECT pg_catalog.format('constraint %I', k.conname) FROM pg_catalog.pg_constraint k
+        WHERE k.conrelid = rel AND k.contype NOT IN ('p', 'u', 'n', 'f')
+      UNION ALL
+      SELECT pg_catalog.format('foreign key %I', k.conname) FROM pg_catalog.pg_constraint k
+        WHERE k.contype = 'f' AND rel IN (k.conrelid, k.confrelid)
+          AND EXISTS (SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+            WHERE c.oid IN (k.conrelid, k.confrelid) AND NOT (n.nspname IN (src, dst) AND c.relname = ANY (known)))
+      UNION ALL
+      SELECT pg_catalog.format('column type %I', a.attname) FROM pg_catalog.pg_attribute a
+        JOIN pg_catalog.pg_type t ON t.oid = a.atttypid
+        WHERE a.attrelid = rel AND a.attnum > 0 AND NOT a.attisdropped
+          AND t.typnamespace <> 'pg_catalog'::regnamespace
+      UNION ALL
+      SELECT pg_catalog.format('typed table (OF %s)', c.reloftype::regtype) FROM pg_catalog.pg_class c
+        WHERE c.oid = rel AND c.reloftype <> 0
+      UNION ALL
+      SELECT pg_catalog.format('column collation %I', a.attname) FROM pg_catalog.pg_attribute a
+        JOIN pg_catalog.pg_collation l ON l.oid = a.attcollation
+        WHERE a.attrelid = rel AND a.attnum > 0 AND NOT a.attisdropped
+          AND l.collnamespace <> 'pg_catalog'::regnamespace
+      UNION ALL
+      SELECT pg_catalog.format('column default %I', a.attname) FROM pg_catalog.pg_attribute a
+        JOIN pg_catalog.pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
+        WHERE a.attrelid = rel
+          AND (a.attgenerated <> '' OR pg_catalog.pg_get_expr(d.adbin, d.adrelid) !~ plain_default)
+      UNION ALL
+      SELECT pg_catalog.format('index %I', c.relname) FROM pg_catalog.pg_index i
+        JOIN pg_catalog.pg_class c ON c.oid = i.indexrelid
+        WHERE i.indrelid = rel AND (i.indexprs IS NOT NULL
+          OR (i.indpred IS NOT NULL AND pg_catalog.pg_get_expr(i.indpred, i.indrelid) <> billing_predicate)
+          OR EXISTS (SELECT 1 FROM pg_catalog.pg_opclass o
+            WHERE o.oid = ANY (i.indclass::oid[]) AND o.opcnamespace <> 'pg_catalog'::regnamespace)
+          OR EXISTS (SELECT 1 FROM pg_catalog.pg_collation l
+            WHERE l.oid = ANY (i.indcollation::oid[]) AND l.collnamespace <> 'pg_catalog'::regnamespace))
+      UNION ALL
+      SELECT pg_catalog.format('statistics %I', s.stxname) FROM pg_catalog.pg_statistic_ext s WHERE s.stxrelid = rel
+    ) found;
+    IF unexpected IS NOT NULL THEN
+      RAISE EXCEPTION 'table Better Auth « % » du schéma % non déplacée vers % : elle porte des éléments que la console n''a pas créés (%). Rien n''a été modifié (docs/exploitation/installation.md § 13)', tbl, src, dst, unexpected
+        USING HINT = pg_catalog.format('Better Auth table "%s" was not moved from schema %s to %s: it carries objects the console never created (%s). Nothing was changed.', tbl, src, dst, unexpected);
+    END IF;
+    IF pg_catalog.to_regnamespace(dst) IS NULL THEN
+      EXECUTE pg_catalog.format('CREATE SCHEMA %I AUTHORIZATION %I', dst, dst_owner);
+    END IF;
+    EXECUTE pg_catalog.format('ALTER TABLE %I.%I SET SCHEMA %I', src, tbl, dst);
+    RAISE NOTICE 'table Better Auth « % » déplacée de % vers %', tbl, src, dst;
+  END LOOP;
+  -- Les migrations de rmm-server n'écrivent que des noms en minuscules.
+  FOR tbl IN
     SELECT c.relname FROM pg_catalog.pg_class c
-    WHERE c.relnamespace = 'rmm'::regnamespace AND c.relkind IN ('r', 'p')
+    WHERE c.relnamespace = src::regnamespace AND c.relkind IN ('r', 'p')
       AND EXISTS (SELECT 1 FROM pg_catalog.pg_attribute a WHERE a.attrelid = c.oid AND a.attnum > 0
         AND NOT a.attisdropped AND a.attname <> pg_catalog.lower(a.attname))
+    ORDER BY c.relname
   LOOP
-    IF pg_catalog.to_regnamespace('auth') IS NULL THEN
-      EXECUTE 'CREATE SCHEMA auth AUTHORIZATION rmm';
-    END IF;
-    IF pg_catalog.to_regclass(pg_catalog.format('auth.%I', obj.relname)) IS NOT NULL THEN
-      RAISE EXCEPTION 'table Better Auth « % » présente dans les schémas rmm et auth : rien n''a été modifié (docs/exploitation/installation.md, schéma des tables Better Auth)', obj.relname;
-    END IF;
-    EXECUTE pg_catalog.format('ALTER TABLE rmm.%I SET SCHEMA auth', obj.relname);
-    RAISE NOTICE 'table Better Auth « % » déplacée de rmm vers auth', obj.relname;
+    RAISE WARNING 'table inattendue « % » dans le schéma % (colonnes en majuscules) : laissée en place, hors de %', tbl, src, dst
+      USING HINT = pg_catalog.format('Unexpected table "%s" in schema %s (upper-case columns): left in place, not moved to %s.', tbl, src, dst);
   END LOOP;
 END
 $$;
+-- <<< tables Better Auth historiques
 
 -- Schéma du parc : à rmm_data, avec tout son contenu (une installation antérieure ou une base restaurée
 -- l'ont au nom de `rmm`). Le rôle `rmm` n'y garde aucun droit.
