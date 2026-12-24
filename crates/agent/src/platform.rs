@@ -18,6 +18,7 @@ use rmm_protocol::command::{CommandFinished, ExecContext, RunCommand};
 use rmm_protocol::eventlog::{EventLogPage, EventLogQuery};
 use rmm_protocol::files::{FileTransfer, FileTransferResult, FilesRequest, FilesResponse};
 use rmm_protocol::handshake::{AgentCapability, Arch, OsFamily};
+use rmm_protocol::ids::DeploymentId;
 use rmm_protocol::inventory::Inventory;
 use rmm_protocol::messages::{AgentError, AgentErrorCode, ChannelRefusal};
 use rmm_protocol::package::{
@@ -185,6 +186,10 @@ pub trait Platform: Send + Sync + 'static {
     ) -> Result<PackageResult, PlatformError> {
         Err(PlatformError::unsupported("installation de paquets"))
     }
+
+    /// Supprime ce qu'une installation interrompue par l'arrêt de l'agent a laissé sur le disque.
+    /// Appelé au démarrage, avant tout ordre ; un échec est journalisé, jamais rendu.
+    fn discard_interrupted_installs(&self, _deployments: &[DeploymentId]) {}
 
     /// Fait un transfert de fichier par sa jambe du relais (lot 6) ; le moteur portable est
     /// [`crate::files::run_transfer`]. `context.cancel` interrompt le transfert (`CloseChannel`,

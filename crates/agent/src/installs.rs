@@ -146,8 +146,11 @@ impl InstallJournal {
     }
 
     /// Au démarrage : une installation sans issue connue est perdue, son témoin devient un échec.
-    pub fn close_interrupted(&self) {
+    /// Rend les déploiements ainsi clos.
+    pub fn close_interrupted(&self) -> Vec<DeploymentId> {
+        let mut closed = Vec::new();
         for witness in self.read().into_iter().filter(|w| w.result.is_none()) {
+            closed.push(witness.deployment_id);
             tracing::warn!(
                 deployment_id = %witness.deployment_id,
                 attempt = ?witness.attempt,
@@ -165,6 +168,7 @@ impl InstallJournal {
                 attempt: witness.attempt,
             });
         }
+        closed
     }
 
     /// Issues connues dont le serveur n'a pas accusé réception.

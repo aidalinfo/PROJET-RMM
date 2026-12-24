@@ -6,6 +6,7 @@
 //! (`rmm_agent::update`, voir `update.rs`).
 
 use std::io::{Read, Write};
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -30,7 +31,7 @@ use rmm_protocol::desktop::{ConsentState, DesktopControl};
 use rmm_protocol::eventlog::{EventLogPage, EventLogQuery};
 use rmm_protocol::files::{FileTransfer, FileTransferResult, FilesRequest, FilesResponse};
 use rmm_protocol::handshake::{AgentCapability, Arch, OsFamily};
-use rmm_protocol::ids::SessionId;
+use rmm_protocol::ids::{DeploymentId, SessionId};
 use rmm_protocol::inventory::Inventory;
 use rmm_protocol::messages::{AgentErrorCode, AgentMessage, ChannelRefusal};
 use rmm_protocol::package::{
@@ -235,6 +236,10 @@ impl Platform for WindowsPlatform {
             "installation de paquet terminée"
         );
         Ok(result)
+    }
+
+    fn discard_interrupted_installs(&self, deployments: &[DeploymentId]) {
+        package::discard_work_dirs(Path::new(rmm_agent_windows::DATA_DIR), deployments);
     }
 
     async fn list_windows_updates(&self) -> Result<Vec<WindowsUpdate>, PlatformError> {
