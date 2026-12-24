@@ -2,6 +2,10 @@
 
 **État au 4 décembre 2026 : dossier préparatoire de l'éditeur, révision 0.1.** Ce dossier repose sur la version déclarée **0.9.0**, commit [`1bdb78cfc7ba27d708d3f8c014b803f89af57077`](https://github.com/pulsemyit/Palmi/commit/1bdb78cfc7ba27d708d3f8c014b803f89af57077). La version candidate et son périmètre restent à approuver avec un CESTI et le Centre de certification national de l'ANSSI.
 
+**Mise à jour du 24 décembre 2026 (#63).** La cible (02), les menaces (05) et la matrice (09) sont passées en révision 0.2 et décrivent la version déclarée **0.17.20**, commit `6a971e719d633ace5fe35376e70370327f5880c9`. Le guide d'installation (06) porte aussi sur 0.17.20 (#71). Les autres documents restent rédigés sur la base du 4 décembre ; cet écart est suivi par la réserve RES-16 de la cible.
+
+**Réponses de l'humain du 24 décembre 2026.** L'humain a confirmé les orientations du profil certifié `RMM_PROFILE=cspn` et l'exclusion des fonctions de l'offre hébergée (DS-04, #65), tranché le profil d'authentification privilégiée (DS-05, #68) et retenu une double coupure de la mise à jour automatique de l'agent (DS-06, #63). **Rien de cela n'est encore développé ni prouvé** ; détail au §6.2 de la [cible](02-cible-de-securite.md).
+
 Il apporte une analyse statique des frontières de sécurité, un projet de cible, les documents de préparation, un plan de 46 tests et leur suivi dans GitHub. Il ne constitue ni une évaluation indépendante, ni un certificat, ni une déclaration de conformité. Les corrections de code, les essais du candidat et les pièces de tiers restent à produire.
 
 **Pilotage : [issue #61](https://github.com/pulsemyit/Palmi/issues/61).** Le [registre](14-registre-issues.md) rapproche les 58 issues préexistantes, cette issue centrale et les 22 nouveaux travaux #62–#83. Le [suivi d'évaluation](15-suivi-evaluation.md) précise les décisions et les conditions de passage entre étapes.

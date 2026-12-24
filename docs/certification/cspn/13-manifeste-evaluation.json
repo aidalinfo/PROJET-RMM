@@ -66,8 +66,8 @@
     },
     {
       "path": "docs/certification/cspn/02-cible-de-securite.md",
-      "sha256": "38adca6c7457db1678227c9f1a668ada3a48649a317e05209551b974dc5d84f9",
-      "bytes": 26352,
+      "sha256": "7b0c1fb7133a0a316f26954c06fb82422aa3e24dd102efb47bdb21a3c41a9187",
+      "bytes": 81207,
       "status": "draft_not_approved"
     },
     {
@@ -84,8 +84,8 @@
     },
     {
       "path": "docs/certification/cspn/05-menaces-et-risques.md",
-      "sha256": "3214dc3a51428841c3727ea4f2d51d4e274b409934c2ae9a22271e7d8b758ea6",
-      "bytes": 7845,
+      "sha256": "a63aaf5166f2d33739c3d051f1ba615d9010c521f54fe8318900830317063c40",
+      "bytes": 11915,
       "status": "draft_not_approved"
     },
     {
@@ -108,8 +108,8 @@
     },
     {
       "path": "docs/certification/cspn/09-matrice-exigences-preuves.md",
-      "sha256": "cf680b5883ef8dff31925b062885a6c78c8785bfe2f07c7a7d449bc1784a3399",
-      "bytes": 31768,
+      "sha256": "4d1a64b6a68afab7ee9d126e2e27f880d66297ffd9e7d943924d1acbe1fd3952",
+      "bytes": 46641,
       "status": "draft_not_approved"
     },
     {
@@ -150,8 +150,8 @@
     },
     {
       "path": "docs/certification/cspn/README.md",
-      "sha256": "e09907e55bd3a0b34b6f331ce7e6e0251f3846d4c3e1948ccd2843481484a178",
-      "bytes": 8367,
+      "sha256": "da3184b6f6999231eb1230005a2b7d8974919fe97e2e4bc6af602a4ce0649541",
+      "bytes": 9233,
       "status": "draft_not_approved"
     }
   ],
