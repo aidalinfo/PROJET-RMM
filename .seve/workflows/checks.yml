@@ -237,6 +237,8 @@ jobs:
             # passage soit enregistré.
             - 'apps/console/tsconfig.json'
             - 'crates/server-core/migrations/**'
+            # Lu par fs dans roles-sql.spec.ts.
+            - 'deploy/compose/postgres/roles.sql'
             - '.gitignore'
       # Specs d'intégration écartées par le lanceur (C3 de la console : chaque route de server/api/** est
       # éprouvée ; inscription : aucun code de server/** n'appelle la procédure d'archivage des contrats) : une unité ordinaire, refaite dès que la console ou les migrations changent.

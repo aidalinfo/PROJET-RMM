@@ -78,8 +78,8 @@ propriétaire**, et le rôle qui touche `rmm` n'a rien de plus que `rmm_data`.
   qu'il a déjà : rien n'est gagné.
 - `console-migrate` déplaçait de `rmm` vers `auth` les tables Better Auth d'une installation antérieure au
   schéma `auth` ; il n'a plus accès à `rmm`. `roles.sql` les déplace lui-même, avant de remettre le schéma
-  à `rmm_data` (reconnues à leurs colonnes en camelCase, que les migrations de rmm-server n'utilisent
-  pas ; une table présente dans les deux schémas arrête tout sans rien modifier). La première version les
+  à `rmm_data` (reconnues, depuis la révision du 24 décembre 2026, à une liste fermée ; une table présente
+  dans les deux schémas arrête tout sans rien modifier). La première version les
   aurait remises à `rmm_data`, qui les gardait une fois déplacées : `roles.sql` rend maintenant à `rmm`
   tout le contenu de `auth`.
 - Sans `RMM_DATA_DATABASE_URL` (développement, tests), la console reprend `DATABASE_URL`. Sur une
@@ -121,6 +121,29 @@ l'isolement de `auth`, et superutilisateur de l'instance).
 - Test réel : `test-roles.sh`, étape 7 (fonctions piégées dans `postgres`, `public` et par
   `ALTER DATABASE … SET search_path` ; aucune n'est appelée, `rmm_server` reste sans privilège et ne crée
   aucun schéma). Sans le `search_path` figé, l'étape échoue : « postgres.lower par postgres ».
+
+## Révision du 24 décembre 2026 (issue #300)
+
+`roles.sql` reconnaissait les tables Better Auth restées dans `rmm` à leurs colonnes en majuscules, critère
+à la main de rmm-server : une table créée d'avance au nom d'une table que la prochaine console crée arrivait
+dans `auth`, avec son déclencheur, exécuté ensuite sous le rôle `rmm`.
+
+- Seules passent les onze tables que la console créait avant le schéma `auth` (ADR 0013). La liste est
+  close : une table plus récente naît dans `auth` et ne doit jamais y être ajoutée. Une autre table à
+  colonne en majuscules reste dans `rmm`, avec un avertissement.
+- Une table de la liste qui porte autre chose que ce que `db:migrate` posait (déclencheur, règle, politique,
+  contrainte CHECK, type ou collation hors `pg_catalog`, table typée, défaut ou index à expression,
+  statistiques étendues, héritage, clé étrangère vers une table hors liste) arrête `roles.sql` sans rien
+  modifier. Le contrôle suit un verrou exclusif de la table.
+- Test réel : `test-roles.sh`, étape 10, et `roles-sql.spec.ts` (à chaque gate), qui joue le bloc de
+  `roles.sql` sur les vraies tables de Better Auth.
+- Non couvert : une table déjà arrivée dans `auth` par l'ancien critère n'est pas réexaminée.
+- Non couvert : seule la forme d'une table déplacée est contrôlée, pas ses **données**. Un rmm-server
+  compromis avant le tout premier `console-migrate` (aucune table historique dans `auth`) peut créer dans
+  `rmm` une table `user` ou `account` conforme et déjà remplie, donc un compte à lui. Une fois les tables
+  présentes dans `auth`, la même tentative arrête `roles.sql` (table dans les deux schémas).
+
+## Limites
 
 - `rmm` (la console) reste propriétaire de la base : il peut créer un schéma, écrire dans `public` et poser
   un `search_path` sur la base. Le `search_path` figé neutralise ces pièges pour `roles.sql` et la

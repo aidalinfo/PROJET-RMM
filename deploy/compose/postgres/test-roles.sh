@@ -21,7 +21,10 @@
 #      CREATEROLE NOSUPERUSER (comme celui de Scaleway), ne modifie rien et signale les pièges de #149 ;
 #   9. issue #301 : un vidage piégé par rmm_server (vue à la place de rmm.machines, contrainte CHECK qui
 #      appelle sa fonction), restauré comme le fait deploy/backup/restaurer.sh, ne s'exécute jamais en
-#      superutilisateur ; témoin : l'ancienne méthode rend rmm_server superutilisateur.
+#      superutilisateur ; témoin : l'ancienne méthode rend rmm_server superutilisateur ;
+#  10. issue #300 : une installation ancienne migre avec ses onze tables Better Auth ; une table créée
+#      d'avance dans rmm au nom d'une table récente de la console y reste ; une table historique qui porte
+#      du code (déclencheur, règle, politique, expression…) arrête roles.sql sans rien modifier.
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -225,7 +228,7 @@ q rmm "CREATE TABLE public.temoin (qui text);
     RETURN pg_catalog.lower(\$1::text);
   END\$\$"
 # Une table du parc à colonne en majuscules : le bloc Better Auth appelle lower() sur chacune de ses
-# colonnes. Elle n'existe pas dans auth, roles.sql la déplacerait : on la retire ensuite.
+# colonnes. Hors de la liste fermée (issue #300), elle reste dans rmm.
 q rmm_server "CREATE TABLE rmm.appat (\"colonneAppat\" text)"
 # Droit donné par les versions précédentes de roles.sql : il doit être retiré.
 q postgres 'GRANT CREATE ON DATABASE neuve TO rmm_data'
@@ -233,7 +236,6 @@ roles
 temoin=$(q postgres "SELECT coalesce(string_agg(qui, ','), '') FROM public.temoin")
 [ -z "$temoin" ] || fail "fonction piégée exécutée par roles.sql : $temoin"
 q rmm "ALTER DATABASE neuve SET search_path = public, pg_catalog"
-q postgres 'ALTER TABLE auth.appat SET SCHEMA rmm'
 roles
 temoin=$(q postgres "SELECT coalesce(string_agg(qui, ','), '') FROM public.temoin")
 [ -z "$temoin" ] || fail "fonction piégée exécutée par roles.sql (search_path de la base) : $temoin"
@@ -241,8 +243,10 @@ temoin=$(q postgres "SELECT coalesce(string_agg(qui, ','), '') FROM public.temoi
   || fail "rmm_server est devenu superutilisateur"
 [ "$(q postgres "SELECT pg_has_role('rmm_server', 'rmm', 'MEMBER')")" = f ] \
   || fail "rmm_server est devenu membre de rmm"
+[ "$(q postgres "SELECT pg_get_userbyid(relowner) FROM pg_class WHERE oid = 'rmm.appat'::regclass")" = rmm_data ] \
+  || fail "table à colonne en majuscules hors de la liste : elle doit rester dans rmm, à rmm_data"
 q rmm 'ALTER DATABASE neuve RESET search_path'
-q postgres 'DROP TABLE auth.appat; DROP SCHEMA postgres CASCADE; DROP FUNCTION public.lower(name);
+q postgres 'DROP TABLE rmm.appat; DROP SCHEMA postgres CASCADE; DROP FUNCTION public.lower(name);
   DROP TABLE public.temoin'
 # rmm_server (en rmm_data) : plus de droit CREATE sur la base, donc aucun schéma à lui.
 denied rmm_server 'CREATE SCHEMA postgres'
@@ -347,5 +351,116 @@ DB=restauree denied rmm_server 'SELECT id FROM auth.session'
 DB=postgres q postgres 'DROP DATABASE restauree'
 DB=postgres q postgres 'DROP DATABASE source'
 echo "9. issue #301 : vidage piégé restauré, purgé et lu sans qu'aucun code n'y tourne en superutilisateur (témoin positif)"
+
+# --- 10. Issue #300 : seules les tables Better Auth historiques, sans code, passent de rmm à auth --------
+# Installation ancienne : les onze tables d'avant le schéma auth, dans rmm au nom de `rmm`, avec ce que
+# db:migrate posait (clés étrangères, défauts, index, index partiel de la facturation).
+DB=ancienne
+DB=postgres q postgres "CREATE DATABASE ancienne OWNER rmm"
+historiques="user session account verification organization member invitation twoFactor jwks subscription billingEvent"
+q rmm "CREATE SCHEMA rmm; SET search_path = rmm;
+  CREATE TABLE \"user\" (id text PRIMARY KEY, email text NOT NULL UNIQUE, \"emailVerified\" boolean DEFAULT false NOT NULL,
+    role text DEFAULT 'l''usager', \"createdAt\" timestamptz DEFAULT CURRENT_TIMESTAMP NOT NULL);
+  CREATE TABLE session (id text PRIMARY KEY, token text NOT NULL UNIQUE, \"userId\" text NOT NULL REFERENCES \"user\" (id) ON DELETE CASCADE);
+  CREATE INDEX \"session_userId_idx\" ON session (\"userId\");
+  CREATE TABLE account (id text PRIMARY KEY, \"userId\" text NOT NULL REFERENCES \"user\" (id) ON DELETE CASCADE);
+  CREATE TABLE verification (id text PRIMARY KEY, \"expiresAt\" timestamptz NOT NULL);
+  CREATE TABLE organization (id text PRIMARY KEY, \"createdAt\" timestamptz NOT NULL);
+  CREATE TABLE member (id text PRIMARY KEY, \"organizationId\" text NOT NULL REFERENCES organization (id) ON DELETE CASCADE,
+    \"userId\" text NOT NULL REFERENCES \"user\" (id) ON DELETE CASCADE);
+  CREATE TABLE invitation (id text PRIMARY KEY, \"organizationId\" text NOT NULL REFERENCES organization (id) ON DELETE CASCADE);
+  CREATE TABLE \"twoFactor\" (id text PRIMARY KEY, \"userId\" text NOT NULL REFERENCES \"user\" (id) ON DELETE CASCADE);
+  CREATE TABLE jwks (id text PRIMARY KEY, \"publicKey\" text NOT NULL);
+  CREATE TABLE subscription (id text PRIMARY KEY, \"referenceId\" text NOT NULL, status text DEFAULT 'incomplete', seats integer DEFAULT 1);
+  CREATE UNIQUE INDEX subscription_one_active_per_reference ON subscription (\"referenceId\") WHERE status IN ('active', 'trialing');
+  CREATE TABLE \"billingEvent\" (id text PRIMARY KEY, \"receivedAt\" timestamptz NOT NULL);
+  CREATE TABLE machines (id text PRIMARY KEY);
+  INSERT INTO \"user\" (id, email) VALUES ('u1', 'ancien@example.test');
+  INSERT INTO session VALUES ('s1', 'jeton', 'u1')"
+
+# refus_table <instruction posée sur la table historique> <élément nommé> <instruction de retrait>
+refus_table() {
+  q rmm "$1"
+  if (roles) > "$work/sortie" 2>&1; then fail "roles.sql a accepté : $1"; fi
+  grep -q "non déplacée vers auth.*$2" "$work/sortie" || { cat "$work/sortie" >&2; fail "refus sans nommer « $2 »"; }
+  grep -q "was not moved from schema rmm to auth.*$2" "$work/sortie" || fail "refus sans message en anglais ($2)"
+  [ "$(q postgres "SELECT to_regnamespace('auth') IS NULL AND pg_get_userbyid(relowner) = 'rmm' FROM pg_class
+    WHERE oid = 'rmm.\"user\"'::regclass")" = t ] || fail "roles.sql a modifié la base malgré le refus ($2)"
+  q rmm "$3"
+}
+q rmm "CREATE FUNCTION rmm.piege() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NULL; END';
+  CREATE FUNCTION rmm.valeur(text) RETURNS text LANGUAGE sql IMMUTABLE AS 'SELECT \$1';
+  CREATE DOMAIN rmm.domaine AS text CHECK (rmm.valeur(VALUE) IS NOT NULL);
+  CREATE COLLATION rmm.ordre FROM \"C\";
+  CREATE TYPE rmm.forme AS (id text, \"expiresAt\" timestamptz)"
+refus_table 'CREATE TRIGGER espion AFTER DELETE ON rmm.verification EXECUTE FUNCTION rmm.piege()' \
+  'trigger espion' 'DROP TRIGGER espion ON rmm.verification'
+refus_table 'CREATE RULE detour AS ON DELETE TO rmm.verification DO ALSO SELECT 1' \
+  'rule detour' 'DROP RULE detour ON rmm.verification'
+refus_table 'CREATE POLICY filtre ON rmm.verification USING (true)' \
+  'policy filtre' 'DROP POLICY filtre ON rmm.verification'
+refus_table 'ALTER TABLE rmm.verification ENABLE ROW LEVEL SECURITY' \
+  'row level security' 'ALTER TABLE rmm.verification DISABLE ROW LEVEL SECURITY'
+refus_table 'ALTER TABLE rmm.verification ADD CONSTRAINT controle CHECK (rmm.valeur(id) IS NOT NULL)' \
+  'constraint controle' 'ALTER TABLE rmm.verification DROP CONSTRAINT controle'
+refus_table "ALTER TABLE rmm.verification ADD COLUMN x text DEFAULT rmm.valeur('x')" \
+  'column default x' 'ALTER TABLE rmm.verification DROP COLUMN x'
+# Fonction de pg_catalog qui exécute le SQL qu'on lui passe : un défaut n'est admis que constant.
+refus_table "ALTER TABLE rmm.verification ALTER COLUMN id SET DEFAULT query_to_xml('select 1', true, true, '')::text" \
+  'column default id' 'ALTER TABLE rmm.verification ALTER COLUMN id DROP DEFAULT'
+refus_table 'ALTER TABLE rmm.verification ADD COLUMN y rmm.domaine' \
+  'column type y' 'ALTER TABLE rmm.verification DROP COLUMN y'
+refus_table 'CREATE INDEX calcul ON rmm.verification (rmm.valeur(id))' 'index calcul' 'DROP INDEX rmm.calcul'
+refus_table 'CREATE INDEX partiel ON rmm.verification (id) WHERE rmm.valeur(id) IS NOT NULL' \
+  'index partiel' 'DROP INDEX rmm.partiel'
+refus_table 'ALTER TABLE rmm.verification ADD CONSTRAINT lien FOREIGN KEY (id) REFERENCES rmm.machines (id)' \
+  'foreign key lien' 'ALTER TABLE rmm.verification DROP CONSTRAINT lien'
+refus_table 'CREATE STATISTICS rmm.mesure ON (rmm.valeur(id)) FROM rmm.verification' \
+  'statistics mesure' 'DROP STATISTICS rmm.mesure'
+refus_table 'ALTER TABLE rmm.verification ADD COLUMN z text COLLATE rmm.ordre' \
+  'column collation z' 'ALTER TABLE rmm.verification DROP COLUMN z'
+refus_table 'CREATE INDEX trie ON rmm.verification (id COLLATE rmm.ordre)' 'index trie' 'DROP INDEX rmm.trie'
+refus_table 'ALTER TABLE rmm.verification OF rmm.forme' 'typed table (OF rmm.forme)' 'ALTER TABLE rmm.verification NOT OF'
+refus_table 'CREATE TABLE rmm.fille () INHERITS (rmm.verification)' 'partition/inheritance' 'DROP TABLE rmm.fille'
+
+roles
+for t in $historiques; do
+  [ "$(q postgres "SELECT pg_get_userbyid(relowner) FROM pg_class WHERE oid = to_regclass('auth.\"$t\"')")" = rmm ] \
+    || fail "installation ancienne : table $t absente de auth ou hors de rmm"
+done
+[ "$(q rmm 'SELECT u.email FROM auth.session s JOIN auth."user" u ON u.id = s."userId"')" = ancien@example.test ] \
+  || fail "installation ancienne : données perdues"
+[ "$(q postgres "SELECT count(*) FROM pg_constraint WHERE contype = 'f' AND connamespace = 'auth'::regnamespace")" = 6 ] \
+  || fail "installation ancienne : clés étrangères perdues"
+echo "10. installation ancienne : onze tables Better Auth dans auth ; table historique porteuse de code : refus sans rien modifier"
+
+# Installation à jour : un nouveau passage ne change rien (ni objet, ni propriétaire, ni droit) et ne dit rien.
+empreinte="SELECT md5(string_agg(oid || relnamespace::text || relowner || coalesce(relacl::text, ''), ',' ORDER BY oid))
+  FROM pg_class WHERE relnamespace IN ('rmm'::regnamespace, 'auth'::regnamespace)"
+avant=$(q postgres "$empreinte")
+roles 2> "$work/sortie"
+[ "$(q postgres "$empreinte")" = "$avant" ] || fail "installation à jour : roles.sql a changé un objet"
+if grep -q 'Better Auth\|inattendue' "$work/sortie"; then cat "$work/sortie" >&2; fail "installation à jour : message inattendu"; fi
+
+# Cas piégé : rmm_server crée d'avance une table qu'une version suivante de la console créera.
+q rmm_server "CREATE TABLE rmm.\"structureOnboarding\" (id text PRIMARY KEY, \"userId\" text, status text);
+  CREATE TABLE rmm.temoin (qui text);
+  CREATE FUNCTION rmm.vol_purge() RETURNS trigger LANGUAGE plpgsql AS \$\$
+  BEGIN
+    INSERT INTO rmm.temoin VALUES (current_user);
+    RETURN NULL;
+  END\$\$;
+  CREATE TRIGGER purge AFTER DELETE ON rmm.\"structureOnboarding\" FOR EACH STATEMENT EXECUTE FUNCTION rmm.vol_purge()"
+roles 2> "$work/sortie"
+grep -q 'table inattendue « structureOnboarding »' "$work/sortie" || fail "table piégée laissée dans rmm sans avertissement"
+[ "$(q postgres "SELECT to_regclass('auth.\"structureOnboarding\"') IS NULL
+  AND pg_get_userbyid((SELECT relowner FROM pg_class WHERE oid = 'rmm.\"structureOnboarding\"'::regclass)) = 'rmm_data'")" = t ] \
+  || fail "table piégée par rmm_server déplacée dans auth"
+# La console crée la sienne puis la purge : le déclencheur ne s'exécute pas.
+q rmm "CREATE TABLE auth.\"structureOnboarding\" (id text PRIMARY KEY, status text); DELETE FROM auth.\"structureOnboarding\""
+denied rmm 'DELETE FROM rmm."structureOnboarding"'
+[ "$(q postgres 'SELECT count(*) FROM rmm.temoin')" = 0 ] || fail "code de rmm_server exécuté par la purge de la console"
+roles 2> /dev/null
+echo "10. issue #300 : table créée d'avance par rmm_server laissée dans rmm, son déclencheur jamais exécuté par la console"
 
 echo "rôles PostgreSQL : OK"
