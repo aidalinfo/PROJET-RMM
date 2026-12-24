@@ -93,6 +93,8 @@ export class DesktopViewer {
   private renewal: LegRenewal | null = null
   /** Une image a été reçue : la session avait commencé sur le poste. */
   private videoReceived = false
+  /** Abandonnée avant l'ouverture de la jambe : la session est terminée dès qu'elle s'ouvre. */
+  private abandoned = false
   /** Entrées envoyées : numéro → instant (mesure de latence par l'appelant). */
   onInputSent: ((seq: number) => void) | null = null
 
@@ -212,6 +214,15 @@ export class DesktopViewer {
     this.socket.close(1000)
   }
 
+  /**
+   * Comme `terminate`, même si la jambe n'est pas encore ouverte : la trame de fin ne part qu'après le
+   * `RelayHello`, l'arrêt attend donc l'ouverture au lieu de fermer la socket.
+   */
+  abandon(): void {
+    if (this.state === 'connecting') this.abandoned = true
+    else this.terminate()
+  }
+
   /** Quitte la session sans l'arrêter. */
   leave(): void {
     if (this.state === 'ended') return
@@ -224,6 +235,7 @@ export class DesktopViewer {
     if (this.state !== 'connecting') return
     this.socket.send(viewerHello(this.options.viewer))
     this.state = 'open'
+    if (this.abandoned) return this.terminate()
     if (this.options.getToken) {
       this.renewal = startRenewal({ socket: this.socket, getToken: this.options.getToken, initialToken: this.options.jwt })
     }

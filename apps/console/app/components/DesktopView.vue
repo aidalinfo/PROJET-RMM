@@ -243,6 +243,15 @@ function scheduleReconnect(reason: DesktopEnd['reason']) {
   }, RECONNECT_DELAY_MS)
 }
 
+/**
+ * La session en cours d'ouverture vient d'une réouverture automatique, créée par elle (non rejointe), et
+ * rien n'en a encore été vu : quitter la page la termine. Sinon elle resterait 60 s sans spectateur,
+ * avec au besoin une demande de consentement sur le poste.
+ */
+function orphanedIfLeft(): boolean {
+  return automaticStart && !firstImage.value && session.value?.joined === false
+}
+
 /** Focus au bureau dès l'ouverture ; après une reconnexion automatique, sans le retirer à un autre élément. */
 function focusOnOpen() {
   const active = document.activeElement
@@ -403,7 +412,12 @@ async function connect(access: ViewerAccess, viewOnlySession: boolean) {
     end.value = { reason: 'connectFailed', exitCode: null, canRejoin: true }
     return
   }
-  if (unmounted || !canvas.value) return
+  if (unmounted) {
+    // Page quittée pendant l'ouverture : la session existe déjà sur le serveur, une jambe la termine.
+    if (orphanedIfLeft()) connectDesktop({ apiBase: props.apiBase, viewer: access, jwt, createSocket: props.createSocket, handlers: { onVideo: () => {}, onEnd: () => {} } }).abandon()
+    return
+  }
+  if (!canvas.value) return
   renderer = new DesktopRenderer({
     canvas: canvas.value,
     createDecoder: props.createDecoder === undefined ? browserDecoder() : props.createDecoder,
@@ -729,8 +743,10 @@ onBeforeUnmount(() => {
   cancelReconnect()
   document.removeEventListener('pointerdown', onDocumentPointerDown)
   clearConsentTimer()
-  // Quitter la page ne coupe pas les autres techniciens : la jambe seule est fermée.
-  viewer?.leave()
+  // Quitter la page ne coupe pas les autres techniciens : la jambe seule est fermée. Exception : la
+  // session d'une réouverture automatique dont rien n'a encore été vu (`orphanedIfLeft`).
+  if (orphanedIfLeft()) viewer?.abandon()
+  else viewer?.leave()
   closeLive()
 })
 

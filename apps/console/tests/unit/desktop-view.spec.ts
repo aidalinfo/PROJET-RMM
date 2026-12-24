@@ -879,6 +879,81 @@ describe('DesktopView — la console Windows change de session (#357, ADR 0006 p
     expect(api.calls('POST', PATH)).toHaveLength(2)
   })
 
+  // Issue #372 : la session créée par la réouverture automatique ne reste pas sans spectateur.
+  describe('page quittée pendant la réouverture automatique', () => {
+    async function reopening(joinedOnReopen = false) {
+      let opened = 0
+      const api = fakeApi([route('POST', PATH, () => json({ session_id: SESSION, machine_id: MACHINE_ID, consent_mode: 'prompt', joined: opened++ > 0 && joinedOnReopen, view_only: false, viewer: viewerAccess }, 201))])
+      const w = await live(api)
+      await end(CONSOLE_CHANGED)
+      return { api, w }
+    }
+
+    const terminated = (socket: FakeSocket) => socket.frames().some(([tag]) => tag === 2)
+
+    async function reopen() {
+      await vi.advanceTimersByTimeAsync(2000)
+      await flush()
+    }
+
+    it('jambe pas encore ouverte : la session est terminée dès son ouverture', async () => {
+      const { w } = await reopening()
+      await reopen()
+      const socket = FakeSocket.last()
+      w.unmount()
+      expect(socket.closedWith).toBeNull()
+      socket.open()
+      expect(terminated(socket)).toBe(true)
+      expect(socket.closedWith).toBe(1000)
+    })
+
+    it('jambe ouverte, consentement attendu : terminée tout de suite', async () => {
+      const { w } = await reopening()
+      await reopen()
+      const socket = FakeSocket.last()
+      socket.open()
+      await flush()
+      w.unmount()
+      expect(terminated(socket)).toBe(true)
+    })
+
+    it('réponse de l’API arrivée après le départ : une jambe termine la session', async () => {
+      const { api, w } = await reopening()
+      // La minuterie part et la requête est en cours : la page est quittée avant sa réponse.
+      vi.advanceTimersByTime(2000)
+      w.unmount()
+      await flush()
+      expect(api.calls('POST', PATH)).toHaveLength(2)
+      expect(FakeSocket.instances).toHaveLength(2)
+      const socket = FakeSocket.last()
+      socket.open()
+      expect(terminated(socket)).toBe(true)
+    })
+
+    it('session rejointe (celle d’un collègue) : la jambe seule est fermée', async () => {
+      const { w } = await reopening(true)
+      await reopen()
+      const socket = FakeSocket.last()
+      socket.open()
+      await flush()
+      w.unmount()
+      expect(terminated(socket)).toBe(false)
+      expect(socket.closedWith).toBe(1000)
+    })
+
+    it('image déjà affichée : quitter la page ne termine pas la session', async () => {
+      const { w } = await reopening()
+      await reopen()
+      const socket = FakeSocket.last()
+      socket.open()
+      socket.receive(encodeVideoFrame(header(), Uint8Array.from(SPS_IDR)))
+      ;(FakeDecoder.last as FakeDecoder).init.output({ timestamp: 10, close: () => {} })
+      await flush()
+      w.unmount()
+      expect(terminated(socket)).toBe(false)
+    })
+  })
+
   it('minuterie très en retard (veille) : pas de prise en main sans technicien présent', async () => {
     const api = fakeApi([openRoute('none')])
     const w = await live(api)

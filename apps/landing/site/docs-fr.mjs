@@ -8,7 +8,7 @@
 import { cards, prose, table } from './composants.mjs'
 import {
   AMORCAGE_YAML, ajouterSuites, ANSIBLE_DEBIAN, APRES_VERSION, c, CMD_AMORCAGE, CMD_CHECK, CMD_CLONE_OUTILS, CMD_DEFENDER, CMD_DEMARRAGE, CMD_DEPOT, CMD_DOSSIER_AMORCAGE,
-  CMD_EMPREINTE, CMD_ENV, CMD_FICHIER_JETON_UNIX, CMD_FICHIER_JETON_WINDOWS, CMD_IMPORT_AGENTS, CMD_INSTALL, CMD_INSTALL_TELECHARGER, CMD_JETON, CMD_JETON_API, CMD_LINUX_INSTALL, CMD_LISTE_IP, CMD_LISTE_IP_INSTANCE, CMD_MACOS_INSTALL, CMD_MAJ,
+  CMD_EMPREINTE, CMD_ENV, CMD_FICHIER_JETON_UNIX, CMD_FICHIER_JETON_WINDOWS, CMD_FICHIER_JETON_WINDOWS_PARTAGE, CMD_IMPORT_AGENTS, CMD_INSTALL, CMD_INSTALL_TELECHARGER, CMD_JETON, CMD_JETON_API, CMD_LINUX_INSTALL, CMD_LISTE_IP, CMD_LISTE_IP_INSTANCE, CMD_MACOS_INSTALL, CMD_MAJ,
   CMD_MAJ_AVEC_SAUVEGARDE, CMD_MAJ_SANS_SAUVEGARDE, CMD_MAJ_SCRIPT,
   CMD_RESTAURER, CMD_SAUVEGARDE_CLES, CMD_SAUVEGARDER, CMD_VERIFIER, CMD_VERIFIER_SAUVEGARDE, CMD_WINDOWS, construire,
   CRON_SAUVEGARDE, ENV_IMAGES, pre, releaseLien, SCRIPT_MDM_MACOS, SCRIPT_WINDOWS, STRUCTURE_DOCS, tableauTelechargements
@@ -504,6 +504,7 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>Dans le fichier ${c('.e
           {
             t: 'Lancer l’installation sur chaque poste',
             h: prose(`<p>La commande est celle des pages par système, avec ${c('--enrollment-token-file')} suivi du chemin du fichier au lieu de ${c('-')}. Elle doit tourner en SYSTEM (Windows) ou en root (Linux, macOS). N’utilisez jamais un dossier où tout compte peut créer un fichier (${c('C:\\ProgramData')}, ${c('C:\\Windows\\Temp')}, ${c('/tmp')}) : un compte du poste pourrait y préparer le fichier d’avance et relire ou remplacer le jeton. Les commandes ci-dessous créent l’emplacement avec ses droits définitifs et refusent un emplacement déjà présent ; supprimez le jeton après l’installation. Sous Windows (Windows PowerShell 5.1 en administrateur), SYSTEM et les administrateurs seuls :</p>`) + pre(CMD_FICHIER_JETON_WINDOWS(jeton)) +
+              prose('<p>Sans personne devant le poste (Intune, PDQ, SCCM : le script tourne en SYSTEM), une saisie au clavier échouerait ou attendrait sans fin. Sur un poste joint au domaine, lisez alors le jeton dans un partage en lecture seule réservé aux comptes d’ordinateur visés et aux administrateurs (remplacez le chemin) :</p>') + pre(CMD_FICHIER_JETON_WINDOWS_PARTAGE('\\\\serveur\\rmm$\\rmm-token.txt', 'fichier du jeton vide')) +
               prose('<p>Sous Linux et macOS, root seul :</p>') + pre(CMD_FICHIER_JETON_UNIX(jeton)) +
               prose('<p>Les recettes ci-dessous testent d’abord la présence du service ou de sa configuration : elles se rejouent sans effet de bord.</p>')
           },

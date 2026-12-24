@@ -251,6 +251,12 @@ test('déploiement en masse : fichier de jeton et variante scriptée conformes �
     for (const interdit of [/ProgramData\\rmm-enrollment/, /\$env:TEMP/, /\/tmp\/rmm-agent/]) assert.ok(!interdit.test(texte), `${nom} : ${interdit}`)
   }
   assert.ok(guide.includes(SDDL), 'guide : dossier créé fermé')
+  // Issue #372 : un script lancé en SYSTEM (Intune, PDQ, SCCM) a un dépôt du jeton sans saisie.
+  for (const [nom, blocs] of [...LANGS.map((l) => [l, codes(l)]), ['guide', lire('docs/exploitation/deploiement-en-masse.md').match(/```[a-z]+\n[\s\S]*?```/g)]]) {
+    const sansSaisie = blocs.filter((b) => b.includes('CreateDirectory') && b.includes("\\rmm$\\rmm-token.txt')).Trim()"))
+    assert.ok(sansSaisie.length > 0, `${nom} : dépôt du jeton depuis un partage`)
+    for (const b of sansSaisie) assert.ok(!b.includes('Read-Host') && b.includes(SDDL), `${nom} : sans saisie, dossier fermé`)
+  }
   for (const saisie of ['Read-Host', 'read -rs']) assert.ok(guide.includes(saisie), `guide : jeton saisi par ${saisie}`)
   assert.ok(lire('docs/exploitation/agent-macos.md').includes('fr.aidalinfo.rmm-agent.plist'), 'démon launchd de l’agent macOS')
 })

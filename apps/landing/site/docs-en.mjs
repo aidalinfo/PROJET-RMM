@@ -5,7 +5,7 @@
 import { cards, prose, table } from './composants.mjs'
 import {
   AMORCAGE_YAML_EN, ajouterSuites, ANSIBLE_DEBIAN_EN, APRES_VERSION, c, CMD_AMORCAGE, CMD_CHECK, CMD_CLONE_OUTILS, CMD_DEFENDER, CMD_DEMARRAGE, CMD_DEPOT, CMD_DOSSIER_AMORCAGE,
-  CMD_EMPREINTE, CMD_ENV, CMD_FICHIER_JETON_UNIX, CMD_FICHIER_JETON_WINDOWS, CMD_IMPORT_AGENTS, CMD_INSTALL, CMD_INSTALL_TELECHARGER, CMD_JETON, CMD_JETON_API, CMD_LINUX_INSTALL, CMD_LISTE_IP, CMD_LISTE_IP_INSTANCE, CMD_MACOS_INSTALL, CMD_MAJ,
+  CMD_EMPREINTE, CMD_ENV, CMD_FICHIER_JETON_UNIX, CMD_FICHIER_JETON_WINDOWS, CMD_FICHIER_JETON_WINDOWS_PARTAGE, CMD_IMPORT_AGENTS, CMD_INSTALL, CMD_INSTALL_TELECHARGER, CMD_JETON, CMD_JETON_API, CMD_LINUX_INSTALL, CMD_LISTE_IP, CMD_LISTE_IP_INSTANCE, CMD_MACOS_INSTALL, CMD_MAJ,
   CMD_MAJ_AVEC_SAUVEGARDE, CMD_MAJ_SANS_SAUVEGARDE, CMD_MAJ_SCRIPT,
   CMD_RESTAURER, CMD_SAUVEGARDE_CLES, CMD_SAUVEGARDER, CMD_VERIFIER, CMD_VERIFIER_SAUVEGARDE, CMD_WINDOWS, construire,
   CRON_SAUVEGARDE, ENV_IMAGES, pre, releaseLien, SCRIPT_MDM_MACOS, SCRIPT_WINDOWS_EN, tableauTelechargements
@@ -502,6 +502,7 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>In the ${c('.env')} fil
           {
             t: 'Run the installation on each device',
             h: prose(`<p>The command is the one from the per-system pages, with ${c('--enrollment-token-file')} followed by the file path instead of ${c('-')}. It must run as SYSTEM (Windows) or root (Linux, macOS). Never use a folder where any account can create a file (${c('C:\\ProgramData')}, ${c('C:\\Windows\\Temp')}, ${c('/tmp')}): an account on the device could prepare the file in advance and read or replace the token. The commands below create the location with its final rights and refuse one that already exists; delete the token after the installation. On Windows (Windows PowerShell 5.1 as administrator), SYSTEM and administrators only:</p>`) + pre(CMD_FICHIER_JETON_WINDOWS(jeton)) +
+              prose('<p>With nobody at the device (Intune, PDQ, SCCM: the script runs as SYSTEM), a keyboard prompt would fail or wait forever. On a domain-joined device, read the token instead from a read-only share limited to the targeted computer accounts and administrators (replace the path):</p>') + pre(CMD_FICHIER_JETON_WINDOWS_PARTAGE('\\\\server\\rmm$\\rmm-token.txt', 'empty token file')) +
               prose('<p>On Linux and macOS, root only:</p>') + pre(CMD_FICHIER_JETON_UNIX(jeton)) +
               prose('<p>The recipes below first check whether the service or its configuration is present: they can be rerun without side effects.</p>')
           },

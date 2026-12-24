@@ -1524,6 +1524,22 @@ La commande est celle des pages par système, avec --enrollment-token-file suivi
 }
 ```
 
+Sans personne devant le poste (Intune, PDQ, SCCM : le script tourne en SYSTEM), une saisie au clavier échouerait ou attendrait sans fin. Sur un poste joint au domaine, lisez alors le jeton dans un partage en lecture seule réservé aux comptes d’ordinateur visés et aux administrateurs (remplacez le chemin) :
+
+```
+& {
+  $ErrorActionPreference = 'Stop'
+  $d = 'C:\Program Files\rmm-enrollment'
+  if (Test-Path -LiteralPath $d) { throw $d }
+  $token = ([string](Get-Content -Raw -LiteralPath '\\serveur\rmm$\rmm-token.txt')).Trim()
+  if (-not $token) { throw 'fichier du jeton vide' }
+  $acl = New-Object System.Security.AccessControl.DirectorySecurity
+  $acl.SetSecurityDescriptorSddlForm('O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)')
+  [void][System.IO.Directory]::CreateDirectory($d, $acl)
+  Set-Content -LiteralPath "$d\token" -Value $token -NoNewline
+}
+```
+
 Sous Linux et macOS, root seul :
 
 ```
@@ -4914,6 +4930,22 @@ The command is the one from the per-system pages, with --enrollment-token-file f
   $d = 'C:\Program Files\rmm-enrollment'
   if (Test-Path -LiteralPath $d) { throw $d }
   $token = Read-Host -Prompt "Enrollment token: "
+  $acl = New-Object System.Security.AccessControl.DirectorySecurity
+  $acl.SetSecurityDescriptorSddlForm('O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)')
+  [void][System.IO.Directory]::CreateDirectory($d, $acl)
+  Set-Content -LiteralPath "$d\token" -Value $token -NoNewline
+}
+```
+
+With nobody at the device (Intune, PDQ, SCCM: the script runs as SYSTEM), a keyboard prompt would fail or wait forever. On a domain-joined device, read the token instead from a read-only share limited to the targeted computer accounts and administrators (replace the path):
+
+```
+& {
+  $ErrorActionPreference = 'Stop'
+  $d = 'C:\Program Files\rmm-enrollment'
+  if (Test-Path -LiteralPath $d) { throw $d }
+  $token = ([string](Get-Content -Raw -LiteralPath '\\server\rmm$\rmm-token.txt')).Trim()
+  if (-not $token) { throw 'empty token file' }
   $acl = New-Object System.Security.AccessControl.DirectorySecurity
   $acl.SetSecurityDescriptorSddlForm('O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)')
   [void][System.IO.Directory]::CreateDirectory($d, $acl)
