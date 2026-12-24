@@ -7,8 +7,10 @@
 mod common;
 
 use common::*;
+use rmm_protocol::ids::DeploymentId;
 use rmm_server_core::repo::deployments::{
-    DeploymentPayload, DeploymentTargets, MAX_ACTIVE_DEPLOYMENTS_PER_ORG, NewDeployment,
+    DeploymentPayload, DeploymentStatus, DeploymentTargets, MAX_ACTIVE_DEPLOYMENTS_PER_ORG,
+    NewDeployment, TargetClaim, TargetOutcome, TargetStatus,
 };
 use rmm_server_core::repo::packages::{NewPackage, NewPackageVersion, PackageKind};
 use rmm_server_core::{Database, MachineId, OrgScope, PackageVersionId, PageRequest};
@@ -171,4 +173,149 @@ async fn issue282_les_deploiements_actifs_sont_plafonnes_par_organisation() {
     db.create_deployment(&a, later, now)
         .await
         .expect("une place libérée");
+}
+
+/// Déploiement sur `machines` dont la première a échoué : terminé s'il n'y en a qu'une, encore
+/// actif sinon.
+async fn failed_deployment(
+    db: &Database,
+    scope: &OrgScope,
+    version: PackageVersionId,
+    machines: Vec<MachineId>,
+    now: OffsetDateTime,
+) -> DeploymentId {
+    let first = machines[0];
+    let id = db
+        .create_deployment(
+            scope,
+            NewDeployment {
+                targets: DeploymentTargets::Machines(machines),
+                ..winget_deployment(version, first)
+            },
+            now,
+        )
+        .await
+        .expect("déploiement")
+        .id;
+    let claimed = db
+        .claim_targets(
+            scope,
+            id,
+            &[TargetClaim {
+                machine_id: first,
+                download_token_hash: None,
+            }],
+            10,
+            now,
+            now + Duration::hours(1),
+        )
+        .await
+        .expect("réservation");
+    assert_eq!(claimed.len(), 1);
+    let outcome = TargetOutcome::failure("échec");
+    assert_eq!(
+        db.record_target_outcome(scope, id, first, None, outcome, now)
+            .await
+            .expect("issue"),
+        TargetStatus::Failed
+    );
+    id
+}
+
+async fn status_of(db: &Database, scope: &OrgScope, id: DeploymentId) -> DeploymentStatus {
+    db.get_deployment(scope, id)
+        .await
+        .expect("déploiement")
+        .status
+}
+
+fn at_limit<T>(result: &rmm_server_core::Result<T>) -> bool {
+    matches!(
+        result,
+        Err(rmm_server_core::Error::Rejected {
+            code: "deployment_limit",
+            ..
+        })
+    )
+}
+
+/// Relancer un déploiement terminé demande une place, comme une création ; un déploiement encore
+/// actif garde la sienne. Création et relance simultanées ne se partagent pas la dernière place.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn la_relance_respecte_le_plafond_des_deploiements_actifs() {
+    let db = database().await;
+    let scope = owner(&random_org());
+    let group = group(&db, &scope, "Postes").await;
+    let one = enrolled_machine(&db, &scope, &group, "PC-1")
+        .await
+        .machine
+        .id;
+    let two = enrolled_machine(&db, &scope, &group, "PC-2")
+        .await
+        .machine
+        .id;
+    let version = version(&db, &scope).await;
+    let now = OffsetDateTime::now_utc();
+
+    let completed = failed_deployment(&db, &scope, version, vec![one], now).await;
+    assert_eq!(
+        status_of(&db, &scope, completed).await,
+        DeploymentStatus::Completed
+    );
+    let active = failed_deployment(&db, &scope, version, vec![one, two], now).await;
+    assert_eq!(
+        status_of(&db, &scope, active).await,
+        DeploymentStatus::Running
+    );
+    let later = NewDeployment {
+        start_at: Some(now + Duration::days(300)),
+        ..winget_deployment(version, one)
+    };
+    let mut others = Vec::new();
+    for _ in 1..MAX_ACTIVE_DEPLOYMENTS_PER_ORG {
+        let created = db
+            .create_deployment(&scope, later.clone(), now)
+            .await
+            .expect("déploiement sous le plafond");
+        others.push(created.id);
+    }
+
+    // Plafond atteint : le déploiement terminé n'est pas relancé, et rien ne change.
+    let refused = db.retry_deployment(&scope, completed, None, now).await;
+    assert!(at_limit(&refused), "{refused:?}");
+    assert_eq!(
+        status_of(&db, &scope, completed).await,
+        DeploymentStatus::Completed
+    );
+    // Le déploiement actif ne se compte pas lui-même.
+    assert_eq!(
+        db.retry_deployment(&scope, active, None, now)
+            .await
+            .expect("relance d'un déploiement actif"),
+        1
+    );
+
+    // Une place libérée, une création et une relance ensemble : une seule passe.
+    db.cancel_deployment(&scope, others[0], now)
+        .await
+        .expect("annulation");
+    let (created, retried) = tokio::join!(
+        db.create_deployment(&scope, later, now),
+        db.retry_deployment(&scope, completed, None, now),
+    );
+    assert_ne!(created.is_ok(), retried.is_ok(), "{created:?} {retried:?}");
+    assert!(at_limit(&created) || at_limit(&retried));
+
+    // Une autre place libérée : la relance passe si ce n'est déjà fait.
+    if retried.is_err() {
+        db.cancel_deployment(&scope, others[1], now)
+            .await
+            .expect("annulation");
+        db.retry_deployment(&scope, completed, None, now)
+            .await
+            .expect("relance dans la place libérée");
+    }
+    // Actif de nouveau : « programmé » tant qu'aucune machine n'est repartie.
+    assert!(status_of(&db, &scope, completed).await.is_active());
 }

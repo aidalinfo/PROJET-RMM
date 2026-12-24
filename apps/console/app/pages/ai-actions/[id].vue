@@ -37,7 +37,7 @@ type AiAction = Schemas['AiActionDto']
 /** Appareils montrés avant de replier la liste (dépliable). */
 const MACHINES_FOLDED = 20
 /** Refus de validation après lesquels la demande a changé d'état côté serveur : on la relit. */
-const RELOAD_ON = new Set(['already_decided', 'expired', 'ai_actions_disabled', 'ai_desktop_disabled', 'machines_changed', 'open_failed'])
+const RELOAD_ON = new Set(['already_decided', 'expired', 'ai_actions_disabled', 'ai_desktop_disabled', 'machines_changed', 'desktop_in_use', 'open_failed'])
 
 const { t, te, locale } = useI18n()
 const route = useRoute()

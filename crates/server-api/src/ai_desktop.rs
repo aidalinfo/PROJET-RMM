@@ -1,10 +1,11 @@
 //! Sessions de dépannage visuel des agents IA (ADR 0022, spec MCP v2 §10).
 //!
 //! Une session naît **seulement** de la validation d'une demande `desktop_session` dans la console
-//! (`POST /ai-actions/{id}/approve`, jeton de session, connexion récente). Elle ouvre (ou, dans une
-//! course, rejoint) la session de bureau du relais avec le consentement du groupe de la machine,
-//! puis y attache un spectateur interne ([`rmm_server_relay::AiViewer`]) que pilotent les outils
-//! MCP `desktop_*`.
+//! (`POST /ai-actions/{id}/approve`, jeton de session, connexion récente). Elle ouvre sa
+//! propre session de bureau du relais avec le consentement du groupe de la machine, puis y attache
+//! un spectateur interne ([`rmm_server_relay::AiViewer`]) que pilotent les outils MCP `desktop_*`.
+//! Elle ne rejoint jamais une session déjà ouverte : l'ouverture est alors refusée
+//! (`desktop_in_use`).
 //!
 //! Bornes : une session d'agent IA par machine, trois par personne (vérifiées sous un même verrou à
 //! l'ouverture), durée de 5 à 30 minutes. Fin : échéance, `desktop_session_end`, arrêt par une
@@ -26,9 +27,9 @@ use rmm_protocol::relay::{ChannelKind, ChannelParams, DesktopParams};
 use rmm_server_core::repo::ai_actions::AiActionRequest;
 use rmm_server_core::repo::machines::Machine;
 use rmm_server_core::{AuditEvent, MachineId, OrgId, OrgScope, Outcome};
+use rmm_server_relay::AiViewer;
 use rmm_server_relay::ai_viewer::input::{Basis, InputCounter};
 use rmm_server_relay::authority::CancellationToken;
-use rmm_server_relay::{AiViewer, Opened};
 use serde_json::json;
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -262,8 +263,6 @@ pub(crate) struct AiDesktopSession {
     pub scope: OrgScope,
     pub deadline: OffsetDateTime,
     pub viewer: AiViewer,
-    /// La session du relais a été ouverte pour l'agent IA (et non rejointe) : sa fin la termine.
-    opened: bool,
     pub actions: AtomicU32,
     pub basis: Mutex<Option<ShotBasis>>,
     /// Les actions d'une session passent une à une (numéros, capture qui suit).
@@ -434,9 +433,10 @@ pub(crate) fn consent_name(email: &str) -> String {
     format!("Agent IA / AI agent ({email})")
 }
 
-/// Ouvre la session d'une demande `desktop_session` réservée : session de bureau du relais
-/// (consentement du groupe), spectateur interne, registre, surveillance de l'échéance. Audit
-/// `desktop.ai_session.open` au nom de `scope` (la personne, canal `mcp`).
+/// Ouvre la session d'une demande `desktop_session` réservée : session de bureau du relais propre à
+/// l'agent IA (consentement du groupe ; refus si une autre est ouverte sur la machine), spectateur
+/// interne, registre, surveillance de l'échéance. Audit `desktop.ai_session.open` au nom de `scope`
+/// (la personne, canal `mcp`).
 pub(crate) async fn open(
     state: &ApiState,
     scope: OrgScope,
@@ -457,18 +457,14 @@ pub(crate) async fn open(
         operator_name: consent_name(email),
         view_only: false,
     });
-    let opened = state
+    let grant = state
         .relay()
-        .open_or_join_session(&scope, machine.id, machine.agent_id, params)
+        .open_exclusive_session(&scope, machine.id, machine.agent_id, params)
         .await
         .map_err(|error| {
             let api = relay_error(error);
             OpenRefusal::new(api.code(), api.message().to_owned())
         })?;
-    let (grant, new) = match opened {
-        Opened::New(grant) => (grant, true),
-        Opened::Joined(grant) => (grant, false),
-    };
     let viewer = state
         .relay()
         .attach_ai_viewer(scope.clone(), grant.session_id)
@@ -484,7 +480,6 @@ pub(crate) async fn open(
         scope: scope.clone(),
         deadline: OffsetDateTime::now_utc() + time::Duration::minutes(minutes),
         viewer,
-        opened: new,
         actions: AtomicU32::new(0),
         basis: Mutex::new(None),
         input: tokio::sync::Mutex::new(InputCounter::default()),
@@ -502,7 +497,6 @@ pub(crate) async fn open(
             "session_id": grant.session_id,
             "duration_minutes": minutes,
             "consent_mode": format!("{:?}", group.consent_mode).to_lowercase(),
-            "joined": !new,
             "browser_legs_closed": legs_closed,
         }));
     if let Err(error) = state.db().record_audit(&scope, event).await {
@@ -532,8 +526,8 @@ fn spawn_watch(state: ApiState, session: Arc<AiDesktopSession>) {
 }
 
 /// Termine une session (une seule fois) : retirée du registre, spectateur interne parti (la
-/// session du relais est terminée pour tous si elle avait été ouverte pour l'agent IA), demande
-/// close et auditée (`desktop.ai_session.close`).
+/// session du relais, ouverte pour l'agent IA, est terminée pour tous), demande close et auditée
+/// (`desktop.ai_session.close`).
 pub(crate) async fn finish(state: &ApiState, session: &AiDesktopSession, reason: &str) {
     if session.finished.swap(true, Ordering::AcqRel) {
         return;
@@ -541,7 +535,7 @@ pub(crate) async fn finish(state: &ApiState, session: &AiDesktopSession, reason:
     lock(&state.ai_desktop().sessions).remove(&session.request_id);
     // La session du relais est peut-être déjà finie : son motif est le vrai.
     let reason = session.viewer.closed().unwrap_or_else(|| reason.to_owned());
-    session.viewer.leave(session.opened, &reason).await;
+    session.viewer.leave(true, &reason).await;
     let actions = session.actions.load(Ordering::Acquire);
     match state
         .db()

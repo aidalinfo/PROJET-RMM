@@ -104,11 +104,17 @@ export function toMachineQuery(f: DeviceFilters, overrides: Partial<MachineListQ
   return { ...q, ...overrides }
 }
 
-/** Cellule CSV sûre : guillemets doublés, et neutralisation des formules (`=`, `+`, `-`, `@`). */
+/**
+ * Cellule CSV sûre : entre guillemets si elle contient un séparateur (virgule, point-virgule,
+ * tabulation), un guillemet ou un saut de ligne, et neutralisation des formules (`=`, `+`, `-`, `@`),
+ * espaces de tête compris, au début de la valeur comme après un point-virgule, une tabulation ou un
+ * saut de ligne. Même règle que `csv_field` de rmm-server.
+ */
 export function csvCell(value: string | number | null | undefined): string {
-  let text = value === null || value === undefined ? '' : String(value)
-  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`
-  return /[",\n\r;]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+  const raw = value === null || value === undefined ? '' : String(value)
+  let text = raw.replace(/([;\t\n\r][\s"]*)([=+\-@])?/g, (_, gap: string, sign?: string) => (sign ? `${gap}'${sign}` : gap))
+  if (/^(?:[\t\r]|\s*[=+\-@])/.test(raw)) text = `'${text}`
+  return /[",;\t\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
 }
 
 export function toCsv(rows: (string | number | null | undefined)[][]): string {

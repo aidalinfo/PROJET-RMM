@@ -3280,6 +3280,7 @@
       "invalid": "Le serveur a refusé cette décision (motif trop long ?).",
       "generic": "L’action n’a pas abouti. Réessayez.",
       "desktop_busy": "Une session de bureau est déjà ouverte sur cet appareil : fermez-la, puis validez de nouveau. La demande reste en attente.",
+      "desktop_in_use": "Une session de bureau vient de s’ouvrir sur cet appareil : l’agent ne la rejoint pas et la demande est refusée. Une fois cette session terminée, demandez à l’agent de proposer une nouvelle session.",
       "machine_offline": "L’appareil est hors ligne : la session ne peut pas s’ouvrir. La demande reste en attente.",
       "too_many_sessions": "Trop de sessions de dépannage d’agents IA sont déjà ouvertes pour vous : arrêtez-en une.",
       "ai_desktop_disabled": "Le dépannage visuel par les agents IA a été désactivé pour cette organisation : la demande est refusée.",

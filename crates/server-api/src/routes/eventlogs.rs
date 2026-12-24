@@ -752,17 +752,34 @@ pub(crate) const CSV_COLUMNS: [&str; 13] = [
     "reduced",
 ];
 
-/// Champ CSV (RFC 4180) : entre guillemets s'il contient un séparateur, un guillemet ou un saut de
-/// ligne. Une cellule qui commencerait par `=`, `+`, `-`, `@`, tabulation ou retour chariot est
-/// préfixée d'une apostrophe : un tableur l'interpréterait sinon comme une formule (injection de
-/// formule par le contenu d'un événement). Le JSON, lui, garde la valeur exacte.
+/// Champ CSV (RFC 4180) : entre guillemets s'il contient un guillemet, un saut de ligne ou un
+/// séparateur que les tableurs reconnaissent (virgule, point-virgule, tabulation). Une cellule qui
+/// commence par une tabulation ou un retour chariot, ou par `=`, `+`, `-`, `@` après d'éventuels
+/// espaces, est préfixée d'une apostrophe : le tableur la garde en texte. Même apostrophe devant ces
+/// signes après un point-virgule, une tabulation ou un saut de ligne dans la valeur : la règle vaut
+/// quel que soit le séparateur du tableur. Le JSON, lui, garde la valeur exacte. Même règle que
+/// `csvCell` de la console.
 fn csv_field(value: &str) -> String {
-    let guarded = if value.starts_with(['=', '+', '-', '@', '\t', '\r']) {
-        format!("'{value}")
-    } else {
-        value.to_owned()
-    };
-    if guarded.contains([',', '"', '\n', '\r']) {
+    let blank = |c: char| c.is_whitespace() || c == '\u{feff}';
+    let mut guarded = String::with_capacity(value.len() + 2);
+    if value.starts_with(['\t', '\r'])
+        || value
+            .trim_start_matches(blank)
+            .starts_with(['=', '+', '-', '@'])
+    {
+        guarded.push('\'');
+    }
+    // Vrai depuis un séparateur, tant que seuls des espaces ou des guillemets le suivent.
+    let mut after_separator = false;
+    for c in value.chars() {
+        if after_separator && matches!(c, '=' | '+' | '-' | '@') {
+            guarded.push('\'');
+        }
+        after_separator =
+            matches!(c, ';' | '\t' | '\n' | '\r') || (after_separator && (blank(c) || c == '"'));
+        guarded.push(c);
+    }
+    if guarded.contains([',', ';', '\t', '"', '\n', '\r']) {
         format!("\"{}\"", guarded.replace('"', "\"\""))
     } else {
         guarded
@@ -1015,6 +1032,32 @@ mod tests {
         assert_eq!(csv_field("-1"), "'-1");
         assert_eq!(csv_field("simple"), "simple");
         assert_eq!(csv_field("a\"b"), "\"a\"\"b\"");
+        // Les espaces de tête ne changent rien.
+        assert_eq!(csv_field("  =1+1"), "'  =1+1");
+        assert_eq!(csv_field("\u{a0}@x"), "'\u{a0}@x");
+        assert_eq!(csv_field("\n+1"), "\"'\n'+1\"");
+        assert_eq!(csv_field("  texte"), "  texte");
+    }
+
+    #[test]
+    fn une_cellule_qui_contient_un_separateur_est_entre_guillemets() {
+        assert_eq!(csv_field("a,b"), "\"a,b\"");
+        assert_eq!(csv_field("a;b"), "\"a;b\"");
+        assert_eq!(csv_field("a\tb"), "\"a\tb\"");
+        assert_eq!(csv_field("a;=1+1"), "\"a;'=1+1\"");
+        assert_eq!(csv_field("\ta"), "\"'\ta\"");
+    }
+
+    #[test]
+    fn la_neutralisation_vaut_aussi_apres_un_separateur_dans_la_valeur() {
+        assert_eq!(csv_field("a; =1"), "\"a; '=1\"");
+        assert_eq!(csv_field("a\t+1"), "\"a\t'+1\"");
+        assert_eq!(csv_field("a\r\n-1"), "\"a\r\n'-1\"");
+        assert_eq!(csv_field("a;\t@x;=2"), "\"a;\t'@x;'=2\"");
+        assert_eq!(csv_field("a;\"=1"), "\"a;\"\"'=1\"");
+        // Un signe au milieu du texte reste tel quel.
+        assert_eq!(csv_field("a;b=1-2"), "\"a;b=1-2\"");
+        assert_eq!(csv_field("a,=1"), "\"a,=1\"");
     }
 
     #[test]

@@ -563,6 +563,26 @@ describe('session de dépannage visuel (spec §10)', () => {
     expect(w.find('[data-test="context"]').exists()).toBe(false)
   })
 
+  it('bureau ouvert entre-temps (desktop_in_use) : message, demande relue', async () => {
+    h.capabilities.value = ['view_machines', 'run_commands', 'remote_control']
+    let refused = false
+    const fake = api(desktop(), {
+      'GET /ai-actions/{id}': () => ok(refused ? desktop({ status: 'refused', decided_by: ME, decided_at: new Date().toISOString(), decision_note: 'une session de bureau est déjà ouverte' }) : desktop()),
+      'POST /ai-actions/{id}/approve': () => {
+        refused = true
+        return fail(409, 'desktop_in_use')
+      },
+    })
+    h.client = fake.client
+    const w = await mount(AiActionPage, { route: at() })
+    await waitFor(() => w.find('[data-test="approve"]').exists())
+    await w.get('[data-test="approve"]').trigger('click')
+    await waitFor(() => w.find('[data-test="refused"]').exists())
+    expect(w.text()).toContain('Une session de bureau vient de s’ouvrir sur cet appareil')
+    expect(w.find('[data-test="approve"]').exists()).toBe(false)
+    expect(fake.callsTo('GET', '/ai-actions/{id}')).toHaveLength(2)
+  })
+
   it('sans la prise en main à distance : pas de validation, explication', async () => {
     h.capabilities.value = ['view_machines', 'run_commands']
     h.client = api(desktop()).client

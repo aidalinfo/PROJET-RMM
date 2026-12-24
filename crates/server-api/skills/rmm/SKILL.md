@@ -124,6 +124,9 @@ d'audit de l'organisation.
   `no_image`, `untypable`, `rate_limited` (120 appels d'outil par minute et par personne au plus :
   regroupez vos lectures, attendez une minute). C'est une information à transmettre à la personne, pas
   un incident à contourner.
+- Une demande de session de dépannage passe `refused` (`desktop_in_use`) si une session de bureau
+  s'ouvre sur la machine pendant la validation : l'agent IA ne la rejoint pas. `action_get` en donne le
+  motif (`decision_note`) ; attendez la fin de cette session avant d'en proposer une autre.
 
 ## Sécurité
 

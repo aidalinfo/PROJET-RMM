@@ -1114,6 +1114,38 @@ fn deployment_dates(
     Ok((start_at, expires_at.to_offset(time::UtcOffset::UTC)))
 }
 
+/// Sérialise, jusqu'à la fin de la transaction, ce qui rend un déploiement actif dans
+/// l'organisation (création, relance) : le plafond tient sous la concurrence. À prendre **avant**
+/// tout verrou de ligne : même ordre partout, donc pas d'interblocage.
+async fn lock_active_deployments(conn: &mut PgConnection, org: &OrgId) -> Result<()> {
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
+        .bind(format!("rmm.deployments.active:{}", org.as_str()))
+        .execute(conn)
+        .await?;
+    Ok(())
+}
+
+/// Place pour un déploiement actif de plus ([`MAX_ACTIVE_DEPLOYMENTS_PER_ORG`]) ; l'appelant tient
+/// [`lock_active_deployments`].
+async fn check_active_deployments(conn: &mut PgConnection, org: &OrgId) -> Result<()> {
+    let active: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM rmm.deployments \
+         WHERE organization_id = $1 AND status IN ('scheduled', 'running')",
+    )
+    .bind(org.as_str())
+    .fetch_one(conn)
+    .await?;
+    if active >= MAX_ACTIVE_DEPLOYMENTS_PER_ORG {
+        return Err(Error::Rejected {
+            code: "deployment_limit",
+            message: "trop de déploiements programmés ou en cours dans l'organisation : en \
+                      terminer ou en annuler avant d'en créer ou d'en relancer un autre"
+                .into(),
+        });
+    }
+    Ok(())
+}
+
 impl Database {
     /// Crée un déploiement et fige ses machines. Toutes doivent appartenir à l'organisation
     /// (sinon [`Error::NotFound`], rien n'est créé). Système qui ne convient pas
@@ -1139,26 +1171,8 @@ impl Database {
         let (start_at, expires_at) = deployment_dates(request.start_at, request.expires_at, now)?;
         let mut tx = self.begin_write(scope).await?;
         let org = scope.org_id().as_str();
-        // Sérialise les créations d'une organisation : le plafond tient sous la concurrence.
-        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
-            .bind(format!("rmm.deployments.active:{org}"))
-            .execute(tx.conn())
-            .await?;
-        let active: i64 = sqlx::query_scalar(
-            "SELECT count(*) FROM rmm.deployments \
-             WHERE organization_id = $1 AND status IN ('scheduled', 'running')",
-        )
-        .bind(org)
-        .fetch_one(tx.conn())
-        .await?;
-        if active >= MAX_ACTIVE_DEPLOYMENTS_PER_ORG {
-            return Err(Error::Rejected {
-                code: "deployment_limit",
-                message: "trop de déploiements programmés ou en cours dans l'organisation : en \
-                          terminer ou en annuler avant d'en créer un autre"
-                    .into(),
-            });
-        }
+        lock_active_deployments(tx.conn(), scope.org_id()).await?;
+        check_active_deployments(tx.conn(), scope.org_id()).await?;
 
         let (kind, version, update_ids, default_timeout) = match &request.payload {
             DeploymentPayload::Package(id) => {
@@ -1570,7 +1584,9 @@ impl Database {
     /// Relance un déploiement (lot 5 critère 2) : seules les machines en échec ou hors ligne
     /// repartent ; celles qui ont réussi **ne sont pas réinstallées**. Rend le nombre de machines
     /// relancées. Une échéance passée est repoussée (`expires_at`, ou 24 h). Refusé
-    /// ([`Error::Conflict`]) si sa fenêtre de maintenance a été supprimée depuis.
+    /// ([`Error::Conflict`]) si sa fenêtre de maintenance a été supprimée depuis. Un déploiement
+    /// terminé redevient actif : il lui faut une place, comme à la création
+    /// ([`MAX_ACTIVE_DEPLOYMENTS_PER_ORG`]) ; un déploiement encore actif a déjà la sienne.
     pub async fn retry_deployment(
         &self,
         scope: &OrgScope,
@@ -1580,6 +1596,7 @@ impl Database {
     ) -> Result<u32> {
         let mut tx = self.begin_write(scope).await?;
         let org = scope.org_id().as_str();
+        lock_active_deployments(tx.conn(), scope.org_id()).await?;
         let row: Option<(String, OffsetDateTime, OffsetDateTime, Option<Uuid>)> = sqlx::query_as(
             "SELECT status, start_at, expires_at, package_version_id FROM rmm.deployments \
              WHERE organization_id = $1 AND id = $2 FOR UPDATE",
@@ -1589,7 +1606,8 @@ impl Database {
         .fetch_optional(tx.conn())
         .await?;
         let (status, start_at, current_expiry, package_version) = row.ok_or(Error::NotFound)?;
-        if DeploymentStatus::parse(&status)? == DeploymentStatus::Cancelled {
+        let status = DeploymentStatus::parse(&status)?;
+        if status == DeploymentStatus::Cancelled {
             return Err(Error::Conflict("déploiement annulé : créez-en un nouveau"));
         }
         // Sa fenêtre de maintenance a été supprimée : relancé, il partirait à toute heure.
@@ -1634,6 +1652,9 @@ impl Database {
             return Err(Error::Conflict(
                 "aucune machine en échec ou hors ligne à relancer",
             ));
+        }
+        if !status.is_active() {
+            check_active_deployments(tx.conn(), scope.org_id()).await?;
         }
         sqlx::query(
             "UPDATE rmm.deployments SET expires_at = $3, finished_at = NULL, \

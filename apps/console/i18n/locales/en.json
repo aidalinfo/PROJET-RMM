@@ -3280,6 +3280,7 @@
       "invalid": "The server rejected this decision (reason too long?).",
       "generic": "The action did not complete. Please try again.",
       "desktop_busy": "A desktop session is already open on this device: close it, then approve again. The request stays pending.",
+      "desktop_in_use": "A desktop session has just been opened on this device: the agent does not join it and the request is refused. Once that session ends, ask the agent to propose a new session.",
       "machine_offline": "The device is offline: the session cannot open. The request stays pending.",
       "too_many_sessions": "Too many AI agent troubleshooting sessions are already open for you: stop one.",
       "ai_desktop_disabled": "Visual troubleshooting by AI agents was disabled for this organization: the request is refused.",

@@ -1751,6 +1751,48 @@ async fn ouvrir_ou_rejoindre_ne_rejoint_que_la_meme_nature_dans_la_meme_organisa
     assert_eq!(fx.relay.session_count(), 3);
 }
 
+/// Ouverture exclusive : refusée tant qu'une session de bureau est ouverte sur la machine, sans rien
+/// changer à celle-ci ni rien envoyer à l'agent ; un terminal ou une autre organisation ne la gênent
+/// pas.
+#[tokio::test]
+async fn une_ouverture_exclusive_laisse_intacte_la_session_deja_ouverte() {
+    let fx = fixture();
+    fx.open().await;
+    let first = fx
+        .relay
+        .open_exclusive_session(&fx.scope, fx.machine, fx.agent, desktop_params())
+        .await
+        .expect("aucun bureau ouvert : le terminal ne compte pas");
+    let before = fx.relay.status(fx.scope.org_id(), first.session_id);
+    let sent = fx.hub.sent().len();
+
+    let refused = fx
+        .relay
+        .open_exclusive_session(&fx.scope, fx.machine, fx.agent, desktop_params())
+        .await;
+    assert!(
+        matches!(refused, Err(RelayError::AlreadyOpen)),
+        "{refused:?}"
+    );
+    assert_eq!(fx.hub.sent().len(), sent, "rien n'est envoyé à l'agent");
+    assert_eq!(fx.relay.session_count(), 2);
+    assert_eq!(
+        fx.relay.status(fx.scope.org_id(), first.session_id),
+        before,
+        "session ouverte inchangée"
+    );
+    // Le jeton remis à l'ouverture sert toujours.
+    let viewer = fx.join(first.session_id, first.token.expose());
+    fx.wait(first.session_id, |s| s.viewers == 1).await;
+    drop(viewer);
+
+    let other = technician(&org("org_b"), "usr_b");
+    fx.relay
+        .open_exclusive_session(&other, fx.machine, fx.agent, desktop_params())
+        .await
+        .expect("l'autre organisation n'est pas gênée");
+}
+
 /// Plafond par organisation : au-delà, `OrgBusy` (rendu 503 `relay_busy` par l'API), sans rien
 /// envoyer à l'agent ; les autres organisations ouvrent encore leurs sessions.
 #[tokio::test]
