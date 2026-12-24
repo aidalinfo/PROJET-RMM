@@ -63,6 +63,10 @@ Sève), sans secret dans le dépôt, l'image ou les journaux ?
 
 1. **Image** (`build/agent-windows/Dockerfile`), après la compilation : JRE 21 de Debian, `jsign` 7.6
    (jar) et `osslsigncode` 2.16 (binaire Linux officiel), versions figées et SHA-256 vérifiés (#40).
+   *Correction du 2026-12-24 (issue #291)* : ces outils et les secrets sont dans une étape `sign` neuve,
+   partie de l'image de base épinglée, qui ne reçoit de la compilation que les binaires à signer. Les
+   scripts de construction des dépendances tournaient en root dans le système de fichiers qui recevait
+   ensuite les secrets.
 2. **Configuration publique** `build/agent-windows/signature-azure.conf` : point d'accès, compte,
    profil, signataire attendu (`PULSE MyIT`), serveur d'horodatage, SHA-256 de la racine versionnée
    `microsoft-identity-verification-root-2020.pem`. **Sa présence active la signature** (points 6 et 7).

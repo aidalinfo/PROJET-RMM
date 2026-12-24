@@ -10,6 +10,13 @@
 # Aucun secret n'est nécessaire (sans eux : binaires non signés). Signature Azure Artifact Signing :
 # secrets BuildKit azure_* (ADR 0032, agent-windows.yml). L'étape finale ne contient que les binaires et
 # manifest.json.
+#
+# Deux étapes de travail (issue #291) : `builder` compile et exécute donc, en root, du code tiers (build.rs,
+# macros procédurales, cargo-xwin) ; `sign`, seule à recevoir des secrets, repart de l'image de base
+# vierge et ne reprend de `builder` que /out. build/agent-windows/check-etape-secrets.sh le vérifie.
+
+# Cibles construites puis signées (déclaré ici : commun aux deux étapes).
+ARG TARGETS="x86_64-pc-windows-msvc aarch64-pc-windows-msvc"
 
 # Rust de rust-toolchain.toml, image épinglée par empreinte (Debian trixie : clang/LLVM 19).
 FROM rust:1.99.1-slim-trixie@sha256:f6c4a35d21dbb3c89d7a8d056c193e94fc09037f2b58dd858b09c39a47dd02d7 AS builder
@@ -63,7 +70,7 @@ COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
 RUN cargo fetch --locked
 
-ARG TARGETS="x86_64-pc-windows-msvc aarch64-pc-windows-msvc"
+ARG TARGETS
 # Features Cargo de rmm-agent-windows-host. VIDE pour tout binaire livré (agent-windows.yml ne la
 # passe pas). `recette` ne sert qu'à fabriquer un binaire de recette du retour arrière
 # (docs/recette/retour-arriere-scm.md) : il échoue exprès sous le gestionnaire de services.
@@ -99,7 +106,12 @@ RUN set -eu; \
       cp "${exe}" "/out/${target}/rmm-agent.exe"; \
     done
 
-# Outils de signature (ADR 0032), APRÈS la compilation : changer de version ne recompile pas l'agent.
+# Étape de signature, NEUVE (issue #291) : même image épinglée que `builder` mais vierge, jamais
+# `FROM builder`. Elle porte des certificats d'autorité, nécessaires au dépôt Debian en HTTPS (debian:13
+# n'en a pas) ; sa chaîne Rust ne sert pas. Rien de la compilation n'y entre, sauf /out plus bas.
+FROM rust:1.99.1-slim-trixie@sha256:f6c4a35d21dbb3c89d7a8d056c193e94fc09037f2b58dd858b09c39a47dd02d7 AS sign
+
+# Outils de signature (ADR 0032) : changer de version ne recompile pas l'agent.
 #   - jsign (Java) signe en Authenticode depuis Linux, y compris par Azure Artifact Signing
 #     (`--storetype TRUSTEDSIGNING`) ; JRE de Debian (dépôt signé, HTTPS) ;
 #   - osslsigncode vérifie la signature (chaîne, horodatage, signataire) : binaire officiel du projet,
@@ -110,6 +122,7 @@ ARG JSIGN_SHA256=6cf58aa080e7ff82656f320cff8d4a3bff30408df8766806dcba3740dd839fa
 ARG OSSLSIGNCODE_VERSION=2.16
 ARG OSSLSIGNCODE_SHA256=109c711ac07fc2ce1e3756d6247d92bbf23e55c4aa809a4b34cca3c4f2913fc6
 RUN set -eu; \
+    sed -i 's|http://|https://|g' /etc/apt/sources.list.d/debian.sources; \
     apt-get update; \
     apt-get install -y --no-install-recommends ca-certificates curl openjdk-21-jre-headless openssl; \
     rm -rf /var/lib/apt/lists/*; \
@@ -132,12 +145,19 @@ ENV JSIGN_JAR=/opt/jsign/jsign.jar
 # est contrôlé contre signature-azure.conf).
 COPY build/agent-windows/sign.sh build/agent-windows/verify.sh build/agent-windows/essai-signature.sh \
      build/agent-windows/signature-azure.conf build/agent-windows/microsoft-identity-verification-root-2020.pem \
+     build/agent-windows/check-a-signer.sh build/agent-windows/finalize.sh Cargo.toml \
      /usr/local/lib/rmm-sign/
 RUN set -eu; \
     . /usr/local/lib/rmm-sign/signature-azure.conf; \
     actual=$(openssl x509 -in /usr/local/lib/rmm-sign/microsoft-identity-verification-root-2020.pem -outform DER \
       | sha256sum | cut -d' ' -f1 | tr 'abcdef' 'ABCDEF'); \
     [ "$actual" = "$SIGNING_ROOT_SHA256" ] || { echo "racine Microsoft inattendue : $actual" >&2; exit 1; }
+
+# Seule entrée venue de la compilation : les binaires à signer, un par cible et rien d'autre. Des données,
+# jamais exécutées ici ; la version du manifeste vient du Cargo.toml du dépôt (ci-dessus).
+ARG TARGETS
+COPY --from=builder /out/ /out/
+RUN sh /usr/local/lib/rmm-sign/check-a-signer.sh /out "${TARGETS}"
 
 # Essai de la chaîne de signature à CHAQUE construction, secrets ou non : autorité jetable, vrai serveur
 # d'horodatage, verify.sh qui accepte la bonne signature et refuse un autre signataire, un binaire non
@@ -157,7 +177,6 @@ RUN sh /usr/local/lib/rmm-sign/essai-signature.sh /out/x86_64-pc-windows-msvc/rm
 # Doc : docs/exploitation/binaires-agent.md § 3.
 ARG SIGNING_ID=""
 ARG GIT_COMMIT=unknown
-COPY build/agent-windows/finalize.sh /usr/local/bin/finalize.sh
 RUN --mount=type=secret,id=signing \
     --mount=type=secret,id=azure_tenant_id \
     --mount=type=secret,id=azure_client_id \
@@ -180,8 +199,8 @@ RUN --mount=type=secret,id=signing \
     fi; \
     echo "signature : ${signing} (SIGNING_ID ${SIGNING_ID:-aucun})"; \
     SIGN_COMMAND="${SIGN_COMMAND}" VERIFY_COMMAND="${VERIFY_COMMAND}" SIGNING="${signing}" GIT_COMMIT="${GIT_COMMIT}" \
-    sh /usr/local/bin/finalize.sh /out /src/Cargo.toml
+    sh /usr/local/lib/rmm-sign/finalize.sh /out /usr/local/lib/rmm-sign/Cargo.toml
 
 # Étape finale : les binaires et le manifeste, rien d'autre.
 FROM scratch
-COPY --from=builder /out/ /
+COPY --from=sign /out/ /
