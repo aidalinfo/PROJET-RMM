@@ -31,6 +31,8 @@ use sha2::{Digest, Sha256};
 use time::OffsetDateTime;
 use tokio::sync::mpsc;
 
+use crate::platform::CloseOrigin;
+
 /// Entrées lues au plus dans un répertoire avant tri (les suivantes sont ignorées et la liste est
 /// marquée tronquée) : borne la mémoire face à un répertoire démesuré.
 const MAX_SCANNED_ENTRIES: usize = 100_000;
@@ -386,7 +388,7 @@ fn sweep_stale_parts(dir: &Path) {
     }
 }
 
-fn remove_part(path: &Path) {
+pub(crate) fn remove_part(path: &Path) {
     match fs::remove_file(path) {
         Ok(()) => {}
         Err(error) if error.kind() == io::ErrorKind::NotFound => {}
@@ -472,6 +474,11 @@ impl Upload {
         })
     }
 
+    /// Chemin du fichier temporaire.
+    pub(crate) fn part(&self) -> &Path {
+        &self.part
+    }
+
     /// Octets déjà reçus (le décalage de reprise annoncé au spectateur).
     pub(crate) fn received(&self) -> u64 {
         self.received
@@ -502,8 +509,9 @@ impl Upload {
     }
 
     /// Vérifie taille et empreinte, puis met le fichier à sa place. Échec : le temporaire est
-    /// supprimé et rien n'apparaît à l'emplacement cible.
-    pub(crate) fn commit(self) -> Result<(String, FileDigest), CommitError> {
+    /// supprimé et rien n'apparaît à l'emplacement cible. `origin` est relu juste avant la mise en
+    /// place : la synchronisation peut durer, et l'utilisateur du poste mettre fin au transfert.
+    pub(crate) fn commit(self, origin: &CloseOrigin) -> Result<(String, FileDigest), CommitError> {
         let Self {
             file,
             hasher,
@@ -533,6 +541,10 @@ impl Upload {
             return Err(CommitError::Failed(error));
         }
         drop(file);
+        if origin.by_user() {
+            remove_part(&part);
+            return Err(CommitError::EndedByUser);
+        }
         match place(&part, &dir, &dir_display, &name, flavor, overwrite) {
             Ok(()) => Ok((flavor.join(&dir_display, &name), digest)),
             Err(error) => {
@@ -576,6 +588,8 @@ pub(crate) type WriteOutcome = (Upload, Result<(), FilesError>);
 pub(crate) enum CommitError {
     /// Taille ou empreinte différente de l'attendue.
     Integrity,
+    /// L'utilisateur du poste a mis fin au transfert avant la mise en place.
+    EndedByUser,
     Failed(FilesError),
 }
 

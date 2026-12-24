@@ -9270,6 +9270,7 @@
           "integrity",
           "changed",
           "cancelled",
+          "cancelled_by_user",
           "unsupported",
           "protocol",
           "io",

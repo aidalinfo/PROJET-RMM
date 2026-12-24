@@ -96,6 +96,12 @@ Règles sur disque (`rmm_agent::files`, module `disk`) :
   `resume_from`, re-hache le début, et `Done` porte l'empreinte du **fichier entier** : la destination
   la compare à son propre assemblage, ce qui détecte aussi un fichier modifié entre deux tentatives.
 - **Abandon** (`Abort` du spectateur) : temporaire supprimé.
+- **Fin par l'utilisateur du poste** (icône des sessions, ADR 0021) : abandon définitif, pas une coupure.
+  Prise en compte jusqu'à la mise en place du fichier, et jusqu'à la fermeture de la jambe après une coupure.
+  Temporaire supprimé, `failed` de code `cancelled_by_user` (une console antérieure le lit comme une
+  erreur inconnue, sans reprise non plus). L'agent retient en mémoire les 256 derniers `transfer_id`
+  ainsi arrêtés et refuse leur reprise : la console peut ne pas avoir reçu `failed`. Un nouveau transfert
+  demandé par le technicien a un autre identifiant et reste possible (#288).
 - **Ménage** : à chaque transfert vers un répertoire, les `.rmm-*.part` de plus de 7 jours y sont
   supprimés (jamais à travers un lien).
 - Un même `transfer_id` ne tourne jamais deux fois à la fois. **Une nouvelle demande du même

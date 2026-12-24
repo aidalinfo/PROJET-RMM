@@ -342,6 +342,7 @@ async fn organisation(db: &Database, allow: Option<&str>) -> Org {
 
 struct RunningAgent {
     agent_id: AgentId,
+    activity: rmm_agent::activity::Activity,
     shutdown: CancellationToken,
     handle: JoinHandle<()>,
     _dir: tempfile::TempDir,
@@ -394,6 +395,7 @@ impl RunningAgent {
         .expect("agent");
         let mut events = agent.subscribe();
         let agent_id = agent.agent_id();
+        let activity = agent.activity();
         let shutdown = CancellationToken::new();
         let handle = tokio::spawn(agent.run(shutdown.clone()));
         let connected = tokio::time::timeout(STEP, async {
@@ -411,6 +413,7 @@ impl RunningAgent {
         assert!(matches!(connected, Ok(true)), "agent connecté");
         Self {
             agent_id,
+            activity,
             shutdown,
             handle,
             _dir: dir,
@@ -621,6 +624,28 @@ impl TransferLeg {
     }
 }
 
+/// Attend que le poste ait écrit au moins un morceau dans le temporaire.
+async fn part_written(dir: &Path) {
+    let written = tokio::time::timeout(STEP, async {
+        loop {
+            let size = std::fs::read_dir(dir)
+                .expect("liste")
+                .filter_map(Result::ok)
+                .filter(|entry| entry.file_name().to_string_lossy().ends_with(".part"))
+                .filter_map(|entry| entry.metadata().ok())
+                .map(|metadata| metadata.len())
+                .max()
+                .unwrap_or(0);
+            if size >= CHUNK as u64 {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await;
+    assert!(written.is_ok(), "le poste reçoit les premiers octets");
+}
+
 /// Attend un événement d'audit `action` dont les détails vérifient `predicate`.
 async fn audited(
     db: &Database,
@@ -704,24 +729,7 @@ async fn envoi_et_recuperation_reprennent_apres_coupure_sans_fichier_partiel() {
     assert_eq!(leg.ready().await, (0, data.len() as u64));
     leg.send(&data[..1024 * 1024]).await;
     // Le poste a commencé à écrire (le temporaire grossit) : la coupure arrive en plein transfert.
-    let written = tokio::time::timeout(STEP, async {
-        loop {
-            let size = std::fs::read_dir(&dir)
-                .expect("liste")
-                .filter_map(Result::ok)
-                .filter(|entry| entry.file_name().to_string_lossy().ends_with(".part"))
-                .filter_map(|entry| entry.metadata().ok())
-                .map(|metadata| metadata.len())
-                .max()
-                .unwrap_or(0);
-            if size >= CHUNK as u64 {
-                return;
-            }
-            tokio::time::sleep(Duration::from_millis(20)).await;
-        }
-    })
-    .await;
-    assert!(written.is_ok(), "le poste reçoit les premiers octets");
+    part_written(&dir).await;
     assert!(!target.exists(), "rien de visible pendant le transfert");
     leg.hang_up().await;
 
@@ -869,6 +877,63 @@ async fn envoi_et_recuperation_reprennent_apres_coupure_sans_fichier_partiel() {
         )
         .await;
     assert_eq!(status, 404);
+
+    agent.stop().await;
+    server.stop().await;
+}
+
+/// #288 : l'utilisateur du poste met fin à un envoi. La console reçoit un échec au motif distinct
+/// (elle ne reprend pas), rien ne reste sur le poste, et la reprise du même transfert est refusée.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn la_fin_par_l_utilisateur_du_poste_est_definitive() {
+    let server = Server::start().await;
+    let org = organisation(&server.db, Some("203.0.113.0/24")).await;
+    let agent = RunningAgent::enroll(&server, &org).await;
+    let machine = agent.machine(&server.db).await;
+    let technician = server.token(&org.id, &random_id("usr"), "technician");
+    let work = tempfile::tempdir().expect("répertoire du poste");
+    let dir = std::fs::canonicalize(work.path()).expect("canonique");
+    let data = content(2 * 1024 * 1024);
+    let target = dir.join("refuse.bin");
+    let transfer_id = uuid::Uuid::new_v4();
+    let upload = |resume_from: usize| {
+        json!({
+            "direction": "to_agent",
+            "path": text(&target),
+            "size": data.len(),
+            "sha256": hex::encode(digest_of(&data).sha256),
+            "transfer_id": transfer_id,
+            "resume_from": resume_from,
+        })
+    };
+
+    let mut leg = TransferLeg::open(&server, &org, &technician, &machine, upload(0)).await;
+    leg.ready().await;
+    leg.send(&data[..1024 * 1024]).await;
+    // Des octets sont sur le disque : une simple coupure les garderait.
+    part_written(&dir).await;
+    let session = agent.activity.sessions()[0].session_id;
+    assert!(agent.activity.close_by_user(session));
+    match leg.control().await {
+        FilesControl::Failed { error } => assert_eq!(error.code, FilesErrorCode::CancelledByUser),
+        other => panic!("échec attendu, reçu {other:?}"),
+    }
+    assert_eq!(parts(&dir), 0, "aucun fichier partiel");
+    let ended = audited(&server.db, &org, "file.upload", |details| {
+        details["status"] == "failed"
+    })
+    .await;
+    assert_eq!(ended.details["error_code"], "cancelled_by_user");
+
+    // Une console qui reprendrait quand même.
+    let mut leg = TransferLeg::open(&server, &org, &technician, &machine, upload(data.len())).await;
+    match leg.control().await {
+        FilesControl::Failed { error } => assert_eq!(error.code, FilesErrorCode::CancelledByUser),
+        other => panic!("refus attendu, reçu {other:?}"),
+    }
+    assert!(!target.exists());
+    assert_eq!(parts(&dir), 0);
 
     agent.stop().await;
     server.stop().await;

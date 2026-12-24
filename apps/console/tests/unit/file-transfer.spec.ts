@@ -269,6 +269,27 @@ describe('récupération depuis le poste', () => {
   })
 })
 
+describe('fin par l’utilisateur du poste (#288)', () => {
+  const failed = control({ type: 'failed', error: { code: 'cancelled_by_user', message: 'x' } })
+
+  it.each([
+    ['envoi', (deps: TransferDeps) => uploadFile(deps, { machineId: MACHINE, path: '/tmp/a', file: new Blob([content(10)]), overwrite: false })],
+    ['récupération', (deps: TransferDeps) => downloadFile(deps, { machineId: MACHINE, path: '/tmp/a' })],
+  ])('%s : motif propre, aucune reprise', async (_name, run) => {
+    const { deps, posted } = fakeDeps()
+    const result = run(deps)
+    const socket = await nextSocket(1)
+    socket.open()
+    socket.receive(control({ type: 'ready', offset: 0, size: 10 }))
+    socket.receive(failed)
+    socket.drop(1000)
+    expect(await result).toEqual({ ok: false, key: 'cancelled_by_user', canonical: null })
+    await settle()
+    expect(posted).toHaveLength(1)
+    expect(FakeSocket.instances).toHaveLength(1)
+  })
+})
+
 describe('fil d’Ariane de l’explorateur (recette du 9/12, écart L)', () => {
   const crumbs = (path: string) => pathCrumbs(path).map((c) => [c.label, c.path])
 

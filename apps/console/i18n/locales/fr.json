@@ -2961,6 +2961,7 @@
       "integrity": "Empreinte différente : le fichier a été écarté.",
       "changed": "Le fichier a changé pendant la lecture.",
       "cancelled": "Transfert annulé.",
+      "cancelled_by_user": "L’utilisateur de l’appareil a mis fin au transfert.",
       "unsupported": "Fonction non prise en charge par cet agent.",
       "protocol": "Échange inattendu avec le relais.",
       "io": "Erreur d’écriture ou de lecture sur l’appareil (disque plein ?).",

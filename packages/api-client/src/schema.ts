@@ -2533,7 +2533,7 @@ export interface components {
          * @description Cause d'un refus de l'agent, stable : la console la traduit.
          * @enum {string}
          */
-        FilesErrorCodeDto: "invalid_path" | "not_found" | "access_denied" | "redirected" | "is_link" | "already_exists" | "not_a_file" | "not_a_directory" | "not_empty" | "too_large" | "busy" | "integrity" | "changed" | "cancelled" | "unsupported" | "protocol" | "io" | "other";
+        FilesErrorCodeDto: "invalid_path" | "not_found" | "access_denied" | "redirected" | "is_link" | "already_exists" | "not_a_file" | "not_a_directory" | "not_empty" | "too_large" | "busy" | "integrity" | "changed" | "cancelled" | "cancelled_by_user" | "unsupported" | "protocol" | "io" | "other";
         /** @description Refus de l'agent sur une opération de fichiers. */
         FilesErrorDto: {
             /** @description Chemin canonique, pour `redirected`. */
