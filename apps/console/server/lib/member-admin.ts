@@ -19,10 +19,12 @@
 // - la cible est un `memberId` résolu DANS l'organisation de la session (C1), jamais un identifiant de
 //   compte venu de la requête ; les règles se vérifient sous verrou (`for update`) dans la transaction qui
 //   applique l'action ;
+// - liens de réinitialisation : `RESET_LINK_LIMIT` par administrateur et par personne visée (toutes
+//   organisations confondues), 429 au-delà ;
 // - chaque action est auditée (S8), refus compris ; la personne visée est prévenue par courriel, lien
 //   construit sur l'URL de base de l'installation.
 
-import { createError, defineEventHandler, getRequestHeaders, getRouterParam, readBody, type H3Event } from 'h3'
+import { createError, defineEventHandler, getRequestHeaders, getRouterParam, setResponseHeader, type H3Event } from 'h3'
 import type { Pool, PoolClient } from 'pg'
 
 import { can, hasRole, isInstanceAdmin } from '../../shared/access'
@@ -32,6 +34,8 @@ import { CLIENT_IP_HEADER } from './ip-filter-handler'
 import { accountNoticeMail, localeFromHeaders, type AccountNoticeKind } from './mail-templates'
 import type { Mailer } from './mailer'
 import { revokeOAuthTokensOfUser } from './mcp-tokens'
+import { CONSOLE_JSON_MAX_BODY_BYTES, readJsonBodyWithin } from './body-limit'
+import { createRateLimiter } from './rate-limit'
 
 export const MEMBER_ACTIONS = ['disable', 'enable', 'require-two-factor', 'reset-two-factor', 'require-password-change', 'send-password-reset', 'revoke-sessions'] as const
 export type MemberAction = (typeof MEMBER_ACTIONS)[number]
@@ -46,6 +50,9 @@ export const STEP_UP_ACTIONS: ReadonlySet<MemberAction> = new Set(['disable', 'e
 
 /** Actions qui affaiblissent ou coupent le compte ENTIER : refusées sur un compte partagé avec une autre organisation. */
 export const ACCOUNT_WIDE_ACTIONS: ReadonlySet<MemberAction> = new Set(['reset-two-factor', 'revoke-sessions'])
+
+/** Liens de réinitialisation envoyés : au plus `max` par fenêtre, par administrateur ET par personne visée, toutes organisations confondues. */
+export const RESET_LINK_LIMIT = { max: 3, windowMs: 10 * 60 * 1000 } as const
 
 /** Action d'audit de chaque action (famille `member`, libellés `audit.actions.member.*`). */
 export const MEMBER_ACTION_AUDIT: Record<MemberAction, string> = {
@@ -146,7 +153,7 @@ interface TargetAccount {
 }
 
 function fail(status: number, code: string) {
-  return createError({ statusCode: status, statusMessage: status === 403 ? 'Forbidden' : status === 404 ? 'Not Found' : status === 401 ? 'Unauthorized' : 'Conflict', data: { code } })
+  return createError({ statusCode: status, statusMessage: status === 403 ? 'Forbidden' : status === 404 ? 'Not Found' : status === 401 ? 'Unauthorized' : status === 429 ? 'Too Many Requests' : 'Conflict', data: { code } })
 }
 
 /**
@@ -202,13 +209,25 @@ function headersOf(event: H3Event): Headers {
 
 /** POST /api/console/members/:memberId/actions, corps `{ action }` : une action sur un membre de l'organisation active. */
 export function createMemberActionHandler(deps: MemberActionDeps) {
+  // En mémoire du processus, comme les autres limites de la console (une seule instance, rate-limit.ts).
+  const resetsByActor = createRateLimiter(RESET_LINK_LIMIT.max, RESET_LINK_LIMIT.windowMs)
+  const resetsByTarget = createRateLimiter(RESET_LINK_LIMIT.max, RESET_LINK_LIMIT.windowMs)
+  /** Compte un envoi dans les deux fenêtres ; rend les secondes à attendre si l'une est pleine, sans rien compter. */
+  const resetLinkWait = (actorUserId: string, targetUserId: string): number | null => {
+    const at = Date.now()
+    const actorWait = resetsByActor.hit(actorUserId, at)
+    if (actorWait !== null) return actorWait
+    const targetWait = resetsByTarget.hit(targetUserId, at)
+    if (targetWait !== null) resetsByActor.release(actorUserId, at)
+    return targetWait
+  }
   return defineEventHandler(async (event) => {
     const headers = headersOf(event)
     const session = await deps.auth().api.getSession({ headers })
     if (!session) throw fail(401, 'UNAUTHORIZED')
     const organizationId = (session.session as { activeOrganizationId?: string | null }).activeOrganizationId
     if (!organizationId) throw fail(409, 'NO_ACTIVE_ORGANIZATION')
-    const body = (await readBody(event).catch(() => null)) as { action?: unknown } | null
+    const body = (await readJsonBodyWithin(event, CONSOLE_JSON_MAX_BODY_BYTES)) as { action?: unknown } | null
     const action = body?.action
     if (!isMemberAction(action)) throw createError({ statusCode: 400, statusMessage: 'Bad Request', data: { code: 'INVALID_ACTION' } })
     const rawMemberId = getRouterParam(event, 'memberId') ?? ''
@@ -285,6 +304,17 @@ export function createMemberActionHandler(deps: MemberActionDeps) {
           console.error('[audit] écriture impossible', MEMBER_ACTION_AUDIT[action], error)
         }
         throw fail(decision.status, decision.code)
+      }
+      const wait = action === 'send-password-reset' ? resetLinkWait(session.user.id, (member as MemberRowLocked).userId) : null
+      if (wait !== null) {
+        await client.query('rollback')
+        try {
+          await audit('failure', organizationId, { error: 'RESET_LINK_RATE_LIMITED' })
+        } catch (error) {
+          console.error('[audit] écriture impossible', MEMBER_ACTION_AUDIT[action], error)
+        }
+        setResponseHeader(event, 'retry-after', wait)
+        throw fail(429, 'RESET_LINK_RATE_LIMITED')
       }
       await applyAction(client, action, organizationId, member as MemberRowLocked, account as TargetAccount)
       await client.query('commit')

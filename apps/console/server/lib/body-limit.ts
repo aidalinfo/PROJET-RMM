@@ -8,7 +8,7 @@
 // jamais lu, et la connexion ne peut pas servir une autre requête.
 
 import type { H3Event } from 'h3'
-import { readRawBody } from 'h3'
+import { createError, getRequestHeader, readRawBody, setResponseHeader } from 'h3'
 
 import { normalizeRequestPath } from './ip-filter'
 
@@ -97,6 +97,37 @@ export async function readEventBodyWithin(event: H3Event, max: number): Promise<
     return body.length > max ? { ok: false, reason: 'too_large' } : { ok: true, body }
   }
   return readBoundedBody(req, max)
+}
+
+/** Borne des routes JSON de la console (inscription, onboarding, actions sur un membre) : quelques champs de formulaire. */
+export const CONSOLE_JSON_MAX_BODY_BYTES = 16 * 1024
+/** Callback d'Openapi : le prestataire poste l'objet de la signature entier. */
+export const ESIGN_CALLBACK_MAX_BODY_BYTES = 1024 * 1024
+
+/** Types qu'un formulaire HTML sait envoyer : jamais lus comme du JSON. */
+const NOT_JSON = /^\s*(?:text\/|multipart\/|application\/x-www-form-urlencoded)/i
+
+/**
+ * Corps JSON d'une route de la console, lu dans la borne. Au-delà : 413 et connexion fermée. Corps absent,
+ * illisible ou d'un autre type : `null`, à refuser par la validation de la route.
+ */
+export async function readJsonBodyWithin(event: H3Event, max: number): Promise<unknown> {
+  const read = await readEventBodyWithin(event, max).catch((error: unknown) => {
+    console.warn('[corps] lecture interrompue', error instanceof Error ? error.message : error)
+    return null
+  })
+  if (!read) return null
+  if (!read.ok) {
+    setResponseHeader(event, 'connection', 'close')
+    throw createError({ statusCode: 413, statusMessage: 'Payload Too Large', data: { code: 'PAYLOAD_TOO_LARGE' } })
+  }
+  if (read.body.length === 0 || NOT_JSON.test(getRequestHeader(event, 'content-type') ?? '')) return null
+  try {
+    return JSON.parse(read.body.toString('utf8')) as unknown
+  } catch {
+    // JSON mal formé : même réponse qu'un corps vide.
+    return null
+  }
 }
 
 /** Borne des routes de Better Auth (`/api/auth/**`) : formulaires et JSON de quelques Kio. */

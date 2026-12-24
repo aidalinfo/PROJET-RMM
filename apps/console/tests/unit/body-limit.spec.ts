@@ -13,7 +13,14 @@ import type { AddressInfo } from 'node:net'
 import { createApp, defineEventHandler, setResponseHeader, setResponseStatus, toNodeListener, type EventHandler } from 'h3'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { AUTH_MAX_BODY_BYTES, authBodyLimit, readBoundedBody, readEventBodyWithin, STRIPE_WEBHOOK_MAX_BODY_BYTES } from '../../server/lib/body-limit'
+import type { Auth } from '../../server/lib/auth'
+import { AUTH_MAX_BODY_BYTES, authBodyLimit, CONSOLE_JSON_MAX_BODY_BYTES, ESIGN_CALLBACK_MAX_BODY_BYTES, readBoundedBody, readEventBodyWithin, readJsonBodyWithin, STRIPE_WEBHOOK_MAX_BODY_BYTES } from '../../server/lib/body-limit'
+import { createMemberActionHandler } from '../../server/lib/member-admin'
+import { OPENAPI_CALLBACK_SECRET_HEADER } from '../../server/lib/onboarding/esign'
+import { createOnboardingLookupHandler, createOpenapiCallbackHandler } from '../../server/lib/onboarding/handlers'
+import type { OnboardingService } from '../../server/lib/onboarding/service'
+import { createSignupCompleteHandler, createSignupOrganizationHandler, createSignupRequestHandler } from '../../server/lib/signup/handlers'
+import type { SignupService } from '../../server/lib/signup/service'
 
 const MIB = 1024 * 1024
 /** Octets lus sur la socket au-delà de la borne, tampons compris : bien en dessous du Mio envoyé. */
@@ -190,5 +197,67 @@ describe('#296 : serveur HTTP réel, corps en chunked sans Content-Length', () =
     const over = await postSmall(served.port, '/api/public/lead', ['x'.repeat(8 * 1024), 'y'], { ...headers, 'x-rmm-client-ip': '203.0.113.10' })
     expect([over.status, JSON.parse(over.body), over.connection]).toEqual([413, { error: 'payload_too_large' }, 'close'])
     expect(fetchSpy).not.toHaveBeenCalled()
+  })
+})
+
+describe('routes JSON de la console : corps borné', () => {
+  const ORIGIN = 'https://console.example.test'
+  const SECRET = 's'.repeat(32)
+  const session = { user: { id: 'user-1', email: 'personne@exemple.test', emailVerified: true }, session: { activeOrganizationId: 'org-1' } }
+  const auth = () => ({ api: { getSession: async () => session } }) as unknown as Auth
+  const unused = (): never => {
+    throw new Error('ne doit pas être appelé')
+  }
+
+  /** Chaque route, avec un service espion : `calls` reste vide tant que le corps n'est pas accepté. */
+  function routes(calls: string[]): Record<string, { handler: EventHandler; max: number }> {
+    const spy = (name: string) => async () => {
+      calls.push(name)
+      return {}
+    }
+    const signup = { request: spy('request'), complete: spy('complete'), createOrganization: spy('createOrganization') } as unknown as SignupService
+    const onboarding = { lookup: spy('lookup'), onProviderCallback: spy('callback') } as unknown as OnboardingService
+    const signupDeps = { service: () => signup, baseUrl: () => ORIGIN, auth }
+    return {
+      'inscription : demande': { handler: createSignupRequestHandler(signupDeps), max: CONSOLE_JSON_MAX_BODY_BYTES },
+      'inscription : compte': { handler: createSignupCompleteHandler(signupDeps), max: CONSOLE_JSON_MAX_BODY_BYTES },
+      'inscription : organisation': { handler: createSignupOrganizationHandler(signupDeps), max: CONSOLE_JSON_MAX_BODY_BYTES },
+      onboarding: { handler: createOnboardingLookupHandler({ auth, service: () => onboarding }), max: CONSOLE_JSON_MAX_BODY_BYTES },
+      'callback Openapi': { handler: createOpenapiCallbackHandler({ service: () => onboarding, callbackSecret: () => SECRET }), max: ESIGN_CALLBACK_MAX_BODY_BYTES },
+      'action sur un membre': { handler: createMemberActionHandler({ auth, pool: unused, audit: unused, mailer: unused, baseUrl: () => ORIGIN }), max: CONSOLE_JSON_MAX_BODY_BYTES },
+    }
+  }
+  const headers = { origin: ORIGIN, 'x-rmm-client-ip': '203.0.113.20', [OPENAPI_CALLBACK_SECRET_HEADER]: SECRET }
+
+  it.each(Object.keys(routes([])))('%s : 413 au-delà de la borne, lecture arrêtée, rien n’est exécuté', async (name) => {
+    const calls: string[] = []
+    const { handler, max } = routes(calls)[name]!
+    const served = await serve(handler)
+    await postChunked(served.port, '/', max + MIB, headers)
+    expect(served.responses[0]?.status).toBe(413)
+    expect(served.responses[0]?.bytesRead).toBeLessThan(max + SOCKET_SLACK)
+    // Un octet de trop, requête terminée : la réponse se lit et la connexion se ferme.
+    const over = await postSmall(served.port, '/', ['x'.repeat(max), 'y'], headers)
+    expect([over.status, JSON.parse(over.body).data, over.connection]).toEqual([413, { code: 'PAYLOAD_TOO_LARGE' }, 'close'])
+    expect(calls).toEqual([])
+  })
+
+  it('corps ordinaires : acceptés', async () => {
+    const calls: string[] = []
+    const all = routes(calls)
+    for (const [name, body] of [['inscription : demande', { email: 'a@b.test' }], ['onboarding', { number: '1' }], ['callback Openapi', { data: { id: 'abc-1' } }]] as const) {
+      const served = await serve(all[name]!.handler)
+      expect((await postSmall(served.port, '/', [JSON.stringify(body)], headers)).status, name).toBe(200)
+    }
+    expect(calls).toEqual(['request', 'lookup', 'callback'])
+  })
+
+  it('readJsonBodyWithin : JSON lu ; vide, mal formé ou envoyé comme un formulaire : null', async () => {
+    const served = await serve(defineEventHandler(async (event) => ({ read: await readJsonBodyWithin(event, 64) })))
+    const read = async (parts: string[], type = 'application/json') => JSON.parse((await postSmall(served.port, '/', parts, { 'content-type': type })).body).read
+    expect(await read(['{"a":', '1}'])).toEqual({ a: 1 })
+    expect(await read(['{"a":'])).toBeNull()
+    expect(await read([''])).toBeNull()
+    for (const type of ['text/plain', 'application/x-www-form-urlencoded', 'multipart/form-data; boundary=x']) expect(await read(['{"a":1}'], type), type).toBeNull()
   })
 })

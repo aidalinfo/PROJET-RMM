@@ -160,6 +160,11 @@ jeton (30 minutes) et le même courriel que « Mot de passe oublié ». L'admini
 Better Auth ne signale pas un échec d'envoi : `sendPasswordResetLink` relève le résultat réel, et la route
 répond `RESET_LINK_NOT_SENT` (audit en échec) si le courriel n'est pas parti.
 
+Envois limités (`RESET_LINK_LIMIT`) : 3 par période de 10 minutes, par administrateur et par personne visée, toutes
+organisations confondues. Au-delà,
+429 `RESET_LINK_RATE_LIMITED` avec `Retry-After`, audité. Une demande refusée par les règles ne compte pas ; un envoi
+en échec compte. Compteurs en mémoire du processus, comme les autres limites de la console.
+
 La réponse porte `notified` : `true`, `false` (envoi raté) ou `null` (aucun courriel prévu : déconnexion des
 sessions).
 

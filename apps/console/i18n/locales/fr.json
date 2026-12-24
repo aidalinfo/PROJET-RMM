@@ -713,6 +713,7 @@
     "TWO_FACTOR_NOT_ENABLED": "Ce membre n’a pas de double authentification à réinitialiser.",
     "ACCOUNT_MANAGED_ELSEWHERE": "Ce compte sert aussi hors de cette organisation : cette action toucherait ses autres accès. Seul l’administrateur de l’instance peut la faire.",
     "RESET_LINK_NOT_SENT": "Le lien de réinitialisation n’a pas pu être envoyé. Réessayez plus tard.",
+    "RESET_LINK_RATE_LIMITED": "Trop de liens de réinitialisation envoyés : 3 au maximum par période de 10 minutes. Réessayez dans quelques minutes.",
     "MEMBER_ACTION_FAILED": "L’action n’a pas abouti. Réessayez.",
     "SIGN_UP_LINK_INVALID": "Ce lien n’est plus valable. S’il a déjà servi, connectez-vous ; sinon, demandez-en un autre.",
     "SIGN_UP_ACCOUNT_EXISTS": "Cette adresse a déjà un compte : connectez-vous.",
