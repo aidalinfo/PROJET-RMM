@@ -137,7 +137,8 @@ pub struct EventRecord {
     /// Message formaté par les métadonnées de l'éditeur, s'il en a.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
-    /// XML de l'événement tel que rendu par Windows.
+    /// XML de l'événement tel que rendu par Windows, sauf mention de troncature : l'agent coupe un
+    /// événement trop volumineux et l'indique dans le texte (#151).
     pub raw_xml: String,
     /// Événement que l'agent n'a pas su analyser, renvoyé en version réduite (#104) : seuls
     /// l'identifiant, le fournisseur et la date (si elle se lit) sont relevés dans le XML brut, les

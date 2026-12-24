@@ -8679,7 +8679,7 @@
           },
           "reduced": {
             "type": "boolean",
-            "description": "Événement que l'agent n'a pas su analyser, renvoyé en version réduite : seuls `record_id`,\n`provider` et `time_created` (sauf `time_unknown`) sont relevés, le reste vaut sa valeur par\ndéfaut ; `raw_xml` est complet. Faux pour un agent antérieur à ce marqueur."
+            "description": "Événement que l'agent n'a pas su analyser, renvoyé en version réduite : seuls `record_id`,\n`provider` et `time_created` (sauf `time_unknown`) sont relevés, le reste vaut sa valeur par\ndéfaut ; `raw_xml` est complet, sauf mention de troncature. Faux pour un agent antérieur à ce\nmarqueur."
           },
           "task": {
             "type": [

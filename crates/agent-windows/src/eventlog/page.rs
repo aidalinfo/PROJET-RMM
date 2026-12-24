@@ -4,15 +4,57 @@
 //! s'il reste une page. La lecture se fait du plus récent au plus ancien ; le curseur de la page
 //! suivante est l'`EventRecordID` du dernier enregistrement rendu, et la page suivante demande
 //! `EventRecordID < curseur` (voir [`super::build_query`]).
+//!
+//! Une page est aussi bornée en octets encodés ([`PAGE_BUDGET_BYTES`], #151) : au-delà, elle s'arrête
+//! plus tôt et son curseur permet de continuer. Un événement qui dépasse seul ce budget est tronqué,
+//! avec une marque visible ([`TRUNCATION_MARK`]) : il ne bloque jamais la lecture du journal.
+
+use std::time::{Duration, Instant};
+
+use rmm_protocol::MAX_CONTROL_FRAME_BYTES;
 
 use super::{EventLogError, EventPage, EventRecord, PageLimits};
+
+/// Budget d'une page, en octets une fois encodée en JSON : 1 Mio, le quart de la trame de contrôle.
+/// Bien en dessous de la trame, parce qu'un envoi qui dépasse son délai (30 s) coupe la session du
+/// poste : une page de 1 Mio passe encore sur une liaison montante d'environ 0,3 Mbit/s. Le serveur,
+/// lui, attend sa réponse 30 s lecture comprise : après une lecture de [`READ_DEADLINE`], il faut
+/// environ 0,6 Mbit/s.
+pub const PAGE_BUDGET_BYTES: usize = MAX_CONTROL_FRAME_BYTES / 4;
+
+/// Événements demandés à la source en une fois. Un lot est rendu en entier avant que la page ne
+/// s'arrête : un petit lot évite de rendre des événements volumineux pour les jeter et les relire à
+/// la page suivante.
+pub const MAX_BATCH_EVENTS: usize = 16;
+
+/// Durée au-delà de laquelle une page ne demande plus de lot. Une longue suite d'événements illisibles
+/// se parcourt sans rien rendre : sans échéance, la lecture dépasserait le délai du serveur (30 s) et
+/// retarderait l'arrêt du service, que rien n'interrompt.
+pub const READ_DEADLINE: Duration = Duration::from_secs(15);
+
+/// Marque d'un événement tronqué : en tête de son message (la passerelle ne garde que le début d'un
+/// long message, et la console en montre la première ligne) et à la coupure de son XML brut. Dans le
+/// texte plutôt que dans un champ du protocole : elle se voit aussi avec un serveur plus ancien et
+/// dans les exports ; bilingue, l'agent ne connaît pas la langue de la console.
+pub const TRUNCATION_MARK: &str = "[événement tronqué par l'agent · event truncated by the agent]";
+
+/// Forfait par enregistrement : noms des champs, nombres, date, ponctuation du JSON.
+const RECORD_OVERHEAD_BYTES: usize = 512;
+
+/// Part du message et du XML brut (chacun) d'un événement tronqué ; la réserve couvre les marques,
+/// le forfait et les champs courts.
+const TRUNCATED_TEXT_BYTES: usize = PAGE_BUDGET_BYTES / 2 - 8 * 1024;
+
+/// Part de chaque champ court (journal, source, ordinateur, SID) d'un événement tronqué.
+const TRUNCATED_FIELD_BYTES: usize = 1024;
 
 /// Source d'enregistrements déjà filtrés et triés du plus récent au plus ancien.
 ///
 /// Sous Windows : un résultat d'`EvtQuery` lu par `EvtNext`. Dans les tests : une source simulée.
 pub trait RecordSource {
-    /// Rend au plus `max` enregistrements suivants ; une liste vide signifie la fin.
-    fn next_batch(&mut self, max: usize) -> Result<Vec<EventRecord>, EventLogError>;
+    /// Lit au plus `max` événements suivants ; `None` signifie la fin du journal. Les événements
+    /// illisibles sont omis : une liste plus courte, ou même vide, n'est pas la fin.
+    fn next_batch(&mut self, max: usize) -> Result<Option<Vec<EventRecord>>, EventLogError>;
 }
 
 /// Taille de page effective : la taille demandée, ramenée au maximum configuré. Une taille (ou
@@ -27,11 +69,87 @@ pub fn effective_page_size(requested: u32, limits: &PageLimits) -> Result<u32, E
     Ok(requested.min(limits.max_page_size))
 }
 
-/// Lit une page de `page_size` enregistrements dans `source`, sans jamais lui en demander plus de
-/// `page_size + 1` au total.
+/// Taille d'un caractère dans une chaîne JSON encodée par `serde_json`.
+fn encoded_char_len(c: char) -> usize {
+    match c {
+        '"' | '\\' | '\n' | '\r' | '\t' | '\u{8}' | '\u{c}' => 2,
+        c if c < ' ' => 6,
+        c => c.len_utf8(),
+    }
+}
+
+fn encoded_text_len(text: &str) -> usize {
+    text.chars().map(encoded_char_len).sum()
+}
+
+/// Taille d'un enregistrement une fois encodé pour le serveur (majorant).
+fn encoded_record_len(record: &EventRecord) -> usize {
+    let optional = |text: &Option<String>| text.as_deref().map_or(0, encoded_text_len);
+    RECORD_OVERHEAD_BYTES
+        + encoded_text_len(&record.channel)
+        + encoded_text_len(&record.provider)
+        + encoded_text_len(&record.computer)
+        + encoded_text_len(&record.raw_xml)
+        + optional(&record.user_sid)
+        + optional(&record.message)
+}
+
+/// Coupe `text` à `max` octets encodés, entre deux caractères. Rend vrai s'il a été coupé.
+fn clip(text: &mut String, max: usize) -> bool {
+    let mut used = 0;
+    let cut = text.char_indices().find_map(|(at, c)| {
+        used += encoded_char_len(c);
+        (used > max).then_some(at)
+    });
+    if let Some(at) = cut {
+        text.truncate(at);
+        text.shrink_to_fit();
+    }
+    cut.is_some()
+}
+
+/// Ramène un enregistrement sous [`PAGE_BUDGET_BYTES`] et le marque ([`TRUNCATION_MARK`]).
+fn truncate_record(record: &mut EventRecord) {
+    for field in [
+        Some(&mut record.channel),
+        Some(&mut record.provider),
+        Some(&mut record.computer),
+        record.user_sid.as_mut(),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        clip(field, TRUNCATED_FIELD_BYTES);
+    }
+    if clip(&mut record.raw_xml, TRUNCATED_TEXT_BYTES) {
+        record.raw_xml.push_str(TRUNCATION_MARK);
+    }
+    record.message = Some(match record.message.take() {
+        Some(mut message) => {
+            clip(&mut message, TRUNCATED_TEXT_BYTES);
+            format!("{TRUNCATION_MARK} {message}")
+        }
+        None => TRUNCATION_MARK.to_owned(),
+    });
+}
+
+/// Lit une page de `page_size` enregistrements au plus dans `source`, sans jamais lui en demander
+/// plus de `page_size + 1` au total. La page s'arrête avant l'enregistrement qui la ferait dépasser
+/// [`PAGE_BUDGET_BYTES`], ou après [`READ_DEADLINE`] ; `next_cursor` désigne alors le dernier
+/// enregistrement inclus. Rien à rendre à l'échéance : [`EventLogError::Timeout`].
 pub fn read_page_from<S: RecordSource>(
     source: &mut S,
     page_size: u32,
+) -> Result<EventPage, EventLogError> {
+    let start = Instant::now();
+    read_page_until(source, page_size, || start.elapsed() >= READ_DEADLINE)
+}
+
+/// [`read_page_from`] avec une échéance fournie : `expired` est consulté entre deux lots.
+fn read_page_until<S: RecordSource>(
+    source: &mut S,
+    page_size: u32,
+    mut expired: impl FnMut() -> bool,
 ) -> Result<EventPage, EventLogError> {
     if page_size == 0 {
         return Err(EventLogError::InvalidPageSize(page_size));
@@ -39,19 +157,46 @@ pub fn read_page_from<S: RecordSource>(
     let page_size =
         usize::try_from(page_size).map_err(|_| EventLogError::InvalidPageSize(page_size))?;
     let wanted = page_size.saturating_add(1);
-    let mut records: Vec<EventRecord> = Vec::with_capacity(wanted);
-    while records.len() < wanted {
-        let remaining = wanted - records.len();
-        let mut batch = source.next_batch(remaining)?;
-        if batch.is_empty() {
+    let mut records: Vec<EventRecord> = Vec::new();
+    let mut bytes = 0usize;
+    let mut has_more = false;
+    while !has_more {
+        let max = (wanted - records.len()).min(MAX_BATCH_EVENTS);
+        let Some(batch) = source.next_batch(max)? else {
             break;
+        };
+        for mut record in batch {
+            if records.len() == page_size {
+                has_more = true;
+                break;
+            }
+            let mut size = encoded_record_len(&record);
+            if records.is_empty() {
+                // Le premier est toujours rendu : sans lui, le curseur n'avancerait pas.
+                if size > PAGE_BUDGET_BYTES {
+                    tracing::warn!(
+                        record_id = record.record_id,
+                        size,
+                        "événement du journal trop volumineux : tronqué"
+                    );
+                    truncate_record(&mut record);
+                    size = encoded_record_len(&record);
+                }
+            } else if bytes + size > PAGE_BUDGET_BYTES {
+                has_more = true;
+                break;
+            }
+            bytes += size;
+            records.push(record);
         }
-        // Une source qui rendrait plus que demandé ne doit pas faire déborder la page.
-        batch.truncate(remaining);
-        records.extend(batch);
+        if !has_more && expired() {
+            if records.is_empty() {
+                // Sans enregistrement, pas de curseur : une page vide passerait pour la fin.
+                return Err(EventLogError::Timeout);
+            }
+            has_more = true;
+        }
     }
-    let has_more = records.len() > page_size;
-    records.truncate(page_size);
     let next_cursor = if has_more {
         records.last().map(|record| record.record_id)
     } else {
@@ -141,15 +286,18 @@ mod tests {
     }
 
     impl RecordSource for FakeLog {
-        fn next_batch(&mut self, max: usize) -> Result<Vec<EventRecord>, EventLogError> {
+        fn next_batch(&mut self, max: usize) -> Result<Option<Vec<EventRecord>>, EventLogError> {
             self.largest_request = self.largest_request.max(max);
+            if self.next == 0 {
+                return Ok(None);
+            }
             let mut batch = Vec::new();
             while batch.len() < max.min(self.chunk) && self.next > 0 {
                 batch.push(record(self.next));
                 self.next -= 1;
             }
             self.delivered += batch.len();
-            Ok(batch)
+            Ok(Some(batch))
         }
     }
 
@@ -234,7 +382,7 @@ mod tests {
         let page = read_page_from(&mut log, 50).expect("page");
         assert_eq!(page.records.len(), 50);
         assert_eq!(log.delivered, 51);
-        assert_eq!(log.largest_request, 51);
+        assert_eq!(log.largest_request, MAX_BATCH_EVENTS);
         assert_eq!(page.records[0].record_id, 2_000_000);
         assert_eq!(page.next_cursor, Some(1_999_951));
     }
@@ -326,8 +474,10 @@ mod tests {
     struct Greedy;
 
     impl RecordSource for Greedy {
-        fn next_batch(&mut self, max: usize) -> Result<Vec<EventRecord>, EventLogError> {
-            Ok((0..(max as u64 + 10)).map(|i| record(1000 - i)).collect())
+        fn next_batch(&mut self, max: usize) -> Result<Option<Vec<EventRecord>>, EventLogError> {
+            Ok(Some(
+                (0..(max as u64 + 10)).map(|i| record(1000 - i)).collect(),
+            ))
         }
     }
 
@@ -383,7 +533,10 @@ mod tests {
     }
 
     impl RecordSource for RenderedLog {
-        fn next_batch(&mut self, max: usize) -> Result<Vec<EventRecord>, EventLogError> {
+        fn next_batch(&mut self, max: usize) -> Result<Option<Vec<EventRecord>>, EventLogError> {
+            if self.next == 0 {
+                return Ok(None);
+            }
             let mut batch = Vec::new();
             let mut taken = 0;
             while taken < max && self.next > 0 {
@@ -397,7 +550,7 @@ mod tests {
                     .map(|(_, kind)| *kind);
                 batch.extend(crate::eventlog::decode_event(rendered(id, bad)));
             }
-            Ok(batch)
+            Ok(Some(batch))
         }
     }
 
@@ -439,10 +592,68 @@ mod tests {
         assert_eq!(page.next_cursor, None);
     }
 
+    #[test]
+    fn des_lots_entierement_illisibles_ne_passent_pas_pour_la_fin_du_journal() {
+        // Les 40 événements les plus récents sont illisibles : plusieurs lots de suite sans rien à rendre.
+        let bad = (11..=50).map(|id| (id, Bad::Unrendered)).collect();
+        let mut log = RenderedLog::new(50, None, bad);
+        let page = read_page_from(&mut log, 5).expect("page");
+        assert_eq!(ids(&page), vec![10, 9, 8, 7, 6]);
+        assert_eq!(page.next_cursor, Some(6));
+    }
+
+    /// Échéance atteinte à la `n`-ième consultation, sans attente réelle.
+    fn expires_after(n: usize) -> impl FnMut() -> bool {
+        let mut asked = 0;
+        move || {
+            asked += 1;
+            asked >= n
+        }
+    }
+
+    #[test]
+    fn a_l_echeance_une_page_commencee_est_rendue_avec_son_curseur() {
+        // Dix événements lisibles, puis mille illisibles, puis d'autres lisibles.
+        let bad: Vec<_> = (1_001..=2_000).map(|id| (id, Bad::Unrendered)).collect();
+        // Page pleine (seul l'événement « +1 » manque), puis page partielle.
+        for (page_size, expected) in [(10, 10), (50, 10)] {
+            let mut log = RenderedLog::new(2_010, None, bad.clone());
+            let page = read_page_until(&mut log, page_size, expires_after(4)).expect("page");
+            assert_eq!(page.records.len(), expected);
+            assert_eq!(page.next_cursor, Some(2_001), "la suite reste accessible");
+            assert!(log.next > 1_900, "arrêt à l'échéance : {}", log.next);
+        }
+    }
+
+    #[test]
+    fn a_l_echeance_sans_rien_de_lisible_la_lecture_echoue_au_lieu_de_finir() {
+        let bad = (1..=1_000).map(|id| (id, Bad::Unrendered)).collect();
+        let mut log = RenderedLog::new(1_000, None, bad);
+        assert_eq!(
+            read_page_until(&mut log, 50, expires_after(3)),
+            Err(EventLogError::Timeout)
+        );
+        assert_eq!(log.next, 1_000 - 3 * MAX_BATCH_EVENTS as u64);
+    }
+
+    #[test]
+    fn une_page_pleine_en_octets_ne_lit_pas_loin_au_dela() {
+        let mut log = SizedLog {
+            next: 1_000,
+            make: |id| EventRecord {
+                raw_xml: "x".repeat(200_000),
+                ..record(id)
+            },
+        };
+        let page = read_page_from(&mut log, 200).expect("page");
+        assert_eq!(page.records.len(), 5);
+        assert_eq!(log.next, 1_000 - MAX_BATCH_EVENTS as u64, "un seul lot lu");
+    }
+
     struct Failing;
 
     impl RecordSource for Failing {
-        fn next_batch(&mut self, _max: usize) -> Result<Vec<EventRecord>, EventLogError> {
+        fn next_batch(&mut self, _max: usize) -> Result<Option<Vec<EventRecord>>, EventLogError> {
             Err(EventLogError::AccessDenied("Security".into()))
         }
     }
@@ -453,5 +664,147 @@ mod tests {
             read_page_from(&mut Failing, 3),
             Err(EventLogError::AccessDenied("Security".into()))
         );
+    }
+
+    /// Journal simulé dont chaque événement vient d'une fonction de son identifiant.
+    struct SizedLog<F> {
+        next: u64,
+        make: F,
+    }
+
+    impl<F: Fn(u64) -> EventRecord> RecordSource for SizedLog<F> {
+        fn next_batch(&mut self, max: usize) -> Result<Option<Vec<EventRecord>>, EventLogError> {
+            if self.next == 0 {
+                return Ok(None);
+            }
+            let mut batch = Vec::new();
+            while batch.len() < max && self.next > 0 {
+                batch.push((self.make)(self.next));
+                self.next -= 1;
+            }
+            Ok(Some(batch))
+        }
+    }
+
+    /// Lit la page qui suit `cursor` et vérifie que la réponse de l'agent s'encode.
+    fn encodable_page(
+        newest: u64,
+        cursor: Option<u64>,
+        page_size: u32,
+        make: impl Fn(u64) -> EventRecord,
+    ) -> EventPage {
+        let next = cursor.map_or(newest, |c| c.saturating_sub(1).min(newest));
+        let page = read_page_from(&mut SizedLog { next, make }, page_size).expect("page");
+        let reply = rmm_protocol::messages::AgentMessage::EventLogPage {
+            request_id: rmm_protocol::ids::RequestId::new_random(),
+            page: crate::protocol::event_page(page.clone(), page_size).expect("traduction"),
+        };
+        rmm_protocol::codec::encode(&reply).expect("la page tient dans une trame de contrôle");
+        page
+    }
+
+    #[test]
+    fn une_page_volumineuse_s_arrete_avant_la_trame_et_reprend_sans_perte() {
+        // #151 : 50 événements de 200 Ko, soit 10 Mo demandés en une page. Guillemets et caractères
+        // de contrôle : la taille qui compte est celle du JSON, pas celle du texte.
+        for text in [
+            "x".repeat(200_000),
+            "\"".repeat(100_000),
+            "\u{1}".repeat(33_000),
+        ] {
+            let make = |id| EventRecord {
+                raw_xml: text.clone(),
+                ..record(id)
+            };
+            let mut seen = Vec::new();
+            let mut cursor = None;
+            loop {
+                let page = encodable_page(50, cursor, 50, make);
+                assert!(!page.records.is_empty());
+                assert!(page.records.len() < 50, "page bornée en octets");
+                assert!(page.records.iter().all(|r| r.raw_xml == text), "intacts");
+                seen.extend(ids(&page));
+                match page.next_cursor {
+                    Some(next) => {
+                        assert_eq!(Some(&next), seen.last());
+                        cursor = Some(next);
+                    }
+                    None => break,
+                }
+            }
+            assert_eq!(seen, (1..=50).rev().collect::<Vec<_>>());
+        }
+    }
+
+    #[test]
+    fn un_evenement_trop_gros_est_tronque_avec_une_marque_et_n_arrete_pas_la_lecture() {
+        // Le deuxième événement dépasse seul la trame, dans tous ses champs.
+        let make = |id| {
+            if id != 2 {
+                return record(id);
+            }
+            let huge = "é\"".repeat(1_700_000);
+            EventRecord {
+                provider: huge.clone(),
+                message: Some(huge.clone()),
+                raw_xml: huge,
+                ..record(id)
+            }
+        };
+        let first = encodable_page(3, None, 50, make);
+        assert_eq!(ids(&first), vec![3]);
+        assert_eq!(first.next_cursor, Some(3));
+
+        let second = encodable_page(3, first.next_cursor, 50, make);
+        assert_eq!(second.records[0].record_id, 2);
+        let message = second.records[0].message.as_deref().expect("message");
+        assert!(message.starts_with(&format!("{TRUNCATION_MARK} é")));
+        assert!(second.records[0].raw_xml.starts_with('é'));
+        assert!(second.records[0].raw_xml.ends_with(TRUNCATION_MARK));
+
+        let mut seen = ids(&second);
+        let mut cursor = second.next_cursor;
+        while let Some(before) = cursor {
+            let page = encodable_page(3, Some(before), 50, make);
+            seen.extend(ids(&page));
+            cursor = page.next_cursor;
+        }
+        assert_eq!(seen, vec![2, 1]);
+    }
+
+    #[test]
+    fn un_evenement_trop_gros_sans_message_porte_quand_meme_la_marque() {
+        let page = encodable_page(1, None, 1, |id| EventRecord {
+            raw_xml: "x".repeat(5 * 1024 * 1024),
+            ..record(id)
+        });
+        assert_eq!(page.records[0].message.as_deref(), Some(TRUNCATION_MARK));
+        assert_eq!(page.next_cursor, None);
+    }
+
+    #[test]
+    fn la_taille_calculee_majore_celle_du_json() {
+        let text: String = (0u32..0x500)
+            .filter_map(char::from_u32)
+            .chain(['€', '\u{1F600}'])
+            .collect();
+        let json = serde_json::to_string(&text).expect("json");
+        assert_eq!(encoded_text_len(&text), json.len() - 2);
+
+        let full = EventRecord {
+            record_id: u64::MAX,
+            event_id: u16::MAX,
+            task: u16::MAX,
+            keywords: u64::MAX,
+            user_sid: Some(text.clone()),
+            message: Some(text.clone()),
+            raw_xml: text,
+            reduced: true,
+            time_unknown: true,
+            ..record(1)
+        };
+        let size = encoded_record_len(&full);
+        let record = crate::protocol::event_record(full).expect("traduction");
+        assert!(serde_json::to_string(&record).expect("json").len() <= size);
     }
 }

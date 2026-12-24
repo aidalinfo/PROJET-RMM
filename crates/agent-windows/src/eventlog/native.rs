@@ -24,6 +24,7 @@ use windows::Win32::System::EventLog::{
 use windows::core::{HSTRING, Owned, PCWSTR};
 
 use super::error::win32;
+use super::page::MAX_BATCH_EVENTS;
 use super::{
     EventLogError, EventPage, EventRecord, PageLimits, PageRequest, RecordSource, build_query,
     decode_event, effective_page_size, explain_disabled, read_page_from,
@@ -44,9 +45,6 @@ const _: () = {
 
 /// Délai d'attente d'`EvtNext`, en millisecondes.
 const NEXT_TIMEOUT_MS: u32 = 10_000;
-
-/// Nombre maximal de handles demandés par appel à `EvtNext`.
-const MAX_BATCH: usize = 256;
 
 /// Lit une page d'un journal, du plus récent au plus ancien.
 ///
@@ -125,18 +123,22 @@ struct QuerySource {
 }
 
 impl RecordSource for QuerySource {
-    fn next_batch(&mut self, max: usize) -> Result<Vec<EventRecord>, EventLogError> {
-        let mut raw = vec![0isize; max.clamp(1, MAX_BATCH)];
+    fn next_batch(&mut self, max: usize) -> Result<Option<Vec<EventRecord>>, EventLogError> {
+        let mut raw = vec![0isize; max.clamp(1, MAX_BATCH_EVENTS)];
         let mut returned = 0u32;
         // SAFETY : `raw` est un tampon valide de la taille annoncée ; `returned` est une sortie.
         let next = unsafe { EvtNext(*self.query, &mut raw, NEXT_TIMEOUT_MS, 0, &mut returned) };
         if let Err(error) = next {
             return match WIN32_ERROR::from_error(&error) {
-                Some(ERROR_NO_MORE_ITEMS) => Ok(Vec::new()),
+                Some(ERROR_NO_MORE_ITEMS) => Ok(None),
                 _ => Err(map_error("EvtNext", &self.channel, &error)),
             };
         }
         let count = (returned as usize).min(raw.len());
+        // Succès sans événement : la fin, pas un lot illisible à dépasser.
+        if count == 0 {
+            return Ok(None);
+        }
         // Tous les handles rendus sont possédés avant le premier rendu : une erreur sur l'un
         // ferme les autres.
         let events: Vec<Owned<EVT_HANDLE>> = raw[..count]
@@ -146,7 +148,8 @@ impl RecordSource for QuerySource {
             .collect();
 
         // Un événement illisible ne fait jamais échouer la page (#104) : il est rendu dégradé ou
-        // ignoré (`decode_event`), et les autres suivent.
+        // ignoré (`decode_event`), et les autres suivent. Un lot sans rien de lisible est rendu vide :
+        // seul `ERROR_NO_MORE_ITEMS` vaut la fin du journal.
         let mut records = Vec::with_capacity(events.len());
         for event in &events {
             let Some(mut record) = decode_event(render_xml(**event)) else {
@@ -158,7 +161,7 @@ impl RecordSource for QuerySource {
             record.message = self.format_message(&record.provider, **event);
             records.push(record);
         }
-        Ok(records)
+        Ok(Some(records))
     }
 }
 

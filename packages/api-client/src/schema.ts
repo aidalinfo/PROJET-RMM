@@ -2332,7 +2332,8 @@ export interface components {
             /**
              * @description Événement que l'agent n'a pas su analyser, renvoyé en version réduite : seuls `record_id`,
              *     `provider` et `time_created` (sauf `time_unknown`) sont relevés, le reste vaut sa valeur par
-             *     défaut ; `raw_xml` est complet. Faux pour un agent antérieur à ce marqueur.
+             *     défaut ; `raw_xml` est complet, sauf mention de troncature. Faux pour un agent antérieur à ce
+             *     marqueur.
              */
             reduced: boolean;
             task?: string | null;

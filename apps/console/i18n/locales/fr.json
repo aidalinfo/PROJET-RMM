@@ -1015,7 +1015,7 @@
     "unknownTime": "date illisible",
     "reduced": {
       "badge": "Illisible",
-      "hint": "L’agent n’a pas pu analyser cet événement : seuls le numéro d’enregistrement, la source et la date, quand elle se lit, ont été relevés. Le XML brut est complet."
+      "hint": "L’agent n’a pas pu analyser cet événement : seuls le numéro d’enregistrement, la source et la date, quand elle se lit, ont été relevés. Le XML brut est complet, sauf mention de troncature."
     },
     "pagination": {
       "page": "Page {page} · {size} événements au plus",

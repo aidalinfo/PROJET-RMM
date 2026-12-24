@@ -617,14 +617,40 @@ async fn sleep_until_opt(deadline: Option<Instant>) {
     }
 }
 
+/// Encode un message pour le serveur. Une réponse à une demande qui ne peut pas être encodée (trop
+/// grosse pour une trame de contrôle) est remplacée par une erreur corrélée : le serveur sait que rien
+/// ne viendra, au lieu d'attendre son délai (#151). `None` : message sans demande, abandonné.
+fn encode_or_explain(message: &AgentMessage) -> Option<String> {
+    let failure = match codec::encode(message) {
+        Ok(text) => return Some(text),
+        Err(failure) => failure,
+    };
+    let Some(correlation) = message.answers() else {
+        tracing::error!(error = %failure, "message non encodable abandonné");
+        return None;
+    };
+    tracing::error!(
+        error = %failure,
+        ?correlation,
+        "réponse non encodable : erreur envoyée à la place"
+    );
+    // `Internal` : un serveur plus ancien ne saurait pas lire un code nouveau.
+    let explained = AgentMessage::Error {
+        correlation,
+        error: ProtocolError {
+            code: AgentErrorCode::Internal,
+            message: format!("réponse impossible à transmettre : {failure}"),
+        },
+    };
+    codec::encode(&explained)
+        .inspect_err(|error| tracing::error!(%error, "erreur non encodable abandonnée"))
+        .ok()
+}
+
 async fn send(ws: &mut WsStream, message: &AgentMessage) -> Result<(), SessionEnd> {
-    let text = match codec::encode(message) {
-        Ok(text) => text,
-        Err(error) => {
-            // Message trop gros ou non sérialisable : on le perd, la connexion reste ouverte.
-            tracing::error!(%error, "message non encodable abandonné");
-            return Ok(());
-        }
+    let Some(text) = encode_or_explain(message) else {
+        // La connexion reste ouverte.
+        return Ok(());
     };
     match tokio::time::timeout(SEND_TIMEOUT, ws.send(Message::text(text))).await {
         Ok(Ok(())) => Ok(()),

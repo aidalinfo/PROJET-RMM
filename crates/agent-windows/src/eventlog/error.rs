@@ -69,7 +69,8 @@ pub enum EventLogError {
     #[error("requête refusée par le système : {0}")]
     InvalidQuery(String),
 
-    /// `EvtNext` n'a rien rendu dans le délai imparti.
+    /// `EvtNext` n'a rien rendu dans le délai imparti, ou aucun événement lisible n'a été trouvé avant
+    /// l'échéance de la page.
     #[error("délai dépassé pendant la lecture du journal")]
     Timeout,
 

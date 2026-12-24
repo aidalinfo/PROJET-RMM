@@ -13,10 +13,12 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use common::{AgentFiles, FakeServer, RunningAgent, is_connected};
 use rmm_agent::{Agent, AgentConfig, Platform, PlatformError, SystemDescription};
+use rmm_protocol::MAX_CONTROL_FRAME_BYTES;
+use rmm_protocol::eventlog::{EventLogFilter, EventLogName, EventLogPage, EventLogQuery};
 use rmm_protocol::handshake::{AgentCapability, Arch, OsFamily};
 use rmm_protocol::ids::RequestId;
 use rmm_protocol::inventory::Inventory;
-use rmm_protocol::messages::{AgentMessage, Correlation, ServerMessage};
+use rmm_protocol::messages::{AgentErrorCode, AgentMessage, Correlation, ServerMessage};
 use rmm_protocol::package::WindowsUpdate;
 
 const REGISTRY_ERROR: &str = "échec de RegOpenKeyExW : code 0x80070005 (Accès refusé.)";
@@ -109,7 +111,7 @@ impl Journal {
     }
 }
 
-fn agent(files: &AgentFiles, platform: Broken) -> Agent {
+fn agent(files: &AgentFiles, platform: impl Platform + 'static) -> Agent {
     Agent::new(
         files.config_path.clone(),
         AgentConfig::load(&files.config_path).expect("configuration"),
@@ -181,4 +183,96 @@ async fn un_releve_de_correctifs_en_echec_est_journalise_et_n_empeche_pas_l_inve
     let line = journal.warning("0x80240438");
     assert!(line.contains("correctifs Windows"), "{line}");
     assert!(!line.contains("SRV-CONFIDENTIEL"), "{line}");
+}
+
+/// Poste dont chaque réponse dépasse la trame de contrôle (4 Mio).
+struct Oversized;
+
+#[async_trait]
+impl Platform for Oversized {
+    fn describe(&self) -> SystemDescription {
+        SystemDescription {
+            os: OsFamily::Windows,
+            arch: Arch::X86_64,
+            hostname: "PC-01".into(),
+            os_version: "Windows 11".into(),
+        }
+    }
+
+    async fn event_log_page(
+        &self,
+        query: EventLogQuery,
+        _max_page_size: u32,
+    ) -> Result<EventLogPage, PlatformError> {
+        let record = serde_json::from_value(serde_json::json!({
+            "record_id": 1,
+            "log": "Application",
+            "provider": "Test",
+            "event_id": 1,
+            "level": "information",
+            "time_created": "2026-12-24T10:00:00Z",
+            "computer": "PC-01",
+            "raw_xml": "x".repeat(MAX_CONTROL_FRAME_BYTES),
+        }))
+        .expect("événement");
+        Ok(EventLogPage {
+            records: vec![record],
+            next_cursor: None,
+            page_size: query.page_size,
+        })
+    }
+
+    async fn list_windows_updates(&self) -> Result<Vec<WindowsUpdate>, PlatformError> {
+        Err(PlatformError::internal("x".repeat(MAX_CONTROL_FRAME_BYTES)))
+    }
+}
+
+/// #151 : une réponse trop grosse était abandonnée sans rien dire, et le serveur attendait son délai.
+#[tokio::test]
+async fn une_reponse_non_encodable_rend_une_erreur_correlee_sans_couper_la_connexion() {
+    let server = FakeServer::start().await;
+    let files = AgentFiles::new(&server.url(), server.tls().fingerprint(), None, "");
+    let mut running = RunningAgent::start(agent(&files, Oversized));
+    let (mut conn, _) = server.accept_session(30).await;
+    running.wait_for(is_connected).await;
+
+    let events = RequestId::new_random();
+    let query = EventLogQuery {
+        log: EventLogName::Application,
+        filter: EventLogFilter::default(),
+        page_size: 50,
+        cursor: None,
+    };
+    let updates = RequestId::new_random();
+    for (request_id, order) in [
+        (
+            events,
+            ServerMessage::EventLogQuery {
+                request_id: events,
+                query,
+            },
+        ),
+        // Une erreur dont le texte est lui-même trop gros garde aussi sa corrélation.
+        (
+            updates,
+            ServerMessage::ListWindowsUpdates {
+                request_id: updates,
+            },
+        ),
+    ] {
+        conn.send(&order).await;
+        let reply = tokio::time::timeout(std::time::Duration::from_secs(20), conn.recv())
+            .await
+            .expect("une réponse, pas un silence");
+        let AgentMessage::Error { correlation, error } = reply else {
+            panic!("erreur attendue");
+        };
+        assert_eq!(correlation, Correlation::Request(request_id));
+        assert_eq!(error.code, AgentErrorCode::Internal);
+        assert!(error.message.len() < 300, "message court");
+    }
+
+    conn.send(&ServerMessage::Ping { seq: 9 }).await;
+    assert_eq!(conn.recv().await, AgentMessage::Pong { seq: 9 });
+    running.stop().await;
 }

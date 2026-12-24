@@ -692,6 +692,29 @@ async fn un_export_s_arrete_au_volume_maximal_quel_que_soit_l_agent() {
     assert_eq!(export_failures(&app, &f).await, vec!["export_too_large"]);
 }
 
+/// #151 : l'agent borne ses pages en octets et peut en rendre de plus courtes que demandé, avec un
+/// curseur. L'export continue jusqu'au nombre demandé, sans prendre une page courte pour la fin.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn un_export_continue_apres_une_page_plus_courte_que_demande() {
+    let app = app().await;
+    let f = fleet(&app, "PC-01").await;
+    app.hub.set_rogue_event_log(Some(RogueEventLog::default()));
+    let token = app.token(&f.org, &random_user(), "viewer");
+    let id = f.machine.id;
+
+    let resp = app
+        .get(
+            &format!("/machines/{id}/event-logs/export?format=json&log=system&max_records=5"),
+            &token,
+        )
+        .await;
+    resp.expect(StatusCode::OK);
+    let records: Vec<Value> = serde_json::from_slice(&resp.body).expect("tableau JSON");
+    assert_eq!(records.len(), 5);
+    assert_eq!(queries(&app, &f).len(), 5, "un événement par page");
+}
+
 /// #114 (scénario de l'audit) : un agent qui rend toujours le même curseur ne fait pas tourner
 /// l'export : la page est refusée dès qu'elle ne recule pas.
 #[tokio::test(flavor = "multi_thread")]
