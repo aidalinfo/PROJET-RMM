@@ -23,6 +23,8 @@
 //! une reprise du même `transfer_id` est refusée ([`remember_ended`]).
 
 mod disk;
+#[cfg(unix)]
+mod rights;
 
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};

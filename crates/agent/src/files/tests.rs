@@ -448,6 +448,206 @@ async fn un_fichier_existant_n_est_remplace_que_sur_demande() {
     assert_eq!(fs::read(&target).expect("cible"), data);
 }
 
+/// Envoie `data` sur `target` avec écrasement ; rend l'issue du transfert.
+async fn overwrite(target: &Path, data: &[u8]) -> TransferStatus {
+    let mut order = order(TransferDirection::ToAgent, target, Some(digest_of(data)));
+    order.overwrite = true;
+    let (mut viewer, task) = start(prepare(FLAVOR, &order).await, CancellationToken::new());
+    viewer.control().await;
+    send_all(&viewer, data, 4).await;
+    viewer.control().await;
+    task.await.expect("tâche")
+}
+
+fn set_mode(path: &Path, mode: u32) {
+    use std::os::unix::fs::PermissionsExt;
+    fs::set_permissions(path, fs::Permissions::from_mode(mode)).expect("mode");
+}
+
+/// Propriétaire, groupe et mode complet (bits spéciaux compris).
+fn rights(path: &Path) -> (u32, u32, u32) {
+    use std::os::unix::fs::MetadataExt;
+    let metadata = fs::symlink_metadata(path).expect("métadonnées");
+    (metadata.uid(), metadata.gid(), metadata.mode() & 0o7777)
+}
+
+#[tokio::test]
+async fn un_ecrasement_conserve_le_mode_du_fichier_remplace() {
+    let (_guard, dir) = workdir();
+    for mode in [0o600, 0o640, 0o664, 0o755] {
+        let target = dir.join(format!("mode-{mode:o}"));
+        fs::write(&target, b"ancien").expect("cible");
+        set_mode(&target, mode);
+        let before = rights(&target);
+
+        assert!(matches!(
+            overwrite(&target, b"nouveau secret").await,
+            TransferStatus::Completed { .. }
+        ));
+        assert_eq!(fs::read(&target).expect("cible"), b"nouveau secret");
+        assert_eq!(rights(&target), before, "droits de {mode:o}");
+    }
+    assert!(parts(&dir).is_empty());
+}
+
+#[tokio::test]
+async fn un_ecrasement_ne_reprend_ni_setuid_ni_setgid() {
+    let (_guard, dir) = workdir();
+    let target = dir.join("special");
+    fs::write(&target, b"ancien").expect("cible");
+    set_mode(&target, 0o6750);
+    assert_eq!(rights(&target).2, 0o6750, "bits spéciaux posés");
+
+    assert!(matches!(
+        overwrite(&target, b"nouveau").await,
+        TransferStatus::Completed { .. }
+    ));
+    assert_eq!(rights(&target).2, 0o750);
+}
+
+/// Sous root : un autre propriétaire et un autre groupe. Sinon, un groupe secondaire du compte, seul
+/// changement permis sans privilège ; un compte sans groupe secondaire ne peut rien préparer.
+#[tokio::test]
+async fn un_ecrasement_conserve_proprietaire_et_groupe() {
+    let (_guard, dir) = workdir();
+    let target = dir.join("service.conf");
+    fs::write(&target, b"ancien").expect("cible");
+    let (uid, gid, _) = rights(&target);
+    let (owner, group) = if uid == 0 {
+        (12_345, 23_456)
+    } else {
+        let output = std::process::Command::new("id")
+            .arg("-G")
+            .output()
+            .expect("id -G");
+        let groups = String::from_utf8(output.stdout).expect("groupes");
+        let other = groups
+            .split_whitespace()
+            .map(|group| group.parse::<u32>().expect("gid"))
+            .find(|group| *group != gid);
+        let Some(other) = other else {
+            eprintln!("IGNORÉ : ni root ni groupe secondaire, propriétaire non modifiable");
+            return;
+        };
+        (uid, other)
+    };
+    std::os::unix::fs::chown(&target, Some(owner), Some(group)).expect("chown");
+    set_mode(&target, 0o640);
+
+    assert!(matches!(
+        overwrite(&target, b"nouveau").await,
+        TransferStatus::Completed { .. }
+    ));
+    assert_eq!(rights(&target), (owner, group, 0o640));
+}
+
+/// Liste d'accès POSIX (forme brute du noyau) : propriétaire `rw`, compte `uid` `r`, groupe
+/// propriétaire sans droit, masque `r`, autres sans droit. Le mode affiché est `0640`.
+#[cfg(target_os = "linux")]
+fn named_user_acl(uid: u32) -> Vec<u8> {
+    const NO_ID: u32 = u32::MAX;
+    let mut acl = 2u32.to_le_bytes().to_vec();
+    for (tag, perm, id) in [
+        (0x01u16, 6u16, NO_ID),
+        (0x02, 4, uid),
+        (0x04, 0, NO_ID),
+        (0x10, 4, NO_ID),
+        (0x20, 0, NO_ID),
+    ] {
+        acl.extend_from_slice(&tag.to_le_bytes());
+        acl.extend_from_slice(&perm.to_le_bytes());
+        acl.extend_from_slice(&id.to_le_bytes());
+    }
+    acl
+}
+
+/// Pose une liste d'accès ; `false` si le système de fichiers n'en a pas.
+#[cfg(target_os = "linux")]
+fn set_acl(path: &Path, name: &std::ffi::CStr, acl: &[u8]) -> bool {
+    let path = std::ffi::CString::new(text(path)).expect("chemin");
+    // SAFETY : chaînes terminées par un octet nul, tampon lisible de la longueur annoncée.
+    let status = unsafe {
+        libc::setxattr(
+            path.as_ptr(),
+            name.as_ptr(),
+            acl.as_ptr().cast(),
+            acl.len(),
+            0,
+        )
+    };
+    if status == 0 {
+        return true;
+    }
+    let error = std::io::Error::last_os_error();
+    assert_eq!(error.raw_os_error(), Some(libc::EOPNOTSUPP), "{error}");
+    eprintln!("IGNORÉ : pas de liste d'accès sur ce système de fichiers");
+    false
+}
+
+#[cfg(target_os = "linux")]
+fn acl_of(path: &Path) -> Option<Vec<u8>> {
+    let path = std::ffi::CString::new(text(path)).expect("chemin");
+    let mut value = vec![0u8; 1024];
+    // SAFETY : chaînes terminées par un octet nul, tampon inscriptible de la longueur annoncée.
+    let read = unsafe {
+        libc::getxattr(
+            path.as_ptr(),
+            c"system.posix_acl_access".as_ptr(),
+            value.as_mut_ptr().cast(),
+            value.len(),
+        )
+    };
+    let len = usize::try_from(read).ok()?;
+    value.truncate(len);
+    Some(value)
+}
+
+/// Sans la liste, le mode `0640` ouvrirait la lecture au groupe propriétaire, qui n'y avait pas droit.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn un_ecrasement_conserve_la_liste_d_acces() {
+    let (_guard, dir) = workdir();
+    let target = dir.join("acl.conf");
+    fs::write(&target, b"ancien").expect("cible");
+    let acl = named_user_acl(rights(&target).0);
+    if !set_acl(&target, c"system.posix_acl_access", &acl) {
+        return;
+    }
+    assert_eq!(rights(&target).2, 0o640);
+
+    assert!(matches!(
+        overwrite(&target, b"nouveau").await,
+        TransferStatus::Completed { .. }
+    ));
+    assert_eq!(acl_of(&target), Some(acl));
+    assert_eq!(rights(&target).2, 0o640);
+}
+
+/// Le temporaire hérite de la liste par défaut du répertoire : elle ne doit pas ouvrir un fichier qui
+/// n'en avait pas.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn un_ecrasement_n_ajoute_pas_la_liste_par_defaut_du_repertoire() {
+    let (_guard, dir) = workdir();
+    let target = dir.join("sans-acl.conf");
+    fs::write(&target, b"ancien").expect("cible");
+    set_mode(&target, 0o640);
+    if !set_acl(
+        &dir,
+        c"system.posix_acl_default",
+        &named_user_acl(rights(&dir).0),
+    ) {
+        return;
+    }
+
+    assert!(matches!(
+        overwrite(&target, b"nouveau").await,
+        TransferStatus::Completed { .. }
+    ));
+    assert_eq!(acl_of(&target), None);
+    assert_eq!(rights(&target).2, 0o640);
+}
+
 #[tokio::test]
 async fn les_liens_ne_sont_ni_ecrits_ni_lus_a_travers() {
     let (_guard, dir) = workdir();

@@ -222,7 +222,7 @@ pub enum FilesErrorCode {
     Busy,
     /// Empreinte reçue différente de l'empreinte attendue.
     Integrity,
-    /// Le fichier a changé pendant la lecture.
+    /// Le fichier a changé pendant le transfert (fichier lu, ou cible à remplacer).
     Changed,
     /// Abandon demandé par le technicien.
     Cancelled,
