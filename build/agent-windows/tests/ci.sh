@@ -355,6 +355,40 @@ check "Dockerfile Windows : secrets Azure montés par BuildKit, jamais en argume
   'grep -q "mount=type=secret,id=azure_client_secret" "$scripts/Dockerfile" && ! grep -Eqi "^ARG .*(AZURE|SECRET|TENANT|CLIENT)" "$scripts/Dockerfile"'
 check "Dockerfile Windows : jsign et osslsigncode vérifiés par SHA-256" \
   '[ "$(grep -c "sha256sum -c -" "$scripts/Dockerfile")" -ge 2 ] && grep -q "^ARG JSIGN_SHA256=[0-9a-f]\{64\}$" "$scripts/Dockerfile" && grep -q "^ARG OSSLSIGNCODE_SHA256=[0-9a-f]\{64\}$" "$scripts/Dockerfile"'
+# --- Étape à secrets isolée de la compilation (issue #291) -------------------------------------
+isolated() { sh "$scripts/check-etape-secrets.sh" "$1" > /dev/null 2>&1; }
+check "Dockerfile Windows : les secrets vont à une étape neuve, isolée de la compilation" 'isolated "$scripts/Dockerfile"'
+# Chaque régression est fabriquée depuis le vrai Dockerfile ; `cmp` prouve que la modification a pris.
+regression() { # <description> <expression sed>
+  sed "$2" "$scripts/Dockerfile" > "$work/Dockerfile.regression"
+  check "étape à secrets : $1" \
+    '! cmp -s "$scripts/Dockerfile" "$work/Dockerfile.regression" && ! isolated "$work/Dockerfile.regression"'
+}
+regression "signature dans l étape de compilation (forme d avant #291) refusée" '/^FROM .* AS sign$/d; /^COPY --from=builder/d'
+regression "étape dérivée de builder refusée" 's/^FROM .* AS sign$/FROM builder AS sign/'
+regression "image de base sans empreinte refusée" 's/^FROM \(.*\)@sha256:.* AS sign$/FROM \1 AS sign/'
+regression "autre chemin de builder copié refusé" 's|^COPY --from=builder /out/ /out/$|&\nCOPY --from=builder /usr/local/ /usr/local/|'
+regression "autre étape montée refusée" 's|^RUN --mount=type=secret,id=signing|RUN --mount=type=bind,from=builder,target=/b --mount=type=secret,id=signing|'
+regression "cargo appelé refusé" 's|^COPY --from=builder /out/ /out/$|&\nRUN cargo --version|'
+regression "secret de signature monté aussi dans builder refusé" 's|^RUN cargo fetch --locked$|RUN --mount=id=azure_client_secret,type=secret cargo fetch --locked|'
+regression "Dockerfile sans aucun secret refusé (contrôle sans objet)" 's/type=secret/type=tmpfs/'
+sed 's|^RUN cargo fetch --locked$|RUN --mount=type=secret,id=cache cargo fetch --locked|' "$scripts/Dockerfile" > "$work/Dockerfile.cache"
+check "étape à secrets : un secret étranger à la signature n est pas visé par ce contrôle" \
+  '! cmp -s "$scripts/Dockerfile" "$work/Dockerfile.cache" && isolated "$work/Dockerfile.cache"'
+check "Dockerfile Windows : entrées de la signature contrôlées avant le montage des secrets" \
+  'awk "/^RUN sh .*check-a-signer.sh \/out/ { seen = NR } /mount=type=secret/ && !s { s = NR } END { exit !(seen && s && seen < s) }" "$scripts/Dockerfile"'
+
+both="x86_64-pc-windows-msvc aarch64-pc-windows-msvc"
+to_sign() { sh "$scripts/check-a-signer.sh" "$work/a-signer" "$both" > /dev/null 2>&1; }
+win_dist "$work/a-signer"
+check "check-a-signer : un rmm-agent.exe par cible accepté" to_sign
+printf x > "$work/a-signer/x86_64-pc-windows-msvc/autre.exe"
+check "check-a-signer : binaire en trop refusé" '! to_sign'
+win_dist "$work/a-signer"; rm "$work/a-signer/aarch64-pc-windows-msvc/rmm-agent.exe"
+check "check-a-signer : binaire manquant refusé" '! to_sign'
+ln -s /run/secrets/azure_client_secret "$work/a-signer/aarch64-pc-windows-msvc/rmm-agent.exe"
+check "check-a-signer : lien symbolique refusé" '! to_sign'
+
 check "agent-windows.yml : aucun secret dans build-args, garde de signature au tag" \
   '! awk "/build-args: [|]/ { b = 1; next } b && /^ +[A-Z_]+=/ { print; next } { b = 0 }" "$root/.seve/workflows/agent-windows.yml" | grep -q "secrets[.]" && grep -q "check-dist.sh signe dist" "$root/.seve/workflows/agent-windows.yml"'
 
