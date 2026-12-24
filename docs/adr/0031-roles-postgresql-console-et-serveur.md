@@ -39,7 +39,7 @@ Option 2, choisie par le commanditaire le 7 décembre 2026.
   Rust.
 - `postgres/roles.sql`, idempotent, est appliqué en superutilisateur par le service `db-roles` à chaque
   `docker compose up`, avant rmm-server et `console-migrate`. Il traite aussi une installation existante
-  (tout au nom de `rmm`) et une base restaurée (`pg_restore --username=rmm --no-owner`).
+  (tout au nom de `rmm`) et une base restaurée.
 - Nouveau secret `RMM_DB_SERVER_PASSWORD` : `generate-secrets.sh` l'ajoute à un `.env` existant,
   `restaurer.sh` à une configuration restaurée qui ne l'a pas.
 
@@ -177,6 +177,29 @@ superutilisateur (`SET ROLE` n'y change rien, le code appelé en sort par `RESET
   sur expression, évalué par le planificateur) ; un rôle sans privilège couvre tous les cas.
 - Test : `test-roles.sh`, étape 9 (vidage piégé, témoin avec l'ancienne méthode) ; ordre et rôles des
   sessions dans `deploy/backup/tests/run.sh`.
-- Limite : pendant la restauration, le schéma `rmm` et le schéma `auth` sont remplis par le même rôle `rmm`.
-  Une contrainte piégée peut donc atteindre `auth` (pas le superutilisateur). Un vidage postérieur à une
+- ~~Limite : pendant la restauration, le schéma `rmm` et le schéma `auth` sont remplis par le même rôle `rmm`.
+  Une contrainte piégée peut donc atteindre `auth` (pas le superutilisateur).~~ Levée le même jour (issue
+  #368, ci-dessous). Un vidage postérieur à une
   compromission se relit avant d'être restauré (`docs/exploitation/sauvegarde.md` § 5).
+
+## Révision du 24 décembre 2026 (issue #368)
+
+Une contrainte `CHECK` du schéma `rmm`, évaluée en `rmm` par `pg_restore`, lisait les comptes et pouvait
+laisser dans `public` une fonction `SECURITY DEFINER` que `roles.sql` ne retire pas.
+
+- `restaurer.sh` applique `db-roles` sur la base encore vide, puis restaure en deux transactions : le schéma
+  `rmm` en `rmm_server`, **avant** que `auth` existe ; ensuite `auth` et `public` en `rmm`. Le code du schéma
+  `rmm` ne trouve aucun compte à lire et n'a aucun droit de créer dans `public` ou dans la base.
+- Avant toute écriture, le sommaire du vidage est lu (`pg_restore --list`) : un objet de `public` ou
+  de `auth` autre qu'une table et ses accessoires (séquence, contrainte, index, valeur par défaut) est refusé.
+  Les tables de `public` restent admises : l'ADR 0013 en laisse dans les sauvegardes anciennes. Un schéma étranger est signalé et n'est pas restauré.
+- Entre les deux transactions, le schéma `rmm` est refermé à `PUBLIC` et à `rmm` : une contrainte ou une valeur
+  par défaut de `auth` ou `public` ne peut pas appeler une fonction de `rmm`.
+- `pg_restore` s'arrête après le dernier objet demandé, avant les données de `rmm` : le reste du vidage est vidé
+  dans le conteneur, sinon `age`, interrompu, ferait échouer la restauration d'une sauvegarde saine.
+- Écarté : restaurer `auth` d'abord (piste de l'issue). Le résultat repose alors sur les seuls droits, les
+  comptes étant déjà là quand le code du vidage s'exécute.
+- Contrepartie : la restauration n'est plus une seule transaction. Un échec de la seconde laisse le parc sans
+  les comptes ; la pile n'est pas démarrée et le script dit comment repartir d'une base vierge.
+- Test : `test-roles.sh`, étape 11 (vidage piégé avec témoin, vidage sain comparé à sa source, vidage
+  antérieur aux rôles).

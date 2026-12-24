@@ -359,6 +359,40 @@ grep -q '3 machine(s) inscrite(s)' "$work/sortie" || fail "machines restaurées 
   || fail "la consigne finale fait lire la base restaurée au superutilisateur"
 grep -q -- '-U rmm_server -d rmm' "$work/sortie" || fail "consigne finale : suivi du parc sans le rôle rmm_server"
 ok "aucune session superutilisateur sur la base restaurée, ni dans la consigne finale"
+# Issue #368 : le schéma rmm est restauré par rmm_server, une fois les rôles posés et avant que auth existe.
+previous=0
+for step in 'pg_restore --list' 'run --rm --no-deps -T db-roles' 'pg_restore --username=rmm_server .*--schema=rmm$' \
+  'revoke all on schema rmm' 'create schema auth' 'pg_restore --username=rmm .*--schema=auth --schema=public$' 'delete from auth.session'; do
+  l=$(line_of "$step")
+  [ -n "$l" ] && [ "$l" -gt "$previous" ] || fail "journal : « $step » absent ou hors de l'ordre"
+  previous=$l
+done
+[ "$(grep -c 'pg_restore --username' "$journal")" = 2 ] || fail "restauration : pg_restore inattendu"
+ok "schéma rmm restauré par rmm_server avant auth, comptes restaurés ensuite par rmm, malgré un pg_restore qui ferme son entrée tôt"
+# Code dans public ou auth : refus avant de toucher à la base. Tables dans public (console antérieure au schéma auth) :
+# restaurées. Schéma étranger : signalé, non restauré.
+new_compose "$work/public-code"
+export FAUX_ETAT="$work/etat-public-code" FAUX_SOMMAIRE="$work/sommaire"
+mkdir -p "$FAUX_ETAT"
+printf '%s\n' '230; 1259 16500 TABLE public user rmm' '231; 1255 16501 FUNCTION public porte() rmm' \
+  '232; 1259 16502 TABLE auth session rmm' '233; 2620 16503 TRIGGER auth session vol rmm' > "$FAUX_SOMMAIRE"
+expect_code 5 "code dans les schémas public et auth du vidage" restore "$work/public-code"
+grep -q 'FUNCTION public porte()' "$work/sortie" || fail "refus sans nommer l'objet de public"
+grep -q 'TRIGGER auth session vol' "$work/sortie" || fail "refus sans nommer l'objet de auth"
+! grep -q 'TABLE' "$work/sortie" || fail "une table de public ou auth est refusée"
+[ ! -f "$FAUX_ETAT/base-restauree" ] && [ ! -f "$FAUX_ETAT/en-marche-rmm-server" ] \
+  || fail "base restaurée ou pile démarrée malgré le refus"
+new_compose "$work/public-tables"
+export FAUX_ETAT="$work/etat-public-tables" FAUX_SANS_AUTH=1
+mkdir -p "$FAUX_ETAT"
+printf '%s\n' '9; 2615 16500 SCHEMA - autre rmm' '230; 1259 16501 TABLE public user rmm' \
+  '3432; 0 16501 TABLE DATA public user rmm' '3300; 2606 16502 CONSTRAINT public user user_pkey rmm' > "$FAUX_SOMMAIRE"
+expect_code 0 "vidage antérieur au schéma auth, tables dans public" restore "$work/public-tables"
+grep -q 'NON restauré(s) : autre' "$work/sortie" || fail "schéma étranger non signalé"
+[ ! -f "$FAUX_ETAT/auth-cree" ] || fail "schéma auth créé pour un vidage qui n'en a pas"
+unset FAUX_SOMMAIRE FAUX_SANS_AUTH
+export FAUX_ETAT="$work/etat-vierge"
+ok "public et auth : code refusé avant toute restauration, tables acceptées ; schéma étranger signalé"
 vp="$FAUX_ETAT/volumes/rmm_packages-data"
 [ "$(cat "$vp/sha256/$pkg1")" = MSI-faux-premier-paquet ] || fail "paquet 1 non restauré"
 [ "$(cat "$vp/sha256/$pkg2")" = EXE-faux-second-paquet ] || fail "paquet 2 non restauré"

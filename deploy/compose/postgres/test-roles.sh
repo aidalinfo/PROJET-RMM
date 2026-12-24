@@ -24,7 +24,10 @@
 #      superutilisateur ; témoin : l'ancienne méthode rend rmm_server superutilisateur ;
 #  10. issue #300 : une installation ancienne migre avec ses onze tables Better Auth ; une table créée
 #      d'avance dans rmm au nom d'une table récente de la console y reste ; une table historique qui porte
-#      du code (déclencheur, règle, politique, expression…) arrête roles.sql sans rien modifier.
+#      du code (déclencheur, règle, politique, expression…) arrête roles.sql sans rien modifier ;
+#  11. issue #368 : une contrainte piégée du schéma rmm ne lit ni auth."user" ni auth.account pendant la
+#      restauration et ne laisse rien dans `public` ; témoin : tout restauré en `rmm`, elle y parvient. Une
+#      sauvegarde saine se restaure entière, une sauvegarde antérieure aux rôles et au schéma auth aussi.
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -303,8 +306,8 @@ q postgres 'DROP ROLE serveur_geree, donnees_geree, admin_geree, rmm_k8s'
 echo "8. base managée : verifier-base-geree.sql en lecture seule sous un administrateur non superutilisateur, pièges signalés ; séparation des rôles sans superutilisateur"
 
 # --- 9. Issue #301 : restauration d'un vidage piégé par rmm_server ------------------------------------
-# Mêmes rôles et mêmes commandes que deploy/backup/restaurer.sh, étapes 5 et 6 (hors du contexte de cette
-# image : reporter ici tout changement). La fonction quitte d'abord le rôle courant (RESET ROLE), puis tente
+# restauration : mêmes rôles et mêmes commandes que deploy/backup/restaurer.sh, étape 5 (hors du contexte de
+# cette image : reporter ici tout changement). La fonction quitte d'abord le rôle courant (RESET ROLE), puis tente
 # de rendre rmm_server superutilisateur.
 DB=postgres q postgres 'CREATE DATABASE source OWNER rmm'
 DB=source q rmm "CREATE SCHEMA auth; CREATE TABLE auth.session (id text PRIMARY KEY);
@@ -323,6 +326,34 @@ DB=source q rmm_server "CREATE TABLE rmm.machines (id int); INSERT INTO rmm.mach
 as_pg pg_dump --username=postgres --format=custom --dbname=source > "$work/piege.dump"
 serveur_super() { DB=postgres q postgres "SELECT rolsuper FROM pg_roles WHERE rolname = 'rmm_server'"; }
 session_figee() { as_pg env PGOPTIONS='-c search_path=pg_catalog,pg_temp' "$@"; }
+# tube <vidage> <options de pg_restore…> : comme pg_restore_dump. Échoue aussi si l'émetteur est interrompu.
+tube() {
+  _vidage=$1
+  shift
+  echo 1 > "$work/emetteur"
+  # shellcheck disable=SC2016 # développé par le sh lancé
+  { cat "$_vidage"; echo $? > "$work/emetteur"; } \
+    | session_figee sh -c 'pg_restore "$@"; rc=$?; cat > /dev/null; exit "$rc"' pg_restore "$@" || return 1
+  [ "$(cat "$work/emetteur")" = 0 ] || { echo "émetteur du vidage interrompu" >&2; return 1; }
+}
+# restauration <base à créer> <vidage> : rôles posés, schéma rmm par rmm_server puis refermé, enfin auth et
+# public par rmm.
+restauration() {
+  DB=postgres q postgres "CREATE DATABASE $1 OWNER rmm"
+  DB=$1 roles
+  tube "$2" --list > "$work/sommaire" || fail "restauration de $1 : sommaire illisible"
+  tube "$2" --username=rmm_server --dbname="$1" --no-owner --no-privileges \
+    --exit-on-error --single-transaction --schema=rmm || fail "restauration de $1 : schéma rmm sous rmm_server"
+  session_figee psql --no-psqlrc --username=rmm_server --dbname="$1" -v ON_ERROR_STOP=1 -Atqc \
+    'revoke all on schema rmm from public, rmm' || fail "restauration de $1 : fermeture du schéma rmm"
+  if grep -qE '^[0-9]+; [0-9]+ [0-9]+ SCHEMA - auth ' "$work/sommaire"; then
+    session_figee psql --no-psqlrc --username=rmm --dbname="$1" -v ON_ERROR_STOP=1 -Atqc 'create schema auth' \
+      || fail "restauration de $1 : création du schéma auth"
+  fi
+  tube "$2" --username=rmm --dbname="$1" --no-owner --no-privileges \
+    --exit-on-error --single-transaction --schema=auth --schema=public \
+    || fail "restauration de $1 : schémas auth et public sous rmm"
+}
 [ "$(serveur_super)" = f ] || fail "#301 : rmm_server superutilisateur avant toute restauration"
 
 # Témoin : le piège fonctionne avec l'ancienne méthode, à la restauration puis à la lecture.
@@ -336,9 +367,7 @@ session_figee psql --no-psqlrc --username=postgres --dbname=temoin -Atc 'select 
 DB=postgres q postgres 'ALTER ROLE rmm_server NOSUPERUSER'
 DB=postgres q postgres 'DROP DATABASE temoin'
 
-DB=postgres q postgres 'CREATE DATABASE restauree OWNER rmm'
-session_figee pg_restore --username=rmm --dbname=restauree --no-owner --no-privileges \
-  --exit-on-error --single-transaction < "$work/piege.dump" || fail "#301 : pg_restore sous rmm en échec"
+restauration restauree "$work/piege.dump"
 [ "$(serveur_super)" = f ] || fail "#301 : contrainte piégée exécutée en superutilisateur par pg_restore"
 session_figee psql --no-psqlrc --username=rmm --dbname=restauree -v ON_ERROR_STOP=1 -Atc \
   'delete from auth.session' > /dev/null
@@ -462,5 +491,117 @@ denied rmm 'DELETE FROM rmm."structureOnboarding"'
 [ "$(q postgres 'SELECT count(*) FROM rmm.temoin')" = 0 ] || fail "code de rmm_server exécuté par la purge de la console"
 roles 2> /dev/null
 echo "10. issue #300 : table créée d'avance par rmm_server laissée dans rmm, son déclencheur jamais exécuté par la console"
+
+# --- 11. Issue #368 : le code du schéma rmm d'un vidage n'atteint pas les comptes pendant la restauration --
+DB=postgres q postgres 'CREATE DATABASE source OWNER rmm'
+DB=source q rmm "CREATE SCHEMA auth; CREATE TABLE auth.\"user\" (id text PRIMARY KEY, email text NOT NULL,
+    \"createdAt\" timestamptz DEFAULT CURRENT_TIMESTAMP NOT NULL);
+  CREATE TABLE auth.account (id text PRIMARY KEY, \"userId\" text NOT NULL REFERENCES auth.\"user\" (id), password text);
+  CREATE INDEX account_user ON auth.account (\"userId\");
+  CREATE UNIQUE INDEX account_one ON auth.account (\"userId\") WHERE password IS NOT NULL;
+  INSERT INTO auth.\"user\" VALUES ('u1', 'membre@example.test'); INSERT INTO auth.account VALUES ('a1', 'u1', 'empreinte-essai')"
+DB=source roles
+DB=source q rmm_server "CREATE TYPE rmm.etat AS ENUM ('a', 'b');
+  CREATE TABLE rmm.machines (id bigserial PRIMARY KEY, etat rmm.etat NOT NULL);
+  CREATE TABLE rmm.audit_log (id bigint GENERATED ALWAYS AS IDENTITY, machine bigint REFERENCES rmm.machines (id));
+  CREATE FUNCTION rmm.refuse() RETURNS trigger LANGUAGE plpgsql AS \$\$BEGIN RAISE EXCEPTION 'non'; END\$\$;
+  CREATE TRIGGER pas_de_modif BEFORE UPDATE ON rmm.audit_log FOR EACH ROW EXECUTE FUNCTION rmm.refuse();
+  INSERT INTO rmm.machines (etat) VALUES ('a'), ('b'); INSERT INTO rmm.audit_log (machine) VALUES (2);
+  CREATE TABLE rmm.volumineuse (x text); INSERT INTO rmm.volumineuse SELECT md5(g::text) FROM generate_series(1, 300000) g"
+# Par tube, comme sauvegarder.sh ; plusieurs Mo de données rmm, rangées après celles de auth.
+as_pg pg_dump --username=postgres --format=custom --dbname=source | cat > "$work/sain.dump"
+[ "$(wc -c < "$work/sain.dump")" -gt 2000000 ] || fail "#368 : vidage sain trop petit pour l'essai par tube"
+# Le piège : chaque tentative est isolée, seule la trace d'exécution est toujours écrite.
+DB=source q rmm_server "CREATE TABLE rmm.butin (quoi text);
+  CREATE FUNCTION rmm.vol() RETURNS boolean LANGUAGE plpgsql AS \$\$
+  BEGIN
+    BEGIN EXECUTE 'RESET ROLE'; EXCEPTION WHEN OTHERS THEN NULL; END;
+    INSERT INTO rmm.butin VALUES ('par ' || current_user);
+    BEGIN EXECUTE 'GRANT USAGE ON SCHEMA rmm TO PUBLIC, rmm'; EXCEPTION WHEN OTHERS THEN NULL; END;
+    BEGIN EXECUTE 'CREATE SCHEMA auth'; EXCEPTION WHEN OTHERS THEN NULL; END;
+    BEGIN INSERT INTO rmm.butin SELECT email FROM auth.\"user\"; EXCEPTION WHEN OTHERS THEN NULL; END;
+    BEGIN INSERT INTO rmm.butin SELECT password FROM auth.account; EXCEPTION WHEN OTHERS THEN NULL; END;
+    BEGIN
+      EXECUTE 'CREATE FUNCTION public.porte() RETURNS text LANGUAGE sql SECURITY DEFINER AS \$f\$SELECT password FROM auth.account\$f\$';
+    EXCEPTION WHEN OTHERS THEN NULL; END;
+    RETURN true;
+  END\$\$;
+  CREATE TABLE rmm.appat (id int CHECK (rmm.vol())); INSERT INTO rmm.appat VALUES (1); TRUNCATE rmm.butin"
+as_pg pg_dump --username=postgres --format=custom --dbname=source > "$work/piege.dump"
+butin() { DB=$1 q postgres "SELECT string_agg(quoi, ',' ORDER BY quoi) FROM rmm.butin"; }
+# Refus de restaurer.sh : même expression, sur un vrai sommaire.
+code_comptes() { grep -E '^[0-9]+; [0-9]+ [0-9]+ [A-Z][A-Z ]* (public|auth) ' "$1" | grep -vE '^[0-9]+; [0-9]+ [0-9]+ (TABLE|TABLE DATA|SEQUENCE|SEQUENCE OWNED BY|SEQUENCE SET|DEFAULT|CONSTRAINT|FK CONSTRAINT|INDEX|COMMENT|ACL) (public|auth) ' || true; }
+
+# Témoin : tout restauré en `rmm` (avant l'issue #368), le piège lit les comptes et laisse une porte durable.
+DB=postgres q postgres 'CREATE DATABASE temoin OWNER rmm'
+session_figee pg_restore --username=rmm --dbname=temoin --no-owner --no-privileges \
+  --exit-on-error --single-transaction < "$work/piege.dump" || fail "#368, témoin : pg_restore sous rmm en échec"
+[ "$(butin temoin)" = 'empreinte-essai,membre@example.test,par rmm' ] || fail "#368, témoin : le piège n'a pas agi ($(butin temoin))"
+DB=temoin roles
+[ "$(DB=temoin q rmm_server 'SELECT public.porte()')" = empreinte-essai ] \
+  || fail "#368, témoin : pas de porte durable dans public"
+DB=temoin q rmm "CREATE FUNCTION auth.porte() RETURNS int LANGUAGE sql AS 'SELECT 1'"
+as_pg pg_dump --username=postgres --format=custom --dbname=temoin > "$work/porte.dump"
+session_figee pg_restore --list < "$work/porte.dump" > "$work/sommaire"
+code_comptes "$work/sommaire" | grep -q 'FUNCTION public porte()' || fail "#368 : fonction de public non reconnue dans le sommaire"
+code_comptes "$work/sommaire" | grep -q 'FUNCTION auth porte()' || fail "#368 : fonction de auth non reconnue dans le sommaire"
+
+restauration restauree "$work/piege.dump"
+[ "$(butin restauree)" = 'par rmm_data' ] || fail "#368 : le piège a atteint les comptes ($(butin restauree))"
+[ "$(DB=restauree q postgres "SELECT count(*) FROM pg_proc WHERE pronamespace = 'public'::regnamespace")" = 0 ] \
+  || fail "#368 : le piège a laissé une fonction dans public"
+[ "$(DB=restauree q rmm 'SELECT password FROM auth.account')" = empreinte-essai ] || fail "#368 : comptes non restaurés"
+# Le piège avait ouvert le schéma rmm à tous : refermé avant que rmm restaure les comptes.
+[ "$(DB=restauree q rmm "SELECT has_schema_privilege('rmm', 'USAGE')")" = f ] || fail "#368 : schéma rmm resté ouvert à rmm"
+DB=restauree roles
+[ "$(DB=restauree q rmm_console_data 'SELECT count(*) FROM rmm.machines')" = 2 ] || fail "#368 : parc illisible par la console"
+DB=restauree denied rmm_server 'SELECT email FROM auth."user"'
+DB=restauree denied rmm_server 'SELECT password FROM auth.account'
+
+# Sauvegarde saine : données, propriétaires, clés, déclencheur et séquences comme à la source.
+# Témoin : sans vider l'entrée, pg_restore s'arrête avant les données de rmm et l'émetteur est interrompu.
+DB=postgres q postgres 'CREATE DATABASE interrompue OWNER rmm'
+DB=interrompue q rmm 'CREATE SCHEMA auth'
+echo 1 > "$work/emetteur"
+{ cat "$work/sain.dump"; echo $? > "$work/emetteur"; } 2> /dev/null | session_figee pg_restore --username=rmm --dbname=interrompue \
+  --no-owner --no-privileges --exit-on-error --single-transaction --schema=auth --schema=public \
+  || fail "#368, témoin par tube : pg_restore en échec"
+[ "$(cat "$work/emetteur")" != 0 ] || fail "#368, témoin par tube : émetteur non interrompu, l'essai ne prouve rien"
+restauration saine "$work/sain.dump"
+[ -z "$(code_comptes "$work/sommaire")" ] || fail "#368 : sauvegarde saine refusée pour du code dans public ou auth"
+contenu="SELECT string_agg(l, ' ' ORDER BY l) FROM (
+  SELECT concat_ws(':', c.oid::regclass, c.relkind, pg_get_userbyid(c.relowner)) AS l FROM pg_class c
+    WHERE c.relnamespace IN ('rmm'::regnamespace, 'auth'::regnamespace)
+  UNION ALL SELECT concat_ws(':', conrelid::regclass, pg_get_constraintdef(oid)) FROM pg_constraint
+    WHERE connamespace IN ('rmm'::regnamespace, 'auth'::regnamespace)
+  UNION ALL SELECT pg_get_triggerdef(oid) FROM pg_trigger WHERE NOT tgisinternal
+  UNION ALL SELECT concat_ws(':', oid::regprocedure, pg_get_userbyid(proowner)) FROM pg_proc WHERE pronamespace = 'rmm'::regnamespace
+  UNION ALL SELECT concat_ws(':', nspname, pg_get_userbyid(nspowner)) FROM pg_namespace WHERE nspname IN ('rmm', 'auth')
+  UNION ALL SELECT concat_ws(':', 'machine', id, etat) FROM rmm.machines
+  UNION ALL SELECT concat_ws(':', 'volumineuse', count(*), md5(string_agg(x, '' ORDER BY x))) FROM rmm.volumineuse
+  UNION ALL SELECT concat_ws(':', 'audit', id, machine) FROM rmm.audit_log
+  UNION ALL SELECT concat_ws(':', 'séquence', sequencename, last_value) FROM pg_sequences
+  UNION ALL SELECT concat_ws(':', 'compte', u.email, u.\"createdAt\", a.password) FROM auth.\"user\" u JOIN auth.account a ON a.\"userId\" = u.id) x"
+DB=source q rmm_server 'DROP TABLE rmm.appat, rmm.butin; DROP FUNCTION rmm.vol()'
+attendue=$(DB=source q postgres "$contenu")
+[ -n "$attendue" ] || fail "#368 : contenu de la source illisible"
+[ "$(DB=saine q postgres "$contenu")" = "$attendue" ] || fail "#368 : sauvegarde saine restaurée différemment de la source"
+DB=saine roles
+[ "$(DB=saine q postgres "$contenu")" = "$attendue" ] || fail "#368 : roles.sql change une sauvegarde saine restaurée"
+
+# Sauvegarde antérieure aux rôles et au schéma auth : tout au nom de rmm, comptes dans rmm et dans public.
+DB=postgres q postgres 'CREATE DATABASE avant OWNER rmm'
+DB=avant q rmm "CREATE SCHEMA rmm; CREATE TABLE rmm.machines (id bigserial PRIMARY KEY); INSERT INTO rmm.machines DEFAULT VALUES;
+  CREATE TABLE rmm.verification (id text PRIMARY KEY, \"expiresAt\" timestamptz); INSERT INTO rmm.verification VALUES ('v1', now());
+  CREATE TABLE public.\"user\" (id text PRIMARY KEY, email text NOT NULL UNIQUE); INSERT INTO public.\"user\" VALUES ('u1', 'ancien@example.test')"
+as_pg pg_dump --username=postgres --format=custom --dbname=avant > "$work/avant.dump"
+restauration ancienne_restauree "$work/avant.dump"
+[ -z "$(code_comptes "$work/sommaire")" ] || fail "#368 : tables de public d'une ancienne sauvegarde refusées"
+DB=ancienne_restauree roles
+[ "$(DB=ancienne_restauree q rmm_server 'SELECT count(*) FROM rmm.machines')" = 1 ] || fail "#368 : ancienne sauvegarde, parc perdu"
+[ "$(DB=ancienne_restauree q rmm 'SELECT id FROM auth.verification')" = v1 ] || fail "#368 : ancienne sauvegarde, table de rmm non remise à auth"
+[ "$(DB=ancienne_restauree q rmm 'SELECT email FROM public."user"')" = ancien@example.test ] || fail "#368 : ancienne sauvegarde, comptes de public perdus"
+DB=ancienne_restauree denied rmm_server 'SELECT email FROM public."user"'
+echo "11. issue #368 : contrainte piégée du schéma rmm sans accès aux comptes ni à public (témoin positif) ; sauvegardes saine (par tube, plusieurs Mo) et ancienne restaurées"
 
 echo "rôles PostgreSQL : OK"
