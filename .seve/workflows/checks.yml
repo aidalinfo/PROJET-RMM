@@ -1,5 +1,5 @@
-# Jobs partagés par tache.yml (seve test) et ci.yml (gate du land, PR vers main).
-# AUCUN `if:` ni lecture du contexte `seve` dans ces jobs : la PR reprend alors en entier les jobs de la gate.
+# Jobs partagés par tache.yml (seve test) et ci.yml (gate du land, et `seve/gate` sur chaque PR vers main).
+# AUCUN `if:` ni lecture du contexte `seve` dans ces jobs : Sève peut alors les reprendre en entier.
 #
 # Ce qui rend ces jobs rapides, c'est le cache par unités de Sève (docs/utilisation.md § 9 du dépôt seve,
 # « Le cache par couches ») : une étape dont l'empreinte a déjà réussi est « prouvée » (=) et n'est pas
@@ -156,6 +156,7 @@ jobs:
           harness:
             - 'apps/console/vitest.config.ts'
             - 'apps/console/scripts/vitest-files.ts'
+            - 'apps/console/scripts/vitest-common.ts'
             - 'apps/console/i18n/locales/**'
             - 'deploy/compose/caddy/Caddyfile'
             - 'deploy/compose/amorcage.example.yml'
@@ -166,14 +167,18 @@ jobs:
             - 'deploy/compose/.env.cspn.example'
             - 'apps/console/public/fonts/**'
             # Pages de l'aide, chargées par `import.meta.glob` (utils/user-docs.ts) : invisibles au suivi des imports.
-            - 'packages/user-docs/**'
+            # Sans les tests du paquet : l'un d'eux liste des dossiers (noms des voisins gardés pour toute spec).
+            - 'packages/user-docs/content/**'
+            - 'packages/user-docs/src/**'
+            - 'packages/user-docs/package.json'
+            - 'packages/user-docs/tsconfig.json'
             - '.gitignore'
       # Specs mises de côté par le lanceur (elles parcourent des dossiers) : une unité ordinaire, refaite
       # dès que la console change.
       - name: Specs qui parcourent le code · console
         working-directory: apps/console
         inputs: ['apps/console/**', '.gitignore', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml']
-        run: pnpm exec tsx scripts/vitest-files.ts --code-walkers --config=vitest.config.ts tests/unit
+        run: pnpm exec tsx scripts/vitest-code-walkers.ts --config=vitest.config.ts tests/unit
       # Courriels (Maizzle) : le HTML engagé dans server/lib/email/compiled.generated.ts correspond aux
       # gabarits d'apps/console/emails. Compare sans écrire.
       - name: Courriels compilés à jour · console
@@ -200,16 +205,45 @@ jobs:
 
   # Console : Better Auth réel sur PostgreSQL (connexion, organisations, droits, jeton, audit, C3 de la
   # console). Job à part, à services ; lit les migrations de crates/server-core (schéma `rmm`).
+  # `services-scope: unit` : chaque lot de `test-files` (et l'étape suivante) repart d'une base neuve, migrée
+  # par `migrate` de .seve/config.yml ; chaque spec rejoue elle-même `migrate()` (idempotent) dans son
+  # `beforeAll`. Aucune spec ne lance de serveur (routes montées dans h3 en mémoire, `toWebHandler`).
   console-integration:
     runs-on: [linux, amd64]
     timeout-minutes: 30
     services: [postgres]
     services-scope: unit
     steps:
-      - name: Tests d'intégration console (Better Auth sur PostgreSQL)
-        inputs: { add: ['crates/server-core/migrations/**', '.gitignore'] }
-        outputs-files: ['apps/console/.nuxt', 'apps/console/.nuxtrc']
-        run: pnpm --filter @rmm/console test:integration
+      # Une unité PAR FICHIER de spec, comme les unitaires (job `console`) : même lanceur, qui écarte les
+      # specs qui parcourent des dossiers (c3-console.spec.ts lit `server/api/**`, onboarding.spec.ts lit
+      # `server/**`) vers l'étape suivante.
+      # Sans `.nuxt/` (vitest.integration.config.ts ne lit pas le tsconfig). `harness` : configuration,
+      # lanceur, `setupFiles` (non importé par les specs), `tsconfig.json` et les migrations Rust que
+      # rmm-migrations.ts lit par `fs`.
+      - name: Tests d'intégration · console (Better Auth sur PostgreSQL)
+        working-directory: apps/console
+        run: pnpm exec tsx scripts/vitest-files.ts --config=vitest.integration.config.ts --reporter=default --reporter=json --outputFile=$SEVE_TEST_REPORT {files}
+        test-files:
+          glob: 'apps/console/tests/integration/**/*.spec.ts'
+          independent: true
+          batch: 25
+          aliases: { '~/': 'apps/console/app/', '#shared/': 'apps/console/shared/' }
+          harness:
+            - 'apps/console/vitest.integration.config.ts'
+            - 'apps/console/scripts/vitest-files.ts'
+            - 'apps/console/scripts/vitest-common.ts'
+            - 'apps/console/tests/integration/setup.ts'
+            # Lu au lancement (constaté par Sève : « a lu hors de ses entrées ») : déclaré pour que le premier
+            # passage soit enregistré.
+            - 'apps/console/tsconfig.json'
+            - 'crates/server-core/migrations/**'
+            - '.gitignore'
+      # Specs d'intégration écartées par le lanceur (C3 de la console : chaque route de server/api/** est
+      # éprouvée ; inscription : aucun code de server/** n'appelle la procédure d'archivage des contrats) : une unité ordinaire, refaite dès que la console ou les migrations changent.
+      - name: Specs d'intégration qui parcourent le code · console
+        working-directory: apps/console
+        inputs: ['apps/console/**', 'crates/server-core/migrations/**', '.gitignore', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml']
+        run: pnpm exec tsx scripts/vitest-code-walkers.ts --config=vitest.integration.config.ts tests/integration
 
   # Scripts de sauvegarde et de restauration (deploy/backup, CDC §7.4) : shellcheck, puis sauvegarde,
   # vérification, altérations, refus et ordre de la restauration avec le vrai age et un faux docker.

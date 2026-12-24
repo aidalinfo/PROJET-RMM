@@ -36,7 +36,6 @@ import { createClosedOrganizationReader, type ClosedOrganizationReader } from '.
 import { invitationKey, isInvitationKey } from './invitation-key'
 import type { OrgIpAllowlist } from './ip-filter'
 import { CLIENT_IP_HEADER } from './ip-filter-handler'
-import { invitationMail, localeFromHeaders, resetPasswordMail, verifyEmailMail } from './mail-templates'
 import type { Mailer } from './mailer'
 import { assertConsentAddressAllowed, authorizationCodeUser, MCP_CONSENT_IP_REFUSAL_CODES } from './mcp-consent-ip'
 import { revokeOAuthTokensOfUser } from './mcp-tokens'
@@ -45,6 +44,10 @@ import { onboardingSchemaPlugin } from './onboarding/schema'
 import { sendPublicMail, type PublicMailGate } from './signup/mail-limit'
 import { signupSchemaPlugin } from './signup/schema'
 import { createAiAccessReader, createAiSessionReader, createOrgRemnantsReader, createRmmOrgIpAllowlist, type AiAccessReader, type AiSessionReader, type OrgRemnantsReader } from './rmm-schema'
+
+// Courriels chargés à l'envoi, jamais avec ce module : `db:migrate` l'importe, et les fichiers qu'il lit
+// entrent dans l'empreinte de toutes les étapes de la CI (#358, tests/unit/migrate-imports.spec.ts).
+const mailTemplates = () => import('./mail-templates')
 
 /** Nom Better Auth, émetteur TOTP et nom de la ressource MCP (« PALMI MCP ») : le nom affiché du produit. */
 export const APP_NAME = PRODUCT_NAME
@@ -986,6 +989,7 @@ export function buildAuthOptions(deps: AuthDeps) {
       resetPasswordTokenExpiresIn: RESET_TTL_SECONDS,
       revokeSessionsOnPasswordReset: true,
       sendResetPassword: async ({ user, url }, request) => {
+        const { localeFromHeaders, resetPasswordMail } = await mailTemplates()
         const delivery = resetDelivery.getStore()
         const message = resetPasswordMail(localeFromHeaders(request?.headers ?? delivery?.headers), user.email, user.name, url)
         // Lien demandé par un administrateur : ni plafonné ni mis en arrière-plan, son résultat est relevé.
@@ -1003,6 +1007,7 @@ export function buildAuthOptions(deps: AuthDeps) {
       sendOnSignIn: true,
       autoSignInAfterVerification: true,
       sendVerificationEmail: async ({ user, url }, request) => {
+        const { localeFromHeaders, verifyEmailMail } = await mailTemplates()
         const message = verifyEmailMail(localeFromHeaders(request?.headers), user.email, user.name, url)
         if (deps.publicMail) sendPublicMail(deps.publicMail, 'verify', user.email, () => mailer.send(message))
         else await mailer.send(message)
@@ -1130,6 +1135,7 @@ export function buildAuthOptions(deps: AuthDeps) {
         sendInvitationEmail: async (data, request) => {
           // La clé n'est que dans ce lien : elle prouve la réception du courriel (invitation-key.ts).
           const url = `${config.baseUrl}/invitation/${data.id}?k=${invitationKey(config.secret, data.id)}`
+          const { invitationMail, localeFromHeaders } = await mailTemplates()
           await mailer.send(
             invitationMail(localeFromHeaders(request?.headers), data.email, data.inviter.user.name, data.organization.name, data.role, url),
           )
