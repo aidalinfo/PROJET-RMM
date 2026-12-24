@@ -308,7 +308,7 @@ impl Platform for LinuxPlatform {
         order: FileTransfer,
         context: ChannelContext,
     ) -> Result<FileTransferResult, PlatformError> {
-        Ok(crate::files::run_transfer(order, context).await)
+        Ok(crate::files::run_transfer(order, context, crate::files::open_sole).await)
     }
 
     async fn files_request(
