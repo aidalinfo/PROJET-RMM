@@ -268,6 +268,26 @@ describe('jambe spectateur du bureau', () => {
     expect(silent.ends).toEqual([{ reason: 'consentTimeout', exitCode: null, canRejoin: false }])
   })
 
+  it('bascule de session Windows : reconnue par la trame de l’agent, ou par son refus s’il arrive avant elle (#357)', () => {
+    const changed = connect()
+    changed.socket.open()
+    changed.socket.receive(bytes(2, 'fin côté agent : la console du poste a changé de session'))
+    expect(changed.ends).toEqual([{ reason: 'consoleChanged', exitCode: null, canRejoin: false }])
+
+    // Le refus du canal de contrôle double la trame de fin : après une image, c'est une bascule.
+    const overtaken = connect()
+    overtaken.socket.open()
+    overtaken.socket.receive(encodeVideoFrame(header(), Uint8Array.from([1])))
+    overtaken.socket.receive(bytes(2, 'refusée par l\'agent : no_interactive_session'))
+    expect(overtaken.ends.map((e) => e.reason)).toEqual(['consoleChanged'])
+
+    // Sans image reçue, la session n'a jamais commencé : pas de session à l'ouverture.
+    const none = connect()
+    none.socket.open()
+    none.socket.receive(bytes(2, 'refusée par l\'agent : no_interactive_session'))
+    expect(none.ends.map((e) => e.reason)).toEqual(['noInteractiveSession'])
+  })
+
   it('finit sur la trame de fin du relais (consentement refusé) ou sur une image illisible', () => {
     const first = connect()
     first.socket.open()

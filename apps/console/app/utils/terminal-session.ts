@@ -57,6 +57,7 @@ export const END_REASONS = [
   'terminated',
   'closedByViewer',
   'noInteractiveSession',
+  'consoleChanged',
   'waylandSession',
   'displayUnavailable',
   'consentDenied',
@@ -148,6 +149,9 @@ export function reasonFromCloseFrame(reason: string): EndReason {
   if (r.includes('autorisation du technicien retirée')) return 'authRevoked'
   if (r.includes('durée maximale de session')) return 'maxDuration'
   if (r.includes('session inactive')) return 'inactive'
+  // Agent Windows : la console est passée à une autre session (`ConsoleWatch::close`,
+  // crates/agent-windows-host/src/platform.rs ; #357). Avant le motif général « fin côté agent ».
+  if (r.includes('la console du poste a changé de session')) return 'consoleChanged'
   // Fin du processus annoncée sans `exited` préalable (code de sortie inconnu).
   if (r.includes('fin côté agent') || r.includes('processus terminé')) return 'exited'
   return 'serverClosed'
