@@ -1436,3 +1436,118 @@ async fn un_clic_tardif_sur_une_jambe_coupee_rend_la_fin_definitive() {
         assert!(ended_by_user(id), "reprise refusée");
     }
 }
+
+/// #371 : le fichier est déjà en place quand l'utilisateur clique (jambe coupée avant que la console
+/// ait reçu `done`). La reprise ne doit pas lui répondre `cancelled_by_user`.
+#[tokio::test]
+async fn un_clic_apres_la_mise_en_place_ne_marque_pas_le_transfert_arrete() {
+    let (_guard, dir) = workdir();
+    let data = content(1_000);
+    let target = dir.join("en-place.bin");
+    let order = order(TransferDirection::ToAgent, &target, Some(digest_of(&data)));
+    let id = order.transfer_id;
+    let origin = CloseOrigin::default();
+    let mut leg = CutLeg {
+        chunk: Some(data.clone()),
+        click: Click::OnClose,
+        origin: origin.clone(),
+    };
+    let prepared = prepare(FLAVOR, &order).await;
+    let status = run_on_leg(prepared, &mut leg, id, &CancellationToken::new(), &origin).await;
+    assert!(
+        matches!(status, TransferStatus::Completed { .. }),
+        "{status:?}"
+    );
+    assert_eq!(fs::read(&target).expect("fichier en place"), data);
+    assert!(!ended_by_user(id), "le transfert n'a pas été arrêté");
+}
+
+/// Jambe dont le relais ne lit plus au moment du `done`.
+#[derive(Default)]
+struct DeafAtDone {
+    chunks: Vec<Vec<u8>>,
+    reached: Arc<tokio::sync::Notify>,
+}
+
+#[async_trait]
+impl Leg for DeafAtDone {
+    async fn send(&mut self, frame: RelayFrame) -> Result<(), LegLost> {
+        if let RelayFrame::Control(json) = &frame
+            && matches!(
+                FilesControl::parse_from(json, LegRole::Agent),
+                Ok(FilesControl::Done { .. })
+            )
+        {
+            self.reached.notify_one();
+            std::future::pending::<()>().await;
+        }
+        Ok(())
+    }
+
+    async fn recv(&mut self) -> Option<RelayFrame> {
+        match self.chunks.pop() {
+            Some(chunk) => Some(RelayFrame::Data(chunk)),
+            None => std::future::pending().await,
+        }
+    }
+
+    async fn close(&mut self, _reason: &str) {}
+}
+
+/// #371 : le `done` bloqué cède au clic de l'utilisateur (ou à la reprise), dans les deux sens.
+#[tokio::test]
+async fn un_done_bloque_sur_le_relais_cede_a_l_annulation() {
+    for direction in [TransferDirection::ToAgent, TransferDirection::FromAgent] {
+        let (_guard, dir) = workdir();
+        let data = content(1_000);
+        let path = dir.join("fichier.bin");
+        let (expected, chunks) = match direction {
+            TransferDirection::ToAgent => (Some(digest_of(&data)), vec![data.clone()]),
+            TransferDirection::FromAgent => {
+                fs::write(&path, &data).expect("source");
+                (None, Vec::new())
+            }
+        };
+        let prepared = prepare(FLAVOR, &order(direction, &path, expected)).await;
+        let mut leg = DeafAtDone {
+            chunks,
+            ..DeafAtDone::default()
+        };
+        let reached = Arc::clone(&leg.reached);
+        let (cancel, origin) = (CancellationToken::new(), CloseOrigin::default());
+        let task = {
+            let (cancel, origin) = (cancel.clone(), origin.clone());
+            tokio::spawn(async move { drive(prepared, &mut leg, &cancel, &origin).await })
+        };
+        tokio::time::timeout(Duration::from_secs(5), reached.notified())
+            .await
+            .expect("`done` en cours d'envoi");
+        end_from_tray(&origin, &cancel);
+        let status = tokio::time::timeout(CLOSE_WAIT + Duration::from_secs(3), task)
+            .await
+            .expect("finie dans le délai")
+            .expect("tâche");
+        assert!(
+            matches!(status, TransferStatus::Completed { .. }),
+            "{status:?}"
+        );
+    }
+}
+
+/// #371 : sans aucune annulation, le dernier contrôle est quand même borné (horloge figée).
+#[tokio::test(start_paused = true)]
+async fn le_dernier_controle_est_borne_sans_annulation() {
+    let mut leg = DeafAtDone::default();
+    let control = FilesControl::Done {
+        path: "/tmp/fichier.bin".into(),
+        digest: digest_of(&[]),
+    };
+    let started = tokio::time::Instant::now();
+    tokio::time::timeout(
+        CONCLUDE_WAIT * 2,
+        conclude(&mut leg, control, &CancellationToken::new()),
+    )
+    .await
+    .expect("borné");
+    assert!(started.elapsed() >= CONCLUDE_WAIT);
+}

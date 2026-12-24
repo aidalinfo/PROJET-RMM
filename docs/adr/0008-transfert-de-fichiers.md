@@ -137,7 +137,10 @@ Règles sur disque (`rmm_agent::files`, module `disk`) :
   Temporaire supprimé, `failed` de code `cancelled_by_user` (une console antérieure le lit comme une
   erreur inconnue, sans reprise non plus). L'agent retient en mémoire les 256 derniers `transfer_id`
   ainsi arrêtés et refuse leur reprise : la console peut ne pas avoir reçu `failed`. Un nouveau transfert
-  demandé par le technicien a un autre identifiant et reste possible (#288).
+  demandé par le technicien a un autre identifiant et reste possible (#288). Un transfert déjà conclu
+  (`Completed`) quand le clic arrive n'est pas retenu : rien n'a été arrêté (#371).
+- **Dernier contrôle** (`done`, `failed`) : au plus 30 s pour partir, et 2 s après une annulation (clic,
+  reprise, `CloseChannel`) ; un relais qui ne lit plus ne retient pas le transfert (#371).
 - **Ménage** : à chaque transfert vers un répertoire, les `.rmm-*.part` de plus de 7 jours y sont
   supprimés (jamais à travers un lien).
 - Un même `transfer_id` ne tourne jamais deux fois à la fois. **Une nouvelle demande du même
