@@ -119,7 +119,7 @@ impl Rights {
 /// macOS y présente un propriétaire de façade, que `fchown` ne change pas. En cas de doute, `false` :
 /// la comparaison reste stricte.
 #[cfg(target_os = "macos")]
-fn ownership_ignored(file: &File) -> bool {
+pub(super) fn ownership_ignored(file: &File) -> bool {
     use std::os::fd::AsRawFd;
 
     let mut stats = std::mem::MaybeUninit::<libc::statfs>::uninit();
@@ -134,7 +134,7 @@ fn ownership_ignored(file: &File) -> bool {
 }
 
 #[cfg(not(target_os = "macos"))]
-fn ownership_ignored(_file: &File) -> bool {
+pub(super) fn ownership_ignored(_file: &File) -> bool {
     false
 }
 

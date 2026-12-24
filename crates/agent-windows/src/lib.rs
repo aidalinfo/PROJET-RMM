@@ -8,6 +8,7 @@
 //!   encodage H.264 ou JPEG, injection, consentement) ;
 //! - [`exec`] : exécution PowerShell et `cmd` dans un objet de travail, en `SYSTEM` ou dans la
 //!   session de l'utilisateur connecté ;
+//! - [`files`] : contrôle, avant réécriture, du fichier temporaire d'un transfert repris (#11) ;
 //! - [`system_dll`] : DLL système facultatives (`sas.dll`, `mfplat.dll`) chargées à la demande,
 //!   jamais importées (l'agent doit démarrer sur Windows Server Core, issue #44) ;
 //! - [`keystore`] : clé de l'agent protégée par DPAPI dans `C:\ProgramData\rmm` ;
@@ -39,6 +40,7 @@ pub mod desktop;
 mod error;
 pub mod eventlog;
 pub mod exec;
+pub mod files;
 pub mod install;
 pub mod inventory;
 pub mod keystore;

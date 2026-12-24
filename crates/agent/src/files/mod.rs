@@ -49,6 +49,10 @@ use crate::platform::{ChannelContext, CloseOrigin};
 use crate::relay::{close_leg, connect_leg};
 use crate::tls::WsStream;
 
+pub use disk::OpenKept;
+#[cfg(unix)]
+pub use disk::open_sole;
+
 use disk::{CommitError, Download, Upload, remove_part};
 
 /// Morceaux en attente entre la jambe du relais et la tâche disque.
@@ -296,13 +300,15 @@ impl Prepared {
     }
 }
 
-async fn prepare(flavor: PathFlavor, order: &FileTransfer) -> Prepared {
+async fn prepare(flavor: PathFlavor, order: &FileTransfer, open_kept: OpenKept) -> Prepared {
     if order.context != ExecContext::System {
         return Prepared::Refused(unsupported_context());
     }
     let order = order.clone();
     let work = tokio::task::spawn_blocking(move || match order.direction {
-        TransferDirection::ToAgent => Upload::prepare(flavor, &order).map(Prepared::Upload),
+        TransferDirection::ToAgent => {
+            Upload::prepare(flavor, &order, open_kept).map(Prepared::Upload)
+        }
         TransferDirection::FromAgent => Download::open(flavor, &order).map(Prepared::Download),
     });
     match work.await {
@@ -322,14 +328,20 @@ fn failed(error: FilesError) -> TransferStatus {
 /// Fait un transfert de bout en bout : préparation, jambe du relais, échange, résultat. Annulé par
 /// `context.cancel` (`CloseChannel`, arrêt de l'agent) ou par une nouvelle demande du même
 /// transfert (reprise, [`take_turn`]) : vers le poste, le fichier temporaire est gardé pour la
-/// reprise, sauf si c'est l'utilisateur du poste qui a mis fin au transfert.
-pub async fn run_transfer(order: FileTransfer, context: ChannelContext) -> FileTransferResult {
-    run_transfer_with(order, context, SUPERSEDE_WAIT).await
+/// reprise, sauf si c'est l'utilisateur du poste qui a mis fin au transfert. `open_kept` rouvre ce
+/// temporaire à la reprise, avec les contrôles propres au système.
+pub async fn run_transfer(
+    order: FileTransfer,
+    context: ChannelContext,
+    open_kept: OpenKept,
+) -> FileTransferResult {
+    run_transfer_with(order, context, open_kept, SUPERSEDE_WAIT).await
 }
 
 async fn run_transfer_with(
     order: FileTransfer,
     context: ChannelContext,
+    open_kept: OpenKept,
     supersede_wait: Duration,
 ) -> FileTransferResult {
     let transfer_id = order.transfer_id;
@@ -343,7 +355,7 @@ async fn run_transfer_with(
     let turn = take_turn(transfer_id, cancel.clone(), supersede_wait).await;
     let prepared = match &turn {
         Ok(_) if ended_by_user(transfer_id) => Prepared::Refused(ended_error()),
-        Ok(_) => prepare(PathFlavor::native(), &order).await,
+        Ok(_) => prepare(PathFlavor::native(), &order, open_kept).await,
         // Le refus passe quand même par la jambe : le spectateur reçoit `failed` et son motif.
         Err(error) => Prepared::Refused(error.clone()),
     };

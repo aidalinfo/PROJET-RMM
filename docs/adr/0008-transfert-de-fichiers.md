@@ -114,6 +114,23 @@ Règles sur disque (`rmm_agent::files`, module `disk`) :
   début gardé et annonce le décalage retenu dans `Ready`. Depuis le poste, l'agent reprend à
   `resume_from`, re-hache le début, et `Done` porte l'empreinte du **fichier entier** : la destination
   la compare à son propre assemblage, ce qui détecte aussi un fichier modifié entre deux tentatives.
+- **Un temporaire n'est repris que si c'est bien celui de l'agent** (issue #11, décembre 2026). L'objet
+  ouvert est contrôlé sur son descripteur, **avant** tout changement de mode, troncature ou écriture :
+  fichier ordinaire, un seul lien physique, et même objet (volume et numéro) que celui que désigne encore
+  le nom du temporaire, relu après l'ouverture. Si un contrôle échoue, le nom est retiré (jamais le
+  contenu visé) et l'envoi repart de zéro dans un temporaire neuf ; la console l'apprend par `Ready`. Une
+  erreur du système à l'ouverture ou au relevé fait échouer l'envoi, sans rien modifier.
+  - Linux et macOS : le fichier doit aussi appartenir au compte du service, sauf sur un volume macOS monté
+    sans propriétaires. Sur tout montage qui présente un autre propriétaire (NFS qui remplace root, CIFS
+    avec `uid=`…), un envoi coupé repart donc toujours de zéro.
+  - **Course résiduelle acceptée sous Unix**, très étroite : `lstat` résout le nom puis lit le nombre de
+    liens. Un utilisateur qui retire le lien avant `fstat`, le repose, puis le retire de nouveau entre ces
+    deux temps de `lstat`, passe le contrôle. Il doit pouvoir créer un lien vers le fichier visé.
+  - Windows (`rmm_agent_windows::files`) : ouverture **sans partage de suppression** (aucun nom du fichier
+    ne peut être retiré ni renommé tant qu'il est ouvert, donc pas la course d'Unix) et avec
+    `FILE_FLAG_OPEN_REPARSE_POINT`, contrôle par
+    `GetFileInformationByHandle` ; tout point d'analyse est refusé, comme un numéro de fichier que le
+    système ne sait pas donner sur 64 bits (ReFS). Le propriétaire n'est pas contrôlé.
 - **Abandon** (`Abort` du spectateur) : temporaire supprimé.
 - **Fin par l'utilisateur du poste** (icône des sessions, ADR 0021) : abandon définitif, pas une coupure.
   Prise en compte jusqu'à la mise en place du fichier, et jusqu'à la fermeture de la jambe après une coupure.
@@ -166,7 +183,8 @@ commanditaire le demande.
 | Menace | Réponse |
 |---|---|
 | Un utilisateur local pose un lien ou une jonction pour détourner une écriture `SYSTEM` vers un fichier système | Chemin canonique exigé ; cible jamais un lien ; temporaire en `create_new` ; nouvelle vérification du répertoire juste avant la mise en place |
-| Un lien posé d'avance au nom du temporaire | Écarté sans être suivi (`symlink_metadata` puis suppression du lien), puis `create_new` ; reprise ouverte avec `O_NOFOLLOW` sous Unix |
+| Un lien posé d'avance au nom du temporaire | Écarté sans être suivi (`symlink_metadata` puis suppression du lien), puis `create_new` ; reprise ouverte avec `O_NOFOLLOW` sous Unix, `FILE_FLAG_OPEN_REPARSE_POINT` sous Windows |
+| Un temporaire gardé remplacé par un lien physique vers un fichier de root ou `SYSTEM` | Nombre de liens et identité contrôlés sur le descripteur avant toute modification ; sinon temporaire neuf (Linux bloque déjà ces liens par défaut, `fs.protected_hardlinks=1`) |
 | Chemin réseau, périphérique, flux alternatif, nom réservé | Refus lexical |
 | Lecture d'un pseudo-fichier sans fin (`/dev/zero`) | Seuls les fichiers réguliers se lisent, sur la taille relevée à l'ouverture |
 | Un fichier restreint (`0600`, `0640`) devient lisible par tous les comptes après un écrasement | Droits du fichier remplacé posés sur le temporaire avant le renommage ; échec sans remplacement sinon |
@@ -202,6 +220,9 @@ Tests portables sous Linux, à chaque `seve test` :
   exécution qui ne s'arrête pas (`busy` dans le délai), récupération bloquée sur le relais interrompue
   par l'annulation ; ménage des temporaires ; `LoggedOnUser`
   refusé ; liste (tri, types, tailles, parent, racines, troncature) ; création et suppression.
+- `crates/agent/src/files/disk.rs` : temporaire remplacé par un lien physique (contenu et mode de la
+  victime intacts, envoi repris de zéro), nom retiré ou remplacé après l'ouverture, autre propriétaire
+  (sous root seulement). `crates/agent-windows/src/files.rs` : même décision, sur des faits simulés.
 - `crates/agent/tests/orders.rs` : liste par le vrai canal de contrôle de l'agent, transfert dont le
   relais est injoignable (`Interrupted`, aucun temporaire laissé).
 
@@ -222,7 +243,7 @@ Côté serveur (tâche serveur du lot 6) :
 
 ## Ce qui reste à prouver
 
-- Sous Windows réel : jonctions de `C:\Users`, noms courts 8.3, fichiers OneDrive à la demande, fichier
+- Sous Windows réel : temporaire remplacé par un lien physique, et nom retiré pendant le contrôle (#11), jonctions de `C:\Users`, noms courts 8.3, fichiers OneDrive à la demande, fichier
   ouvert par un autre processus, remplacement d'un fichier en lecture seule, 500 Mo dans les deux sens.
   La compilation Windows de ce code passe par la chaîne de construction (`agent-windows.yml`) : le cœur
   `rmm-agent` n'est pas vérifié par les étapes « Check Windows » (il tire `ring`).

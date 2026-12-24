@@ -307,7 +307,8 @@ impl Platform for WindowsPlatform {
         order: FileTransfer,
         context: ChannelContext,
     ) -> Result<FileTransferResult, PlatformError> {
-        Ok(rmm_agent::files::run_transfer(order, context).await)
+        let open_kept = rmm_agent_windows::files::open_sole;
+        Ok(rmm_agent::files::run_transfer(order, context, open_kept).await)
     }
 
     async fn files_request(

@@ -14,6 +14,14 @@ use super::*;
 
 const FLAVOR: PathFlavor = PathFlavor::Unix;
 
+async fn prepare(flavor: PathFlavor, order: &FileTransfer) -> Prepared {
+    super::prepare(flavor, order, open_sole).await
+}
+
+async fn run_transfer(order: FileTransfer, context: ChannelContext) -> FileTransferResult {
+    super::run_transfer(order, context, open_sole).await
+}
+
 /// Jambe simulée : ce que le spectateur envoie arrive par `incoming`, ce que l'agent envoie part
 /// dans `outgoing`.
 struct TestLeg {

@@ -13,7 +13,8 @@
 //! d'avance), haché au fil de l'eau, synchronisé sur disque, puis renommé seulement si la taille et
 //! l'empreinte sont celles attendues. Sous Unix, un écrasement garde les droits du fichier remplacé
 //! (module `rights`). Une coupure le garde pour la reprise ; un échec d'intégrité,
-//! un abandon ou une erreur le suppriment.
+//! un abandon ou une erreur le suppriment. À la reprise, il n'est rouvert que si c'est bien le fichier
+//! laissé par l'agent, contrôlé sur le descripteur avant toute modification ([`OpenKept`]).
 
 use std::collections::HashSet;
 use std::fs::{self, File, OpenOptions};
@@ -435,8 +436,13 @@ pub(crate) struct Upload {
 
 impl Upload {
     /// Prépare la réception : vérifie la cible, puis crée le fichier temporaire ou reprend celui
-    /// d'une tentative précédente (au plus à `order.resume_from`), dont le début est re-haché.
-    pub(crate) fn prepare(flavor: PathFlavor, order: &FileTransfer) -> Result<Self, FilesError> {
+    /// d'une tentative précédente (au plus à `order.resume_from`), s'il passe le contrôle de
+    /// `open_kept` ; son début est alors re-haché.
+    pub(crate) fn prepare(
+        flavor: PathFlavor,
+        order: &FileTransfer,
+        open_kept: OpenKept,
+    ) -> Result<Self, FilesError> {
         let expected = order.expected.ok_or_else(|| {
             FilesError::new(
                 FilesErrorCode::Protocol,
@@ -455,11 +461,16 @@ impl Upload {
         sweep_stale_parts(&dir);
 
         let part = dir.join(part_name(order.transfer_id));
-        let (mut file, kept) = open_part(&part, order.resume_from.min(expected.size))?;
-        let hasher = hash_prefix(&mut file, kept).map_err(|error| {
-            remove_part(&part);
-            io_error("relecture du fichier temporaire", &error)
-        })?;
+        let (mut file, kept) = open_part(&part, order.resume_from.min(expected.size), open_kept)?;
+        let hasher = match hash_prefix(&mut file, kept) {
+            Ok(hasher) => hasher,
+            Err(error) => {
+                // Fermé d'abord : sous Windows, un temporaire repris ne se supprime pas ouvert.
+                drop(file);
+                remove_part(&part);
+                return Err(io_error("relecture du fichier temporaire", &error));
+            }
+        };
         Ok(Self {
             file,
             hasher,
@@ -618,40 +629,100 @@ fn make_private(_file: &File) -> io::Result<()> {
     Ok(())
 }
 
+/// Rouvre le temporaire d'une tentative précédente, en lecture et écriture, sans suivre un lien.
+/// `None` si ce n'est pas sûrement le fichier que l'agent y avait laissé : l'envoi repart alors
+/// d'un temporaire neuf. Ne modifie jamais le fichier ouvert. Propre au système : `open_sole` sous
+/// Unix, `rmm_agent_windows::files::open_sole` sous Windows.
+pub type OpenKept = fn(&Path) -> io::Result<Option<File>>;
+
+/// [`OpenKept`] sous Unix.
+#[cfg(unix)]
+pub fn open_sole(part: &Path) -> io::Result<Option<File>> {
+    let file = open_existing(part, true)?;
+    Ok(is_sole_name(&file, part)?.then_some(file))
+}
+
+/// `true` si `file` est un fichier ordinaire du compte du service, dont `part` est le seul nom.
+///
+/// Un lien physique vers un fichier d'autrui a au moins deux noms. Le nombre de liens du descripteur
+/// ne suffit pas : `part` peut être retiré juste après l'ouverture. Il est donc relu **par le nom**,
+/// avec l'identité : le même objet, joignable par `part`, n'a que ce nom.
+///
+/// Course résiduelle, très étroite (ADR 0008) : le nom retiré avant `fstat`, reposé, puis retiré de
+/// nouveau pendant `lstat`, entre la résolution du nom et la lecture du nombre de liens.
+#[cfg(unix)]
+fn is_sole_name(file: &File, part: &Path) -> io::Result<bool> {
+    use std::os::unix::fs::MetadataExt;
+
+    let opened = file.metadata()?;
+    let named = fs::symlink_metadata(part)?;
+    // SAFETY : `geteuid` n'a pas de précondition.
+    let service = unsafe { libc::geteuid() };
+    Ok(opened.is_file()
+        && opened.nlink() == 1
+        && named.nlink() == 1
+        && (opened.dev(), opened.ino()) == (named.dev(), named.ino())
+        && (opened.uid() == service || super::rights::ownership_ignored(file)))
+}
+
 /// Ouvre le fichier temporaire : neuf, ou repris et tronqué à `resume_from` au plus. Rend le
 /// fichier et le nombre d'octets gardés.
-fn open_part(part: &Path, resume_from: u64) -> Result<(File, u64), FilesError> {
+fn open_part(
+    part: &Path,
+    resume_from: u64,
+    open_kept: OpenKept,
+) -> Result<(File, u64), FilesError> {
+    let part_error = |error: io::Error| io_error("fichier temporaire", &error);
     let existing = match fs::symlink_metadata(part) {
-        Ok(metadata) if metadata.is_file() && !is_link(&metadata) => Some(metadata),
-        Ok(_) => {
-            // Lien ou autre objet à la place du temporaire : on l'écarte, sans le suivre.
-            fs::remove_file(part).map_err(|error| io_error("fichier temporaire", &error))?;
-            None
-        }
+        Ok(metadata) => Some(metadata),
         Err(error) if error.kind() == io::ErrorKind::NotFound => None,
-        Err(error) => return Err(io_error("fichier temporaire", &error)),
+        Err(error) => return Err(part_error(error)),
     };
     if let Some(metadata) = existing {
-        if resume_from > 0 {
-            let file = open_existing(part, true)
-                .map_err(|error| io_error("fichier temporaire", &error))?;
-            match make_private(&file) {
-                Ok(()) => {
-                    let kept = resume_from.min(metadata.len());
-                    file.set_len(kept)
-                        .map_err(|error| io_error("fichier temporaire", &error))?;
-                    return Ok((file, kept));
-                }
-                // Système de fichiers sans modes (FAT…) : un temporaire neuf reprend de zéro.
-                Err(error) => {
-                    tracing::debug!(%error, "fichier temporaire non repris : mode privé refusé");
-                }
-            }
+        // Un lien ou un autre objet à la place du temporaire est écarté sans être ouvert.
+        if resume_from > 0
+            && metadata.is_file()
+            && !is_link(&metadata)
+            && let Some(file) = reopen_kept(part, open_kept).map_err(part_error)?
+        {
+            // Taille du fichier contrôlé, pas de celui vu avant l'ouverture.
+            let kept = resume_from.min(file.metadata().map_err(part_error)?.len());
+            file.set_len(kept).map_err(part_error)?;
+            return Ok((file, kept));
         }
-        fs::remove_file(part).map_err(|error| io_error("fichier temporaire", &error))?;
+        match fs::remove_file(part) {
+            Ok(()) => {}
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(part_error(error)),
+        }
     }
-    let file = create_part(part).map_err(|error| io_error("fichier temporaire", &error))?;
+    let file = create_part(part).map_err(part_error)?;
     Ok((file, 0))
+}
+
+/// Temporaire d'une tentative précédente, contrôlé puis remis en privé ; `None` s'il faut repartir
+/// d'un temporaire neuf.
+fn reopen_kept(part: &Path, open_kept: OpenKept) -> io::Result<Option<File>> {
+    let file = match open_kept(part) {
+        Ok(Some(file)) => file,
+        Ok(None) => {
+            tracing::warn!(
+                "fichier temporaire non repris : autre nom, autre compte ou fichier remplacé"
+            );
+            return Ok(None);
+        }
+        // Retiré depuis qu'on l'a vu.
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error),
+    };
+    match make_private(&file) {
+        Ok(()) => Ok(Some(file)),
+        // Système de fichiers sans modes (FAT…) : un temporaire neuf reprend de zéro.
+        Err(error) => {
+            tracing::debug!(%error, "fichier temporaire non repris : mode privé refusé");
+            Ok(None)
+        }
+    }
 }
 
 /// Droits du fichier remplacé (`None` : fichier neuf).
@@ -887,7 +958,7 @@ impl Download {
 /// Cas d'échec de l'écrasement, qui demandent d'intervenir entre deux étapes de la mise en place.
 #[cfg(all(test, target_os = "linux"))]
 mod tests {
-    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+    use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
 
     use rmm_protocol::command::ExecContext;
     use rmm_protocol::files::TransferDirection;
@@ -901,7 +972,7 @@ mod tests {
     /// Réception complète, prête à être validée, par-dessus une cible en `0600`.
     fn received() -> (tempfile::TempDir, PathBuf, Upload) {
         let (guard, target, order) = overwriting();
-        let mut upload = Upload::prepare(PathFlavor::Unix, &order).expect("préparation");
+        let mut upload = Upload::prepare(PathFlavor::Unix, &order, open_sole).expect("préparation");
         upload.write(NEW).expect("écriture");
         (guard, target, upload)
     }
@@ -938,7 +1009,7 @@ mod tests {
     #[test]
     fn un_temporaire_repris_redevient_prive() {
         let (_guard, target, mut order) = overwriting();
-        let mut upload = Upload::prepare(PathFlavor::Unix, &order).expect("préparation");
+        let mut upload = Upload::prepare(PathFlavor::Unix, &order, open_sole).expect("préparation");
         upload.write(&NEW[..3]).expect("écriture");
         let part = upload.part.clone();
         assert_eq!(upload.keep(), 3);
@@ -946,7 +1017,7 @@ mod tests {
         restrict(&part, 0o644);
 
         order.resume_from = 3;
-        let mut upload = Upload::prepare(PathFlavor::Unix, &order).expect("reprise");
+        let mut upload = Upload::prepare(PathFlavor::Unix, &order, open_sole).expect("reprise");
         assert_eq!(upload.received(), 3, "début gardé");
         assert_eq!(mode(&part), 0o600);
         upload.write(&NEW[3..]).expect("écriture");
@@ -955,6 +1026,77 @@ mod tests {
             .expect("mise en place");
         assert_eq!(fs::read(&target).expect("cible"), NEW);
         assert_eq!(mode(&target), 0o600);
+    }
+
+    /// Envoi interrompu après 3 octets : l'ordre de reprise, et le temporaire gardé.
+    fn interrupted() -> (tempfile::TempDir, PathBuf, FileTransfer) {
+        let (guard, _target, mut order) = overwriting();
+        let mut upload = Upload::prepare(PathFlavor::Unix, &order, open_sole).expect("préparation");
+        upload.write(&NEW[..3]).expect("écriture");
+        let part = upload.part.clone();
+        assert_eq!(upload.keep(), 3);
+        order.resume_from = 3;
+        (guard, part, order)
+    }
+
+    /// Issue #11 : l'utilisateur du poste met à la place du temporaire un lien physique vers un
+    /// fichier du service. Ni contenu, ni taille, ni mode de ce fichier ne bougent, et l'envoi
+    /// repart de zéro dans un temporaire neuf.
+    #[test]
+    fn un_temporaire_remplace_par_un_lien_physique_n_est_pas_repris() {
+        let (guard, part, order) = interrupted();
+        let victim = guard.path().join("victime");
+        fs::write(&victim, b"contenu du systeme").expect("victime");
+        restrict(&victim, 0o644);
+        fs::remove_file(&part).expect("retrait du temporaire");
+        fs::hard_link(&victim, &part).expect("lien physique");
+
+        let mut upload = Upload::prepare(PathFlavor::Unix, &order, open_sole).expect("reprise");
+        assert_eq!(upload.received(), 0, "reprise de zéro");
+        upload.write(NEW).expect("écriture");
+        upload
+            .commit(&CloseOrigin::default())
+            .expect("mise en place");
+
+        assert_eq!(fs::read(&victim).expect("victime"), b"contenu du systeme");
+        assert_eq!(mode(&victim), 0o644);
+        assert_eq!(fs::read(&order.remote_path).expect("cible"), NEW);
+    }
+
+    /// Le nom est retiré ou remplacé entre l'ouverture et le contrôle : le fichier ouvert n'a plus
+    /// qu'un lien, mais ce n'est plus celui que désigne le nom du temporaire.
+    #[test]
+    fn un_fichier_ouvert_qui_n_est_plus_celui_du_nom_est_refuse() {
+        let guard = tempfile::tempdir().expect("répertoire temporaire");
+        let part = guard.path().join("part");
+        let other = guard.path().join("autre");
+        fs::write(&part, b"ouvert").expect("temporaire");
+        let file = open_existing(&part, true).expect("ouverture");
+        assert!(is_sole_name(&file, &part).expect("contrôle"));
+
+        fs::hard_link(&part, &other).expect("lien physique");
+        assert!(!is_sole_name(&file, &part).expect("contrôle"), "deux noms");
+
+        fs::remove_file(&part).expect("retrait");
+        fs::write(&part, b"remplacant").expect("remplaçant");
+        assert!(
+            !is_sole_name(&file, &part).expect("contrôle"),
+            "autre objet"
+        );
+    }
+
+    /// Un fichier d'un autre compte n'est pas repris : il en resterait propriétaire après l'envoi.
+    #[test]
+    fn un_temporaire_d_un_autre_compte_n_est_pas_repris() {
+        let (_guard, part, order) = interrupted();
+        let owner = fs::metadata(&part).expect("temporaire").uid();
+        if std::os::unix::fs::chown(&part, Some(owner + 1), None).is_err() {
+            // Sans privilège, le changement de propriétaire est refusé : cas joué sous root seulement.
+            return;
+        }
+        let upload = Upload::prepare(PathFlavor::Unix, &order, open_sole).expect("reprise");
+        assert_eq!(upload.received(), 0, "reprise de zéro");
+        assert_eq!(fs::metadata(&part).expect("temporaire").uid(), owner);
     }
 
     fn restrict(path: &Path, mode: u32) {
