@@ -8,6 +8,10 @@
 //!
 //! Méta-test : la liste des routes éprouvées doit être exactement celle du contrat OpenAPI. Ajouter
 //! une route sans l'ajouter ici fait échouer ce test.
+//!
+//! Règle de relecture, que le méta-test ne vérifie pas : **chaque identifiant** qu'une route accepte,
+//! dans le chemin comme dans le corps, a son cas avec une ressource de B qui existe, dans l'état que
+//! la requête attend.
 
 // Crate de test : les tests peuvent `expect` (lint `expect_used` du workspace).
 #![allow(clippy::expect_used)]
@@ -39,10 +43,10 @@ use rmm_server_core::repo::enrollment::NewEnrollmentToken;
 use rmm_server_core::repo::ip_allowlist::NewIpEntry;
 use rmm_server_core::repo::maintenance::{NewMaintenanceWindow, WindowRule};
 use rmm_server_core::repo::packages::{NewPackage, NewPackageVersion, PackageKind};
-use rmm_server_core::repo::scheduled_tasks::{NewScheduledTask, ScheduledTargets};
+use rmm_server_core::repo::scheduled_tasks::{FireOutcome, NewScheduledTask, ScheduledTargets};
 use rmm_server_core::repo::scripts::NewScript;
 use rmm_server_core::store::StoredFile;
-use rmm_server_core::{OrgFeatures, OrgScope, UpdateCampaignId};
+use rmm_server_core::{OrgFeatures, OrgRole, OrgScope, PageRequest, UpdateCampaignId, UserId};
 use serde_json::{Value, json};
 use time::OffsetDateTime;
 
@@ -201,6 +205,47 @@ async fn c3_http_l_organisation_a_n_atteint_aucune_ressource_de_b() {
         )
         .await
         .expect("tâche planifiée B");
+    // La tâche de B a tourné une fois : sans passage, le filtre par tâche serait vide de toute façon.
+    let Some(FireOutcome::Fired {
+        job_id: task_job_b, ..
+    }) = app
+        .db
+        .fire_scheduled_task(
+            &b.scope,
+            task_b.id,
+            task_b.next_run_at.expect("prochain passage de B"),
+        )
+        .await
+        .expect("passage de B")
+    else {
+        panic!("le passage de B devait créer une exécution");
+    };
+    assert_eq!(
+        app.db
+            .list_command_jobs_filtered(&b.scope, None, Some(task_b.id), PageRequest::first(200))
+            .await
+            .expect("passages de B")
+            .items
+            .len(),
+        1
+    );
+    let task_window_b = app
+        .db
+        .create_maintenance_window(
+            &b.scope,
+            NewMaintenanceWindow {
+                name: "Fenêtre Tâche Bravo".into(),
+                rule: WindowRule {
+                    timezone: "Europe/Paris".into(),
+                    days_mask: 0x7f,
+                    start_minute: 22 * 60,
+                    duration_minutes: 120,
+                },
+            },
+        )
+        .await
+        .expect("fenêtre B")
+        .id;
     let help_b = app
         .db
         .record_help_request(&b.scope, b.machine.id, HelpOrigin::Home, Some("Aide Bravo"))
@@ -229,6 +274,9 @@ async fn c3_http_l_organisation_a_n_atteint_aucune_ressource_de_b() {
             help_b.id.to_string(),
             task_b.id.to_string(),
             "Tâche Bravo".into(),
+            task_job_b.to_string(),
+            task_window_b.to_string(),
+            "Fenêtre Tâche Bravo".into(),
         ],
         covered: HashSet::new(),
     };
@@ -546,22 +594,33 @@ async fn c3_http_l_organisation_a_n_atteint_aucune_ressource_de_b() {
             None,
         )
         .await;
-    probe
-        .not_found(
-            Method::POST,
-            "/scheduled-tasks",
-            "/scheduled-tasks",
-            Some(task_body(&sb.to_string(), &a.group.id.to_string())),
-        )
-        .await;
-    probe
-        .not_found(
-            Method::POST,
-            "/scheduled-tasks",
-            "/scheduled-tasks",
-            Some(task_body(&script_a, &gb.to_string())),
-        )
-        .await;
+    // Chaque identifiant du corps, tour à tour remplacé par celui d'une ressource de B.
+    let with_b_resource = [
+        ("script_id", json!(sb)),
+        ("group_id", json!(gb)),
+        ("machine_ids", json!([mb])),
+        ("machine_ids", json!([a.machine.id, mb])),
+        ("maintenance_window_id", json!(task_window_b)),
+    ]
+    .map(|(field, value)| {
+        let mut body = task_body(&script_a, &a.group.id.to_string());
+        // Groupe et machines s'excluent.
+        if field == "machine_ids" {
+            body["group_id"] = Value::Null;
+        }
+        body[field] = value;
+        body
+    });
+    for body in &with_b_resource {
+        probe
+            .not_found(
+                Method::POST,
+                "/scheduled-tasks",
+                "/scheduled-tasks",
+                Some(body.clone()),
+            )
+            .await;
+    }
     probe
         .list(
             "/executions",
@@ -569,15 +628,46 @@ async fn c3_http_l_organisation_a_n_atteint_aucune_ressource_de_b() {
             &[],
         )
         .await;
-    probe
+    let task_a = probe
         .hit(
             Method::POST,
             "/scheduled-tasks",
             "/scheduled-tasks",
             Some(task_body(&script_a, &a.group.id.to_string())),
         )
+        .await;
+    task_a.expect(StatusCode::CREATED);
+    let task_a = rmm_server_core::ScheduledTaskId(
+        task_a.json()["id"]
+            .as_str()
+            .expect("tâche A")
+            .parse()
+            .expect("identifiant de la tâche A"),
+    );
+    let before = app
+        .db
+        .get_scheduled_task(&a.scope, task_a)
         .await
-        .expect(StatusCode::CREATED);
+        .expect("tâche A");
+    // Modifier sa propre tâche pour viser une ressource de B : introuvable, et rien ne change.
+    for body in with_b_resource {
+        probe
+            .not_found(
+                Method::PUT,
+                "/scheduled-tasks/{id}",
+                &format!("/scheduled-tasks/{}", task_a.0),
+                Some(body),
+            )
+            .await;
+    }
+    assert_eq!(
+        app.db
+            .get_scheduled_task(&a.scope, task_a)
+            .await
+            .expect("tâche A"),
+        before,
+        "tâche A modifiée"
+    );
     assert_eq!(
         app.db
             .get_scheduled_task(&b.scope, task_b.id)
@@ -871,10 +961,17 @@ async fn c3_http_l_organisation_a_n_atteint_aucune_ressource_de_b() {
 
     // --- Actions des agents IA : une demande de B ne se lit, ne se liste, ne se valide ni ne se
     // refuse depuis A.
+    // Demandée par la même personne, membre des deux organisations : `refuse` et `mine=true`
+    // filtrent aussi la personne, seul le filtre d'organisation doit donc les arrêter.
+    let same_person_in_b = OrgScope::from_verified_claims(
+        b.org.clone(),
+        UserId::new(user_a.clone()).expect("personne"),
+        OrgRole::Owner,
+    );
     let request_b = app
         .db
         .create_ai_action_request(
-            &b.scope,
+            &same_person_in_b,
             NewAiActionRequest {
                 client_id: "client-bravo".into(),
                 reason: "Justification Bravo".into(),
@@ -1830,16 +1927,62 @@ async fn agent_update_routes(
             Some(json!({})),
         )
         .await;
-    // Révocation d'un lien (#59) : un lien inconnu de A est introuvable (le lien réel de B est
-    // éprouvé par le test C3 de la couche d'accès aux données).
+    // Révocation d'un lien (#59) : le lien réel de B est introuvable pour A, et sert toujours.
+    let apk = probe
+        .app
+        .db
+        .publish_agent_release(
+            &OrgScope::system_for(b.org.clone(), "c3"),
+            NewAgentRelease {
+                version: format!("{version_b}-apk"),
+                os_family: OsFamily::Android,
+                arch: Arch::Aarch64,
+                kind: rmm_server_core::repo::agent_updates::ReleaseKind::Binary,
+                file_name: "rmm-agent.apk".into(),
+                notes: String::new(),
+            },
+            StoredFile {
+                sha256: [0xa5; 32],
+                size: 10,
+            },
+        )
+        .await
+        .expect("APK publié");
+    let (link_b, secret_b) = probe
+        .app
+        .db
+        .create_agent_download_link(&b.scope, apk.id, time::Duration::hours(1), 10)
+        .await
+        .expect("lien de B");
+    probe.markers.push(link_b.id.to_string());
     probe
         .not_found(
             Method::POST,
             "/agent-download-links/{id}/revoke",
-            &format!("/agent-download-links/{}/revoke", uuid::Uuid::new_v4()),
+            &format!("/agent-download-links/{}/revoke", link_b.id),
             None,
         )
         .await;
+    probe
+        .app
+        .db
+        .resolve_agent_download_link(secret_b.expose())
+        .await
+        .expect("lien de B toujours valable");
+    // La version Android ne reste pas au catalogue : la migration 0018, annulée par les tests de
+    // migrations, refuse une ligne `android`.
+    let url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
+    let pool = sqlx::PgPool::connect(&url).await.expect("connexion");
+    for statement in [
+        "DELETE FROM rmm.agent_download_links WHERE release_id = $1",
+        "DELETE FROM rmm.agent_releases WHERE id = $1",
+    ] {
+        sqlx::query(statement)
+            .bind(apk.id.0)
+            .execute(&pool)
+            .await
+            .expect("version Android retirée");
+    }
     probe
         .not_found(
             Method::GET,
@@ -1894,6 +2037,30 @@ async fn agent_update_routes(
             })),
         )
         .await;
+    probe
+        .not_found(
+            Method::POST,
+            "/agent-update-campaigns",
+            "/agent-update-campaigns",
+            Some(json!({
+                "name": "pirate",
+                "version": version_b,
+                "group_id": b.group.id,
+            })),
+        )
+        .await;
+    assert_eq!(
+        probe
+            .app
+            .db
+            .list_agent_update_campaigns(&b.scope, PageRequest::first(200))
+            .await
+            .expect("campagnes de B")
+            .items
+            .len(),
+        1,
+        "aucune campagne créée chez B"
+    );
     assert!(
         probe
             .app
