@@ -8,7 +8,7 @@ import { useNuxtApp } from '#imports'
 import EnrollmentCreateModal from '~/components/EnrollmentCreateModal.vue'
 import EnrollmentPage from '~/pages/devices/enrollment.vue'
 
-import { createFakeClient, GROUP_A, GROUPS, mount, ok, resetApp, waitFor } from './helpers'
+import { createFakeClient, fail, type FakeResponse, GROUP_A, GROUPS, mount, ok, resetApp, waitFor } from './helpers'
 
 const h = await vi.hoisted(async () => {
   const { ref } = await import('vue')
@@ -339,11 +339,31 @@ describe('Catalogue vide et déploiement scripté (issue #210)', () => {
     await waitFor(() => !!document.body.querySelector('[data-test="install-download"]'))
     expect(document.body.querySelector('[data-test="install-no-release"]')).toBeNull()
     const scripted = text('scripted-command')
-    expect(scripted).toContain('--enrollment-token-file \'C:\\ProgramData\\rmm-enrollment.token\'')
+    expect(scripted).toContain('--enrollment-token-file \'C:\\Program Files\\rmm-enrollment\\token\'')
+    // Empreinte de la version affichée, contrôlée avant exécution (issue #299).
+    expect(scripted).toContain(`-ne '${SHA}'`)
     expect(scripted).toContain('Remove-Item')
     expect(scripted).not.toContain(SECRET)
-    expect(text('scripted-help')).toContain('C:\\ProgramData\\rmm-enrollment.token')
+    expect(text('scripted-help')).toContain('C:\\Program Files\\rmm-enrollment\\token')
     expect(text('install-command')).toMatch(/Read-Host/)
+  })
+
+  it('catalogue en cours de lecture puis illisible : pas de commande scriptée sans contrôle d’empreinte (issue #299)', async () => {
+    let answer!: (r: FakeResponse) => void
+    const { client } = createFakeClient({
+      'GET /groups': () => ok({ items: GROUPS, next_offset: null }),
+      'GET /agent-releases': () => new Promise<FakeResponse>((resolve) => { answer = resolve }),
+      'POST /enrollment-tokens': () => ok({ token: token(), secret: SECRET, install: INSTALL }, 201),
+    })
+    h.client = client
+    const w = await mount(EnrollmentCreateModal, { props: { open: false } })
+    await createToken(w)
+    await waitFor(() => !!document.body.querySelector('[data-test="install-command"]'))
+    expect(document.body.querySelector('[data-test="scripted"]')).toBeNull()
+    answer(fail(503, 'unavailable'))
+    await waitFor(() => !!document.body.querySelector('[data-test="install-no-release"]'))
+    expect(document.body.querySelector('[data-test="scripted"]')).toBeNull()
+    expect(document.body.querySelector('[data-test="install-command"]')).not.toBeNull()
   })
 })
 

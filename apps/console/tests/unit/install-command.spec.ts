@@ -1,8 +1,12 @@
 // Commandes d'installation de l'agent par système : le jeton ne figure jamais dans la commande (S11),
 // il est lu au clavier puis passé sur l'entrée standard ; URL et empreinte viennent du serveur.
-import { readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import {
   agentServerUrl,
@@ -25,6 +29,8 @@ import {
   psDoubleQuote,
   type PublishedFile,
   shQuote,
+  TOKEN_FILE_PATHS,
+  WINDOWS_PRIVATE_DIR_SDDL,
 } from '../../app/utils/install-command'
 
 const PIN = 'ab'.repeat(32)
@@ -226,41 +232,131 @@ describe('enrôlement d’un téléphone Android par QR code (ADR 0020)', () => 
   })
 })
 
-describe('variante non interactive (déploiement scripté, issue #210)', () => {
+describe('variante non interactive (déploiement scripté, issues #210 et #299)', () => {
   const info = { agent_url: 'wss://agents.exemple.fr', server_cert_fingerprint: PIN }
   const target = (key: string) => INSTALL_TARGETS.find((x) => x.key === key)!
-  const SECRET = 'rmm_enr_S3cr3t-Value'
+  const SHA = '0f'.repeat(32)
+  const MESSAGES = { tokenFolder: 'Dossier d’un "autre" compte', folderExists: 'Existe déjà', hashMismatch: 'Empreinte de l’agent inattendue', installFailed: 'Échec, code' }
+  const build = (key: string, file: { file_name: string; sha256: string } | null) => buildScriptedInstallCommand(info, target(key), file, MESSAGES)
+  const FILES: Record<string, string> = { binary: 'rmm-agent', deb: 'rmm-agent_1.0.0-1_amd64.deb', rpm: 'rmm-agent-1.0.0-1.x86_64.rpm' }
 
-  it('Windows : jeton lu dans un fichier, supprimé ensuite même en cas d’échec, sans saisie', () => {
-    const command = buildScriptedInstallCommand(info, target('windows-x64'), 'rmm-agent.exe')
-    expect(command).toBe(`try { .\\rmm-agent.exe install --server-url 'wss://agents.exemple.fr/agent' --pin '${PIN}' --enrollment-token-file 'C:\\ProgramData\\rmm-enrollment.token' } finally { Remove-Item -Force -ErrorAction SilentlyContinue 'C:\\ProgramData\\rmm-enrollment.token' }`)
-    expect(command).not.toMatch(/Read-Host|--enrollment-token-file -/)
+  it('aucun chemin prévisible dans un dossier où un compte standard peut créer', () => {
+    expect(TOKEN_FILE_PATHS.windows).toMatch(/^C:\\Program Files\\/)
+    for (const os of ['linux', 'macos'] as const) expect(TOKEN_FILE_PATHS[os]).toMatch(/^\/etc\//)
+    for (const t of INSTALL_TARGETS) {
+      const command = build(t.key, { file_name: FILES[t.kind]!, sha256: SHA })!
+      expect(command).not.toMatch(/ProgramData|\$env:TEMP|Windows\\Temp/i)
+      // Sous /tmp, seulement le modèle aléatoire de mktemp.
+      expect(command.replace('mktemp -d /tmp/rmm-install.XXXXXXXXXX', '')).not.toContain('/tmp')
+    }
   })
 
-  it('Linux : paquet puis enrôlement par fichier, fichier supprimé ; sans paquet, enrôlement seul', () => {
-    expect(buildScriptedInstallCommand(info, target('debian-amd64'), 'rmm-agent_0.16.0-1_amd64.deb')).toBe(
-      `sudo apt-get install -y ./rmm-agent_0.16.0-1_amd64.deb && sudo rmm-agent install --server-url 'wss://agents.exemple.fr/agent' --pin '${PIN}' --enrollment-token-file '/etc/rmm-enrollment.token'; sudo rm -f '/etc/rmm-enrollment.token'`,
-    )
-    expect(buildScriptedInstallCommand(info, target('rhel-x86_64'), 'rmm-agent-0.16.0-1.x86_64.rpm')).toMatch(/^sudo dnf install -y \.\/rmm-agent-0\.16\.0-1\.x86_64\.rpm && /)
-    expect(buildScriptedInstallCommand(info, target('rhel-x86_64'), null)).toMatch(/^sudo rmm-agent install /)
+  it('Windows : dossier du jeton contrôlé, dossier neuf fermé dès sa création, empreinte avant exécution', () => {
+    const command = build('windows-x64', { file_name: 'rmm-agent.exe', sha256: SHA.toUpperCase() })!
+    const steps = [
+      "$ErrorActionPreference = 'Stop'",
+      "Get-Acl -LiteralPath $jeton",
+      'throw "Dossier d’un `"autre`" compte"',
+      `SetSecurityDescriptorSddlForm('${WINDOWS_PRIVATE_DIR_SDDL}')`,
+      '[guid]::NewGuid()',
+      'if (Test-Path -LiteralPath $neuf) { throw',
+      'CreateDirectory($neuf, $droits)',
+      "Copy-Item -LiteralPath '.\\rmm-agent.exe' -Destination $exe",
+      `(Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -ne '${SHA}'`,
+      '$global:LASTEXITCODE = 1',
+      `& $exe install --server-url 'wss://agents.exemple.fr/agent' --pin '${PIN}' --enrollment-token-file 'C:\\Program Files\\rmm-enrollment\\token'`,
+      `if ($LASTEXITCODE -ne 0) { throw ("Échec, code" + ' ' + $LASTEXITCODE) }`,
+      'finally { Remove-Item -LiteralPath $jeton',
+    ]
+    const positions = steps.map((step) => command.indexOf(step))
+    expect(positions).not.toContain(-1)
+    expect(positions).toEqual([...positions].sort((a, b) => a - b))
+    // Jamais le binaire du dossier courant, qu'un autre compte pourrait remplacer après le contrôle.
+    expect(command).not.toMatch(/[&;{] *\.\\rmm-agent\.exe/)
+    expect(command).not.toMatch(/Read-Host|\n/)
   })
 
-  it('macOS : quarantaine retirée, enrôlement par fichier, fichier supprimé', () => {
-    const command = buildScriptedInstallCommand(info, target('macos-arm64'), 'rmm-agent')
-    expect(command).toMatch(/^xattr -d com\.apple\.quarantine \.\/rmm-agent 2>\/dev\/null; chmod \+x \.\/rmm-agent && sudo \.\/rmm-agent install /)
-    expect(command).toMatch(/--enrollment-token-file '\/etc\/rmm-enrollment\.token'; sudo rm -f '\/etc\/rmm-enrollment\.token'$/)
+  it('catalogue vide : pas de contrôle d’empreinte ; Linux, enrôlement seul', () => {
+    expect(build('windows-x64', null)).not.toContain('Get-FileHash')
+    expect(build('macos-arm64', null)).not.toContain('shasum')
+    expect(build('rhel-x86_64', null)).toBe(`sudo rmm-agent install --server-url 'wss://agents.exemple.fr/agent' --pin '${PIN}' --enrollment-token-file '/etc/rmm-enrollment.token'; sudo rm -f '/etc/rmm-enrollment.token'`)
   })
 
-  it('chemin du fichier de jeton personnalisé, protégé par les guillemets du shell', () => {
-    expect(buildScriptedInstallCommand(info, target('debian-amd64'), null, '/srv/o\'brien/jeton')).toContain(`'/srv/o'\\''brien/jeton'`)
+  it('null sans URL ou empreinte, ou avec un fichier publié douteux ; une seule ligne', () => {
+    const file = { file_name: 'rmm-agent.exe', sha256: SHA }
+    expect(buildScriptedInstallCommand({ ...info, agent_url: null }, target('windows-x64'), file, MESSAGES)).toBeNull()
+    expect(buildScriptedInstallCommand({ ...info, server_cert_fingerprint: null }, target('debian-amd64'), null, MESSAGES)).toBeNull()
+    expect(build('windows-x64', { file_name: 'a b.exe', sha256: SHA })).toBeNull()
+    expect(build('macos-arm64', { file_name: '; rm -rf', sha256: SHA })).toBeNull()
+    expect(build('windows-x64', { file_name: 'rmm-agent.exe', sha256: 'abcd' })).toBeNull()
+    for (const t of INSTALL_TARGETS) expect(build(t.key, { file_name: FILES[t.kind]!, sha256: SHA })).not.toContain('\n')
   })
 
-  it('jamais le jeton dans le texte ; null sans URL ou empreinte, ou avec un nom de fichier douteux', () => {
-    for (const t of INSTALL_TARGETS) expect(buildScriptedInstallCommand(info, t, t.defaultFileName ?? 'rmm-agent.deb') ?? '').not.toContain(SECRET)
-    expect(buildScriptedInstallCommand({ ...info, agent_url: null }, target('windows-x64'), null)).toBeNull()
-    expect(buildScriptedInstallCommand({ ...info, server_cert_fingerprint: null }, target('debian-amd64'), null)).toBeNull()
-    expect(buildScriptedInstallCommand(info, target('windows-x64'), 'a b.exe')).toBeNull()
-    expect(buildScriptedInstallCommand(info, target('macos-arm64'), '; rm -rf')).toBeNull()
+  // Les commandes Unix sont réellement exécutées : `sudo`, le gestionnaire de paquets et les outils de macOS
+  // sont remplacés par des doublures, le fichier de jeton de /etc par un fichier du dossier d'essai.
+  describe.each([
+    ['debian-amd64', 'sh'],
+    ['debian-amd64', 'bash'],
+    ['rhel-x86_64', 'sh'],
+    ['macos-arm64', 'sh'],
+    ['macos-arm64', 'bash'],
+  ])('%s exécutée par %s', (key, shell) => {
+    const t = target(key)
+    const name = FILES[t.kind]!
+    let dir: string
+    let sha256: string
+    beforeEach(() => {
+      dir = mkdtempSync(join(tmpdir(), 'rmm-scripted-'))
+      const tool = (file: string, body: string) => writeFileSync(join(dir, 'bin', file), `#!/bin/sh\n${body}\n`, { mode: 0o755 })
+      mkdirSync(join(dir, 'bin'))
+      // L'agent note le chemin lancé, le mode de son dossier, ses arguments et le jeton lu (dernier argument).
+      const agent = `{ echo "$0"; stat -c %a "$(dirname "$0")"; echo "$@"; for a; do :; done; cat "$a"; } > "$LOG"; exit "\${CODE:-0}"`
+      tool('sudo', 'exec "$@"')
+      tool('rmm-agent', agent)
+      for (const manager of ['apt-get', 'dnf']) tool(manager, 'for a; do :; done; echo "$a" > "$LOG.paquet"; stat -c %a "$(dirname "$a")" >> "$LOG.paquet"')
+      tool('shasum', 'exec sha256sum')
+      tool('xattr', 'exit 1')
+      const file = `#!/bin/sh\n${agent}\n`
+      sha256 = createHash('sha256').update(file).digest('hex')
+      writeFileSync(join(dir, name), file)
+      writeFileSync(join(dir, 'jeton'), 'rmm_enr_essai', { mode: 0o600 })
+    })
+    afterEach(() => rmSync(dir, { recursive: true, force: true }))
+
+    const run = (code = '0') => {
+      const command = build(key, { file_name: name, sha256 })!.replaceAll('/etc/rmm-enrollment.token', join(dir, 'jeton'))
+      // Entrée standard fermée : sur le socket que donne Node, bash se croit lancé par rshd et lit ~/.bashrc.
+      return spawnSync(shell, ['-c', command], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { PATH: `${join(dir, 'bin')}:${process.env.PATH}`, LOG: join(dir, 'log'), CODE: code } })
+    }
+    const lines = (file: string) => readFileSync(join(dir, file), 'utf8').split('\n')
+
+    it('installe depuis un dossier neuf en 0700, puis supprime le jeton et le dossier', () => {
+      const result = run()
+      expect(result.stderr).toBe('')
+      expect(result.status).toBe(0)
+      const [path, mode] = lines(t.os === 'macos' ? 'log' : 'log.paquet')
+      expect(path).toMatch(new RegExp(`^/tmp/rmm-install\\.[A-Za-z0-9]{10}/${name.replaceAll('.', '\\.')}$`))
+      expect(mode).toBe('700')
+      expect(lines('log')[2]).toContain(`install --server-url wss://agents.exemple.fr/agent --pin ${PIN} --enrollment-token-file`)
+      expect(lines('log')[3]).toBe('rmm_enr_essai')
+      expect(existsSync(path!)).toBe(false)
+      expect(existsSync(join(dir, 'jeton'))).toBe(false)
+    })
+
+    it('fichier remplacé : refus avant toute exécution, jeton supprimé', () => {
+      writeFileSync(join(dir, name), '#!/bin/sh\necho pirate > "$LOG"\n')
+      const result = run()
+      expect(result.status).toBe(1)
+      expect(result.stderr).toContain(MESSAGES.hashMismatch)
+      expect(existsSync(join(dir, 'log'))).toBe(false)
+      expect(existsSync(join(dir, 'log.paquet'))).toBe(false)
+      expect(existsSync(join(dir, 'jeton'))).toBe(false)
+    })
+
+    it('échec de l’agent : code de retour rendu, jeton supprimé', () => {
+      expect(run('3').status).toBe(3)
+      expect(existsSync(join(dir, 'jeton'))).toBe(false)
+    })
   })
 })
 

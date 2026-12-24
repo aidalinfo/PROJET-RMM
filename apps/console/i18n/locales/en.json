@@ -1472,7 +1472,13 @@
       },
       "scripted": {
         "title": "Scripted deployment (no prompt)",
-        "help": "For GPO, Intune, Ansible or an MDM: first create {file} with the token and rights restricted to the administrator (ACL on Windows, chmod 600 elsewhere: see the guide); the command reads it, then deletes the file. The token is never in the command. Details: docs/exploitation/deploiement-en-masse.md."
+        "help": "For GPO, Intune, Ansible or an MDM: first put the token in {file}, created with rights restricted to the administrator by the command in the guide (on Windows, its folder must be new). The command copies the agent to a restricted folder, checks its fingerprint if a version is published, installs it, then deletes the token. Paste it into Windows PowerShell 5.1 as administrator, or into sh, bash or zsh. The token is never in the command. Details: docs/exploitation/deploiement-en-masse.md.",
+        "errors": {
+          "tokenFolder": "The token folder is accessible to an account other than SYSTEM and the administrators: delete it, revoke the token, then create the folder again with the command in the guide.",
+          "folderExists": "The working folder already exists: run the command again.",
+          "hashMismatch": "The agent file does not have the published fingerprint: installation refused.",
+          "installFailed": "The agent installation failed, exit code:"
+        }
       },
       "guide": "Step-by-step install guide",
       "verify": "Check the fingerprint on the device (must print the fingerprint above)",

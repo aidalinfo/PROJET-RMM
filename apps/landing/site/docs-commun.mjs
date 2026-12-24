@@ -224,6 +224,9 @@ docker compose up -d caddy console`
 export const CMD_DEFENDER = `Add-MpPreference -ExclusionPath 'C:\\ProgramData\\rmm','C:\\Program Files\\rmm'
 Add-MpPreference -ExclusionProcess 'C:\\Program Files\\rmm\\*'`
 
+/** Dossier réservé à SYSTEM et aux administrateurs (même valeur que apps/console/app/utils/install-command.ts, issue #299). */
+const SDDL_DOSSIER_PRIVE = 'O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)'
+
 /** Script de déploiement Windows (GPO, Intune) : exécuté en SYSTEM, idempotent. */
 export const SCRIPT_WINDOWS = `$serveur = 'wss://agents.example.com/agent'
 $pin     = 'EMPREINTE'
@@ -232,13 +235,24 @@ $attendu = 'SHA256-DU-FICHIER-RMM-AGENT-EXE'
 
 if (Get-Service rmm-agent -ErrorAction SilentlyContinue) { exit 0 }   # déjà installé
 
-$exe = Join-Path $env:TEMP 'rmm-agent.exe'
-Copy-Item "$partage\\rmm-agent.exe" $exe -Force
-if ((Get-FileHash $exe -Algorithm SHA256).Hash.ToLower() -ne $attendu) { Remove-Item $exe -Force; exit 1 }
-
-& $exe install --server-url $serveur --pin $pin --enrollment-token-file "$partage\\jeton.txt"
-$code = $LASTEXITCODE
-Remove-Item $exe -Force
+$ErrorActionPreference = 'Stop'
+# Dossier neuf à nom aléatoire, réservé à SYSTEM et aux administrateurs dès sa création
+$dossier = Join-Path $env:ProgramFiles ('rmm-install-' + [guid]::NewGuid().ToString('N'))
+if (Test-Path -LiteralPath $dossier) { exit 1 }
+$droits = New-Object System.Security.AccessControl.DirectorySecurity
+$droits.SetSecurityDescriptorSddlForm('${SDDL_DOSSIER_PRIVE}')
+[void][System.IO.Directory]::CreateDirectory($dossier, $droits)
+$code = 1
+try {
+  $exe = Join-Path $dossier 'rmm-agent.exe'
+  Copy-Item -LiteralPath "$partage\\rmm-agent.exe" -Destination $exe
+  if ((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -eq $attendu) {
+    $ErrorActionPreference = 'Continue'
+    $global:LASTEXITCODE = 1
+    & $exe install --server-url $serveur --pin $pin --enrollment-token-file "$partage\\jeton.txt"
+    $code = $LASTEXITCODE
+  }
+} finally { Remove-Item -LiteralPath $dossier -Recurse -Force -ErrorAction SilentlyContinue }
 exit $code`
 
 export const ANSIBLE_DEBIAN = `- hosts: postes_debian
@@ -251,12 +265,12 @@ export const ANSIBLE_DEBIAN = `- hosts: postes_debian
     - name: Copier le paquet de l'agent
       ansible.builtin.copy:
         src: files/rmm-agent.deb
-        dest: /tmp/rmm-agent.deb
+        dest: /root/rmm-agent.deb
         mode: "0644"
 
     - name: Installer le paquet
       ansible.builtin.apt:
-        deb: /tmp/rmm-agent.deb
+        deb: /root/rmm-agent.deb
 
     - name: Déposer le jeton d'enrôlement (lisible de root seul)
       ansible.builtin.copy:
@@ -297,6 +311,9 @@ export const SCRIPT_WINDOWS_EN = SCRIPT_WINDOWS
   .replaceAll('$serveur', '$server')
   .replaceAll('$partage', '$share')
   .replaceAll('$attendu', '$expected')
+  .replace('# Dossier neuf à nom aléatoire, réservé à SYSTEM et aux administrateurs dès sa création', '# New folder with a random name, restricted to SYSTEM and administrators from its creation')
+  .replaceAll('$dossier', '$folder')
+  .replaceAll('$droits', '$rights')
   .replace('SHA256-DU-FICHIER-RMM-AGENT-EXE', 'SHA256-OF-RMM-AGENT-EXE')
   .replaceAll('$code', '$rc')
   .replace('EMPREINTE', 'FINGERPRINT')
@@ -380,29 +397,39 @@ RMM_PASSWORD_FILE="$HOME/.palmi-mdp" tools/recette/api.sh login alice@example.co
 tools/recette/api.sh token
 rm -f "$HOME/.palmi-mdp"`
 
-/** Fichier de jeton réservé à SYSTEM et aux administrateurs (Windows), avant d'y écrire le jeton. */
-export const CMD_FICHIER_JETON_WINDOWS = (prompt) => `$f = 'C:\\ProgramData\\rmm-enrollment.token'
-$token = Read-Host -Prompt "${prompt}"
-New-Item -ItemType File -Path $f -Force | Out-Null
-icacls $f /inheritance:r /grant:r '*S-1-5-18:(R)' '*S-1-5-32-544:(F)'
-Set-Content -Path $f -Value $token -NoNewline`
+/** Fichier de jeton dans un dossier neuf réservé à SYSTEM et aux administrateurs (Windows), refusé s'il existe. */
+export const CMD_FICHIER_JETON_WINDOWS = (prompt) => `& {
+  $ErrorActionPreference = 'Stop'
+  $d = 'C:\\Program Files\\rmm-enrollment'
+  if (Test-Path -LiteralPath $d) { throw $d }
+  $token = Read-Host -Prompt "${prompt}"
+  $acl = New-Object System.Security.AccessControl.DirectorySecurity
+  $acl.SetSecurityDescriptorSddlForm('${SDDL_DOSSIER_PRIVE}')
+  [void][System.IO.Directory]::CreateDirectory($d, $acl)
+  Set-Content -LiteralPath "$d\\token" -Value $token -NoNewline
+}`
 
-/** Fichier de jeton lisible de root seul (Linux, macOS), créé en 0600 avant d'y écrire le jeton. */
-export const CMD_FICHIER_JETON_UNIX = (prompt) => `IFS= read -rs -p '${prompt}' RMM_TOKEN && echo
-sudo install -m 0600 -o root /dev/null /etc/rmm-enrollment.token
-printf '%s' "$RMM_TOKEN" | sudo tee /etc/rmm-enrollment.token > /dev/null
-unset RMM_TOKEN`
+/** Fichier de jeton lisible de root seul (Linux, macOS) : créé en 0600, refusé s'il existe ; bash et zsh. */
+export const CMD_FICHIER_JETON_UNIX = (prompt) => `printf '%s' '${prompt}' && IFS= read -rs RMM_TOKEN && echo && printf '%s' "$RMM_TOKEN" | sudo sh -c 'umask 077; set -C; cat > /etc/rmm-enrollment.token'; unset RMM_TOKEN`
 
 /** Script MDM macOS (Jamf, Mosyle, Kandji…), exécuté en root : binaire universel et jeton déposés par le MDM. */
 export const SCRIPT_MDM_MACOS = (lang) => `#!/bin/sh
 ${lang === 'en' ? '# Run as root. The MDM drops the binary and the token file (root, 0600): the token is never in the script.' : '# Exécuté en root. Le MDM dépose le binaire et le fichier du jeton (root, 0600) : jamais le jeton dans le script.'}
 [ -f /Library/LaunchDaemons/fr.aidalinfo.rmm-agent.plist ] && exit 0
-AGENT=/private/tmp/rmm-agent
+set -eu
+SOURCE=/private/var/root/rmm-agent
+SHA256='${lang === 'en' ? 'SHA256-OF-RMM-AGENT' : 'SHA256-DU-FICHIER-RMM-AGENT'}'
 TOKEN=/etc/rmm-enrollment.token
-xattr -d com.apple.quarantine "$AGENT" 2>/dev/null
-chmod +x "$AGENT"
-"$AGENT" install --server-url 'wss://agents.example.com/agent' --pin '${lang === 'en' ? 'FINGERPRINT' : 'EMPREINTE'}' --enrollment-token-file "$TOKEN"
-rm -f "$TOKEN" "$AGENT"`
+DIR=
+cleanup() { rm -f "$TOKEN" "$SOURCE"; [ -z "$DIR" ] || rm -rf "$DIR"; }
+trap cleanup EXIT
+DIR=$(mktemp -d /private/tmp/rmm-install.XXXXXXXXXX)
+AGENT=$DIR/rmm-agent
+cp "$SOURCE" "$AGENT"
+[ "$(shasum -a 256 < "$AGENT")" = "$SHA256  -" ] || exit 1
+xattr -d com.apple.quarantine "$AGENT" 2>/dev/null || true
+chmod 0700 "$AGENT"
+"$AGENT" install --server-url 'wss://agents.example.com/agent' --pin '${lang === 'en' ? 'FINGERPRINT' : 'EMPREINTE'}' --enrollment-token-file "$TOKEN"`
 
 /** Import des agents depuis les releases publiques dans le catalogue de l'instance (tools/release/publish-agents.mjs --from-public). */
 export const CMD_IMPORT_AGENTS = (lang) => `# ${lang === 'en' ? 'From a copy of the repository (Node 20 or later), on the instance administrator workstation.' : 'Depuis une copie du dépôt (Node 20 ou plus), sur le poste de l’administrateur de l’instance.'}

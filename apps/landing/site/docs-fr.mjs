@@ -503,7 +503,7 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>Dans le fichier ${c('.e
           },
           {
             t: 'Lancer l’installation sur chaque poste',
-            h: prose(`<p>La commande est celle des pages par système, avec ${c('--enrollment-token-file')} suivi du chemin du fichier au lieu de ${c('-')}. Elle doit tourner en SYSTEM (Windows) ou en root (Linux, macOS). Un fichier créé dans ${c('C:\\ProgramData')} ou ${c('/etc')} n’est pas protégé par défaut : restreignez ses droits <strong>avant</strong> d’y écrire le jeton, puis supprimez-le après l’installation. Sous Windows, SYSTEM et les administrateurs seuls (SID indépendants de la langue de Windows) :</p>`) + pre(CMD_FICHIER_JETON_WINDOWS(jeton)) +
+            h: prose(`<p>La commande est celle des pages par système, avec ${c('--enrollment-token-file')} suivi du chemin du fichier au lieu de ${c('-')}. Elle doit tourner en SYSTEM (Windows) ou en root (Linux, macOS). N’utilisez jamais un dossier où tout compte peut créer un fichier (${c('C:\\ProgramData')}, ${c('C:\\Windows\\Temp')}, ${c('/tmp')}) : un compte du poste pourrait y préparer le fichier d’avance et relire ou remplacer le jeton. Les commandes ci-dessous créent l’emplacement avec ses droits définitifs et refusent un emplacement déjà présent ; supprimez le jeton après l’installation. Sous Windows (Windows PowerShell 5.1 en administrateur), SYSTEM et les administrateurs seuls :</p>`) + pre(CMD_FICHIER_JETON_WINDOWS(jeton)) +
               prose('<p>Sous Linux et macOS, root seul :</p>') + pre(CMD_FICHIER_JETON_UNIX(jeton)) +
               prose('<p>Les recettes ci-dessous testent d’abord la présence du service ou de sa configuration : elles se rejouent sans effet de bord.</p>')
           },
@@ -527,7 +527,7 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>Dans le fichier ${c('.e
       {
         title: 'Et avec PDQ Deploy ou SCCM ?',
         id: 'pdq-sccm',
-        html: prose(`<p>Le même script, exécuté en SYSTEM : ${c('rmm-agent.exe install')} avec ${c('--server-url')}, ${c('--pin')} et ${c('--enrollment-token-file')}, le fichier de jeton créé aux droits restreints juste avant et supprimé juste après, ou lu depuis un partage restreint et passé sur l’entrée standard (${c('--enrollment-token-file -')}). Règle de détection : le service ${c('rmm-agent')}.</p>`)
+        html: prose(`<p>Le même script, exécuté en SYSTEM : ${c('rmm-agent.exe install')} avec ${c('--server-url')}, ${c('--pin')} et ${c('--enrollment-token-file')}, le fichier de jeton créé par la commande ci-dessus juste avant et supprimé juste après, ou lu depuis un partage restreint et passé sur l’entrée standard (${c('--enrollment-token-file -')}). Règle de détection : le service ${c('rmm-agent')}.</p>`)
       },
       {
         title: 'Comment déployer avec Ansible sur Linux ?',
@@ -537,7 +537,7 @@ agents.example.com.    AAAA   2001:db8::10`) + prose(`<p>Dans le fichier ${c('.e
       {
         title: 'Peut-on déployer les Mac par MDM ?',
         id: 'mdm-macos',
-        html: prose(`<p>Oui, par script, sans paquet ${c('.pkg')}. L’agent macOS est signé par un certificat interne, sans Developer ID ni notarisation Apple, et un MDM n’installe de ${c('.pkg')} que signé Developer ID : PALMI n’en livre pas. Un MDM (Jamf, Mosyle, Kandji…) qui sait déposer un fichier et exécuter un script en root installe en revanche le binaire universel de la release macOS, avec le jeton déposé dans un fichier root en 0600 :</p>`) + pre(SCRIPT_MDM_MACOS('fr')) +
+        html: prose(`<p>Oui, par script, sans paquet ${c('.pkg')}. L’agent macOS est signé par un certificat interne, sans Developer ID ni notarisation Apple, et un MDM n’installe de ${c('.pkg')} que signé Developer ID : PALMI n’en livre pas. Un MDM (Jamf, Mosyle, Kandji…) qui sait déposer un fichier et exécuter un script en root installe en revanche le binaire universel de la release macOS, déposé dans ${c('/private/var/root')}, avec le jeton dans un fichier root en 0600. Le script copie le binaire dans un dossier neuf réservé à root et vérifie son empreinte avant de l’exécuter :</p>`) + pre(SCRIPT_MDM_MACOS('fr')) +
           prose(`<p>Un fichier déposé par le MDM n’est en général pas en quarantaine ; la ligne ${c('xattr')} est sans effet dans le cas contraire. Pour les autorisations de macOS, un profil PPPC peut viser l’identité de signature de l’agent pour l’accès complet au disque et l’accessibilité, mais c’est à qualifier chez chaque client (un MDM peut exiger un Developer ID). L’enregistrement de l’écran, lui, ne s’accorde pas par profil : un clic reste nécessaire sur le Mac pour la prise en main. Sans MDM, la procédure par poste est ${a(P.macos, 'ici')} ; le détail est dans ${depot('docs/exploitation/deploiement-en-masse.md', 'le guide de déploiement en masse')} et ${depot('docs/exploitation/agent-macos.md', 'la documentation macOS du dépôt')}.</p>`)
       }
     ])
