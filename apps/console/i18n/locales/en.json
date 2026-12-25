@@ -3137,7 +3137,7 @@
       },
       "access": {
         "organizations": "An agent only reads organizations where an owner or an administrator has enabled AI agent access (Settings › Security policies).",
-        "ipAllowlist": "The organization's IP allowlist does not apply to AI agents: they call from their vendor's servers.",
+        "ipAllowlist": "The organization's IP allowlist does not apply to AI agents reading the fleet or proposing actions. It does apply to visual troubleshooting: claude.ai and ChatGPT call from their vendor's servers; if the organization has a list, add those ranges to it or use an AI client installed on an allowed computer.",
         "readOnly": "The agent reads the fleet. If the organization allows it, it can also propose actions, which you approve one by one in the console (AI agent actions); it runs nothing on its own. Each token expires after 5 minutes and is renewed until the connection is revoked."
       },
       "connections": {

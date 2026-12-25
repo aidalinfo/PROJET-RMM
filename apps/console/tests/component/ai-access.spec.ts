@@ -53,7 +53,7 @@ describe('Accès des agents IA', () => {
     const w = await mount(AiAccessCard)
     await waitFor(() => w.find('[data-test="ai-access-switch"]').exists())
     expect(w.text()).toContain('Désactivé : aucun agent IA ne lit cette organisation')
-    expect(w.get('[data-test="ai-access-ip"]').text()).toContain('La liste d’IP de l’organisation ne s’applique pas aux agents IA')
+    expect(w.get('[data-test="ai-access-ip"]').text()).toContain('Elle s’applique au dépannage visuel')
     expect(w.get('[data-test="ai-access-link"]').attributes('href')).toBe('/settings/ai-agents')
     expect(w.find('[data-test="ai-access-readonly"]').exists()).toBe(false)
   })

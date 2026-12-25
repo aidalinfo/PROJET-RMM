@@ -17,7 +17,8 @@ commanditaire veut fermer cette boucle sans donner la main à l'agent :
 
 - un agent lit des données écrites par d'autres (journaux, noms de logiciels, sorties de scripts), il
   peut donc être manipulé par une consigne cachée dans ces données ;
-- `/mcp` est joignable hors des listes d'IP (dérogation de l'ADR 0018) ;
+- `/mcp` est joignable hors des listes d'IP (dérogation de l'ADR 0018 ; depuis le 25 décembre 2026, elle
+  ne couvre plus les outils `desktop_*`) ;
 - un jeton OAuth volé ne doit jamais suffire à exécuter du code `SYSTEM` sur un parc.
 
 L'ADR 0018 s'était engagée : « une portée sera exigée quand le MCP proposera autre chose que la
@@ -185,6 +186,8 @@ modèle d'une prise en main par un technicien.
   capacité `RemoteControl` de la personne, vérifiée à la proposition, **avant** la réservation de la
   validation (un refus laisse la demande en attente) et à chaque appel d'outil. Réglage coupé : les
   sessions de l'organisation se ferment aussitôt (`PUT /ai-access`) et, au plus tard, à l'appel suivant.
+- **Liste d'IP de l'organisation** : appliquée à la demande de session et à chaque action, sauf
+  `desktop_session_end` (ADR 0018, révision du 25 décembre 2026).
 - **Demande** `kind = desktop_session` : une machine, `duration_minutes` 5 à 30 (15 par défaut), même
   borne des demandes en attente, même écran et mêmes règles de validation (personne, connexion de
   moins de 15 minutes). Avant la réservation : machine en ligne, aucune session de bureau déjà ouverte

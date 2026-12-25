@@ -194,7 +194,7 @@ describe('écran « Agents IA »', () => {
     await waitFor(() => w.get('[data-test="mcp-url"]').text() === 'https://console.exemple.fr/mcp')
     expect(w.get('[data-test="mcp-command"]').text()).toBe('claude mcp add --transport http rmm https://console.exemple.fr/mcp')
     expect(w.get('[data-test="mcp-claude-ai"]').text()).toContain('Connecteurs')
-    expect(w.get('[data-test="mcp-access-note"]').text()).toContain('La liste d’IP de l’organisation ne s’applique pas aux agents IA')
+    expect(w.get('[data-test="mcp-access-note"]').text()).toContain('Elle s’applique au dépannage visuel')
   })
 
   it('mes connexions : liste puis révocation', async () => {
@@ -216,6 +216,6 @@ describe('écran « Agents IA »', () => {
     await waitFor(() => w.find('[data-test="mcp-no-connections"]').exists())
     expect(w.text()).toContain('MCP server')
     expect(w.get('[data-test="mcp-no-connections"]').text()).toBe('No authorized application.')
-    expect(w.get('[data-test="mcp-access-note"]').text()).toContain('does not apply to AI agents')
+    expect(w.get('[data-test="mcp-access-note"]').text()).toContain('It does apply to visual troubleshooting')
   })
 })

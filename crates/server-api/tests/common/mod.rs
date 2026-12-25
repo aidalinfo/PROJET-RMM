@@ -818,6 +818,19 @@ impl TestApp {
     /// Requête MCP de la révision sans état (2026-07-28) : en-têtes standard (`Mcp-Method`,
     /// `Mcp-Name`) et métadonnées par requête (`_meta`).
     pub async fn mcp_request(&self, token: Option<&str>, method: &str, params: Value) -> Resp {
+        self.mcp_request_from(ip(PEER), &[], token, method, params)
+            .await
+    }
+
+    /// [`Self::mcp_request`] depuis le pair `peer`, avec les en-têtes `extra`.
+    pub async fn mcp_request_from(
+        &self,
+        peer: IpAddr,
+        extra: &[(&str, &str)],
+        token: Option<&str>,
+        method: &str,
+        params: Value,
+    ) -> Resp {
         let mut params = params;
         params["_meta"] = json!({
             "io.modelcontextprotocol/protocolVersion": MCP_VERSION,
@@ -836,14 +849,30 @@ impl TestApp {
         if let Some(name) = name.as_deref() {
             headers.push(("mcp-name", name));
         }
+        headers.extend_from_slice(extra);
         let body = json!({ "jsonrpc": "2.0", "id": 1, "method": method, "params": params });
-        self.mcp_raw(ip(PEER), token, &headers, &body).await
+        self.mcp_raw(peer, token, &headers, &body).await
     }
 
     /// Appel d'outil MCP : rend `result` (dont `isError` et `structuredContent`).
     pub async fn mcp_tool(&self, token: &str, name: &str, arguments: Value) -> Value {
+        self.mcp_tool_from(ip(PEER), &[], token, name, arguments)
+            .await
+    }
+
+    /// [`Self::mcp_tool`] depuis le pair `peer`, avec les en-têtes `extra`.
+    pub async fn mcp_tool_from(
+        &self,
+        peer: IpAddr,
+        extra: &[(&str, &str)],
+        token: &str,
+        name: &str,
+        arguments: Value,
+    ) -> Value {
         let resp = self
-            .mcp_request(
+            .mcp_request_from(
+                peer,
+                extra,
                 Some(token),
                 "tools/call",
                 json!({ "name": name, "arguments": arguments }),

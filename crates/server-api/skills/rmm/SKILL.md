@@ -82,7 +82,10 @@ Quand le problème ne se règle pas par une commande (fenêtre d'erreur, réglag
 pilote d'imprimante), vous pouvez proposer de **voir l'écran** et d'utiliser la souris et le clavier
 d'une machine pendant une durée bornée. Il faut le réglage « dépannage visuel » de l'organisation
 (sinon `ai_desktop_disabled`), la portée `rmm:actions` et le droit de prise en main de la personne
-(sinon `forbidden`).
+(sinon `forbidden`). Si l'organisation a une liste d'IP, votre adresse doit y être admise pour demander
+une session et pour chaque action (sinon `ip_not_allowed`) : transmettez le message du refus à la
+personne (`message` en français, `message_en` en anglais), sans réessayer. `desktop_session_end` reste
+toujours possible.
 
 1. `desktop_session_propose` : `machine_id`, `duration_minutes` (5 à 30, 15 par défaut), `reason` (ce
    que vous voulez voir et faire). Donnez le lien `approval_url` à la personne et suivez la demande
@@ -119,7 +122,7 @@ d'audit de l'organisation.
   `agent_timeout`, `invalid` (argument mal formé), `org_required`, `org_not_allowed`,
   `ai_access_disabled`, `ai_actions_disabled`, `insufficient_scope`, `too_many_pending`,
   `too_many_requests` (30 propositions par heure, retirées comprises),
-  `already_decided`, `expired`, `ai_desktop_disabled`, `desktop_busy`, `too_many_sessions`,
+  `already_decided`, `expired`, `ai_desktop_disabled`, `ip_not_allowed`, `desktop_busy`, `too_many_sessions`,
   `session_not_open`, `session_closed`, `session_expired`, `screenshot_required`, `screen_changed`,
   `no_image`, `untypable`, `rate_limited` (120 appels d'outil par minute et par personne au plus :
   regroupez vos lectures, attendez une minute). C'est une information à transmettre à la personne, pas

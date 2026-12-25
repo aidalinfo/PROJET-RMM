@@ -1362,6 +1362,7 @@ async fn record_tool_call(
                 | "ai_access_disabled"
                 | "ai_actions_disabled"
                 | "ai_desktop_disabled"
+                | "ip_not_allowed"
                 | "insufficient_scope" => Outcome::Denied,
                 _ => Outcome::Failure,
             };

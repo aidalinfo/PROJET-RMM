@@ -3,7 +3,8 @@
 // 2026-11-30-mcp-design §4.1 et ADR 0018). Désactivé par défaut. Lisible par tout membre
 // (`GET /ai-access`) ; modifiable par la capacité `manage_ai_access` (owner, admin), sinon les
 // interrupteurs sont désactivés avec l'explication. Le serveur audite chaque modification et reste seul juge.
-// La liste d'IP de l'organisation ne s'applique pas aux agents IA : dit en clair ici.
+// La liste d'IP de l'organisation ne s'applique, pour les agents IA, qu'au dépannage visuel : dit en
+// clair ici.
 //
 // MCP v2 (spec 2026-11-30-mcp-v2-actions §4.2) : second interrupteur « proposer des actions », qui
 // dépend du premier : grisé tant que la lecture est coupée, et couper la lecture coupe aussi les actions
