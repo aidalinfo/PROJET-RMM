@@ -43,8 +43,8 @@ RUN cargo install --locked "cargo-xwin@${CARGO_XWIN_VERSION}"
 #
 # LICENCE : en construisant cette image, nous ACCEPTONS EXPLICITEMENT la licence des Visual Studio
 # Build Tools et du Windows SDK (https://go.microsoft.com/fwlink/?LinkId=2086102), condition de
-# leur téléchargement par xwin. Ces fichiers ne restent que dans l'étape de construction : ils ne
-# sont ni dans l'image finale ni redistribués.
+# leur téléchargement par xwin. Les fichiers téléchargés restent dans l'étape de construction, mais du
+# code de la CRT et de l'Universal CRT est lié statiquement (`+crt-static`, plus bas) : rmm-agent.exe en contient.
 #
 # Versions FIGÉES (issue #40) : manifeste Visual Studio 17, Windows SDK 10.0.26100 et CRT MSVC 14.44.17.14
 # (les plus récents du manifeste au 2026-12-07). Sans elles, xwin prend les plus récents du jour et la

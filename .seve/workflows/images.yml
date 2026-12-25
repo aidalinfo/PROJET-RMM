@@ -185,6 +185,8 @@ jobs:
           dockerfile: deploy/compose/caddy/Dockerfile
           context: deploy/compose
           platforms: linux/${{ matrix.arch }}
+          build-args: |
+            GIT_COMMIT=${{ seve.sha }}
       - name: Trivy (non bloquant)
         uses: seve/trivy@v1
         with:

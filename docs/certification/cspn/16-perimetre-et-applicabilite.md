@@ -150,8 +150,8 @@ redémarrage, d'effacement ni de verrouillage.
 ### 4.2 Dépendances de construction et de distribution
 
 Registres publics au build (crates.io, npm, proxy Go, Docker Hub, gcr.io, Debian, GitHub, dl.google.com,
-ziglang.org) ; **CRT et SDK Microsoft téléchargés par `xwin` sans empreinte déclarée**
-(`build/agent-windows/Dockerfile:33-44`) ; outils vérifiés par SHA-256 pour Zig, nfpm, rcodesign, JDK, NDK et
+ziglang.org) ; CRT et SDK Microsoft téléchargés par `xwin`, figés par version et
+vérifiés contre le manifeste de Microsoft, sans empreinte propre au dépôt (`build/agent-windows/Dockerfile:43-61`) ; outils vérifiés par SHA-256 pour Zig, nfpm, rcodesign, JDK, NDK et
 bundletool. Images publiées en artefacts Sève (archives OCI) et, pour l'instance de l'éditeur, dans un
 registre privé. Agents publiés dans le catalogue de chaque instance par `publish-agents.mjs`. AAB sur
 Google Play. Le détail relève de [#74](https://github.com/pulsemyit/Palmi/issues/74) et
@@ -180,7 +180,7 @@ chantiers indiqués ; aucun n'est corrigé par ce document.
 | N-02 | Le produit porte deux noms : « PROJET-RMM, nom de code provisoire » et « Pulse RMM » (page vitrine, application Android) ; les identifiants techniques varient (`fr.aidalinfo.rmm-agent` sous macOS, `fr.pulsemyit.rmm` sous Android) | `README.md:3-5`, `apps/landing/index.html:16`, `crates/agent-macos/src/lib.rs:68-70` | D-04 |
 | N-03 | Une instance est exploitée par l'éditeur (Kubernetes, Traefik, PostgreSQL managé, manifestes dans un dépôt d'infrastructure externe) et la page vitrine annonce une offre hébergée payante. Le profil proposé ne la couvre pas | `docs/exploitation/installation.md:146-155`, `release.md:72-76`, `apps/landing/index.html:737-750` | D-05 |
 | N-04 | Le dépôt GitHub est **privé** tant que le projet n'est pas publié, alors que la piste de financement open source et l'accès du laboratoire supposent une visibilité à organiser | `docs/exploitation/installation.md:140` | D-06 |
-| N-05 | Les sources se contredisent sur la signature de l'agent macOS aux tags : le workflow annonce « tag `v*` … NON signé », la documentation de release constate une signature interne aux tags v0.3.3 et v0.4.0 | `.seve/workflows/agent-macos.yml:3-6` ; `docs/exploitation/release.md:52-56` | #75 |
+| N-05 | Les sources se contredisent sur la signature de l'agent macOS aux tags : le workflow annonce « tag `v*` … NON signé », la documentation de release constate une signature interne aux tags v0.3.3 et v0.4.0. **Levé** le 24 décembre 2026 : signature interne constatée sur la 0.17.20 ; sans les secrets, le binaire est non signé et déclaré tel | [10](10-configuration-et-livraison.md) § 2.3 | #75 |
 | N-06 | Le `README` présente le MCP « en lecture seule » alors que l'ADR 0022 et le code ajoutent des actions et le dépannage visuel | `README.md:41-42` ; `crates/server-api/src/mcp/tools.rs:493-569` | #76 |
 | N-07 | Avec le MCP coupé, le serveur d'autorisation OAuth et son inscription anonyme restent servis (déjà suivi), et **aucun test** ne vérifie le comportement de ces routes dans cette configuration | `auth.ts:590-600` ; aucun test trouvé | #56, #65 |
 | N-08 | La route `/mcp` est montée par `route_service`, qui accepte toutes les méthodes ; le traitement de GET et DELETE en mode sans état n'est pas déterminé | `crates/server-api/src/mcp/mod.rs:130-142` | #65 |

@@ -75,7 +75,13 @@ jobs:
           build-args: |
             GIT_COMMIT=${{ seve.sha }}
       - name: Extraction des binaires et de l'archive de l'image
+        cache: false
         run: node build/agent-windows/extract-oci.mjs "${{ steps.signed.outputs.image }}${{ steps.unsigned.outputs.image }}" dist
+      # Issue #75 : les fichiers publiés sont, octet pour octet, ceux que la construction a contrôlés puis
+      # décrits dans manifest.json (écrit après la vérification de la signature, s'il y en a une).
+      - name: Contrôle des empreintes (fichiers extraits, manifeste, commit)
+        cache: false
+        run: node tools/release/verifier-dist.mjs dist --commit "${{ seve.sha }}"
       - name: Manifeste
         run: cat dist/manifest.json
       - name: Publication en artefact
@@ -100,7 +106,7 @@ jobs:
           version: ${{ seve.ref_name }}
           public: true
           notes: |
-            Agent RMM pour macOS : archive d'installation et binaire universel, signés par le certificat interne (sans notarisation Apple). Ce qui change et comment mettre à jour :
+            Agent RMM pour macOS : archive d'installation et binaire universel, sans notarisation Apple. Signature par le certificat interne : champs « signed » et « signing » de manifest.json. Ce qui change et comment mettre à jour :
             docs/exploitation/notes-de-version.md du dépôt. Vérifier les fichiers reçus : sha256sum -c SHA256SUMS.
           files: |
             dist/archives/*.tar.gz
@@ -130,6 +136,12 @@ jobs:
           build-args: |
             GIT_COMMIT=${{ seve.sha }}
       - name: Extraction des binaires et de l'archive de l'image
+        cache: false
         run: node build/agent-windows/extract-oci.mjs "${{ steps.unsigned.outputs.image }}" dist
+      # Issue #75 : les fichiers publiés sont, octet pour octet, ceux que la construction a contrôlés puis
+      # décrits dans manifest.json (écrit après la vérification de la signature, s'il y en a une).
+      - name: Contrôle des empreintes (fichiers extraits, manifeste, commit)
+        cache: false
+        run: node tools/release/verifier-dist.mjs dist --commit "${{ seve.sha }}"
       - name: Manifeste
         run: cat dist/manifest.json

@@ -297,6 +297,11 @@ jobs:
       - name: Scripts de version et de publication des agents (tests)
         inputs: ['tools/release/**', 'build/agent-windows/signature-azure.conf', 'apps/*/package.json', 'packages/*/package.json', 'packages/api-client/openapi.json', 'Cargo.toml', 'Cargo.lock', 'crates/*/Cargo.toml', 'apps/landing/**', 'docs/preuves/comparatifs/**']
         run: node --test tools/release/version.test.mjs tools/release/publish-agents.test.mjs tools/release/public-releases.test.mjs
+      # Origine et paquet de livraison (issue #75) : fichiers extraits contre leur manifeste, versions retirées,
+      # assemblage et vérification hors ligne du paquet, sur des pièces synthétiques (git, tar, sha256sum).
+      - name: Paquet de livraison et versions retirées (tests)
+        inputs: ['tools/release/**', 'build/agent-windows/verify.sh', 'build/agent-windows/signature-azure.conf', 'build/agent-windows/*.pem', 'build/agent-macos/verify.sh', 'build/agent-macos/signing-cert.sha1', 'build/agent-android/signing-cert.sha256', 'apps/console/package.json']
+        run: node --test tools/release/verifier-dist.test.mjs tools/release/versions-retirees.test.mjs tools/release/paquet-livraison.test.mjs
       - name: Version cohérente partout
         inputs: ['tools/release/**', 'apps/*/package.json', 'packages/*/package.json', 'packages/api-client/openapi.json', 'Cargo.toml', 'Cargo.lock', 'crates/*/Cargo.toml', 'apps/landing/**', 'docs/preuves/comparatifs/**']
         run: node tools/release/version.mjs --check
@@ -311,8 +316,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Dossier CSPN (tests du contrôle)
-        inputs: ['tools/cspn/**', 'docs/certification/cspn/**']
-        run: node --test tools/cspn/dossier.test.mjs tools/cspn/inventaire.test.mjs
+        inputs: ['tools/cspn/**', 'tools/release/*.mjs', 'tools/release/versions-retirees.json', 'docs/certification/cspn/**']
+        run: node --test tools/cspn/dossier.test.mjs tools/cspn/inventaire.test.mjs tools/cspn/candidat.test.mjs
       - name: Dossier CSPN cohérent
         run: node tools/cspn/dossier.mjs --check
 
@@ -397,6 +402,11 @@ jobs:
       - name: Releases d'agents publiques (SHA256SUMS, adresses publiques)
         inputs: ['tools/releases-publiques.test.mjs', 'tools/release/sha256sums.sh', 'tools/release/adresses-publiques.sh', '.seve/workflows/agent-*.yml']
         run: node --test tools/releases-publiques.test.mjs
+      # Origine des artefacts livrés (issue #75) : commit dans chaque image, fichiers d'agents contrôlés contre leur
+      # manifeste avant publication, Trivy bloquant au tag avant la release des archives d'images.
+      - name: Origine des artefacts livrés (contrôle statique)
+        inputs: ['tools/origine-livraison.test.mjs', '.seve/workflows/*.yml', 'build/**/Dockerfile', 'deploy/compose/caddy/Dockerfile']
+        run: node --test tools/origine-livraison.test.mjs
       - name: Audit des dépendances Rust (RustSec)
         cache: false
         run: sh tools/audit-dependances.sh rust

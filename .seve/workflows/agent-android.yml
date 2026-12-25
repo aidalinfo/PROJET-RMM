@@ -75,7 +75,13 @@ jobs:
           build-args: |
             GIT_COMMIT=${{ seve.sha }}
       - name: Extraction de l'APK et du manifeste de l'image
+        cache: false
         run: node build/agent-windows/extract-oci.mjs "${{ steps.signed.outputs.image }}${{ steps.debug.outputs.image }}" dist
+      # Issue #75 : les fichiers publiés sont, octet pour octet, ceux que la construction a contrôlés puis
+      # décrits dans manifest.json (écrit après la vérification de la signature, s'il y en a une).
+      - name: Contrôle des empreintes (fichiers extraits, manifeste, commit)
+        cache: false
+        run: node tools/release/verifier-dist.mjs dist --commit "${{ seve.sha }}"
       - name: Manifeste
         run: cat dist/manifest.json
       - name: Publication en artefact

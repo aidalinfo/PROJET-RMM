@@ -76,8 +76,10 @@ d'exploitation nominatif. Appartenir au groupe `docker` équivaut à être root 
 ## 4. Recevoir et vérifier les fournitures
 
 1. Comparer la version, le commit et les empreintes reçus à ceux du [manifeste](13-manifeste-evaluation.json),
-   obtenu par un autre canal. **À compléter** : le manifeste ne porte pas encore d'artefact candidat, et la
-   livraison n'a pas de signature à vérifier ([#75](https://github.com/pulsemyit/Palmi/issues/75)).
+   obtenu par un autre canal. Pour un paquet de livraison, contrôler son contenu avec l'empreinte de `SHA256SUMS`
+   reçue par un autre canal ([`release.md` § 6](../../exploitation/release.md)). **À compléter** : aucun paquet candidat
+   n'existe encore, et le paquet n'est pas signé ([10](10-configuration-et-livraison.md) § 11,
+   [#75](https://github.com/pulsemyit/Palmi/issues/75)).
 2. Récupérer le dépôt au tag de la version, sous le compte d'exploitation, puis vérifier le commit :
 
    ```bash
@@ -307,7 +309,7 @@ aucun effet dans le produit** : ne rien configurer en les supposant actives.
 | Activer le profil certifié et couper la mise à jour de l'agent : procédure à écrire une fois le § 9 développé | #65 et #63 |
 | La console propose-t-elle encore l'installeur Windows dans ce profil ? **Non tranché** | l'éditeur |
 | Versions exactes d'OS, navigateur, Windows ; version et empreintes candidates | l'éditeur, au gel |
-| Signature de la livraison et vérification | [#75](https://github.com/pulsemyit/Palmi/issues/75) |
+| Signature du paquet de livraison : choix ouvert ([10](10-configuration-et-livraison.md) § 11) | l'éditeur, [#75](https://github.com/pulsemyit/Palmi/issues/75) |
 
 ## 11. Exploiter ensuite
 

@@ -82,7 +82,13 @@ jobs:
           dockerfile: build/agent-linux/Dockerfile
           target: test-fedora45
       - name: Extraction des binaires et paquets de l'image
+        cache: false
         run: node build/agent-windows/extract-oci.mjs "${{ steps.build.outputs.image }}" dist
+      # Issue #75 : les fichiers publiés sont, octet pour octet, ceux que la construction a contrôlés puis
+      # décrits dans manifest.json (écrit après la vérification de la signature, s'il y en a une).
+      - name: Contrôle des empreintes (fichiers extraits, manifeste, commit)
+        cache: false
+        run: node tools/release/verifier-dist.mjs dist --commit "${{ seve.sha }}"
       - name: Manifeste
         run: cat dist/manifest.json
       # Pas d'artefact pour la construction de nuit (vérification seule).

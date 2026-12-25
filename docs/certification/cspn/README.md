@@ -26,7 +26,7 @@ Pour décider du projet, commencer par **00, 01, 02, 15 et 16**. Pour réaliser 
 | [07 — Administration et utilisation](07-administration-utilisation.md) | Habilitations, opérations, audit, secours et mises à jour | Projet de guide, à éprouver par un tiers |
 | [08 — Évaluation préparatoire et recette](08-plan-evaluation-et-recette.md) | 46 cas, banc, résultats attendus et fiche de preuve | Plan ; nouvelles campagnes non exécutées |
 | [09 — Matrice exigences/preuves](09-matrice-exigences-preuves.md) | Référentiel, CDC, menaces, fonctions, tests et issues | Traçabilité ; preuves dynamiques à produire |
-| [10 — Configuration et livraison](10-configuration-et-livraison.md) | Versions, provenance, dépendances, signatures et gel | Processus proposé, artefacts candidats non construits |
+| [10 — Configuration et livraison](10-configuration-et-livraison.md) | Versions, provenance, dépendances, signatures et gel | Chaîne relevée sur une version publiée, outil de paquet ; artefacts candidats non gelés, réglages de Sève à prouver |
 | [11 — Vulnérabilités et maintenance](11-vulnerabilites-et-maintenance.md) | Signalement, correction, support, incidents et continuité | Politique existante décrite ; engagements nouveaux à approuver |
 | [12 — Dossier administratif](12-dossier-administratif.md) | Parties, questions CESTI, devis, fournitures, contact | Préparation ; formulaire officiel, contrats et signatures non finalisés |
 | [13 — Manifeste d'évaluation](13-manifeste-evaluation.json) | Source de référence, empreintes documentaires et statut des preuves | Inventaire préparatoire ; aucun binaire ni certificat inventé |

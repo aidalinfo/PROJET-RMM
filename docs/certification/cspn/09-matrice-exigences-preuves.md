@@ -42,7 +42,7 @@ La colonne « objet » est un repère synthétique ; le [texte officiel NOTE-09]
 | E_CSPN_ST_2 | Compréhension par les utilisateurs | 02, conventions de lecture ; [07](07-administration-utilisation.md) | Partielle | TEST-45 à produire ; RES-14 | [#72][i72], [#76][i76] |
 | E_CSPN_ST_3 | Présentation loyale | 02 §3, mécanismes « non revendiqués » et formulations retirées | Traitée, à valider | Textes publics (CDC, README, guides) encore à aligner | [#63][i63], [#76][i76] |
 | E_CSPN_ST_4 | Produit complet et frontières | 02 §1.1 et §1.4 | Partielle | RES-02, RES-15 ; DS-01 et DS-02 choisis par délégation (« réponse de l'agent local, pas un accord humain »), à confirmer ; DS-04 tranchée par l'humain (agents Windows x86_64 seuls, offre hébergée exclue), profil non développé | [#62][i62], [#65][i65] |
-| E_CSPN_ST_5 | Version non ambiguë | 02 §1.1 ; [13](13-manifeste-evaluation.json) | Non satisfaite | RES-03 : aucune version candidate ni empreinte d'artefact | [#75][i75], [#83][i83] |
+| E_CSPN_ST_5 | Version non ambiguë | 02 §1.1 ; [13](13-manifeste-evaluation.json) | Non satisfaite | RES-03 : aucune version candidate ni empreinte d'artefact ; l'outil de paquet qui les relève existe ([10](10-configuration-et-livraison.md) § 10) | [#75][i75], [#83][i83] |
 | E_CSPN_ST_6 | Fonctionnalités et usage | 02 §1.3 et §3 | Traitée, à valider | — | [#63][i63], [#72][i72] |
 | E_CSPN_ST_7 | Concepteurs identifiés | 02 §1.2 | Partielle | Personne morale et signataire à confirmer | [#74][i74], [#81][i81] |
 | E_CSPN_ST_8 | Domaines d'agrément | 02 §1.2 | Partielle | Domaines confirmés par le CESTI et le CCN | [#62][i62], [#81][i81] |
@@ -52,7 +52,7 @@ La colonne « objet » est un repère synthétique ; le [texte officiel NOTE-09]
 | E_CSPN_ST_12 | Biens sensibles | 02 §2.1 | Traitée, à valider | — | [#63][i63] |
 | E_CSPN_ST_13 | Utilisateurs humains et systèmes | 02 §2.2 | Traitée, à valider | Client OAuth lié à chaque demande d'action (#66) ; validité pour FS-12 seulement, hors profil | [#63][i63], [#66][i66], [#72][i72] |
 | E_CSPN_ST_14 | Accès physique si applicable | 02 §2.3, H-06 ; §1.2 (NOTE-07 non appliquée) | Traitée, à valider | Applicabilité limitée à confirmer par le CESTI | [#62][i62], [#63][i63] |
-| E_CSPN_ST_15 | Interfaces opérées par l'éditeur | 02 §2.2 et I-22 ; H-05 | Partielle | Opérateurs, droits et provenance de la publication (#75) | [#70][i70], [#75][i75] |
+| E_CSPN_ST_15 | Interfaces opérées par l'éditeur | 02 §2.2 et I-22 ; H-05 | Partielle | Opérateurs et droits de publication à prouver ([10](10-configuration-et-livraison.md) § 9, #75) | [#70][i70], [#75][i75] |
 | E_CSPN_ST_16 | Mesures environnementales | 02 §2.3, H-01 à H-12 | Traitée, à valider | Acceptation des hypothèses par le CESTI | [#63][i63], [#71][i71], [#72][i72] |
 | E_CSPN_ST_17 | Menaces, acteurs, interfaces, biens | 02 §2.4 ; [05](05-menaces-et-risques.md) | Traitée, à valider | — | [#63][i63] |
 | E_CSPN_ST_18 | Fonctions et couverture | 02 §3 et argumentaire ; présent §5 | Partielle | RES-04 ; couverture partielle de T-01, T-04, T-05 ; DS-03 (par délégation) et DS-06 (réponse de l'humain) non réalisées (RES-17) ; DS-05 (réponse de l'humain) non réalisée | [#63][i63], [#78][i78] |

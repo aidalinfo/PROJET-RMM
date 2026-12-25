@@ -1,0 +1,4 @@
+{
+  "_commentaire": "Versions du produit retirées (issue #75) : publish-agents.mjs et paquet-livraison.mjs les refusent. Une entrée : { version, date (AAAA-MM-JJ), motif, remplacee_par (version, ou null) }. Fichier PUBLIC : le motif ne décrit jamais une faille encore ouverte. Procédure et limites : docs/exploitation/release.md, « Retirer une version ».",
+  "versions": []
+}

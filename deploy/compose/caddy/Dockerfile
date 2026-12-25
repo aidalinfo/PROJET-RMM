@@ -158,3 +158,10 @@ COPY --from=check-roles /roles-ok /
 
 # Image par défaut (dernière étape) : Caddy avec layer4.
 FROM runtime
+# Commit de construction (issue #75), comme rmm-server et rmm-console ; « unknown » pour une image construite
+# à la main par docker compose. Les labels non cités (version, licence, éditeur) restent ceux de l'image Caddy.
+ARG GIT_COMMIT=unknown
+LABEL org.opencontainers.image.title="rmm-caddy" \
+      org.opencontainers.image.description="Caddy avec le module layer4, entrée de l'installation docker compose" \
+      org.opencontainers.image.source="https://github.com/pulsemyit/Palmi" \
+      org.opencontainers.image.revision="${GIT_COMMIT}"

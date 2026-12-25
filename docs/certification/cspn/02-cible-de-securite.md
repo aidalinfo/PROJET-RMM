@@ -102,14 +102,14 @@ Le profil proposé est une installation auto-hébergée sur un hôte Linux dédi
 | Owner et admin d'organisation | A | A-03 | Légitimes dans leur mandat ; attaquants pour toute autre organisation et pour les droits d'instance |
 | Administrateur d'instance (rôle global `admin`) et administrateur de l'hôte | E | H-01, H-08 | De confiance pour la configuration et le stockage ; l'usurpation d'identité reste tracée (FS-08) |
 | Auditeur des traces | A | A-10 | Lecture bornée par la capacité `ViewAudit` |
-| Chaîne de construction et de publication de l'éditeur | E | H-05 | Sources revues, artefacts identifiés ; provenance à prouver (#75) |
+| Chaîne de construction et de publication de l'éditeur | E | H-05 | Sources revues, artefacts identifiés, chaîne relevée sur la 0.17.20 ([10](10-configuration-et-livraison.md) § 2) ; réglages de la plateforme de construction à prouver (10 § 9, #75) |
 | Fournisseurs de dépendances et d'images de base | A | A-09 | Risque de chaîne d'approvisionnement, réduit par les verrous et digests |
 | Stripe, Feedback Hub, formulaires du site (Brevo), onboarding et signature Openapi, registres d'entreprises, inscription libre (exclusion non confirmée) | Hors configuration | §5 | Coupés par défaut ; plusieurs routes restent montées et répondent 404 ou 503 (§5, DS-04, RES-07, RES-15) |
 | Agents Linux, macOS, Android ; agent Windows aarch64 | Hors configuration | §5, DS-04 | Refus attendu dans le profil, non développé : la passerelle les admet encore, et les interfaces serveur associées sont présentes |
 
 ### 1.5 Dépendances et maintenance
 
-Les composants Rust sont verrouillés dans `Cargo.lock`, les composants TypeScript dans `pnpm-lock.yaml`, les images de base par digest. Des outils sont obtenus pendant la construction (Go pour Caddy, index des registres) et doivent être caractérisés (#75). Les bibliothèques à code natif, notamment `ring` et les codecs vidéo, font partie de l'inventaire.
+Les composants Rust sont verrouillés dans `Cargo.lock`, les composants TypeScript dans `pnpm-lock.yaml`, les images de base par digest. Les outils téléchargés pendant la construction sont figés par empreinte ; les paquets système du constructeur ne le sont pas (10 § 2.2). Les bibliothèques à code natif, notamment `ring` et les codecs vidéo, font partie de l'inventaire.
 
 La [gestion de configuration](10-configuration-et-livraison.md) définit comment figer les dépendances réellement compilées et leurs options. Un audit planifié des dépendances et une analyse Trivy bloquante sur les vulnérabilités `CRITICAL` des images existent (`.seve/workflows/`, `docs/exploitation/release.md`). La politique de maintenance (#80) et l'inventaire par binaire (#74) restent à produire.
 
@@ -311,7 +311,7 @@ L'alignement des textes publics (CDC, README, guides) sur ces formulations est s
 | I-19 | Port d'écoute réseau de l'agent | **Aucun** dans le code de production | Sans objet | Seuls des tests ouvrent un `TcpListener` |
 | I-20 | Sauvegardes importées : `sauvegarder.sh`, `verifier.sh`, `restaurer.sh` | Hôte, exploitant | FS-10 | `deploy/backup/` |
 | I-21 | Paquets et versions d'agent importés par les opérateurs | API I-04 | Capacités `ManagePackages`, administrateur d'instance pour `agent-releases` | `crates/server-api/src/routes/packages.rs`, `agent_updates.rs` |
-| I-22 | Interfaces de livraison de l'éditeur : registre d'images, publication des agents (`tools/release/publish-agents.mjs`) | Éditeur et exploitant | Jeton d'administrateur d'instance ; `publish-agents.mjs` refuse un exécutable Windows non signé ; provenance à prouver (#75) | `tools/release/` |
+| I-22 | Interfaces de livraison de l'éditeur : registre d'images, publication des agents (`tools/release/publish-agents.mjs`) | Éditeur et exploitant | Jeton d'administrateur d'instance ; `publish-agents.mjs` refuse un exécutable Windows non signé et une version retirée ; droits de publication à prouver (10 § 9, #75) | `tools/release/` |
 
 ### 4.2 Routes de la console (Nitro), hors contrat OpenAPI
 

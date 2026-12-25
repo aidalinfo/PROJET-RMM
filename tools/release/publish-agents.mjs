@@ -37,6 +37,7 @@
 // certificat interne, ADR 0017 ; Linux non signé). Windows : tant que la signature Azure est active
 // (build/agent-windows/signature-azure.conf présent dans le dépôt, ADR 0032), un `rmm-agent.exe` ne se
 // publie que signé et vérifié par Azure Artifact Signing (manifeste `signed: true`, `signing: "azure"`).
+// Une version retirée (tools/release/versions-retirees.json, issue #75) est refusée avant tout envoi.
 // Idempotent : un fichier déjà publié avec la même empreinte est sauté ; avec une autre, c'est une erreur
 // (le serveur refuse de remplacer une version publiée : monter la version).
 import { createHash } from 'node:crypto'
@@ -48,6 +49,7 @@ import { pathToFileURL } from 'node:url'
 
 import { PublishError } from './errors.mjs'
 import { loadPublicConfig, stagePublicRelease } from './public-releases.mjs'
+import { assertNotRetired, loadRetired } from './versions-retirees.mjs'
 
 export { PublishError }
 
@@ -92,9 +94,10 @@ function checkSigning (dir, manifest, published) {
 /**
  * Plan de publication à partir des manifestes `{ windows?, linux?, macos?, android? }` (chacun `{ dir, manifest }`).
  * `windowsSigningRequired` : la signature Windows est active (ADR 0032), un exe non signé est refusé.
+ * `retired` : versions retirées (versions-retirees.mjs), refusées.
  * Rend `{ version, items: [{ os_family, arch, kind, file_name, path, sha256, size }] }`.
  */
-export function plan (sources, { windowsSigningRequired = false } = {}) {
+export function plan (sources, { windowsSigningRequired = false, retired = [] } = {}) {
   const items = []
   const versions = new Set()
   const add = (dir, entry, os_family, arch, kind) => {
@@ -137,6 +140,7 @@ export function plan (sources, { windowsSigningRequired = false } = {}) {
     if (os !== 'android') checkSigning(dir, manifest, published)
   }
   if (versions.size !== 1) throw new PublishError(`une seule version attendue dans les manifestes, trouvé : ${[...versions].join(', ') || 'aucune'}`)
+  assertNotRetired([...versions][0], retired)
   if (!items.length) throw new PublishError('rien à publier')
   return { version: [...versions][0], items }
 }
@@ -233,9 +237,10 @@ async function main () {
   let scratch
   try {
     const options = parseArgs(process.argv.slice(2))
+    const retired = loadRetired()
     if (options.fromPublic) scratch = await mkdtemp(join(tmpdir(), 'rmm-public-release-'))
     const sources = await collectSources(options, scratch)
-    const result = await publish({ api: options.api, token: process.env.RMM_JWT, plan: plan(sources, { windowsSigningRequired: existsSync(WINDOWS_SIGNING_CONF) }), dryRun: options.dryRun })
+    const result = await publish({ api: options.api, token: process.env.RMM_JWT, plan: plan(sources, { windowsSigningRequired: existsSync(WINDOWS_SIGNING_CONF), retired }), dryRun: options.dryRun })
     if (!options.dryRun) console.log(`${result.published} publié(s), ${result.skipped} déjà présent(s)`)
   } catch (error) {
     console.error(error instanceof PublishError ? error.message : error)

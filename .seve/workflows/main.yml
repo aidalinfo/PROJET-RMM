@@ -203,6 +203,8 @@ jobs:
           dockerfile: deploy/compose/caddy/Dockerfile
           context: deploy/compose
           platforms: linux/amd64
+          build-args: |
+            GIT_COMMIT=${{ seve.sha }}
 
       - name: Trivy (rapport)
         uses: seve/trivy@v1

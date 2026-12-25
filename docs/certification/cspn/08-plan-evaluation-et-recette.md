@@ -40,7 +40,7 @@ Chaque ligne exige un résultat constaté, pas simplement l'existence d'une asse
 | ID | Cas et préconditions | Résultat attendu / preuve | Support existant ou travail |
 | --- | --- | --- | --- |
 | TEST-01 | Réinstaller le paquet sur serveur et poste vierges par un tiers | Installation réussie depuis les seules fournitures ; versions et digests identiques | Guide installation, recette externe à refaire |
-| TEST-02 | Comparer artefact reçu et manifeste ; copie altérée sur banc | Copie altérée refusée avant exécution ; preuve de provenance selon politique | tools/release, nouveau contrôle de signature |
+| TEST-02 | Comparer artefact reçu et manifeste ; copie altérée sur banc | Copie altérée refusée avant exécution ; preuve de provenance selon politique | `tools/release/paquet-livraison.mjs` (`verifier`, `signatures`), tests sur pièces synthétiques ; à jouer sur le paquet candidat |
 | TEST-03 | Enrôler agent avec jeton valide/expiré/révoqué/épuisé | Seul cas valide accepté ; organisation et identité exactes ; audit | gateway/tests/handshake.rs, agent/tests/connection.rs |
 | TEST-04 | Consommations concurrentes d'un jeton limité | Nombre maximal respecté et pas d'inscription croisée | Tests DB/gateway à enrichir |
 | TEST-05 | Mauvaise empreinte serveur, faux serveur, message d'identité altéré | Arrêt avant session privilégiée ; aucun repli faible | agent/tests/connection.rs, protocol/handshake |
@@ -74,8 +74,8 @@ Chaque ligne exige un résultat constaté, pas simplement l'existence d'une asse
 | TEST-33 | Trames et images malformées, tailles limites | Refus avant allocation disproportionnée ; absence de crash privilégié | #15/#54, harnais de fuzzing du § 7.3 |
 | TEST-34 | Cache JWKS, rotation et indisponibilité de console | Borne explicite d'acceptation d'ancienne clé et récupération sûre | Borne de 15 min, rotation à 90 jours, `SIGHUP`, jetons de 300 s au plus (ADR 0040) ; tests automatisés dans `server-auth/src/verifier.rs`, `server/tests/observabilite.rs` et `console/tests/integration/jwks-rotation.spec.ts` ; exercice du runbook à mener sur la configuration candidate |
 | TEST-35 | Fichiers et contexte Docker contenant secrets de test | Aucun secret embarqué/consigné ; détection et refus | #37/#38, scan contexte/artefacts |
-| TEST-36 | Construction depuis source non approuvée ou contexte non autorisé | Aucune clé de livraison remise et aucune publication autorisée | #10/#12/#40/#50, preuve configuration Sève |
-| TEST-37 | Nouvelle vulnérabilité de dépendance sans commit produit | Veille la détecte ; exception expirée bloque selon politique | #41, workflow planifié à réaliser |
+| TEST-36 | Construction depuis source non approuvée ou contexte non autorisé | Aucune clé de livraison remise et aucune publication autorisée | #10/#12/#40/#50 ; preuve attendue de l'exploitant de Sève ([10](10-configuration-et-livraison.md) § 9), essai non tenté |
+| TEST-37 | Nouvelle vulnérabilité de dépendance sans commit produit | Veille la détecte ; exception expirée bloque selon politique | #41, `.seve/workflows/audit-quotidien.yml` (dépendances) ; analyse des images chaque nuit, informative |
 | TEST-38 | Sauvegarde valide au format 2 et quatre archives attendues | Chiffrement, signature, empreintes, clés séparées, pas de secret dans manifeste ; compatibilité du format 1 traitée séparément | backup/tests, guide sauvegarde |
 | TEST-39 | Sauvegarde altérée, signature inconnue, état ancien | Refus ou décision de reprise explicitement contrôlée ; aucun démarrage automatique non validé | #34/#35 |
 | TEST-40 | Restauration totale sur seconde pile vierge | Identité applicative serveur et paire clé/certificat TLS restaurées et vérifiées avant premier démarrage ; fichiers TLS externes rétablis si utilisés ; données cohérentes, agents reconnectés, accès anciens maîtrisés | E7/B3 ; recette externe |
