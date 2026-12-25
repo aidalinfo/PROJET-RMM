@@ -7,6 +7,7 @@ import { join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { createApp, createRouter, defineEventHandler, toWebHandler } from 'h3'
+import type { Pool } from 'pg'
 import { describe, expect, it } from 'vitest'
 
 import { AI_SESSION_PERMITTED_CONSOLE_ROUTES, createAiSessionGuardHandler, isConsoleRouteGuarded } from '../../server/lib/ai-session-guard'
@@ -62,12 +63,19 @@ describe('#298 : routes gardées', () => {
 
 describe('#298 : middleware', () => {
   const user = { id: 'user-1', email: 'personne@exemple.test' }
-  function mount(options: { session?: boolean; open?: boolean | 'error' }) {
+  function mount(options: { session?: boolean; open?: boolean | 'error'; impersonatedBy?: string; account?: { email: string; name: string } | 'error' }) {
     const audit = createMemoryAuditSink()
     const writes: string[] = []
-    const auth = { api: { getSession: async () => (options.session === false ? null : { user, session: {} }) } } as unknown as Auth
+    const auth = { api: { getSession: async () => (options.session === false ? null : { user, session: { impersonatedBy: options.impersonatedBy ?? null } }) } } as unknown as Auth
     const guard = createAiSessionGuardHandler({
       auth: () => auth,
+      pool: () =>
+        ({
+          async query() {
+            if (options.account === 'error') throw new Error('base indisponible')
+            return { rows: options.account ? [options.account] : [] }
+          },
+        }) as unknown as Pool,
       aiSessions: () => ({
         async openFor(userId: string) {
           if (options.open === 'error') throw new Error('base indisponible')
@@ -105,10 +113,29 @@ describe('#298 : middleware', () => {
       ip: '198.51.100.4',
       details: { path: '/api/console/onboarding', method: 'POST', error: 'AI_SESSION_OPEN' },
     })
+    expect(audit.entries[0]?.details).not.toHaveProperty('impersonatedBy')
     // Lecture et exception écrite : permises.
     expect((await send('GET', '/api/console/onboarding')).status).toBe(200)
     expect((await send('DELETE', '/api/console/mcp-clients/c1')).status).toBe(200)
     expect(writes).toEqual(['revoke'])
+  })
+
+  it("sous l'identité d'un membre : le refus porte l'administrateur réel et le membre représenté", async () => {
+    for (const open of [true, 'error'] as const) {
+      const { send, audit, writes } = mount({ open, impersonatedBy: 'admin-1', account: { email: 'admin@exemple.test', name: 'Admin' } })
+      expect((await send('POST', '/api/console/onboarding')).status).toBe(open === true ? 409 : 503)
+      expect(writes).toEqual([])
+      expect(audit.entries).toHaveLength(1)
+      expect(audit.entries[0]).toMatchObject({ actor: { userId: 'admin-1', email: 'admin@exemple.test' }, details: { impersonatedBy: 'admin-1', impersonatedUserId: user.id } })
+    }
+  })
+
+  it("compte de l'administrateur illisible ou supprimé : le refus reste audité à son identifiant, jamais au nom du membre", async () => {
+    for (const account of ['error', undefined] as const) {
+      const { send, audit } = mount({ open: true, impersonatedBy: 'admin-1', account })
+      expect((await send('POST', '/api/console/onboarding')).status).toBe(409)
+      expect(audit.entries[0]).toMatchObject({ actor: { userId: 'admin-1', email: null }, details: { impersonatedUserId: user.id } })
+    }
   })
 
   it('état illisible : 503 (échec fermé), rien n’est exécuté', async () => {

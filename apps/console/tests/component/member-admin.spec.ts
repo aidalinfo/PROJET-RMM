@@ -25,6 +25,9 @@ const h = await vi.hoisted(async () => {
     members: [] as Record<string, unknown>[],
     actions: [] as string[],
     respond: (() => ({ ok: true, notified: true })) as () => unknown,
+    /** Appels à Better Auth (rôle, invitation) ; refusés tant que l'identité n'est pas confirmée. */
+    calls: [] as string[],
+    fresh: true,
   }
 })
 
@@ -48,11 +51,22 @@ vi.mock('~/utils/auth-client', () => ({
       h.account = { ...h.account, passwordChangeRequired: false }
       return { data: {}, error: null }
     },
-    organization: { listInvitations: async () => ({ data: [], error: null }) },
+    organization: {
+      listInvitations: async () => ({ data: [], error: null }),
+      updateMemberRole: async (input: { memberId: string; role: string }) => {
+        h.calls.push(`role ${input.memberId} ${input.role}`)
+        return h.fresh ? { data: {}, error: null } : { data: null, error: { code: 'REAUTH_REQUIRED', status: 403 } }
+      },
+      inviteMember: async (input: { email: string; role: string }) => {
+        h.calls.push(`invite ${input.email} ${input.role}`)
+        return h.fresh ? { data: {}, error: null } : { data: null, error: { code: 'REAUTH_REQUIRED', status: 403 } }
+      },
+    },
     twoFactor: {
       enable: async () => ({ data: { totpURI: 'otpauth://totp/x?secret=ABCDEFGH', backupCodes: ['code-1', 'code-2'] }, error: null }),
       verifyTotp: async () => {
         h.account = { ...h.account, twoFactorEnabled: true }
+        h.fresh = true
         return { data: {}, error: null }
       },
     },
@@ -75,7 +89,7 @@ const confirmation = (title: string) => dialogs().find((d) => d.textContent?.inc
 
 beforeEach(async () => {
   await resetApp()
-  Object.assign(h, { navigations: [], toasts: [], actions: [], members: [{ ...PAUL }], respond: () => ({ ok: true, notified: true }), account: {} })
+  Object.assign(h, { navigations: [], toasts: [], actions: [], calls: [], fresh: true, members: [{ ...PAUL }], respond: () => ({ ok: true, notified: true }), account: {} })
   h.me.value = { id: 'u1' }
 })
 afterEach(resetApp)
@@ -139,6 +153,73 @@ describe('fiche d’un membre', () => {
     await openPaul()
     expect(inBody('member-action-enable')).toBeNull()
     expect(inBody('member-action-disable')).not.toBeNull()
+  })
+})
+
+describe('rôle et invitation : identité à confirmer', () => {
+  const button = (label: string) => [...document.body.querySelectorAll('button')].filter((b) => b.textContent?.trim() === label).at(-1)!
+  function choose(select: HTMLSelectElement, value: string) {
+    select.value = value
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+  }
+  async function askRole(role: string) {
+    await openPaul()
+    choose(inBody('member-actions')!.parentElement!.querySelector('select')!, role)
+    await settle()
+    button('Enregistrer').click()
+    await waitFor(() => h.calls.length === 1)
+  }
+  async function askInvite() {
+    const w = await mount(UsersPage)
+    await waitFor(() => w.text().includes('Paul Martin'))
+    await w.get('[data-test="page-head"] button').trigger('click')
+    await waitFor(() => !!document.body.querySelector('input[type="email"]'))
+    const input = document.body.querySelector<HTMLInputElement>('input[type="email"]')!
+    input.value = 'nouvelle@exemple.fr'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    choose([...document.body.querySelectorAll<HTMLSelectElement>('[role="dialog"] select')].at(-1)!, 'admin')
+    await settle()
+    button('Envoyer l’invitation').click()
+    await waitFor(() => h.calls.length === 1)
+  }
+  async function enterCode() {
+    await waitFor(() => !!inBody('member-step-up-code'))
+    const code = inBody('member-step-up-code') as HTMLInputElement
+    code.value = '123456'
+    code.dispatchEvent(new Event('input', { bubbles: true }))
+    await settle()
+    button('Confirmer').click()
+    await waitFor(() => h.calls.length === 2)
+  }
+
+  it('changement de rôle : sans 2FA « Me reconnecter », avec 2FA le code puis le changement repart', async () => {
+    h.fresh = false
+    await askRole('viewer')
+    await waitFor(() => !!inBody('member-reauth-button'))
+    expect(h.toasts).toEqual([])
+
+    await resetApp()
+    Object.assign(h, { calls: [], fresh: false })
+    h.me.value = { id: 'u1', twoFactorEnabled: true }
+    await askRole('viewer')
+    await enterCode()
+    expect(h.calls).toEqual(['role m2 viewer', 'role m2 viewer'])
+    await waitFor(() => h.toasts.length === 1)
+  })
+
+  it('invitation d’un administrateur : sans 2FA « Me reconnecter », avec 2FA le code puis l’envoi repart', async () => {
+    h.fresh = false
+    await askInvite()
+    await waitFor(() => !!inBody('invite-reauth-button'))
+    expect(h.toasts).toEqual([])
+
+    await resetApp()
+    Object.assign(h, { calls: [], fresh: false })
+    h.me.value = { id: 'u1', twoFactorEnabled: true }
+    await askInvite()
+    await enterCode()
+    expect(h.calls).toEqual(['invite nouvelle@exemple.fr admin', 'invite nouvelle@exemple.fr admin'])
+    await waitFor(() => h.toasts.length === 1)
   })
 })
 

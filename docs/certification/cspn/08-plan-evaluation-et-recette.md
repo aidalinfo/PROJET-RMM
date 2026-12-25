@@ -48,7 +48,7 @@ Chaque ligne exige un résultat constaté, pas simplement l'existence d'une asse
 | TEST-07 | Accès d'un compte local standard aux secrets, à la configuration et à l'exécutable agent | Lecture des secrets et modifications non autorisées refusées ; lecture normale du binaire public permise ; DACL/DPAPI réelles archivées | #16 et recettes Windows |
 | TEST-08 | Authentification sans facteur requis, facteur invalide, récupération | Aucune session privilégiée au-dessous du niveau décidé | auth-hardening.spec.ts, nouveau profil MFA |
 | TEST-09 | Réauthentification récente et session ancienne | Action sensible seulement après événement vérifié ; pas de fraîcheur artificielle | auth.ts, ai_actions.rs, tests à compléter |
-| TEST-10 | Matrice 20 capacités x 4 rôles et gardes owner | Toutes permissions/refus conformes ; routes directes et console | roles.rs, acces.rs, auth-hardening.spec.ts |
+| TEST-10 | Matrice 20 capacités x 4 rôles et gardes owner | Toutes permissions/refus conformes ; routes directes et console | roles.rs, fonctionnalites.rs, acces.rs, matrice-roles.spec.ts, member-admin.spec.ts, auth-hardening.spec.ts ; campagne sur artefacts candidats à faire |
 | TEST-11 | Toutes ressources A/B par identifiants directs | Aucun accès inter-organisations ; statut et absence de fuite | c3_etancheite.rs, c3_http.rs, c3-console.spec.ts, #19 |
 | TEST-12 | Transfert d'une machine portant des tâches et liens anciens | Aucune action/donnée de l'ancienne organisation délivrée après transfert | #2/#18 ; régression DB + planificateur + agent |
 | TEST-13 | Retrait membre, rôle, session et consentement OAuth en activité | Nouvelles actions refusées et sessions fermées dans borne approuvée | Campagne REST/WebSocket/MCP nécessaire |

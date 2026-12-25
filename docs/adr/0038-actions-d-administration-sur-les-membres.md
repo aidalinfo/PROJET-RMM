@@ -122,6 +122,24 @@ L'administrateur sans 2FA doit donc s'être connecté depuis moins de 15 minutes
 pu laisser une organisation sans personne capable de désactiver un compte compromis. Ce n'est pas une preuve
 de second facteur : #68 reste ouvert pour la politique générale.
 
+**Révision du 24 décembre 2026 (#72, première étape de #68).** La même preuve est exigée pour changer un rôle
+et pour inviter un administrateur ou un propriétaire. Inviter un technicien ou un lecteur ne la demande pas.
+Décision du commanditaire, relayée par le pilote du projet. Le rôle demandé se lit comme Better Auth le lit
+(texte, liste, ou liste dont une entrée porte plusieurs rôles).
+
+Une action faite par un administrateur de l'instance sous l'identité d'un membre est inscrite à son nom, le
+membre représenté en détail (`impersonatedBy`, `impersonatedUserId`). La règle est commune à tous les journaux
+de la console (`server/lib/session-actor.ts`, issue #6).
+
+**Sous l'identité d'un membre, aucune modification (25 décembre 2026).** Décision du commanditaire, relayée par le
+pilote : tout refuser, sauf une exception, révoquer un client MCP du membre. Le refus est posé par défaut, comme
+pour une session d'agent IA (ADR 0022), et non route par route : une route ajoutée plus tard est couverte.
+Réponse : 403 `IMPERSONATION_FORBIDDEN`, audit `auth.impersonation.denied` au nom de l'administrateur réel. La
+révocation permise est auditée `mcp_client.revoke`, à son nom aussi ; elle a sa propre liste
+(`IMPERSONATION_PERMITTED_CONSOLE_ROUTES`), distincte des exceptions de l'ADR 0022. Lire, changer d'organisation
+active, se connecter, se déconnecter et revenir à son compte restent possibles : ces gestes ne touchent que la
+session de l'administrateur (`PERMITTED_WHILE_IMPERSONATING` dans `auth.ts`). Le réglage de la fonction par organisation relève de #68.
+
 ## 6. Révocation (#67)
 
 À la désactivation d'un compte d'une seule organisation, à la réinitialisation de sa 2FA et à la déconnexion

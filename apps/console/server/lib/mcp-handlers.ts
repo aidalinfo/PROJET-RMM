@@ -26,6 +26,7 @@ import { organizationsRefusingAddress } from './mcp-consent-ip'
 import { issuerPathSegment, protectedResourceDocument, requestedScopes, sameRedirect } from './mcp-oauth'
 import { hostOf, listMcpConnections, revokeMcpConnection, stringList } from './mcp-tokens'
 import type { AiAccessOrganization, AiAccessReader } from './rmm-schema'
+import { sessionActor } from './session-actor'
 
 export interface McpHandlerDeps {
   auth: () => Auth
@@ -178,21 +179,19 @@ export function createMcpClientRevokeHandler(deps: McpHandlerDeps & { audit: () 
     const clientId = getRouterParam(event, 'clientId') ?? ''
     const removed = CLIENT_ID.test(clientId) ? await revokeMcpConnection(deps.pool(), session.user.id, clientId) : 0
     const ip = getRequestHeaders(event)[CLIENT_IP_HEADER] || null
-    const impersonated = (session.session as { impersonatedBy?: unknown }).impersonatedBy
-    const impersonatedBy = typeof impersonated === 'string' && impersonated ? impersonated : null
+    const by = await sessionActor(deps.pool(), session)
     try {
       await deps.audit().record({
         occurredAt: new Date().toISOString(),
         action: 'mcp_client.revoke',
         result: removed > 0 ? 'success' : 'failure',
-        actor: { userId: session.user.id, email: session.user.email },
+        actor: by.actor,
         organizationId: null,
         target: { type: 'oauth_client', id: CLIENT_ID.test(clientId) ? clientId : null },
         ip,
         details: {
           ...(removed > 0 ? {} : { error: 'NOT_FOUND' }),
-          // Action faite en se faisant passer pour l'utilisateur (plugin admin) : l'administrateur réel.
-          ...(impersonatedBy ? { impersonatedBy } : {}),
+          ...by.details,
         },
       })
     } catch (error) {

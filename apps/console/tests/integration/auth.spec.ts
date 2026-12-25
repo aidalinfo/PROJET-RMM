@@ -355,9 +355,9 @@ describe("se faire passer pour un utilisateur (plugin admin)", () => {
 
     const adminId = await userId('admin@rmm.test')
     const res = await admin.post('/organization/invite-member', { email: 'via-imposture@exemple.test', role: 'viewer' })
-    expect(res.status).toBeGreaterThanOrEqual(400)
+    expect([res.status, res.json?.code]).toEqual([403, 'IMPERSONATION_FORBIDDEN'])
     // Issue #6 : l'ACTEUR est l'administrateur réel, le membre usurpé en détail.
-    expect(lastAudit('member.invite')).toMatchObject({ result: 'denied', actor: { userId: adminId, email: 'admin@rmm.test' }, details: { impersonatedBy: adminId, impersonatedUserId: lectureId } })
+    expect(lastAudit('auth.impersonation.denied')).toMatchObject({ result: 'denied', actor: { userId: adminId, email: 'admin@rmm.test' }, details: { requestedAction: 'member.invite', impersonatedBy: adminId, impersonatedUserId: lectureId } })
     expect((await admin.post('/admin/stop-impersonating')).status).toBe(200)
   })
 

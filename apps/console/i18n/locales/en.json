@@ -1777,6 +1777,9 @@
       "auth": {
         "ai_session": {
           "denied": "Request refused during an AI agent session"
+        },
+        "impersonation": {
+          "denied": "Change refused while acting as another account"
         }
       },
       "audit": {

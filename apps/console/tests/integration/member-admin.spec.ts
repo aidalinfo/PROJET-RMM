@@ -7,7 +7,8 @@
 //   n'est pas changé ou la 2FA pas activée, puis tout se rouvre ;
 // - réinitialisation de la 2FA, lien de réinitialisation (URL de base), déconnexion des sessions ;
 // - preuve d'identité de moins de 15 minutes pour les actions sensibles et le retrait ;
-// - audit de chaque action, refus compris ; courriel à la personne visée.
+// - même preuve pour changer un rôle et inviter un administrateur ou un propriétaire ;
+// - audit de chaque action, refus compris, au nom de l'acteur réel ; courriel à la personne visée.
 import { randomBytes } from 'node:crypto'
 
 import { createApp, createRouter, toWebHandler } from 'h3'
@@ -486,5 +487,79 @@ describe("preuve d'identité récente", () => {
     const fresh = await signedIn('admin')
     expect((await act(fresh, tech, 'disable')).status).toBe(200)
     expect((await act(fresh, tech, 'enable')).status).toBe(200)
+  })
+})
+
+describe("preuve d'identité récente : rôles et invitations", () => {
+  const roleOf = async (memberId: string) => (await pool.query<{ role: string }>(`select "role" from "member" where "id" = $1`, [memberId])).rows[0]?.role
+  const invited = async (address: string) => (await pool.query<{ role: string }>(`select "role" from "invitation" where "email" = $1`, [address])).rows.map((r) => r.role)
+
+  it('connexion de plus de 15 minutes : changement de rôle et invitation d’un administrateur ou d’un propriétaire refusés, sans effet', async () => {
+    const owner = await signedIn('owner')
+    await ageSessions('owner')
+    const memberId = await memberIdOf(orgs.one as string, 'tech')
+    for (const role of ['viewer', 'admin', 'owner']) {
+      const res = await owner.post('/organization/update-member-role', { memberId, role, organizationId: orgs.one })
+      expect([res.status, res.json?.code], role).toEqual([403, 'REAUTH_REQUIRED'])
+    }
+    expect(await roleOf(memberId)).toBe('technician')
+    expect(lastAudit('member.role.update')).toMatchObject({ result: 'denied', actor: { userId: users.owner }, organizationId: orgs.one, details: { error: 'REAUTH_REQUIRED' } })
+
+    // Toutes les écritures d'un rôle que Better Auth accepte : texte, liste, liste dont une entrée en porte deux.
+    const address = email('invite-privilegie')
+    for (const role of ['admin', 'owner', ['admin'], 'viewer, admin', ['viewer,owner'], ['viewer, admin']]) {
+      const res = await owner.post('/organization/invite-member', { email: address, role, organizationId: orgs.one })
+      expect([res.status, res.json?.code], JSON.stringify(role)).toEqual([403, 'REAUTH_REQUIRED'])
+    }
+    expect(await invited(address)).toEqual([])
+    expect(lastAudit('member.invite')).toMatchObject({ result: 'denied', actor: { userId: users.owner }, details: { error: 'REAUTH_REQUIRED' } })
+
+    // Inviter un technicien ou un lecteur reste possible.
+    for (const role of ['technician', 'viewer']) {
+      const res = await owner.post('/organization/invite-member', { email: email(`invite-${role}`), role, organizationId: orgs.one })
+      expect(res.status, JSON.stringify(res.json)).toBe(200)
+    }
+
+    // Nouvelle connexion : la preuve est fraîche.
+    const fresh = await signedIn('owner')
+    expect((await fresh.post('/organization/invite-member', { email: address, role: 'admin', organizationId: orgs.one })).status).toBe(200)
+    expect(await invited(address)).toEqual(['admin'])
+    for (const role of ['viewer', 'technician']) {
+      expect((await fresh.post('/organization/update-member-role', { memberId, role, organizationId: orgs.one })).status).toBe(200)
+      expect(await roleOf(memberId)).toBe(role)
+    }
+  })
+
+  it('un code TOTP sur la session ouverte suffit', async () => {
+    await ensureUser('totp')
+    await auth.api.addMember({ body: { userId: users.totp as string, role: 'admin', organizationId: orgs.one as string } })
+    const admin = await signedIn('totp')
+    const secret = await enrol(admin)
+    await ageSessions('totp')
+    const memberId = await memberIdOf(orgs.one as string, 'tech')
+    const change = () => admin.post('/organization/update-member-role', { memberId, role: 'technician', organizationId: orgs.one })
+    const invite = () => admin.post('/organization/invite-member', { email: email('invite-totp'), role: 'admin', organizationId: orgs.one })
+    expect((await change()).json?.code).toBe('REAUTH_REQUIRED')
+    expect((await invite()).json?.code).toBe('REAUTH_REQUIRED')
+    expect((await admin.post('/two-factor/verify-totp', { code: totp(secret) })).status).toBe(200)
+    expect((await change()).status).toBe(200)
+    expect((await invite()).status).toBe(200)
+  })
+})
+
+describe('action de la personne connectée', () => {
+  // Sous l'identité d'un membre, les sept actions sont refusées avant d'arriver ici : impersonation.spec.ts.
+  it('acteur et courriel : la personne elle-même, sans détail d’emprunt', async () => {
+    await ensureUser('visee')
+    await auth.api.addMember({ body: { userId: users.visee as string, role: 'technician', organizationId: orgs.one as string } })
+    const memberId = await memberIdOf(orgs.one as string, 'visee')
+    const admin = await signedIn('admin')
+    const mails = mailer.sent.length
+    expect((await act(admin, memberId, 'disable')).status).toBe(200)
+    const own = lastAudit('member.disable')
+    expect(own?.actor).toEqual({ userId: users.admin, email: email('admin') })
+    expect(own?.details).not.toHaveProperty('impersonatedBy')
+    expect(own?.details).not.toHaveProperty('impersonatedUserId')
+    expect(mailer.sent.slice(mails).find((m) => m.to === email('visee'))?.text).toContain(`admin ${RUN}, administrateur de Organisation membres-1 ${RUN}`)
   })
 })

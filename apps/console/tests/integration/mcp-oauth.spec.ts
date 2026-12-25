@@ -12,9 +12,10 @@ import { makeSignature } from 'better-auth/crypto'
 import type pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { createMemoryAuditSink } from '../../server/lib/audit'
+import { createMemoryAuditSink, IMPERSONATION_REFUSAL_ACTION } from '../../server/lib/audit'
 import { createAuth, type Auth } from '../../server/lib/auth'
 import { checkSchemaName, createPool } from '../../server/lib/db'
+import { createImpersonationGuardHandler } from '../../server/lib/impersonation-guard'
 import { createMemoryMailer } from '../../server/lib/mailer'
 import {
   createIssuerMetadataHandler,
@@ -91,6 +92,7 @@ beforeAll(async () => {
   router.get('/api/console/mcp-clients', createMcpClientsListHandler({ auth: () => auth, pool: () => pool }))
   router.delete('/api/console/mcp-clients/:clientId', createMcpClientRevokeHandler({ auth: () => auth, pool: () => pool, audit: () => audit }))
   const app = createApp()
+  app.use(createImpersonationGuardHandler({ auth: () => auth, pool: () => pool, audit: () => audit }))
   app.use(router)
   const web = toWebHandler(app)
   server = (request) => (new URL(request.url).pathname.startsWith('/api/auth/') ? auth.handler(request) : web(request))
@@ -521,6 +523,24 @@ describe('mes connexions et révocation', () => {
     expect((await del(alice)).status).toBe(404)
     expect(((await alice.send(server, 'GET', '/api/console/mcp-clients')).json as { clientId: string }[]).map((c) => c.clientId)).not.toContain(clientId)
     expect((await new Client(auth).send(server, 'GET', '/api/console/mcp-clients')).status).toBe(401)
+  })
+
+  it("révocation sous l'identité d'un membre : permise par la garde, effective, au nom de l'administrateur réel, réussite comme échec", async () => {
+    const clientId = await registerClient('Claude (emprunt)')
+    const tokens = await authorizeAndExchange(await signedIn('alice'), clientId)
+    const admin = await signedIn('admin')
+    expect((await admin.post('/admin/impersonate-user', { userId: users.alice })).status).toBe(200)
+    const before = audit.entries.length
+    expect((await admin.send(server, 'DELETE', `/api/console/mcp-clients/${clientId}`)).status).toBe(200)
+    expect((await admin.send(server, 'DELETE', `/api/console/mcp-clients/${clientId}`)).status).toBe(404)
+    expect((await refresh(clientId, tokens.refresh_token as string)).status).toBeGreaterThanOrEqual(400)
+    expect(audit.entries.slice(before).some((e) => e.action === IMPERSONATION_REFUSAL_ACTION)).toBe(false)
+    const entries = audit.entries.slice(before).filter((e) => e.action === 'mcp_client.revoke')
+    expect(entries.map((e) => e.result)).toEqual(['success', 'failure'])
+    for (const entry of entries) {
+      expect(entry).toMatchObject({ actor: { userId: users.admin, email: email('admin') }, details: { impersonatedBy: users.admin, impersonatedUserId: users.alice } })
+    }
+    expect((await admin.post('/admin/stop-impersonating')).status).toBe(200)
   })
 })
 

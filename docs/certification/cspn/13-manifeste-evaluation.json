@@ -96,14 +96,14 @@
     },
     {
       "path": "docs/certification/cspn/07-administration-utilisation.md",
-      "sha256": "047af0c06dbaeff475f772b44042611a28615572c68fceb8498f8b1a9fe2a3dc",
-      "bytes": 9457,
+      "sha256": "f6de2faf31fcb32cdb5516d22439d9af9454f26ffee998d80c8004232f5f7632",
+      "bytes": 32824,
       "status": "draft_not_approved"
     },
     {
       "path": "docs/certification/cspn/08-plan-evaluation-et-recette.md",
-      "sha256": "e96a8a37c52441a322aa7fbc8f5113bef445460fe46ab20739cef7347dd5307d",
-      "bytes": 14296,
+      "sha256": "4a78536c6a6246474940618aff0f36c46b39995e2639c07c1ec04c1170bdbf75",
+      "bytes": 14405,
       "status": "draft_not_approved"
     },
     {

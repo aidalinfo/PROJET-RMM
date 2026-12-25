@@ -29,10 +29,11 @@ import type { Pool } from 'pg'
 import { ac, assignableRoles, CREATOR_ROLE, hasRole, isInstanceAdmin, roles } from '../../shared/access'
 import { pendingAccountRequirements, type RequirementFields } from '../../shared/account-requirements'
 import { PRODUCT_NAME } from '../../shared/brand'
-import { AI_SESSION_REFUSAL_CODES, describeAiSessionRefusal, describeAuthAction, describeConsentIpRefusal, isAuditedAdminAction, type AuditResult, type AuditSink } from './audit'
+import { AI_SESSION_REFUSAL_CODES, describeAiSessionRefusal, describeAuthAction, describeConsentIpRefusal, describeImpersonationRefusal, isAuditedAdminAction, type AuditResult, type AuditSink } from './audit'
 import { billingPlugins, billingReference, billingSchemaPlugin, isOrganizationBillingPath, noteAuthLog, noteBillingFailure, runInWebhookScope, sameRmmMarker, type BillingRuntime } from './billing'
 import { DEFAULT_MCP_REDIRECT_ORIGINS, mcpResourceUrl, type ConsoleConfig } from './config'
 import { createClosedOrganizationReader, type ClosedOrganizationReader } from './conservation'
+import { impersonatorOf, sessionActor } from './session-actor'
 import { invitationKey, isInvitationKey } from './invitation-key'
 import type { OrgIpAllowlist } from './ip-filter'
 import { CLIENT_IP_HEADER } from './ip-filter-handler'
@@ -185,11 +186,6 @@ async function organizationsOf(pool: Pool, userId: string): Promise<string[]> {
   return res.rows.map((r) => r.organizationId)
 }
 
-async function userEmail(pool: Pool, userId: string): Promise<string | null> {
-  const res = await pool.query<{ email: string }>(`select "email" from "user" where "id" = $1 limit 1`, [userId])
-  return res.rows[0]?.email ?? null
-}
-
 /**
  * Rôle d'un membre ACTIF (appartenance non désactivée, issue #315) : celui que porte le jeton de la
  * couture. Une appartenance désactivée ne donne aucun rôle, donc aucun droit côté services Rust.
@@ -278,9 +274,9 @@ function activeOrganizationOf(session: SessionLike | null): string | null {
 }
 
 function requestedRoles(role: unknown): string[] {
-  if (Array.isArray(role)) return role.filter((r): r is string => typeof r === 'string')
-  if (typeof role === 'string') return role.split(',').map((r) => r.trim())
-  return []
+  // Comme Better Auth (`parseRoleList`) : une entrée de tableau peut elle-même porter plusieurs rôles.
+  const entries = Array.isArray(role) ? role.filter((r): r is string => typeof r === 'string') : typeof role === 'string' ? [role] : []
+  return entries.flatMap((r) => r.split(',')).map((r) => r.trim())
 }
 
 /**
@@ -319,6 +315,12 @@ export const STEP_UP_MAX_FAILURES = 5
  * membre (issue #315, #68) : la fenêtre de rmm-server pour valider une action d'agent IA.
  */
 export const MEMBER_ADMIN_REAUTH_SECONDS = 15 * 60
+
+/** Opération de Better Auth sur les membres qui exige cette preuve : retirer, changer un rôle, inviter un administrateur ou un propriétaire. */
+function needsRecentIdentity(path: string, body: Record<string, unknown>): boolean {
+  if (path === '/organization/remove-member' || path === '/organization/update-member-role') return true
+  return path === '/organization/invite-member' && requestedRoles(body.role).some((r) => r === 'admin' || r === 'owner')
+}
 
 /** Compte banni (plugin admin), bannissement non échu. */
 export function isBanned(user: { banned?: unknown; banExpires?: unknown }): boolean {
@@ -361,6 +363,29 @@ const OAUTH_REVOKING_PATHS: Record<string, 'body.userId' | 'session' | 'session-
 const IMPERSONATION_FORBIDDEN_PATHS: ReadonlySet<string> = new Set(['/token', '/oauth2/authorize', '/oauth2/consent', '/oauth2/continue'])
 
 /**
+ * Requêtes hors lecture permises sous l'identité d'un membre (#72) : en sortir, se connecter à son propre compte,
+ * changer d'organisation active, et les lectures que Better Auth sert en POST. Aucune ne modifie le compte du
+ * membre ni une organisation, seulement la session de l'administrateur. Tout le reste est refusé par défaut
+ * (`refuseWhileImpersonating`) : membres, rôles, invitations, réglages, facturation, compte du membre. Seule
+ * modification permise, hors de Better Auth : `IMPERSONATION_PERMITTED_CONSOLE_ROUTES` (impersonation-guard.ts).
+ */
+export const PERMITTED_WHILE_IMPERSONATING: ReadonlySet<string> = new Set([
+  '/admin/stop-impersonating',
+  '/sign-out',
+  '/sign-in/email',
+  '/organization/set-active',
+  '/get-session',
+  '/organization/has-permission',
+  '/organization/check-slug',
+  '/admin/has-permission',
+])
+
+/** Requête HTTP d'écriture refusée sous l'identité d'un membre. Un appel interne (`auth.api.*`) n'y est pas soumis. */
+export function isImpersonationGuarded(method: string | undefined | null, path: string): boolean {
+  return !!method && !['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase()) && !PERMITTED_WHILE_IMPERSONATING.has(path)
+}
+
+/**
  * Chemins ouverts à un compte qui a une exigence en attente (issue #315) : ceux qui la remplissent
  * (changer le mot de passe, activer la 2FA), lire sa session, se connecter ou se déconnecter, couper ses
  * sessions, réinitialiser son mot de passe, finir une usurpation. Tout le reste : `ACCOUNT_SETUP_REQUIRED`.
@@ -382,11 +407,6 @@ export const ACCOUNT_SETUP_PATHS: ReadonlySet<string> = new Set([
   '/revoke-other-sessions',
   '/admin/stop-impersonating',
 ])
-
-/** Session d'usurpation : l'administrateur réel (`impersonatedBy`), sinon `null`. */
-function impersonatorOf(session: { impersonatedBy?: unknown } | null | undefined): string | null {
-  return text(session?.impersonatedBy)
-}
 
 /**
  * Chemins de Better Auth qui modifient un état et restent permis pendant une session de dépannage visuel
@@ -528,6 +548,14 @@ export function buildAuthOptions(deps: AuthDeps) {
     }
   }
 
+  /** Session ouverte sous l'identité d'un membre : ni jeton d'API, ni accès MCP (issues #6, #95), ni aucune écriture (#72). */
+  async function refuseWhileImpersonating(ctx: HookCtx): Promise<void> {
+    const path = ctx.path ?? ''
+    if (!IMPERSONATION_FORBIDDEN_PATHS.has(path) && !isImpersonationGuarded(ctx.request?.method, path)) return
+    if (!impersonatorOf((await sessionOf(ctx))?.session)) return
+    throw new APIError('FORBIDDEN', { code: 'IMPERSONATION_FORBIDDEN', message: 'Not available while impersonating a user' })
+  }
+
   /**
    * Issue #315 (ADR 0038), avant l'endpoint :
    * - exigence en attente sur le compte (mot de passe à changer, 2FA à activer) : seuls les chemins qui
@@ -535,7 +563,8 @@ export function buildAuthOptions(deps: AuthDeps) {
    *   `ACCOUNT_SETUP_REQUIRED` sinon. Le jeton de la couture ne porte alors aucune organisation ;
    * - 2FA exigée : la désactiver est refusé (`TWO_FACTOR_REQUIRED`) ;
    * - appartenance désactivée : l'organisation ne se rend pas active (`MEMBERSHIP_DISABLED`) ;
-   * - retrait d'un membre : preuve d'identité de moins de 15 minutes (`REAUTH_REQUIRED`, issue #68).
+   * - retrait d'un membre, changement de rôle, invitation d'un administrateur ou d'un propriétaire :
+   *   preuve d'identité de moins de 15 minutes (`REAUTH_REQUIRED`, issue #68).
    * Seulement pour une requête HTTP portant une session : les appels internes (`auth.api.*`) n'en ont pas.
    */
   async function guardMemberAdministration(ctx: HookCtx, body: Record<string, unknown>): Promise<void> {
@@ -561,10 +590,10 @@ export function buildAuthOptions(deps: AuthDeps) {
     if (path.startsWith('/organization/') && path !== '/organization/set-active' && active && (await isMembershipDisabled(pool, session.user.id, active))) {
       throw new APIError('FORBIDDEN', { code: 'MEMBERSHIP_DISABLED', message: 'Your access to this organization has been disabled by one of its administrators' })
     }
-    if (path === '/organization/remove-member') {
+    if (needsRecentIdentity(path, body)) {
       const authTime = sessionAuthTime(session.session as { createdAt?: unknown; stepUpAt?: unknown })
       if (authTime === null || Math.floor(Date.now() / 1000) - authTime > MEMBER_ADMIN_REAUTH_SECONDS) {
-        throw new APIError('FORBIDDEN', { code: 'REAUTH_REQUIRED', message: 'Confirm your identity (sign in again or enter a two-factor code) to remove a member' })
+        throw new APIError('FORBIDDEN', { code: 'REAUTH_REQUIRED', message: 'Confirm your identity (sign in again or enter a two-factor code) to manage members' })
       }
     }
   }
@@ -615,6 +644,8 @@ export function buildAuthOptions(deps: AuthDeps) {
     // Avant tout le reste : une session d'agent IA ouverte pour la personne gèle sa console (issue #105).
     await refuseWhileAiSession(ctx)
 
+    await refuseWhileImpersonating(ctx)
+
     // Actions d'administration sur les membres (issue #315).
     await guardMemberAdministration(ctx, body)
     if (ctx.path === '/change-password') {
@@ -644,13 +675,6 @@ export function buildAuthOptions(deps: AuthDeps) {
     // (création, changement des URL de retour, secrets, `/admin/oauth2/*`) n'existe pas (404).
     if (!isOpenOAuthPath(ctx.path ?? '')) throw new APIError('NOT_FOUND', { message: 'Not Found' })
 
-    // Session d'usurpation : ni jeton d'API, ni accès MCP (issues #6, #95).
-    if (IMPERSONATION_FORBIDDEN_PATHS.has(ctx.path ?? '')) {
-      const session = await sessionOf(ctx)
-      if (impersonatorOf(session?.session)) {
-        throw new APIError('FORBIDDEN', { code: 'IMPERSONATION_FORBIDDEN', message: 'Not available while impersonating a user' })
-      }
-    }
     // Autorisation MCP : la liste d'IP de CHAQUE organisation que le jeton portera doit admettre l'adresse,
     // pas seulement celle de l'organisation active (issue #150). Avant l'endpoint : aucun consentement
     // n'est enregistré. Refuser (`accept: false`) n'accorde rien et reste possible. Les codes émis par un
@@ -811,7 +835,9 @@ export function buildAuthOptions(deps: AuthDeps) {
       ? describeAiSessionRefusal(ctx.path ?? '', method, described)
       : ipRefusal
         ? describeConsentIpRefusal(ctx.path ?? '', method, described)
-        : described
+        : errorCode === 'IMPERSONATION_FORBIDDEN' && isImpersonationGuarded(method, ctx.path ?? '')
+          ? describeImpersonationRefusal(ctx.path ?? '', method, described)
+          : described
     if (!description) return
     // Consentement : le client n'est cru que d'une demande dont la signature est vérifiée.
     if (ctx.path === '/oauth2/consent') {
@@ -840,10 +866,10 @@ export function buildAuthOptions(deps: AuthDeps) {
     let actorEmail = session?.user.email ?? returnedUser?.email ?? null
     try {
       if (impersonatedBy && session) {
-        actorId = impersonatedBy
-        actorEmail = await userEmail(pool, impersonatedBy)
-        details.impersonatedBy = impersonatedBy
-        details.impersonatedUserId = session.user.id
+        const real = await sessionActor(pool, session)
+        actorId = real.actor.userId
+        actorEmail = real.actor.email
+        Object.assign(details, real.details)
       }
       let organizationId = description.organizationId ?? activeOrganizationOf(session)
       // C5 : un ÉCHEC n'entre dans le journal d'une organisation que si l'acteur (ou le membre usurpé)

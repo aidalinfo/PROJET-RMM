@@ -525,7 +525,7 @@ describe('#298 : routes Nitro de l’onboarding et de la revue des déclarations
     router.post('/api/console/onboarding-reviews/:id', createOnboardingReviewHandler(deps))
     const app = createApp()
     // Même ordre qu'en production : middleware de server/middleware, puis les routes.
-    app.use(createAiSessionGuardHandler({ auth: () => auth, aiSessions: () => createAiSessionReader(pool, FLEET), audit: () => audit }))
+    app.use(createAiSessionGuardHandler({ auth: () => auth, pool: () => pool, aiSessions: () => createAiSessionReader(pool, FLEET), audit: () => audit }))
     app.use(router)
     const web = toWebHandler(app)
     nitro = (request) => web(request)

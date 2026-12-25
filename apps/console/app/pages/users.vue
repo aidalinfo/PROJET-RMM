@@ -116,6 +116,7 @@ function openInvite() {
   inviteDraft.value = ''
   inviteRole.value = 'technician'
   inviteError.value = null
+  reauth.value = false
   inviteOpen.value = true
 }
 
@@ -145,8 +146,13 @@ async function sendInvites() {
   invitePending.value = true
   try {
     const sent: string[] = []
+    let needsIdentity = false
     for (const email of inviteEmails.value) {
       const { error: err } = await authClient.organization.inviteMember({ email, role: inviteRole.value as 'technician', organizationId: activeOrganizationId.value ?? undefined })
+      if (err?.code === 'REAUTH_REQUIRED') {
+        needsIdentity = true
+        break
+      }
       if (err) {
         inviteError.value = `${email} : ${t(authErrorKey(err))}`
         break
@@ -155,8 +161,9 @@ async function sendInvites() {
     }
     inviteEmails.value = inviteEmails.value.filter((e) => !sent.includes(e))
     if (sent.length) toast.add({ title: sent.length > 1 ? t('users.invite.sentMany', { n: sent.length }) : t('users.invite.sentOne', { email: sent[0] }), icon: 'i-material-symbols-check-circle-outline-rounded' })
-    if (!inviteError.value) inviteOpen.value = false
+    if (!inviteError.value && !needsIdentity) inviteOpen.value = false
     await loadInvitations()
+    if (needsIdentity) askIdentity(sendInvites)
   } finally {
     invitePending.value = false
   }
@@ -211,7 +218,8 @@ async function saveMember() {
   try {
     const { error: err } = await authClient.organization.updateMemberRole({ memberId: selected.value.memberId, role: selectedRole.value as 'technician', organizationId: activeOrganizationId.value ?? undefined })
     if (err) {
-      drawerError.value = t(authErrorKey(err))
+      if (err.code === 'REAUTH_REQUIRED') askIdentity(saveMember)
+      else drawerError.value = t(authErrorKey(err))
       return
     }
     toast.add({ title: t('users.member.updated', { name: selected.value.name }), icon: 'i-material-symbols-check-circle-outline-rounded' })
@@ -473,6 +481,11 @@ async function reconnect() {
         <span class="text-small text-(--text-3)">{{ $t(`roleDescriptions.${inviteRole}`) }}</span>
       </label>
       <FormError :message="inviteError" />
+      <div v-if="reauth" role="alert" class="flex items-center gap-3 flex-wrap px-3.5 py-3 rounded-(--radius-sm) bg-(--warn-soft) text-ui" data-test="invite-reauth">
+        <RmmIcon name="lock" :size="18" class="text-(--warn)" />
+        <span class="flex-1 min-w-[200px]">{{ $t('users.member.actions.reauth') }}</span>
+        <button type="button" class="rmm-btn rmm-btn--primary" data-test="invite-reauth-button" @click="reconnect"><RmmIcon name="logout" :size="18" />{{ $t('users.member.actions.reauthButton') }}</button>
+      </div>
     </RmmModal>
 
     <USlideover v-model:open="drawerOpen" side="right" :ui="{ content: 'max-w-[480px] bg-(--surface) border-l border-(--border) ring-0' }">

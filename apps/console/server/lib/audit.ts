@@ -176,6 +176,14 @@ export function describeAiSessionRefusal(path: string, method: string | null, de
   }
 }
 
+/** Action d'audit d'une écriture refusée à une session ouverte sous l'identité d'un membre (#72). */
+export const IMPERSONATION_REFUSAL_ACTION = 'auth.impersonation.denied'
+
+/** Même forme que `describeAiSessionRefusal` : une entrée par refus, chemin décrit ou non. */
+export function describeImpersonationRefusal(path: string, method: string | null, described: AuditDescription | null): AuditDescription {
+  return { ...describeAiSessionRefusal(path, method, described), action: IMPERSONATION_REFUSAL_ACTION }
+}
+
 /**
  * Entrée d'audit d'une autorisation MCP refusée parce que la liste d'IP d'une organisation que le jeton
  * porterait refuse l'adresse (issue #150, `mcp-consent-ip.ts`) : `authorize`, `continue`, `consent`, ou

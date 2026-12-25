@@ -30,6 +30,7 @@ import type { Pool, PoolClient } from 'pg'
 import { can, hasRole, isInstanceAdmin } from '../../shared/access'
 import type { AuditResult, AuditSink } from './audit'
 import { MEMBER_ADMIN_REAUTH_SECONDS, sessionAuthTime, type Auth, sendPasswordResetLink } from './auth'
+import { sessionActor } from './session-actor'
 import { CLIENT_IP_HEADER } from './ip-filter-handler'
 import { accountNoticeMail, localeFromHeaders, type AccountNoticeKind } from './mail-templates'
 import type { Mailer } from './mailer'
@@ -232,19 +233,19 @@ export function createMemberActionHandler(deps: MemberActionDeps) {
     if (!isMemberAction(action)) throw createError({ statusCode: 400, statusMessage: 'Bad Request', data: { code: 'INVALID_ACTION' } })
     const rawMemberId = getRouterParam(event, 'memberId') ?? ''
     const memberId = MEMBER_ID.test(rawMemberId) ? rawMemberId : null
-    const impersonated = (session.session as { impersonatedBy?: unknown }).impersonatedBy
-    const impersonatedBy = typeof impersonated === 'string' && impersonated ? impersonated : null
+    // Acteur réel, pour le journal et le courriel ; les droits restent ceux du compte de la session.
+    const by = await sessionActor(deps.pool(), session)
 
     const audit = async (result: AuditResult, organization: string | null, details: Record<string, string | null>) => {
       await deps.audit().record({
         occurredAt: new Date().toISOString(),
         action: MEMBER_ACTION_AUDIT[action],
         result,
-        actor: { userId: session.user.id, email: session.user.email },
+        actor: by.actor,
         organizationId: organization,
         target: { type: 'member', id: memberId },
         ip: getRequestHeaders(event)[CLIENT_IP_HEADER] || null,
-        details: { ...details, ...(impersonatedBy ? { impersonatedBy } : {}) },
+        details: { ...details, ...by.details },
       })
     }
 
@@ -345,7 +346,7 @@ export function createMemberActionHandler(deps: MemberActionDeps) {
         // Langue : celle de la console de l'administrateur (même organisation) ; la langue de la personne
         // visée n'est pas connue du serveur.
         try {
-          await deps.mailer().send(accountNoticeMail(localeFromHeaders(headers), kind, target.account.email, target.account.name, organizationName, session.user.name, `${deps.baseUrl()}/login`))
+          await deps.mailer().send(accountNoticeMail(localeFromHeaders(headers), kind, target.account.email, target.account.name, organizationName, by.name, `${deps.baseUrl()}/login`))
           notified = true
         } catch (error) {
           // L'action a eu lieu : la personne n'est simplement pas prévenue ; dit au journal et à l'appelant.
