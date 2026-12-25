@@ -6,7 +6,7 @@
 # manifeste le dit (`signed`, `signing`). Pas d'essai d'installation : aucun runner macOS (la
 # vérification sur un Mac réel est manuelle, voir la doc). Hors gate du land (trop long).
 # Quand (docs/exploitation/ci.md) : à la demande (recette), à la release (tag `v*`), et chaque nuit
-# en construction seule, SANS artefact ni secret (une étape inchangée depuis la veille est prouvée par
+# en construction seule, SANS artefact ni secret de signature (une étape inchangée depuis la veille est prouvée par
 # le cache).
 #
 # Issue #50 : seuls les runs qui livrent (tag, demande) référencent les secrets de signature. La nuit
@@ -62,18 +62,30 @@ jobs:
           build-args: |
             GIT_COMMIT=${{ seve.sha }}
             SIGNING_CERT_SHA1=${{ steps.signing.outputs.cert_sha1 }}
-          # Montages BuildKit : absents de l'image et de son historique.
+          # Montages BuildKit : absents de l'image et de son historique. sccache_ak, sccache_sk et sccache_bucket : cache de
+          # compilation Rust partagé (sccache sur S3, docs/exploitation/ci-cache-rust.md), une ligne par
+          # secret reçu, aucune sinon (seve/docker-build refuse une valeur vide).
           secrets: |
             macos_signing_p12=${{ secrets.RMM_MACOS_SIGNING_P12 }}
             macos_signing_password=${{ secrets.RMM_MACOS_SIGNING_P12_PASSWORD }}
+            ${{ secrets.RMM_SCCACHE_S3_ACCESS_KEY_ID && format('sccache_ak={0}', secrets.RMM_SCCACHE_S3_ACCESS_KEY_ID) }}
+            ${{ secrets.RMM_SCCACHE_S3_SECRET_ACCESS_KEY && format('sccache_sk={0}', secrets.RMM_SCCACHE_S3_SECRET_ACCESS_KEY) }}
+            ${{ secrets.RMM_SCCACHE_S3_BUCKET && format('sccache_bucket={0}', secrets.RMM_SCCACHE_S3_BUCKET) }}
+      # sccache comme ci-dessus. Le résultat n'en dépend pas : `cache: true` garde l'étape prouvable par son
+      # empreinte (une étape de livraison qui lit un secret n'est sinon jamais sautée).
       - id: unsigned
         name: Construction (cargo-zigbuild ; x86_64, arm64, universel ; clippy macOS ; non signée)
         if: ${{ steps.signing.outputs.available != 'true' }}
         uses: seve/docker-build@v1
+        cache: true
         with:
           dockerfile: build/agent-macos/Dockerfile
           build-args: |
             GIT_COMMIT=${{ seve.sha }}
+          secrets: |
+            ${{ secrets.RMM_SCCACHE_S3_ACCESS_KEY_ID && format('sccache_ak={0}', secrets.RMM_SCCACHE_S3_ACCESS_KEY_ID) }}
+            ${{ secrets.RMM_SCCACHE_S3_SECRET_ACCESS_KEY && format('sccache_sk={0}', secrets.RMM_SCCACHE_S3_SECRET_ACCESS_KEY) }}
+            ${{ secrets.RMM_SCCACHE_S3_BUCKET && format('sccache_bucket={0}', secrets.RMM_SCCACHE_S3_BUCKET) }}
       - name: Extraction des binaires et de l'archive de l'image
         cache: false
         run: node build/agent-windows/extract-oci.mjs "${{ steps.signed.outputs.image }}${{ steps.unsigned.outputs.image }}" dist
@@ -122,19 +134,26 @@ jobs:
           VERSION: ${{ seve.ref_name }}
         run: sh tools/release/adresses-publiques.sh agent-macos "$VERSION"
 
-  # Construction de nuit : vérification seule, NON signée, sans artefact, AUCUN secret référencé.
+  # Construction de nuit : vérification seule, NON signée, sans artefact, AUCUN secret de signature référencé.
   nightly:
     if: ${{ seve.event_name == 'schedule' }}
     runs-on: [linux, docker, amd64]
     timeout-minutes: 90
     steps:
+      # sccache sur S3 (docs/exploitation/ci-cache-rust.md), comme les étapes du job précédent ; `cache: true` :
+      # le résultat ne dépend pas de ces secrets, l'étape inchangée reste prouvée par son empreinte.
       - id: unsigned
         name: Construction (cargo-zigbuild ; x86_64, arm64, universel ; clippy macOS ; non signée)
         uses: seve/docker-build@v1
+        cache: true
         with:
           dockerfile: build/agent-macos/Dockerfile
           build-args: |
             GIT_COMMIT=${{ seve.sha }}
+          secrets: |
+            ${{ secrets.RMM_SCCACHE_S3_ACCESS_KEY_ID && format('sccache_ak={0}', secrets.RMM_SCCACHE_S3_ACCESS_KEY_ID) }}
+            ${{ secrets.RMM_SCCACHE_S3_SECRET_ACCESS_KEY && format('sccache_sk={0}', secrets.RMM_SCCACHE_S3_SECRET_ACCESS_KEY) }}
+            ${{ secrets.RMM_SCCACHE_S3_BUCKET && format('sccache_bucket={0}', secrets.RMM_SCCACHE_S3_BUCKET) }}
       - name: Extraction des binaires et de l'archive de l'image
         cache: false
         run: node build/agent-windows/extract-oci.mjs "${{ steps.unsigned.outputs.image }}" dist

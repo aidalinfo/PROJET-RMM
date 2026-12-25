@@ -57,14 +57,22 @@ jobs:
           node tools/release/version.mjs --check
           echo "tag=v$(node -p "require('./apps/console/package.json').version")" >> "$SEVE_OUTPUT"
 
+      # Cache de compilation Rust partagé (sccache sur S3, docs/exploitation/ci-cache-rust.md) : une ligne
+      # par secret reçu, aucune sinon. `cache: true` : le résultat ne dépend pas de ces secrets, l'étape
+      # reste prouvable par son empreinte. `with:` identique à celui d'images.yml.
       - id: build
         name: Construction de rmm-server
         uses: seve/docker-build@v1
+        cache: true
         with:
           dockerfile: build/server/Dockerfile
           platforms: linux/amd64
           build-args: |
             GIT_COMMIT=${{ seve.sha }}
+          secrets: |
+            ${{ secrets.RMM_SCCACHE_S3_ACCESS_KEY_ID && format('sccache_ak={0}', secrets.RMM_SCCACHE_S3_ACCESS_KEY_ID) }}
+            ${{ secrets.RMM_SCCACHE_S3_SECRET_ACCESS_KEY && format('sccache_sk={0}', secrets.RMM_SCCACHE_S3_SECRET_ACCESS_KEY) }}
+            ${{ secrets.RMM_SCCACHE_S3_BUCKET && format('sccache_bucket={0}', secrets.RMM_SCCACHE_S3_BUCKET) }}
 
       # Essai de fumée DANS l'image finale (cible `smoke` du Dockerfile).
       - name: Essai de fumée
