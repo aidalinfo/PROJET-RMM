@@ -2388,6 +2388,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "rmm-recovery"
+version = "0.17.24"
+dependencies = [
+ "ed25519-dalek",
+ "getrandom 0.3.4",
+ "hex",
+ "rmm-protocol",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "time",
+ "zeroize",
+]
+
+[[package]]
 name = "rmm-server"
 version = "0.17.24"
 dependencies = [

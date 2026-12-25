@@ -374,6 +374,21 @@ mod tests {
         ));
     }
 
+    /// Caractérisation (#70) : renouveler le certificat, même pour les mêmes noms, change l'empreinte
+    /// épinglée ; la clé d'identité du serveur n'en dépend pas.
+    #[test]
+    fn renouveler_le_certificat_change_l_empreinte_mais_pas_la_cle_d_identite() {
+        let dir = tempfile::tempdir().expect("répertoire");
+        let files = files(dir.path());
+        let before = ServerIdentity::load_or_create(&files).expect("création");
+        for name in [TLS_CERT_FILE, TLS_KEY_FILE] {
+            std::fs::remove_file(files.data_dir.join(name)).expect("suppression");
+        }
+        let after = ServerIdentity::load_or_create(&files).expect("démarrage");
+        assert_ne!(before.certificate_sha256(), after.certificate_sha256());
+        assert_eq!(before.server_public_key(), after.server_public_key());
+    }
+
     #[test]
     fn une_cle_d_identite_corrompue_est_refusee() {
         let dir = tempfile::tempdir().expect("répertoire");

@@ -223,11 +223,7 @@ impl Transcript {
     }
 
     fn message(&self, role: &[u8]) -> Vec<u8> {
-        let mut message = Vec::with_capacity(role.len() + 1 + self.0.len());
-        message.extend_from_slice(role);
-        message.push(0);
-        message.extend_from_slice(&self.0);
-        message
+        role_message(role, &self.0)
     }
 
     /// Signature de l'agent.
@@ -260,7 +256,7 @@ impl Transcript {
     }
 }
 
-fn verify(
+pub(crate) fn verify(
     public_key: &[u8; 32],
     message: &[u8],
     signature: &[u8; 64],
@@ -268,6 +264,16 @@ fn verify(
     let key = VerifyingKey::from_bytes(public_key).map_err(|_| HandshakeError::InvalidPublicKey)?;
     key.verify_strict(message, &Signature::from_bytes(signature))
         .map_err(|_| HandshakeError::InvalidSignature)
+}
+
+/// Message signé par une clé d'identité : rôle, octet nul, empreinte. Un rôle ne contient jamais
+/// d'octet nul : une signature faite pour un rôle ne vaut donc pour aucun autre.
+pub(crate) fn role_message(role: &[u8], digest: &[u8; 32]) -> Vec<u8> {
+    let mut message = Vec::with_capacity(role.len() + 1 + digest.len());
+    message.extend_from_slice(role);
+    message.push(0);
+    message.extend_from_slice(digest);
+    message
 }
 
 /// Contrôles de l'agent sur la réponse du serveur à l'étape 2.

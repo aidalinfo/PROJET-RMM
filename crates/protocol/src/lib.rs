@@ -31,6 +31,7 @@ pub mod inventory;
 pub mod messages;
 pub mod package;
 pub mod relay;
+pub mod transition;
 pub mod update;
 
 /// Version du protocole agent ⇄ serveur. Versionnée dès le jalon 0 (CDC §4.3, mécanisme 3).

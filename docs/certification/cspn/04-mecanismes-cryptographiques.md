@@ -125,17 +125,47 @@ Sources : [keystore commun](../../../crates/agent/src/keystore.rs), lignes 40–
 
 ### Renouvellement et révocation : état et travail proposé
 
-Le guide d'exploitation annonce qu'une perte de l'identité serveur ou du certificat épinglé impose
-la réinstallation du parc. Il avertit qu'un renouvellement de certificat fourni change l'empreinte et
-sera refusé par les agents. Aucune transition authentifiée entre anciennes et nouvelles clés n'a été
-identifiée dans les chemins de connexion examinés. Une procédure manuelle reste possible ; sa durée,
-son impact et sa résistance au retour d'un ancien matériel compromis doivent être établis.
+**Plan agent : état constaté le 23 décembre 2026 (version 0.17.20, issue
+[#70](https://github.com/pulsemyit/Palmi/issues/70)).** Ce relevé décrit le comportement présent. La
+politique décidée depuis pour les clés du serveur (renouvellement sur incident, soupçon ou changement
+d'exploitant ; renouvellement complet en cas de compromission) figure dans l'ADR 0041 ; elle n'est ni outillée
+ni éprouvée.
 
-**Travail proposé, à arbitrer selon la cible :** produire une politique de durée de vie et de
-révocation pour les identités agent/serveur et les épingles TLS, choisir soit une procédure manuelle
-maîtrisée et éprouvée, soit un mécanisme de transition authentifié, puis exercer les cas de perte,
-compromission, agent durablement hors ligne, restauration d'ancienne sauvegarde et échec pendant la
-transition. Ne pas présenter l'ajout d'une PKI ou d'un HSM comme une obligation automatique de la CSPN.
+| Identité ou épingle | Détenteur et usage | Stockage et sauvegarde | Durée de vie | Changement et révocation constatés |
+|---|---|---|---|---|
+| Clé d'identité du serveur (Ed25519) | Serveur ; signe la poignée de main applicative | `server-identity.key` ; archive `materiel-crypto.tar.age`, chiffrée à part de la base | Aucune échéance | Remplaçable en changeant le fichier, serveur arrêté. Aucune révocation diffusée aux agents : ceux qui connaissent l'ancienne clé refusent la nouvelle |
+| Clé et certificat TLS de l'écouteur agents | Serveur ; transport de tout le plan agent | `agent-tls.key`, `agent-tls.crt`, même archive ; un certificat fourni par l'exploitant est hors de cette sauvegarde | Certificat généré valable jusqu'en 4096 ; l'agent ne lit pas l'échéance | Tout nouveau certificat change l'empreinte, même avec les mêmes noms. Ni liste de révocation ni OCSP |
+| Épingle TLS | Chaque agent ; seule racine de confiance du transport | `server_certificate_sha256` dans `agent.toml` ; pas de sauvegarde, valeur publique redonnée par `rmm-server cert-fingerprint` | Celle du certificat | Une seule épingle à la fois, lue au démarrage de l'agent. Se change sur le poste, par un administrateur |
+| Clé du serveur enregistrée | Chaque agent ; continuité de l'identité du serveur | `server.pub`, dans le répertoire d'état | Sans échéance, depuis l'enrôlement | Jamais remplacée automatiquement. Effacée sur le poste, elle est réapprise du serveur dont le certificat est épinglé |
+| Identité de l'agent (Ed25519) | Chaque agent ; authentifie la machine | Windows : `agent.key.dpapi` ; ailleurs : `agent.key`. Non sauvegardée par le produit | Aucune échéance | Côté serveur : désactivation (réversible) ou retrait de la machine. Renouvellement : état effacé, nouveau jeton, donc nouvelle machine |
+| Jeton d'enrôlement | Administrateur puis installeur ; premier contact | SHA-256 en base ; en clair dans `agent.toml` jusqu'à l'enrôlement | 30 jours et 10 000 usages au plus | Révocation, échéance ou épuisement ; sans effet sur les agents déjà enrôlés |
+
+Ce que montrent les tests ajoutés pour cette issue et ceux qui existaient :
+
+| Situation | Comportement actuel | Test |
+|---|---|---|
+| Certificat remplacé, agent en marche | Refus pendant TLS, nouvelles tentatives sans fin ; retour seul si l'ancien certificat revient | [agent](../../../crates/agent/tests/renouvellement_identites.rs) |
+| Épingle modifiée dans `agent.toml` | Sans effet jusqu'au redémarrage de l'agent ; ensuite, même identité, sans jeton, ancien certificat refusé | idem |
+| Clé d'identité du serveur remplacée | Refus, y compris après redémarrage ; remise en confiance après effacement de `server.pub`, sans jeton ; ancienne clé ensuite refusée | idem |
+| Agent hors ligne pendant tout le renouvellement | Refuse le nouveau matériel à son retour ; attend une intervention sur le poste | idem |
+| Serveur démarré à vide, puis matériel restauré | Un autre matériel est créé et refusé ; le matériel sauvegardé ramène l'agent sur la même machine | [passerelle](../../../crates/server-gateway/tests/renouvellement_identites.rs) |
+| Ancien matériel remis en service après un renouvellement | Refusé par les postes déjà remis en confiance, accepté par ceux qui ne l'ont pas été | idem |
+| Identité d'agent renouvelée | Nouvelle machine ; l'ancienne identité vaut jusqu'au retrait de l'ancienne machine | idem |
+| Désactivation pendant la poignée de main ([#17](https://github.com/pulsemyit/Palmi/issues/17)) | État relu après l'inscription de la session ; refus | [session.rs](../../../crates/server-gateway/src/session.rs) |
+| Téléchargement par une machine désactivée ([#18](https://github.com/pulsemyit/Palmi/issues/18)) | Jeton refusé, pour les paquets et pour les mises à jour de l'agent | [paquets](../../../crates/server-tasks/tests/deploiements.rs), [mises à jour](../../../crates/server-core/tests/db_mises_a_jour.rs) |
+
+Limites de ces preuves : agent Linux et `FileKeyStore`, matériel de test, un ou deux agents. Restent à
+éprouver sur l'agent Windows x86_64 du profil proposé : DPAPI, droits du répertoire d'état, service,
+réinstallation, durées. La restauration d'une base antérieure (machine désactivée ou enrôlée depuis)
+n'est pas couverte ici ; [sauvegarde.md](../../exploitation/sauvegarde.md), § 5, en décrit les effets.
+L'administrateur local du poste reste de confiance : il peut lire l'état de l'agent et changer ses
+épingles.
+
+**Transition authentifiée : conception acceptée, pas encore disponible dans le produit.** L'[ADR 0041](../../adr/0041-transition-authentifiee-des-identites-du-plan-agent.md)
+décrit l'annonce du prochain couple certificat et clé, signée à la fois par le serveur et par une clé de secours
+gardée hors ligne, la vie de cette clé, le poste absent, le vol des clés du serveur, l'analyse et les essais à
+prévoir. Seuls les contenus signés et l'outil hors ligne sont écrits ; aucun agent ni serveur ne s'en sert.
+Une PKI ou un HSM n'est pas une obligation automatique de la CSPN.
 
 Pour les JWKS, la politique est fixée par
 l'[ADR 0040](../../adr/0040-rotation-et-revocation-des-cles-de-jetons.md) :
@@ -220,7 +250,7 @@ sensibles sont conservées dans l'espace prévu pour l'évaluation.
 | Conservation des clés par OS | Droits/ACL réels, compte de service, DPAPI, protection des sauvegardes, comportement après permissions altérées, clonage et corruption | Code lu ; essais sur Windows, Linux, macOS et Android de référence à produire |
 | Rotation et réponse à compromission | Procédures et exercices pour identité serveur, agent, pin TLS, signature de publication, JWKS et sauvegardes | JWKS : politique, procédure et tests automatisés présents (ADR 0040), exercice à joindre. Autres clés : procédures partielles de sauvegarde ; politique et exercices de transition à compléter |
 | Authenticité des mises à jour | Preuve de validation de la signature attendue ; refus d'une signature absente/fausse/révoquée, mauvais produit/OS/architecture, reprise autorisée | Android dispose de contrôles spécifiques ; politique désactivée dans l'updater des agents de bureau, suivi #39 |
-| Enrôlement et révocation | Échéance, quota concurrent, retrait du jeton local, absence de secrets dans journaux, reconnexion d'une machine désactivée | Contrôles de base présents ; revalidation des courses et autorisations résiduelles suivie dans #17 et #18 |
+| Enrôlement et révocation | Échéance, quota concurrent, retrait du jeton local, absence de secrets dans journaux, reconnexion d'une machine désactivée | Contrôles de base présents ; #17 et #18 corrigés et couverts par des tests automatisés (§ 4) ; recette Windows à produire |
 | Traçabilité des versions et essais | Nomenclature, provenance des artefacts, empreintes, résultats Sève, couverture des propriétés annoncées et OS réels | Le verrou et les tests source existent ; ne pas les confondre avec une campagne de certification |
 
 Des tests de nonces, rejeu, séparation des rôles et épinglage sont présents dans le protocole ; des
