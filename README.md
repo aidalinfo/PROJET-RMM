@@ -1,3 +1,5 @@
+<p align="right"><a href="README.en.md" hreflang="en" lang="en">English</a></p>
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/palmi-logo-sombre.svg">
@@ -44,6 +46,14 @@
 
 La spécification complète est le [cahier des charges](docs/CDC.md) ([PDF](docs/CDC.pdf)) : elle fait foi.
 
+## Ce que PALMI ne fait pas
+
+- Pas de supervision.
+- Pas d'alertes.
+- Pas de tickets.
+- Pas de sauvegarde des postes administrés.
+- Pas d'antivirus.
+
 ## Aperçu
 
 Captures de la console sur un parc de démonstration (données fictives).
@@ -67,8 +77,22 @@ Captures de la console sur un parc de démonstration (données fictives).
 
 ## Installation rapide
 
-Sur un serveur Linux amd64 avec Docker et deux noms DNS (`console.<domaine>` et `agents.<domaine>`),
-à partir des images publiques de la release (téléchargement anonyme, sans `docker login`) :
+Sur un serveur Linux amd64 neuf (Debian ou Ubuntu), avec Docker Engine 27 ou plus récent, `git`,
+`openssl`, `curl` et deux noms DNS (`console.<domaine>` et `agents.<domaine>`), le script
+[`deploy/install.sh`](deploy/install.sh) installe l'instance à partir des images publiques :
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/pulsemyit/Palmi/main/deploy/install.sh
+less install.sh                                   # le lire avant de le lancer en root
+sudo sh install.sh --domain exemple.fr --admin-email alice@exemple.fr
+```
+
+La console reste ouverte à toute adresse tant que `RMM_CONSOLE_ALLOWED_CIDRS` est vide. Les options du
+script sont décrites dans le
+[guide d'installation](docs/exploitation/installation.md#démarrage-rapide-une-commande).
+
+Pour installer à la main, à partir des images publiques de la release (téléchargement anonyme, sans
+`docker login`) :
 
 ```bash
 git clone --branch v<version> https://github.com/pulsemyit/Palmi.git && cd Palmi/deploy/compose
@@ -164,8 +188,9 @@ brand/              kit de marque PALMI
 - [`docs/CDC.md`](docs/CDC.md) — cahier des charges complet
 - [`docs/adr/`](docs/adr/) — décisions d'architecture
 - [`maquette/`](maquette/) — maquette de la console, qui fait foi pour l'interface
-- [`docs/console/mcp.md`](docs/console/mcp.md) — brancher un agent IA (Claude, ChatGPT) sur le parc, en
-  lecture seule, par le serveur MCP (ADR 0018)
+- [`docs/console/mcp.md`](docs/console/mcp.md) — brancher un agent IA (Claude, ChatGPT) sur le parc par
+  le serveur MCP, désactivé par défaut : l'agent lit le parc et, si l'organisation l'autorise, propose
+  des actions qu'un humain valide dans la console (ADR 0018 et 0022)
 
 ## Sécurité
 
