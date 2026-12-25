@@ -62,18 +62,30 @@ jobs:
             GIT_COMMIT=${{ seve.sha }}
             SIGNING=release
             SIGNING_CERT_SHA256=${{ steps.signing.outputs.cert_sha256 }}
-          # Montages BuildKit : absents de l'image et de son historique.
+          # Montages BuildKit : absents de l'image et de son historique. sccache_ak, sccache_sk et sccache_bucket : cache de
+          # compilation Rust partagé (sccache sur S3, docs/exploitation/ci-cache-rust.md), une ligne par
+          # secret reçu, aucune sinon (seve/docker-build refuse une valeur vide).
           secrets: |
             android_signing_keystore=${{ secrets.RMM_ANDROID_SIGNING_KEYSTORE }}
             android_signing_password=${{ secrets.RMM_ANDROID_SIGNING_PASSWORD }}
+            ${{ secrets.RMM_SCCACHE_S3_ACCESS_KEY_ID && format('sccache_ak={0}', secrets.RMM_SCCACHE_S3_ACCESS_KEY_ID) }}
+            ${{ secrets.RMM_SCCACHE_S3_SECRET_ACCESS_KEY && format('sccache_sk={0}', secrets.RMM_SCCACHE_S3_SECRET_ACCESS_KEY) }}
+            ${{ secrets.RMM_SCCACHE_S3_BUCKET && format('sccache_bucket={0}', secrets.RMM_SCCACHE_S3_BUCKET) }}
+      # sccache comme ci-dessus. Le résultat n'en dépend pas : `cache: true` garde l'étape prouvable par son
+      # empreinte (une étape de livraison qui lit un secret n'est sinon jamais sautée).
       - id: debug
         name: Construction (cargo-ndk, clippy Android, APK sans Gradle ; débogage, non publiable)
         if: ${{ steps.signing.outputs.available != 'true' }}
         uses: seve/docker-build@v1
+        cache: true
         with:
           dockerfile: build/agent-android/Dockerfile
           build-args: |
             GIT_COMMIT=${{ seve.sha }}
+          secrets: |
+            ${{ secrets.RMM_SCCACHE_S3_ACCESS_KEY_ID && format('sccache_ak={0}', secrets.RMM_SCCACHE_S3_ACCESS_KEY_ID) }}
+            ${{ secrets.RMM_SCCACHE_S3_SECRET_ACCESS_KEY && format('sccache_sk={0}', secrets.RMM_SCCACHE_S3_SECRET_ACCESS_KEY) }}
+            ${{ secrets.RMM_SCCACHE_S3_BUCKET && format('sccache_bucket={0}', secrets.RMM_SCCACHE_S3_BUCKET) }}
       - name: Extraction de l'APK et du manifeste de l'image
         run: node build/agent-windows/extract-oci.mjs "${{ steps.signed.outputs.image }}${{ steps.debug.outputs.image }}" dist
       - name: Manifeste

@@ -112,16 +112,36 @@ COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
 RUN cargo fetch --locked
 
+# sccache (cache de compilation partagé sur S3, docs/exploitation/ci-cache-rust.md) : binaire officiel
+# musl, vérifié par son SHA-256 (même version dans les cinq Dockerfiles Rust), et le script qui ne
+# l'active que si le job passe les secrets BuildKit `sccache_ak`, `sccache_sk` et `sccache_bucket`. Après `cargo fetch` :
+# les couches au-dessus (outils, SDK) n'en dépendent pas.
+ADD --checksum=sha256:c9f6c5a3ae84d9da0956b28c357a365827bda33f3383647fc0b67484c74a5ea9 https://github.com/mozilla/sccache/releases/download/v0.20.1/sccache-v0.20.1-x86_64-unknown-linux-musl.tar.gz /tmp/sccache.tar.gz
+RUN tar -xzf /tmp/sccache.tar.gz -C /usr/local/bin --strip-components=1 \
+      sccache-v0.20.1-x86_64-unknown-linux-musl/sccache \
+ && rm /tmp/sccache.tar.gz \
+ && sccache --version
+COPY --chmod=0755 build/sccache/sccache-env.sh build/sccache/rustc-wrapper.sh /usr/local/lib/rmm-sccache/
+
 # Segments ELF alignés sur 16 Ko (téléphones à pages de 16 Ko, exigé par Google Play depuis
 # Android 15) : défaut du NDK r28, redit ici pour ne pas en dépendre.
 ENV CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384"
 ENV CARGO_TARGET_X86_64_LINUX_ANDROID_RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384"
 
 # Analyse du code Android (pont JNI, journal logcat, cœur) pour les deux cibles.
-RUN cargo ndk -t arm64-v8a -t x86_64 --platform 29 clippy --locked -p rmm-agent-android --lib -- -D warnings
+# sccache : seulement avec les trois secrets `sccache_*` (voir plus haut), ici comme à la
+# compilation.
+RUN --mount=type=secret,id=sccache_ak,required=false --mount=type=secret,id=sccache_sk,required=false \
+    --mount=type=secret,id=sccache_bucket,required=false \
+    set -eu; \
+    . /usr/local/lib/rmm-sccache/sccache-env.sh; \
+    cargo ndk -t arm64-v8a -t x86_64 --platform 29 clippy --locked -p rmm-agent-android --lib -- -D warnings
 
 # Compilation : bibliothèques dans /out/jniLibs/<abi>/librmm_agent_android.so.
-RUN set -eu; \
+RUN --mount=type=secret,id=sccache_ak,required=false --mount=type=secret,id=sccache_sk,required=false \
+    --mount=type=secret,id=sccache_bucket,required=false \
+    set -eu; \
+    . /usr/local/lib/rmm-sccache/sccache-env.sh; \
     start=$(date +%s); \
     cargo ndk -t arm64-v8a -t x86_64 --platform 29 -o /work/jniLibs build --release --locked -p rmm-agent-android; \
     echo "compilation Android : $(( $(date +%s) - start )) s"; \

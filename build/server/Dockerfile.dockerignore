@@ -4,4 +4,6 @@
 !Cargo.lock
 !rust-toolchain.toml
 !crates/
+!build/sccache/sccache-env.sh
+!build/sccache/rustc-wrapper.sh
 crates/*/target

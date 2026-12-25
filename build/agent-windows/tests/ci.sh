@@ -375,8 +375,17 @@ regression "Dockerfile sans aucun secret refusé (contrôle sans objet)" 's/type
 sed 's|^RUN cargo fetch --locked$|RUN --mount=type=secret,id=cache cargo fetch --locked|' "$scripts/Dockerfile" > "$work/Dockerfile.cache"
 check "étape à secrets : un secret étranger à la signature n est pas visé par ce contrôle" \
   '! cmp -s "$scripts/Dockerfile" "$work/Dockerfile.cache" && isolated "$work/Dockerfile.cache"'
+# Les montages du cache de compilation (étape builder, docs/exploitation/ci-cache-rust.md) sont ôtés avant la
+# recherche ; tout autre secret compte.
+checked_before_secrets() {
+  sed 's/--mount=type=secret,id=sccache_[a-z]*,required=false//g' "$1" \
+    | awk '/^RUN sh .*check-a-signer.sh \/out/ { seen = NR } /mount=type=secret/ && !s { s = NR } END { exit !(seen && s && seen < s) }'
+}
 check "Dockerfile Windows : entrées de la signature contrôlées avant le montage des secrets" \
-  'awk "/^RUN sh .*check-a-signer.sh \/out/ { seen = NR } /mount=type=secret/ && !s { s = NR } END { exit !(seen && s && seen < s) }" "$scripts/Dockerfile"'
+  'checked_before_secrets "$scripts/Dockerfile"'
+sed 's|^RUN cargo fetch --locked$|RUN --mount=type=secret,id=signing cargo fetch --locked|' "$scripts/Dockerfile" > "$work/Dockerfile.avant"
+check "Dockerfile Windows : secret de signature monté avant ce contrôle refusé" \
+  '! cmp -s "$scripts/Dockerfile" "$work/Dockerfile.avant" && ! checked_before_secrets "$work/Dockerfile.avant"'
 
 both="x86_64-pc-windows-msvc aarch64-pc-windows-msvc"
 to_sign() { sh "$scripts/check-a-signer.sh" "$work/a-signer" "$both" > /dev/null 2>&1; }

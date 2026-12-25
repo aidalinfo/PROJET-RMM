@@ -84,6 +84,17 @@ COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
 RUN cargo fetch --locked
 
+# sccache (cache de compilation partagé sur S3, docs/exploitation/ci-cache-rust.md) : binaire officiel
+# musl, vérifié par son SHA-256 (même version dans les cinq Dockerfiles Rust), et le script qui ne
+# l'active que si le job passe les secrets BuildKit `sccache_ak`, `sccache_sk` et `sccache_bucket`. Après `cargo fetch` :
+# les couches au-dessus (outils, SDK) n'en dépendent pas.
+ADD --checksum=sha256:c9f6c5a3ae84d9da0956b28c357a365827bda33f3383647fc0b67484c74a5ea9 https://github.com/mozilla/sccache/releases/download/v0.20.1/sccache-v0.20.1-x86_64-unknown-linux-musl.tar.gz /tmp/sccache.tar.gz
+RUN tar -xzf /tmp/sccache.tar.gz -C /usr/local/bin --strip-components=1 \
+      sccache-v0.20.1-x86_64-unknown-linux-musl/sccache \
+ && rm /tmp/sccache.tar.gz \
+ && sccache --version
+COPY --chmod=0755 build/sccache/sccache-env.sh build/sccache/rustc-wrapper.sh /usr/local/lib/rmm-sccache/
+
 # Version minimale de macOS inscrite dans les binaires (LC_BUILD_VERSION). Plus basse que les
 # versions supportées (26 et 27, voir la doc) : le binaire se lance aussi sur un système plus
 # ancien, sans y être testé ni supporté.
@@ -96,14 +107,22 @@ ENV CARGO_TARGET_X86_64_APPLE_DARWIN_RUSTFLAGS="-C link-arg=-Wl,-headerpad,0x100
 ENV CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS="-C link-arg=-Wl,-headerpad,0x1000"
 
 # Analyse du code macOS (cœur, colle, binaire, couche système et ses tests) pour les deux cibles.
-RUN set -eu; \
+# sccache : seulement avec les trois secrets `sccache_*` (voir plus haut), ici comme à la
+# compilation.
+RUN --mount=type=secret,id=sccache_ak,required=false --mount=type=secret,id=sccache_sk,required=false \
+    --mount=type=secret,id=sccache_bucket,required=false \
+    set -eu; \
+    . /usr/local/lib/rmm-sccache/sccache-env.sh; \
     for target in x86_64-apple-darwin aarch64-apple-darwin; do \
       cargo-zigbuild clippy --locked --target "${target}" -p rmm-agent-macos --all-targets -- -D warnings; \
       cargo-zigbuild clippy --locked --target "${target}" -p rmm-agent --lib --bins -- -D warnings; \
     done
 
 # Compilation : les deux architectures puis le binaire universel (lipo de cargo-zigbuild).
-RUN set -eu; \
+RUN --mount=type=secret,id=sccache_ak,required=false --mount=type=secret,id=sccache_sk,required=false \
+    --mount=type=secret,id=sccache_bucket,required=false \
+    set -eu; \
+    . /usr/local/lib/rmm-sccache/sccache-env.sh; \
     start=$(date +%s); \
     cargo zigbuild --release --locked -p rmm-agent --bin rmm-agent --target universal2-apple-darwin; \
     echo "compilation universal2-apple-darwin : $(( $(date +%s) - start )) s"; \
