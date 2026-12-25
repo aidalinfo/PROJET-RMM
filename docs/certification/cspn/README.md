@@ -28,7 +28,7 @@ Pour décider du projet, commencer par **00, 01, 02, 15 et 16**. Pour réaliser 
 | [09 — Matrice exigences/preuves](09-matrice-exigences-preuves.md) | Référentiel, CDC, menaces, fonctions, tests et issues | Traçabilité ; preuves dynamiques à produire |
 | [10 — Configuration et livraison](10-configuration-et-livraison.md) | Versions, provenance, dépendances, signatures et gel | Chaîne relevée sur une version publiée, outil de paquet ; artefacts candidats non gelés, réglages de Sève à prouver |
 | [11 — Vulnérabilités et maintenance](11-vulnerabilites-et-maintenance.md) | Signalement, correction, support, incidents et continuité | Politique existante décrite ; engagements nouveaux à approuver |
-| [12 — Dossier administratif](12-dossier-administratif.md) | Parties, questions CESTI, devis, fournitures, contact | Préparation ; formulaire officiel, contrats et signatures non finalisés |
+| [12 — Dossier administratif](12-dossier-administratif.md) | Ce que l'éditeur doit fournir, demande officielle, laboratoires agréés, demande de devis, indépendance, financement, bordereau | Révision 0.2 du 25 décembre 2026 ([#81](https://github.com/pulsemyit/Palmi/issues/81)) ; rien n'est envoyé ni signé, formulaire V14.8 repéré mais non obtenu |
 | [13 — Manifeste d'évaluation](13-manifeste-evaluation.json) | Source de référence, empreintes documentaires et statut des preuves | Inventaire préparatoire ; aucun binaire ni certificat inventé |
 | [14 — Registre des issues](14-registre-issues.md) | 81 lignes de suivi, état de revue et preuve de clôture | Photographie du 4 décembre, à actualiser |
 | [15 — Suivi de l'évaluation](15-suivi-evaluation.md) | Décisions, rôles à affecter, étapes, échanges et remise | Tableau de pilotage initial |

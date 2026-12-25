@@ -179,7 +179,7 @@ chantiers indiqués ; aucun n'est corrigé par ce document.
 | N-01 | Aucun en-tête HSTS ni CSP global : le Caddyfile ne pose aucune directive `header` ; la console ne pose `X-Frame-Options` et `frame-ancestors` que sur `/consent` et `/login` | `Caddyfile` (aucune occurrence) ; `apps/console/nuxt.config.ts:76-80` ; `docs/exploitation/feedback.md:57-58` | #71 (guide d'installation) ou nouvelle issue |
 | N-02 | Le produit porte deux noms : « PROJET-RMM, nom de code provisoire » et « Pulse RMM » (page vitrine, application Android) ; les identifiants techniques varient (`fr.aidalinfo.rmm-agent` sous macOS, `fr.pulsemyit.rmm` sous Android) | `README.md:3-5`, `apps/landing/index.html:16`, `crates/agent-macos/src/lib.rs:68-70` | D-04 |
 | N-03 | Une instance est exploitée par l'éditeur (Kubernetes, Traefik, PostgreSQL managé, manifestes dans un dépôt d'infrastructure externe) et la page vitrine annonce une offre hébergée payante. Le profil proposé ne la couvre pas | `docs/exploitation/installation.md:146-155`, `release.md:72-76`, `apps/landing/index.html:737-750` | D-05 |
-| N-04 | Le dépôt GitHub est **privé** tant que le projet n'est pas publié, alors que la piste de financement open source et l'accès du laboratoire supposent une visibilité à organiser | `docs/exploitation/installation.md:140` | D-06 |
+| N-04 | Le dépôt GitHub est **privé** tant que le projet n'est pas publié, alors que la piste de financement open source et l'accès du laboratoire supposent une visibilité à organiser. **Levé** : dépôt public constaté le 25 décembre 2026 | `docs/exploitation/installation.md:140` | D-06 |
 | N-05 | Les sources se contredisent sur la signature de l'agent macOS aux tags : le workflow annonce « tag `v*` … NON signé », la documentation de release constate une signature interne aux tags v0.3.3 et v0.4.0. **Levé** le 24 décembre 2026 : signature interne constatée sur la 0.17.20 ; sans les secrets, le binaire est non signé et déclaré tel | [10](10-configuration-et-livraison.md) § 2.3 | #75 |
 | N-06 | Le `README` présente le MCP « en lecture seule » alors que l'ADR 0022 et le code ajoutent des actions et le dépannage visuel | `README.md:41-42` ; `crates/server-api/src/mcp/tools.rs:493-569` | #76 |
 | N-07 | Avec le MCP coupé, le serveur d'autorisation OAuth et son inscription anonyme restent servis (déjà suivi), et **aucun test** ne vérifie le comportement de ces routes dans cette configuration | `auth.ts:590-600` ; aucun test trouvé | #56, #65 |
@@ -283,7 +283,7 @@ l'évaluation ; la communication commerciale devra le dire.
 ### D-06 — Accès du laboratoire au code
 
 Accès dédié au dépôt privé, ou publication préalable du dépôt. La seconde voie est un préalable probable à
-la piste de financement open source ([fiche administrative §5](12-dossier-administratif.md)) ; elle suppose
+la piste de financement open source ([fiche administrative §7](12-dossier-administratif.md)) ; elle suppose
 que les vulnérabilités non corrigées suivent `SECURITY.md` avant publication.
 
 **Choix retenu : accès dédié au dépôt privé.** Il sera limité à la version à évaluer, nominatif,
@@ -293,6 +293,11 @@ poste sur délégation de l'humain (« Pour RMM prends les décisions pour moi, 
 de simplifier la certification. ») ; l'app la marque « réponse de l'agent local, pas un accord humain » »,
 transmise par le pilote Sève le 17 décembre 2026. Conséquence : la piste de financement open source, qui
 supposerait un dépôt public, n'est pas ouverte par ce choix.
+
+**Constat du 25 décembre 2026 (#81) : le dépôt est public.** Le choix ci-dessus et sa conséquence reposaient sur un
+dépôt privé. L'accès au code n'est plus à organiser ; restent les pièces à diffusion restreinte. La piste de
+financement est décrite dans la [fiche administrative §7](12-dossier-administratif.md) ; s'y présenter reste une
+décision de l'éditeur (ADM-12).
 
 ## 7. Applicabilité du référentiel
 
@@ -335,7 +340,7 @@ navigateur, en enregistrer taille et empreinte, et faire approuver cette liste p
 
 ## 8. Questions à soumettre au laboratoire et au CCN
 
-Elles complètent la [fiche administrative §3](12-dossier-administratif.md), sans la répéter.
+Elles complètent la [fiche administrative §6](12-dossier-administratif.md), sans la répéter.
 
 | ID | Question | Lien |
 | --- | --- | --- |
