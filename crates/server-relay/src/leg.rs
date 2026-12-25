@@ -272,6 +272,10 @@ pub(crate) fn valid_dimension(value: u16) -> bool {
 }
 
 #[cfg(test)]
+#[path = "../../protocol/tests/fuzz/mod.rs"]
+mod fuzz;
+
+#[cfg(test)]
 mod tests {
     use rmm_protocol::ids::SessionId;
 
@@ -470,5 +474,67 @@ mod tests {
         assert!(check_frame(ChannelKind::Files, to_agent, LegRole::Agent, &abort).is_err());
         let bogus = control(serde_json::json!({"type": "inconnu"}));
         assert!(check_frame(ChannelKind::Files, to_agent, LegRole::Viewer, &bogus).is_err());
+    }
+
+    /// #73 : le contrôle d'une trame ne panique sur aucune entrée altérée, et ce qu'il laisse passer
+    /// respecte le sens et la jambe.
+    #[test]
+    fn le_controle_des_trames_supporte_les_mutations() {
+        let corpus = vec![
+            Vec::new(),
+            vec![0],
+            vec![3, 1],
+            vec![2, 0xff],
+            RelayFrame::Close("é".repeat(200)).encode(),
+            control(serde_json::json!({"type": "resize", "cols": 120, "rows": 40})),
+            control(serde_json::json!({"type": "resize", "cols": 0, "rows": 65535})),
+            control(serde_json::json!({"type": "exited", "exit_code": 0})),
+            control(serde_json::json!({"type": "abort"})),
+            control(serde_json::json!({"type": "ready", "offset": 0, "size": 1})),
+            control(serde_json::json!({"type": "clipboard", "text": "essai"})),
+            control(serde_json::json!({"type": "pointer_move", "x": 1, "y": 2, "input_seq": 3})),
+            RelayFrame::Data([[1u8; 24], [0; 24]].concat()).encode(),
+        ];
+        let directions = [
+            None,
+            Some(TransferDirection::ToAgent),
+            Some(TransferDirection::FromAgent),
+        ];
+        let summary = fuzz::run("contrôle des jambes", 10_000, &corpus, |input| {
+            let mut accepted = false;
+            for kind in [
+                ChannelKind::Terminal,
+                ChannelKind::Desktop,
+                ChannelKind::Files,
+            ] {
+                for direction in directions {
+                    for from in [LegRole::Agent, LegRole::Viewer] {
+                        let Ok(verdict) = check_frame(kind, direction, from, input) else {
+                            continue;
+                        };
+                        accepted = true;
+                        match verdict {
+                            Verdict::Close(reason) => {
+                                assert!(reason.chars().count() <= MAX_REASON_CHARS);
+                            }
+                            Verdict::Forward if input.first() == Some(&TAG_DATA) => match kind {
+                                ChannelKind::Terminal => {}
+                                ChannelKind::Desktop => assert_eq!(from, LegRole::Agent),
+                                ChannelKind::Files => assert_eq!(
+                                    direction,
+                                    Some(match from {
+                                        LegRole::Agent => TransferDirection::FromAgent,
+                                        LegRole::Viewer => TransferDirection::ToAgent,
+                                    })
+                                ),
+                            },
+                            Verdict::Forward => {}
+                        }
+                    }
+                }
+            }
+            accepted
+        });
+        assert!(summary.accepted > 0 && summary.accepted < summary.executions);
     }
 }

@@ -1,0 +1,24 @@
+# Campagne longue de fuzzing (#73), lancée à la main : `seve ci dispatch fuzz.yml`. La passe courte et
+# déterministe des mêmes cibles est dans les tests Rust de checks.yml. Sans réseau, sans base, sans
+# parc : les cibles ne voient que le corpus de crates/*/tests et ses mutations.
+#
+# Chaque cible tourne RMM_FUZZ_SECONDS secondes sur une graine tirée de l'horloge, écrite dans le
+# journal : la reprendre dans RMM_FUZZ_SEED rejoue la même suite d'entrées. Une panique affiche l'entrée
+# en hexadécimal. Tant qu'elle n'est pas corrigée, elle suit SECURITY.md, pas une issue publique.
+name: fuzz
+on:
+  workflow_dispatch:
+concurrency:
+  group: fuzz
+  cancel-in-progress: true
+jobs:
+  fuzz:
+    runs-on: [linux, amd64]
+    timeout-minutes: 60
+    env:
+      RMM_FUZZ_SECONDS: '300'
+    steps:
+      - uses: seve/setup-rust@v1
+      - name: Campagne de fuzzing
+        cache: false
+        run: RMM_FUZZ_SEED="$(date +%s)" cargo test --locked -p rmm-protocol -p rmm-desktop -p rmm-server-gateway -p rmm-server-relay les_mutations -- --nocapture

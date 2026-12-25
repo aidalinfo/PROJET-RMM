@@ -181,6 +181,10 @@ fn eof_truncated(error: io::Error) -> ProxyHeaderError {
 }
 
 #[cfg(test)]
+#[path = "../../protocol/tests/fuzz/mod.rs"]
+mod fuzz;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -362,5 +366,45 @@ mod tests {
             read_header(&mut empty).await,
             Err(ProxyHeaderError::Truncated)
         ));
+    }
+
+    /// #73 : aucun en-tête altéré ne fait paniquer l'analyseur ni lire au-delà de sa borne, et la
+    /// lecture depuis la socket conclut comme l'analyse d'un bloc.
+    #[test]
+    fn l_en_tete_supporte_les_mutations() {
+        let mut followed = header(0x21, 0x11, &tcp4_block([192, 0, 2, 1]));
+        followed.extend_from_slice(b"suite TLS");
+        let mut too_long = header(0x21, 0x11, &[]);
+        too_long[14..16].copy_from_slice(&u16::MAX.to_be_bytes());
+        let corpus = vec![
+            Vec::new(),
+            SIGNATURE.to_vec(),
+            followed,
+            header(0x21, 0x21, &tcp6_block(Ipv6Addr::LOCALHOST)),
+            header(0x20, 0x00, &[]),
+            header(0x21, 0x31, &[0; 216]),
+            header(0x21, 0x11, &[1; 3]),
+            header(0x21, 0x11, &[1; MAX_ADDRESS_BLOCK]),
+            too_long,
+        ];
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .expect("runtime");
+        let summary = fuzz::run("en-tête PROXY v2", 20_000, &corpus, |input| {
+            let mut stream = input;
+            let read = runtime.block_on(read_header(&mut stream));
+            let consumed = input.len() - stream.len();
+            assert!(consumed <= FIXED_LEN + MAX_ADDRESS_BLOCK);
+            match (parse(input), read) {
+                (Ok((source, len)), Ok(read)) => {
+                    assert_eq!(source, read);
+                    assert_eq!(consumed, len, "la suite reste dans la socket");
+                    true
+                }
+                (Err(_), Err(_)) => false,
+                (parsed, read) => panic!("{parsed:?} et {read:?}"),
+            }
+        });
+        assert!(summary.accepted > 0 && summary.accepted < summary.executions);
     }
 }

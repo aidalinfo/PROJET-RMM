@@ -187,7 +187,13 @@ impl PathFlavor {
         let display = match self {
             Self::Unix => raw,
             Self::Windows => match raw.strip_prefix(r"\\?\") {
-                Some(rest) if rest.len() >= 4 && rest[..4].eq_ignore_ascii_case(r"UNC\") => {
+                // `get` et non `rest[..4]` : dans `C:\École`, l'octet 4 est au milieu du « É », et
+                // la découpe paniquerait.
+                Some(rest)
+                    if rest
+                        .get(..4)
+                        .is_some_and(|head| head.eq_ignore_ascii_case(r"UNC\")) =>
+                {
                     return Err(PathError::Network);
                 }
                 Some(rest) => rest,
@@ -350,6 +356,17 @@ mod tests {
         );
         assert_eq!(
             WINDOWS.from_canonical(r"\\?\Volume{0123}\x"),
+            Err(PathError::NotAbsolute)
+        );
+        // Caractère de plusieurs octets à cheval sur la fin du préfixe comparé à `UNC\` (#73).
+        for path in [r"C:\École", r"C:\文書\x", r"C:\😀"] {
+            assert_eq!(
+                WINDOWS.from_canonical(&format!(r"\\?\{path}")),
+                Ok(path.to_owned())
+            );
+        }
+        assert_eq!(
+            WINDOWS.from_canonical(r"\\?\UNé"),
             Err(PathError::NotAbsolute)
         );
         assert_eq!(

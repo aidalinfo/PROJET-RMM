@@ -84,8 +84,8 @@
     },
     {
       "path": "docs/certification/cspn/05-menaces-et-risques.md",
-      "sha256": "a63aaf5166f2d33739c3d051f1ba615d9010c521f54fe8318900830317063c40",
-      "bytes": 11915,
+      "sha256": "6505a4677c6aa7a8954403e713c9b3846c8d6bb2ce5ece8178e08e9851c15ad3",
+      "bytes": 12127,
       "status": "draft_not_approved"
     },
     {
@@ -102,8 +102,8 @@
     },
     {
       "path": "docs/certification/cspn/08-plan-evaluation-et-recette.md",
-      "sha256": "4a78536c6a6246474940618aff0f36c46b39995e2639c07c1ec04c1170bdbf75",
-      "bytes": 14405,
+      "sha256": "68d4e63e849dc53975749225ccd4c381bc01a4b4f3e90d095c514356ce03503b",
+      "bytes": 25275,
       "status": "draft_not_approved"
     },
     {

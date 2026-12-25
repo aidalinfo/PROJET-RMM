@@ -3,7 +3,7 @@
 | Métadonnée | Valeur |
 | --- | --- |
 | Référence | RMM-CSPN-RISK-001 |
-| Révision / date | 0.2 — 24 décembre 2026 (alignement sur la cible 0.2, DOS-02 / #63) |
+| Révision / date | 0.3 — 24 décembre 2026 (alignement sur la cible 0.2, DOS-02 / #63 ; entrées hostiles, DOS-07 / #73) |
 | État | Analyse préparatoire à valider ; aucun atelier EBIOS formel revendiqué |
 | Base | 6a971e719d633ace5fe35376e70370327f5880c9, version 0.17.20 |
 | Pilote proposé | Responsable sécurité produit |
@@ -25,7 +25,7 @@ Les priorités P0/P1/P2 sont des priorités de préparation : P0 doit être rés
 | R-05 / T-05 | Artefact différent de celui approuvé (I-06, I-21, I-22) | Exécution privilégiée d'un logiciel altéré | Binaire Windows signé Authenticode à la livraison. Mise à jour automatique : SHA-256 et taille fournis par le serveur, TLS épinglé, essai et retour arrière ; aucune signature vérifiée par l'agent, aucun anti-retour de version | Choix DS-03 par délégation : signature vérifiée à l'installation (H-12) et mise à jour automatique coupée. Coupure retenue par l'humain : réglage de l'agent et retrait des routes du serveur (DS-06), **à développer** (RES-17) ; origine des builds #12/#75, isolation de l'étape de signature #291 ; P0 |
 | R-06 / T-06 | Processus local interagit avec le service ou son assistant | Capture, injection ou élévation de privilèges | Processus séparés, ACL du répertoire d'installation, trames de l'assistant filtrées par liste fermée | #11/#287/#299 pour Windows ; #52/#60/#314 pour les OS exclus ; tester chaque OS retenu ; P1 |
 | R-07 / T-07 | Attribution incorrecte ou disparition de traces | Impossibilité d'établir la responsabilité | Audit transactionnel dans le cœur, administrateur réel inscrit comme acteur des actions Better Auth faites sous usurpation, méta-test des chemins audités | Export indépendant et modèle de confiance (#77) ; P1 |
-| R-08 / T-08 | Entrée disproportionnée sur gateway ou relais | Indisponibilité serveur ou parc | Admission, lecture anonyme, inventaire, audit et files du relais bornés ; corps de la console bornés | Bornes par session remises à neuf à la reconnexion (#284), relais (#283, #286), mesure mémoire/CPU/disque (#73) ; P1 |
+| R-08 / T-08 | Entrée disproportionnée sur gateway ou relais | Indisponibilité serveur ou parc | Admission, lecture anonyme, inventaire, audit et files du relais bornés ; corps de la console bornés | Bornes par session remises à neuf à la reconnexion (#284), relais (#283, #286) ; seuils, essais et harnais de fuzzing au [plan d'évaluation](08-plan-evaluation-et-recette.md), § 7 ; campagne longue et saturation contrôlée non jouées, points à décider suivis en accès restreint (#73) ; P1 |
 | R-09 / T-09 | Interface contrôlée par une IA également utilisée pour approuver | Approbation sans séparation réelle du contrôle | Validation humaine de moins de 15 minutes ; demande liée au client OAuth (#66) ; console gelée pendant un dépannage visuel | Preuve de second facteur (#68), portée multi-organisations du jeton (#293) ; P0 si IA retenue |
 | R-10 / T-10 | Fuite de configuration dans un contexte de construction | Perte de secrets | Fichiers .env ignorés, secrets BuildKit, analyse de secrets à chaque contrôle | Vérification d'images et de journaux, #38, #291 ; P1 |
 | R-11 / T-10 | Restauration d'un état ancien ou non vérifié | Retour de droits, clés ou version vulnérables | age, signature du manifeste, âge maximal de 30 jours, confirmation des images sans signature | Registre externe de fraîcheur, #301, recette de reprise (#79) ; P1 |
