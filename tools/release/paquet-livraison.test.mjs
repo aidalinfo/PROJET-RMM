@@ -7,17 +7,21 @@
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
+import { createHash, generateKeyPairSync, sign } from 'node:crypto'
 import { appendFileSync, chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { archiveCommit, assemble, checkSignatures, inspectOci, parseArgs, parseSums, verify } from './paquet-livraison.mjs'
+import { archiveCommit, assemble, checkSignatures, describe, inspectOci, parseArgs, parseSums, verify } from './paquet-livraison.mjs'
+import { KEYS_FILE, updateMessage } from './sign-update.mjs'
 
 const sha = (data) => createHash('sha256').update(data).digest('hex')
 const V = '1.2.3'
 let base // dépôt et pièces modèles, copiées par chaque test
 let repo
 let commit
+// Clé de mise à jour jetable (ADR 0044) : publique dans les sources du dépôt d'essai.
+const updateKey = generateKeyPairSync('ed25519')
+const signed = (content, targets, version = V) => Object.fromEntries(targets.map((target) => [target, `v1:${sign(null, Buffer.from(updateMessage({ version, target, size: Buffer.byteLength(content), sha256: sha(content) })), updateKey.privateKey).toString('hex')}`]))
 
 const write = (root, path, content) => {
   mkdirSync(dirname(join(root, path)), { recursive: true })
@@ -56,6 +60,7 @@ before(() => {
   write(repo, 'apps/console/package.json', { version: V })
   for (const f of ['Cargo.lock', 'pnpm-lock.yaml', 'build/server/Dockerfile', 'LICENSE', 'NOTICE', 'docs/exploitation/notes-de-version.md']) write(repo, f, `contenu de ${f}\n`)
   write(repo, 'docs/certification/cspn/README.md', '# Dossier\n')
+  write(repo, KEYS_FILE, `courante ${Buffer.from(updateKey.publicKey.export({ format: 'jwk' }).x, 'base64url').toString('hex')}\n`)
   const evaluation = (candidate) => write(repo, 'docs/certification/cspn/13-manifeste-evaluation.json', { candidate, documents: [{ path: 'docs/certification/cspn/README.md', sha256: sha('# Dossier\n'), bytes: 10 }] })
   evaluation({ version: null, source_commit: null })
   git('add', '.')
@@ -64,8 +69,8 @@ before(() => {
 
   const root = join(base, 'pieces')
   const windows = { version: V, commit, signed: true, signing: 'azure', files: [
-    { name: 'rmm-agent.exe', path: 'x86_64-pc-windows-msvc/rmm-agent.exe', target: 'x86_64-pc-windows-msvc', sha256: sha('exe x64'), signed: true },
-    { name: 'rmm-agent.exe', path: 'aarch64-pc-windows-msvc/rmm-agent.exe', target: 'aarch64-pc-windows-msvc', sha256: sha('exe arm'), signed: true },
+    { name: 'rmm-agent.exe', path: 'x86_64-pc-windows-msvc/rmm-agent.exe', target: 'x86_64-pc-windows-msvc', sha256: sha('exe x64'), signed: true, update_signatures: signed('exe x64', ['windows/x86_64']) },
+    { name: 'rmm-agent.exe', path: 'aarch64-pc-windows-msvc/rmm-agent.exe', target: 'aarch64-pc-windows-msvc', sha256: sha('exe arm'), signed: true, update_signatures: signed('exe arm', ['windows/aarch64']) },
   ] }
   release(root, 'agent-windows-x86_64', 'r_win', 'agent-windows', { 'rmm-agent.exe': 'exe x64', 'manifest.json': JSON.stringify(windows) })
   release(root, 'agent-windows-aarch64', 'r_win', 'agent-windows', { 'rmm-agent.exe': 'exe arm', 'manifest.json': JSON.stringify(windows) })
@@ -75,7 +80,7 @@ before(() => {
   const tgz = readFileSync(join(mac, 'a.tar.gz'))
   const macos = { version: V, commit, signed: true, signing: 'internal', files: [
     { name: 'rmm-agent', path: 'bin/x86_64-apple-darwin/rmm-agent', kind: 'binary', arch: 'x86_64', sha256: sha('fin'), signed: false },
-    { name: 'rmm-agent', path: 'bin/universal-apple-darwin/rmm-agent', kind: 'binary', arch: 'universal', sha256: sha('universel'), signed: true },
+    { name: 'rmm-agent', path: 'bin/universal-apple-darwin/rmm-agent', kind: 'binary', arch: 'universal', sha256: sha('universel'), signed: true, update_signatures: signed('universel', ['macos/x86_64', 'macos/aarch64']) },
     { name: `rmm-agent-macos-${V}.tar.gz`, path: `archives/rmm-agent-macos-${V}.tar.gz`, kind: 'archive', arch: 'universal', sha256: sha(tgz), signed: true },
   ] }
   release(root, 'agent-macos', 'r_mac', 'agent-macos', { 'rmm-agent': 'universel', [`rmm-agent-macos-${V}.tar.gz`]: tgz, 'manifest.json': JSON.stringify(macos) })
@@ -191,17 +196,54 @@ test('refus : pièce d\'une autre version ou d\'un autre commit, fichier altér�
   assert.ok(existsSync(join(dir, 'manifeste.json')))
 })
 
-test('refus : agent Windows ou Android sans sa signature ; macOS non signé : écrit comme absent', (t) => {
-  const unsign = (dir, channel, change) => {
-    const path = `releases/${channel}/fichiers/manifest.json`
-    edit(dir, path, change)
-    const manifest = readFileSync(join(dir, path))
-    const files = read(dir, `releases/${channel}/release.json`).files.filter((f) => f.name !== 'SHA256SUMS')
-    for (const f of files) if (f.name === 'manifest.json') Object.assign(f, { bytes: manifest.length, sha256: sha(manifest) })
-    const sums = files.map((f) => `${f.sha256}  ${f.name}\n`).join('')
-    write(dir, `releases/${channel}/fichiers/SHA256SUMS`, sums)
-    edit(dir, `releases/${channel}/release.json`, (o) => { o.files = [...files, { name: 'SHA256SUMS', bytes: sums.length, sha256: sha(sums) }] })
+/** Change le manifeste d'un canal, puis remet d'accord SHA256SUMS et la fiche de release. */
+const unsign = (dir, channel, change) => {
+  const path = `releases/${channel}/fichiers/manifest.json`
+  edit(dir, path, change)
+  const manifest = readFileSync(join(dir, path))
+  const files = read(dir, `releases/${channel}/release.json`).files.filter((f) => f.name !== 'SHA256SUMS')
+  for (const f of files) if (f.name === 'manifest.json') Object.assign(f, { bytes: manifest.length, sha256: sha(manifest) })
+  const sums = files.map((f) => `${f.sha256}  ${f.name}\n`).join('')
+  write(dir, `releases/${channel}/fichiers/SHA256SUMS`, sums)
+  edit(dir, `releases/${channel}/release.json`, (o) => { o.files = [...files, { name: 'SHA256SUMS', bytes: sums.length, sha256: sha(sums) }] })
+}
+
+test('signature des mises à jour (ADR 0044) : vérifiée avec les clés des sources, absente ou non valable refusée', (t) => {
+  const notes = assemble(pieces(t), options()).manifest.notes.join('\n')
+  for (const file of [/agent-windows-x86_64 : rmm-agent\.exe/, /agent-windows-aarch64 : rmm-agent\.exe/, /agent-macos : rmm-agent/]) assert.match(notes, new RegExp(`${file.source}, signature de mise à jour valable`))
+  const refused = (channel, change, pattern) => { const dir = pieces(t); unsign(dir, channel, change); refuses(dir, pattern) }
+  refused('agent-windows-x86_64', (m) => { delete m.files[0].update_signatures }, /signature de mise à jour absente pour 1\.2\.3 windows\/x86_64/)
+  refused('agent-windows-x86_64', (m) => { m.files[0].update_signatures = signed('exe x64', ['windows/x86_64'], '1.2.2') }, /signature de mise à jour non valable/)
+  refused('agent-macos', (m) => { delete m.files[1].update_signatures['macos/aarch64'] }, /absente pour 1\.2\.3 macos\/aarch64/)
+  // Binaire Linux nu : non signé par le système, sa signature de mise à jour est exigée quand même.
+  const linux = (update_signatures) => {
+    const dir = pieces(t)
+    const manifest = { version: V, commit, signed: false, files: [{ name: 'rmm-agent', path: 'bin/x86_64-unknown-linux-gnu/rmm-agent', kind: 'binary', arch: 'x86_64', sha256: sha('nu'), signed: false, update_signatures }] }
+    release(dir, 'agent-linux-bin-x86_64', 'r_lin', 'agent-linux', { 'rmm-agent': 'nu', 'manifest.json': JSON.stringify(manifest) })
+    return dir
   }
+  refuses(linux(undefined), /signature de mise à jour absente pour 1\.2\.3 linux\/x86_64/)
+  assert.match(assemble(linux(signed('nu', ['linux/x86_64'])), options()).manifest.notes.join('\n'), /agent-linux-bin-x86_64 : rmm-agent, signature de mise à jour valable/)
+})
+
+test('signature des mises à jour : sources sans fichier de clés, absence écrite, signature sans clé refusée', (t) => {
+  const old = mkdtempSync(join(base, 'ancien-'))
+  cpSync(repo, old, { recursive: true })
+  const git = (...args) => execFileSync('git', ['-C', old, '-c', 'user.name=essai', '-c', 'user.email=essai@example.invalid', '-c', 'commit.gpgsign=false', ...args])
+  git('rm', '-q', KEYS_FILE)
+  git('commit', '-qm', 'sans clés')
+  const dir = pieces(t)
+  mkdirSync(join(dir, 'sources'))
+  git('archive', '--format=tar', '--prefix=source/', '-o', join(dir, 'sources/source.tar'), 'HEAD')
+  const look = () => describe(dir, { version: V, commit })
+  assert.match(look().errors.join('\n'), /agent-windows-x86_64 : rmm-agent\.exe porte une signature de mise à jour, sources sans/)
+  for (const channel of ['agent-windows-x86_64', 'agent-windows-aarch64', 'agent-macos']) unsign(dir, channel, (m) => { for (const f of m.files) delete f.update_signatures })
+  const { errors, content } = look()
+  assert.doesNotMatch(errors.join('\n'), /signature de mise à jour/)
+  assert.match(content.notes.join('\n'), /agent-macos : rmm-agent sans signature de mise à jour/)
+})
+
+test('refus : agent Windows ou Android sans sa signature ; macOS non signé : écrit comme absent', (t) => {
   const windows = pieces(t)
   unsign(windows, 'agent-windows-x86_64', (m) => { m.signed = false; m.signing = 'none'; for (const f of m.files) f.signed = false })
   refuses(windows, /rmm-agent\.exe non signé par Azure/)

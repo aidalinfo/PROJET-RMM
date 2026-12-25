@@ -116,14 +116,14 @@ test('plan : versions différentes refusées', (t) => {
 })
 
 /** API simulée : liste, puis PUT qui calcule l'empreinte du corps comme le serveur. */
-function fakeApi (existing = []) {
+function fakeApi (existing = [], { transports = true } = {}) {
   const calls = []
   const doFetch = async (url, init = {}) => {
     calls.push({ url, init })
     if (!init.method) return new Response(JSON.stringify({ items: existing }), { status: 200 })
     const body = Buffer.from(await init.body.arrayBuffer())
     const query = new URL(url).searchParams
-    return new Response(JSON.stringify({ id: 'r', version: query.get('version'), sha256: sha(body) }), { status: 201 })
+    return new Response(JSON.stringify({ id: 'r', version: query.get('version'), sha256: sha(body), ...(transports && { update_signature: query.get('signature') }) }), { status: 201 })
   }
   return { calls, doFetch }
 }
@@ -146,6 +146,26 @@ test('publication : une version déjà publiée avec une autre empreinte est une
   const p = plan(fixture(t))
   const { doFetch } = fakeApi([{ version: '0.2.0', os_family: 'windows', arch: 'x86_64', kind: 'binary', sha256: sha('autre') }])
   await assert.rejects(publish({ api: 'https://c.test/api/v1', token: 'jeton', plan: p, fetch: doFetch, log: () => {} }), /autre empreinte/)
+})
+
+test('publication : signature de mise à jour envoyée, vérifiée au retour, exigée d’une version déjà publiée', async (t) => {
+  const p = plan(fixture(t))
+  const item = p.items.find((i) => i.os_family === 'windows' && i.arch === 'x86_64')
+  item.update_signature = `v1:${'ab'.repeat(64)}`
+  const run = (doFetch) => publish({ api: 'https://c.test/api/v1', token: 'jeton', plan: { ...p, items: [item] }, fetch: doFetch, log: () => {} })
+  const row = { version: '0.2.0', os_family: 'windows', arch: 'x86_64', kind: 'binary', sha256: item.sha256 }
+
+  const current = fakeApi()
+  assert.deepEqual(await run(current.doFetch), { published: 1, skipped: 0 })
+  assert.equal(new URL(current.calls[1].url).searchParams.get('signature'), item.update_signature)
+  assert.deepEqual(await run(fakeApi([{ ...row, update_signature: item.update_signature }]).doFetch), { published: 0, skipped: 1 })
+  await assert.rejects(run(fakeApi([{ ...row, update_signature: null }]).doFetch), /déjà publiée sans signature/)
+
+  // Serveur antérieur : reconnu à sa liste, rien n’est envoyé ; liste vide, reconnu à sa réponse.
+  const old = fakeApi([{ ...row, version: '0.1.0' }])
+  await assert.rejects(run(old.doFetch), /ne transmet pas la signature/)
+  assert.equal(old.calls.length, 1)
+  await assert.rejects(run(fakeApi([], { transports: false }).doFetch), /sans sa signature/)
 })
 
 test('fichier altéré après le manifeste : rien n’est envoyé', async (t) => {

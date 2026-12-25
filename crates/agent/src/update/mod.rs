@@ -3,7 +3,7 @@
 //!
 //! Déroulé, côté **ancien** agent (celui qui reçoit l'ordre) :
 //! 1. contrôles avant tout téléchargement (version lisible, différente de la version courante,
-//!    taille plausible, pas d'autre mise à jour en cours) ; sinon `Rejected` ;
+//!    taille plausible, pas d'autre mise à jour en cours, signature valable) ; sinon `Rejected` ;
 //! 2. `Downloading`, téléchargement épinglé du binaire à côté du binaire de démarrage, taille et
 //!    SHA-256 vérifiées ; écart : `Rejected`, candidat supprimé, rien d'autre n'a bougé ;
 //! 3. journal [`Journal::Staged`], puis `Verified` ;
@@ -27,15 +27,16 @@
 //! récupération pour un échec de démarrage. Le [`guard`] (service `rmm-agent-recovery`, binaire de
 //! l'ancien agent, sous-commande `recover`) remet alors l'ancien binaire, sans dépendre du nouveau.
 //!
-//! Signature (lot 8, reporté) : [`SignaturePolicy::Disabled`] est la seule politique de cette
-//! livraison ; une signature reçue est ignorée et journalisée. Le point d'accroche est
-//! [`SignaturePolicy::check`].
+//! Signature ([`signature`], ADR 0044) : l'ordre doit porter une signature détachée valable pour sa
+//! version, le fichier annoncé et la cible de ce binaire. Elle est vérifiée avant le téléchargement ;
+//! le fichier reçu doit ensuite avoir la taille et l'empreinte signées.
 
 pub mod fetch;
 pub mod guard;
 pub mod journal;
 pub mod ops;
 pub mod probation;
+pub mod signature;
 pub mod switch;
 
 use std::ffi::OsString;
@@ -52,6 +53,7 @@ use crate::download::Downloader;
 pub use journal::{Journal, JournalError, JournalStore};
 pub use ops::{FsOps, RealFs};
 pub use probation::{ChildLauncher, ChildProcess};
+pub use signature::{SignaturePolicy, UpdateKeys};
 pub use switch::{BinarySwitch, CommitRecord, file_sha256, restore_verified};
 
 /// Variable d'environnement posée sur le candidat en période d'essai : chemin du fichier témoin
@@ -70,31 +72,6 @@ pub const MAX_BINARY_SIZE: u64 = 512 * 1024 * 1024;
 pub const MAX_BOOTS: u32 = 3;
 /// Longueur maximale d'une version.
 const MAX_VERSION_LEN: usize = 64;
-
-/// Politique de signature des binaires (lot 8 reporté : agents non signés).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum SignaturePolicy {
-    /// Aucune vérification de signature : seules taille et empreinte sont vérifiées.
-    #[default]
-    Disabled,
-}
-
-impl SignaturePolicy {
-    /// Point d'accroche du lot 8 : vérifie la signature détachée du binaire téléchargé.
-    pub fn check(self, _binary: &Path, signature: Option<&str>) -> Result<(), String> {
-        match self {
-            Self::Disabled => {
-                if signature.is_some() {
-                    tracing::info!(
-                        "signature du binaire reçue mais non vérifiée : politique de signature \
-                         désactivée (lot 8)"
-                    );
-                }
-                Ok(())
-            }
-        }
-    }
-}
 
 /// Ce dont l'auto-mise à jour a besoin sur un système donné.
 pub struct UpdaterConfig {
@@ -246,6 +223,11 @@ impl Updater {
         &self.config.current_version
     }
 
+    /// Vrai si cet agent peut accepter une mise à jour (clé publique présente, ADR 0044).
+    pub fn accepts_updates(&self) -> bool {
+        self.config.signature.accepts_updates()
+    }
+
     pub fn journal(&self) -> &JournalStore {
         &self.journal
     }
@@ -296,6 +278,10 @@ impl Updater {
             Ok(Some(_)) => return Err(PrepareError::Busy),
             Err(error) => return Err(PrepareError::Failed(error.to_string())),
         }
+        self.config
+            .signature
+            .check(&order)
+            .map_err(PrepareError::Rejected)?;
         tracing::info!(
             from = %self.config.current_version,
             to = %version,
@@ -307,18 +293,13 @@ impl Updater {
         let staged = self.config.switch.staging_path(&version);
         let fetched =
             fetch::download_verified(&self.config.downloader, &order.artifact, &staged).await;
-        let checked = match fetched {
-            Ok(()) => self
-                .config
-                .signature
-                .check(&staged, order.signature.as_deref())
-                .map_err(PrepareError::Rejected),
-            Err(error) if error.is_integrity() => Err(PrepareError::Rejected(error.to_string())),
-            Err(error) => Err(PrepareError::Failed(error.to_string())),
-        };
-        if let Err(failure) = checked {
+        if let Err(error) = fetched {
             self.discard(&staged, None);
-            return Err(failure);
+            return Err(if error.is_integrity() {
+                PrepareError::Rejected(error.to_string())
+            } else {
+                PrepareError::Failed(error.to_string())
+            });
         }
 
         let journal = Journal::Staged {
@@ -330,7 +311,7 @@ impl Updater {
             self.discard(&staged, None);
             return Err(PrepareError::Failed(error.to_string()));
         }
-        tracing::info!(to = %version, "binaire vérifié (taille et SHA-256)");
+        tracing::info!(to = %version, "binaire vérifié (signature, taille et SHA-256)");
         send(outbox, status(&version, UpdateState::Verified));
         Ok(Prepared {
             version,
@@ -582,7 +563,7 @@ pub fn unix_updater(
         child_args: probation_args(config_path),
         current_version: crate::AGENT_VERSION.to_owned(),
         ops,
-        signature: SignaturePolicy::Disabled,
+        signature: SignaturePolicy::embedded(),
     })
 }
 

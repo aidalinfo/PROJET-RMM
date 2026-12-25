@@ -1,0 +1,11 @@
+# Clés publiques acceptées pour les mises à jour automatiques de l'agent (ADR 0044), compilées dans le
+# binaire. Une clé par ligne : <nom> <clé publique Ed25519, 64 chiffres hexadécimaux>. Toutes sont acceptées.
+#
+# Créer une clé : node tools/release/sign-update.mjs keygen --name <nom> --out <fichier neuf>
+# (la commande affiche la ligne à coller ici ; la clé privée ne se met jamais dans le dépôt).
+#
+# Attendu pour une release : « courante » (signe au tag, en CI) et « secours » (hors ligne, jamais en CI).
+# Sans clé, l'agent se construit mais n'annonce pas l'auto-mise à jour, et le run du tag échoue.
+#
+courante 64fdcfc8d8084d65629fc694f1da74c7f453cd1d5230994d05d6429c187b9f52
+secours 9d0b7529eef2c4984aacfa4e5d782f9b4e0dafc7e1953f8f68b4bd9c55669030

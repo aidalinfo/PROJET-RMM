@@ -5,8 +5,8 @@
   (2026-11-28, voir « Ce qui reste à prouver »)
 - **Date** : 2026-11-27 ; révisé le 2026-11-28 (gardien du retour arrière sous Windows : le cas
   résiduel est comblé ; succès côté serveur acquis seulement après la bascule)
-- **Exigences** : CDC §4.3 mécanisme 7, §7.1 S6, annexe C.5. Lot 8 (signature) reporté : agents non
-  signés, point d'accroche désactivé.
+- **Exigences** : CDC §4.3 mécanisme 7, §7.1 S6, annexe C.5. Lot 8 (signature) reporté à la
+  rédaction ; vérification de la signature des mises à jour : [ADR 0044](0044-signature-detachee-des-mises-a-jour.md).
 
 ## Question
 

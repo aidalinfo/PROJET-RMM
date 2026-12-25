@@ -213,6 +213,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "signature",
+            "in": "query",
+            "description": "Signature de la mise à jour (`v1:…`, ADR 0044) : binaires Windows, Linux et macOS seulement.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -6918,6 +6927,13 @@
             "type": "integer",
             "format": "int64",
             "minimum": 0
+          },
+          "update_signature": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Signature transmise aux agents avec l'ordre de mise à jour (ADR 0044)."
           },
           "version": {
             "type": "string"

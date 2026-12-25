@@ -88,8 +88,10 @@ test('les workflows signés sont bien vus par le contrôle (ni vide ni contourn�
   const signed = (f) => jobs(readFileSync(join(DIR, f), 'utf8')).filter((j) => j.signing).map((j) => j.name)
   assert.deepEqual(signed('agent-macos.yml'), ['binaries'])
   assert.deepEqual(signed('agent-windows.yml'), ['binaries'])
+  assert.deepEqual(signed('agent-linux.yml'), ['packages'])
   assert.deepEqual(signed('agent-android.yml'), ['apk'])
   assert.deepEqual(otherTriggers(readFileSync(join(DIR, 'agent-macos.yml'), 'utf8')), ['schedule'])
+  assert.deepEqual(otherTriggers(readFileSync(join(DIR, 'agent-linux.yml'), 'utf8')), ['schedule'])
   assert.deepEqual(otherTriggers(readFileSync(join(DIR, 'agent-windows.yml'), 'utf8')), ['push (branches)', 'schedule'])
 })
 

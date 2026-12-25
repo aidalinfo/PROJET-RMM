@@ -1709,6 +1709,8 @@ export interface components {
             sha256: string;
             /** Format: int64 */
             size_bytes: number;
+            /** @description Signature transmise aux agents avec l'ordre de mise à jour (ADR 0044). */
+            update_signature?: string | null;
             version: string;
         };
         /**
@@ -3856,6 +3858,8 @@ export interface operations {
                 file_name: string;
                 /** @description Notes de version (2000 caractères au plus). */
                 notes?: string;
+                /** @description Signature de la mise à jour (`v1:…`, ADR 0044) : binaires Windows, Linux et macOS seulement. */
+                signature?: string;
             };
             header?: never;
             path?: never;

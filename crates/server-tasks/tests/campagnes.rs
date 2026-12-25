@@ -42,6 +42,16 @@ async fn publish(
     store: &PackageStore,
     version: &str,
 ) -> AgentRelease {
+    publish_signed(db, scope, store, version, None).await
+}
+
+async fn publish_signed(
+    db: &Database,
+    scope: &OrgScope,
+    store: &PackageStore,
+    version: &str,
+    update_signature: Option<String>,
+) -> AgentRelease {
     let mut upload = store.begin_upload(1 << 20).await.expect("dépôt");
     upload.write(BINARY).await.expect("écriture");
     let stored = upload.finish().await.expect("fin");
@@ -54,6 +64,7 @@ async fn publish(
             kind: rmm_server_core::repo::agent_updates::ReleaseKind::Binary,
             file_name: "rmm-agent.exe".into(),
             notes: String::new(),
+            update_signature,
         },
         stored,
     )
@@ -223,6 +234,49 @@ async fn une_machine_hors_ligne_attend_puis_la_campagne_expire_a_son_echeance() 
     .await
     .expect("passage");
     assert!(updates(&hub, &fleet, 1).is_empty());
+}
+
+/// L'ordre porte la signature publiée, telle quelle ; une version publiée sans signature part sans.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn l_ordre_porte_la_signature_de_la_version_publiee() {
+    let db = database().await;
+    let hub = FakeHub::new();
+    let store = temp_store();
+    for signature in [Some(format!("v1:{}", "5a".repeat(64))), None] {
+        let fleet = fleet(&db, &hub, 1).await;
+        let version = unique_version("9.7.0-signature");
+        let release = publish_signed(&db, &fleet.scope, &store, &version, signature.clone()).await;
+        assert_eq!(release.update_signature, signature);
+        let campaign = db
+            .create_agent_update_campaign(
+                &fleet.scope,
+                NewCampaign {
+                    name: "Signature".into(),
+                    version: version.clone(),
+                    targets: CampaignTargets::Group(fleet.group.id),
+                    batch_size: None,
+                    failure_threshold_percent: None,
+                    rollback_after_secs: None,
+                    deadline_hours: None,
+                },
+            )
+            .await
+            .expect("campagne");
+        tick(
+            &db,
+            hub.as_ref(),
+            Some(BASE_URL),
+            GRACE,
+            campaign.created_at,
+        )
+        .await
+        .expect("passage");
+        let sent = updates(&hub, &fleet, 0);
+        assert_eq!(sent.len(), 1);
+        assert_eq!(sent[0].version, version);
+        assert_eq!(sent[0].signature, signature);
+    }
 }
 
 /// Retrait d'urgence pendant une campagne : le téléchargement déjà autorisé est refusé aussitôt, les

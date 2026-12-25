@@ -4,6 +4,8 @@
 //     Dockerfile l'écrit dans le label org.opencontainers.image.revision de l'image finale ;
 //   - chaque workflow d'agent contrôle les fichiers extraits contre manifest.json (verifier-dist.mjs) juste
 //     après l'extraction, l'une et l'autre refaites à chaque run et sans condition, donc avant tout artefact et toute release ;
+//   - la signature des mises à jour (ADR 0044) se pose après ce contrôle, qui la précède dans le même job, et avant
+//     les empreintes, l'artefact et les releases ;
 //   - images.yml : au tag, Trivy bloque sur CRITICAL avant la release de chaque archive d'image ;
 //   - la note de release macOS n'affirme pas une signature que rien n'exige au tag (ADR 0017).
 import { test } from 'node:test'
@@ -82,11 +84,50 @@ export function checkExtractions (text) {
 }
 
 test('agents : fichiers extraits contrôlés contre le manifeste avant tout artefact et toute release', () => {
-  for (const [name, count] of [['windows', 2], ['macos', 2], ['linux', 1], ['android', 1]]) {
+  for (const [name, count] of [['windows', 2], ['macos', 2], ['linux', 2], ['android', 1]]) {
     const { errors, seen } = checkExtractions(read(`.seve/workflows/agent-${name}.yml`))
     assert.deepEqual(errors, [], name)
     assert.equal(seen, count, `agent-${name}.yml : extractions`)
   }
+})
+
+/** Écarts d'ordre d'un workflow d'agent : contrôle des empreintes, puis signature, puis tout ce qui publie. */
+export function checkUpdateSigning (text, os) {
+  const errors = []
+  let seen = 0
+  for (const job of jobs(text)) {
+    const at = job.steps.findIndex((s) => s.includes('sign-update.mjs sign'))
+    const publishes = job.steps.findIndex((s) => /uses: seve\/(upload-artifact|release)@|sha256sums\.sh/.test(s))
+    if (at < 0) {
+      if (publishes >= 0) errors.push(`${job.name} : publication sans signature des mises à jour`)
+      continue
+    }
+    seen++
+    const step = job.steps[at]
+    const control = job.steps.findIndex((s) => s.includes(`run: ${CHECK}`))
+    if (control < 0 || control > at) errors.push(`${job.name} : signature avant le contrôle des empreintes`)
+    if (publishes >= 0 && publishes < at) errors.push(`${job.name} : publication avant la signature`)
+    if (!step.includes(`refs/tags/*) node tools/release/sign-update.mjs sign --os ${os} --dist dist ;;`)) errors.push(`${job.name} : signature facultative au tag`)
+    if (!/^ {8}cache: false$/m.test(step) || /^( {8})?(if|continue-on-error):/m.test(step)) errors.push(`${job.name} : signature conditionnelle ou reprise en cache`)
+  }
+  return { errors, seen }
+}
+
+test('agents : mises à jour signées après le contrôle des empreintes et avant toute publication', () => {
+  for (const os of ['windows', 'macos', 'linux']) {
+    assert.deepEqual(checkUpdateSigning(read(`.seve/workflows/agent-${os}.yml`), os), { errors: [], seen: 1 }, os)
+  }
+  const step = (name, run) => `      - name: ${name}\n        cache: false\n        run: ${run}\n`
+  const control = step('C', CHECK)
+  const sign = step('S', 'case x in refs/tags/*) node tools/release/sign-update.mjs sign --os linux --dist dist ;; esac')
+  const publish = '      - name: P\n        uses: seve/upload-artifact@v1\n'
+  const check = (...steps) => checkUpdateSigning(`jobs:\n  j:\n    steps:\n${steps.join('')}`, 'linux').errors.length
+  assert.equal(check(control, sign, publish), 0)
+  assert.equal(check(sign, control, publish), 1)
+  assert.equal(check(control, publish, sign), 1)
+  assert.equal(check(control, publish), 1)
+  assert.equal(check(control, sign.replace('--dist dist', '--dist dist --optional'), publish), 1)
+  assert.equal(check(control, sign.replace('        cache: false\n', ''), publish), 1)
 })
 
 test('contrôle des empreintes absent, conditionnel ou repris en cache : refusé', () => {

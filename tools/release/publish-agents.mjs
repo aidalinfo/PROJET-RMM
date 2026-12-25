@@ -38,6 +38,10 @@
 // (build/agent-windows/signature-azure.conf présent dans le dépôt, ADR 0032), un `rmm-agent.exe` ne se
 // publie que signé et vérifié par Azure Artifact Signing (manifeste `signed: true`, `signing: "azure"`).
 // Une version retirée (tools/release/versions-retirees.json, issue #75) est refusée avant tout envoi.
+// Signature des mises à jour (ADR 0044) : un binaire Windows, Linux ou macOS sans signature détachée valable
+// (`update_signatures` du manifeste) pour les clés de crates/agent/update-keys.txt est refusé avant tout envoi.
+// Une release antérieure à cette signature se publie depuis le dépôt à son propre tag, après avoir vérifié sur
+// `main` qu'elle n'est pas retirée : le registre d'un ancien tag ne connaît pas les retraits postérieurs.
 // Idempotent : un fichier déjà publié avec la même empreinte est sauté ; avec une autre, c'est une erreur
 // (le serveur refuse de remplacer une version publiée : monter la version).
 import { createHash } from 'node:crypto'
@@ -49,6 +53,7 @@ import { pathToFileURL } from 'node:url'
 
 import { PublishError } from './errors.mjs'
 import { loadPublicConfig, stagePublicRelease } from './public-releases.mjs'
+import { checkUpdateSignatures, loadUpdateKeys } from './sign-update.mjs'
 import { assertNotRetired, loadRetired } from './versions-retirees.mjs'
 
 export { PublishError }
@@ -95,15 +100,16 @@ function checkSigning (dir, manifest, published) {
  * Plan de publication à partir des manifestes `{ windows?, linux?, macos?, android? }` (chacun `{ dir, manifest }`).
  * `windowsSigningRequired` : la signature Windows est active (ADR 0032), un exe non signé est refusé.
  * `retired` : versions retirées (versions-retirees.mjs), refusées.
- * Rend `{ version, items: [{ os_family, arch, kind, file_name, path, sha256, size }] }`.
+ * `updateKeys` : clés publiques de mise à jour (ADR 0044) ; fournies, elles sont exigées de chaque binaire.
+ * Rend `{ version, items: [{ os_family, arch, kind, file_name, path, sha256, size, update_signature }] }`.
  */
-export function plan (sources, { windowsSigningRequired = false, retired = [] } = {}) {
+export function plan (sources, { windowsSigningRequired = false, retired = [], updateKeys } = {}) {
   const items = []
   const versions = new Set()
   const add = (dir, entry, os_family, arch, kind) => {
     if (!ARCHES.has(arch)) throw new PublishError(`${entry.path} : architecture inconnue ${arch}`)
     if (!/^[0-9a-f]{64}$/.test(entry.sha256 ?? '')) throw new PublishError(`${entry.path} : SHA-256 absent du manifeste`)
-    items.push({ os_family, arch, kind, file_name: entry.name, path: join(dir, entry.path), sha256: entry.sha256, size: entry.size })
+    items.push({ os_family, arch, kind, file_name: entry.name, path: join(dir, entry.path), sha256: entry.sha256, size: entry.size, update_signature: kind === 'binary' ? entry.update_signatures?.[`${os_family}/${arch}`] : undefined })
   }
   for (const [os, source] of Object.entries(sources)) {
     if (!source) continue
@@ -137,7 +143,13 @@ export function plan (sources, { windowsSigningRequired = false, retired = [] } 
         throw new PublishError(`système inconnu : ${os}`)
       }
     }
-    if (os !== 'android') checkSigning(dir, manifest, published)
+    if (os !== 'android') {
+      checkSigning(dir, manifest, published)
+      if (updateKeys) {
+        if (!updateKeys.length) throw new PublishError('crates/agent/update-keys.txt est vide : aucune signature de mise à jour vérifiable (ADR 0044)')
+        for (const entry of published) checkUpdateSignatures(updateKeys, os, manifest.version, entry)
+      }
+    }
   }
   if (versions.size !== 1) throw new PublishError(`une seule version attendue dans les manifestes, trouvé : ${[...versions].join(', ') || 'aucune'}`)
   assertNotRetired([...versions][0], retired)
@@ -155,6 +167,8 @@ export function sha256File (path) {
 
 const key = (r) => `${r.version}|${r.os_family}|${r.arch}|${r.kind ?? 'binary'}`
 
+const OLD_SERVER = 'ce serveur ne transmet pas la signature des mises à jour (ADR 0044) : le mettre à jour avant de publier les agents'
+
 /** Publie le plan ; `log` reçoit une ligne par fichier. Rend `{ published, skipped }`. */
 export async function publish ({ api, token, plan: { version, items }, dryRun = false, fetch: doFetch = fetch, log = console.log }) {
   for (const item of items) {
@@ -171,17 +185,23 @@ export async function publish ({ api, token, plan: { version, items }, dryRun = 
   const listed = await doFetch(`${base}/agent-releases`, { headers })
   if (!listed.ok) throw new PublishError(`liste des versions publiées : HTTP ${listed.status}`)
   const existing = new Map(((await listed.json()).items ?? []).map((r) => [key(r), r]))
+  const signs = items.some((item) => item.update_signature)
+  if (signs && [...existing.values()].some((r) => !('update_signature' in r))) throw new PublishError(OLD_SERVER)
   let published = 0
   let skipped = 0
   for (const item of items) {
     const already = existing.get(key({ version, ...item }))
     if (already) {
       if (already.sha256 !== item.sha256) throw new PublishError(`${version} ${item.os_family}/${item.arch}/${item.kind} déjà publiée avec une autre empreinte (${already.sha256}) : monter la version`)
+      if (item.update_signature && already.update_signature !== item.update_signature) {
+        throw new PublishError(`${version} ${item.os_family}/${item.arch}/${item.kind} déjà publiée ${already.update_signature ? 'avec une autre signature' : 'sans signature'} de mise à jour : la retirer dans la console, puis relancer`)
+      }
       log(`déjà publié : ${version} ${item.os_family}/${item.arch}/${item.kind} ${item.file_name}`)
       skipped++
       continue
     }
     const query = new URLSearchParams({ version, os_family: item.os_family, arch: item.arch, kind: item.kind, file_name: item.file_name })
+    if (item.update_signature) query.set('signature', item.update_signature)
     const response = await doFetch(`${base}/agent-releases?${query}`, {
       method: 'PUT',
       headers: { ...headers, 'Content-Type': 'application/octet-stream' },
@@ -193,6 +213,7 @@ export async function publish ({ api, token, plan: { version, items }, dryRun = 
     }
     const release = await response.json()
     if (release.sha256 !== item.sha256) throw new PublishError(`${item.file_name} : le serveur a calculé ${release.sha256}, attendu ${item.sha256}`)
+    if (item.update_signature && release.update_signature !== item.update_signature) throw new PublishError(`${item.file_name} : version publiée sans sa signature, la retirer dans la console ; ${OLD_SERVER}`)
     log(`publié : ${version} ${item.os_family}/${item.arch}/${item.kind} ${item.file_name}`)
     published++
   }
@@ -240,7 +261,7 @@ async function main () {
     const retired = loadRetired()
     if (options.fromPublic) scratch = await mkdtemp(join(tmpdir(), 'rmm-public-release-'))
     const sources = await collectSources(options, scratch)
-    const result = await publish({ api: options.api, token: process.env.RMM_JWT, plan: plan(sources, { windowsSigningRequired: existsSync(WINDOWS_SIGNING_CONF), retired }), dryRun: options.dryRun })
+    const result = await publish({ api: options.api, token: process.env.RMM_JWT, plan: plan(sources, { windowsSigningRequired: existsSync(WINDOWS_SIGNING_CONF), retired, updateKeys: loadUpdateKeys() }), dryRun: options.dryRun })
     if (!options.dryRun) console.log(`${result.published} publié(s), ${result.skipped} déjà présent(s)`)
   } catch (error) {
     console.error(error instanceof PublishError ? error.message : error)

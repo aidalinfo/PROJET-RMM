@@ -1843,6 +1843,7 @@ async fn agent_update_campaign_of_b(
                 kind: rmm_server_core::repo::agent_updates::ReleaseKind::Binary,
                 file_name: "rmm-agent.exe".into(),
                 notes: String::new(),
+                update_signature: None,
             },
             StoredFile {
                 sha256: [0xc4; 32],
@@ -1940,6 +1941,7 @@ async fn agent_update_routes(
                 kind: rmm_server_core::repo::agent_updates::ReleaseKind::Binary,
                 file_name: "rmm-agent.apk".into(),
                 notes: String::new(),
+                update_signature: None,
             },
             StoredFile {
                 sha256: [0xa5; 32],

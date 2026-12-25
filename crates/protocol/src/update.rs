@@ -1,7 +1,7 @@
 //! Auto-mise à jour de l'agent, avec retour arrière (CDC §4.3 mécanisme 7 ; S6 ; annexe C.5).
 //!
 //! Déroulé : le serveur propose une version ([`AgentUpdate`]) ; l'agent télécharge le binaire,
-//! vérifie taille et empreinte (et la signature quand le lot 8 sera livré), bascule atomiquement,
+//! vérifie signature (ADR 0044), taille et empreinte, bascule atomiquement,
 //! redémarre, puis le nouvel agent se reconnecte. S'il ne se reconnecte pas dans
 //! [`AgentUpdate::rollback_after_secs`], le superviseur de l'agent remet l'ancien binaire.
 
@@ -13,9 +13,9 @@ use crate::package::Artifact;
 pub struct AgentUpdate {
     pub version: String,
     pub artifact: Artifact,
-    /// Signature détachée du binaire. Toujours absente dans cette livraison (lot 8 reporté) : le
-    /// point d'accroche existe, la vérification est désactivée tant qu'aucune politique de
-    /// signature n'est configurée côté agent.
+    /// Signature détachée du binaire pour cette version et la cible de l'agent (`v1:` puis 64 octets
+    /// en hexadécimal, ADR 0044). Ignorée des agents antérieurs ; un agent qui la vérifie refuse un
+    /// ordre sans signature.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub signature: Option<String>,
     /// Délai accordé au nouvel agent pour se reconnecter avant retour arrière.

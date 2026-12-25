@@ -129,6 +129,6 @@ pub fn updater(
         child_args: probation_args(config_path),
         current_version: rmm_agent::AGENT_VERSION.to_owned(),
         ops,
-        signature: SignaturePolicy::Disabled,
+        signature: SignaturePolicy::embedded(),
     }))
 }

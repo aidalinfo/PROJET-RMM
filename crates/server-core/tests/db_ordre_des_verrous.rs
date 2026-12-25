@@ -151,6 +151,7 @@ async fn campaign(db: &Database, scope: &OrgScope, machines: Vec<MachineId>) -> 
             kind: rmm_server_core::repo::agent_updates::ReleaseKind::Binary,
             file_name: "rmm-agent.exe".into(),
             notes: String::new(),
+            update_signature: None,
         },
         StoredFile {
             sha256: [0x7e; 32],

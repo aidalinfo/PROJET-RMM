@@ -93,6 +93,7 @@ impl Setup {
                 kind: rmm_server_core::repo::agent_updates::ReleaseKind::Binary,
                 file_name: "rmm-agent".into(),
                 notes: String::new(),
+                update_signature: None,
             },
             StoredFile {
                 sha256: [0xa7; 32],

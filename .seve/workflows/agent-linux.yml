@@ -20,10 +20,17 @@ concurrency:
   group: agent-linux-${{ seve.ref }}
   cancel-in-progress: true
 jobs:
+  # Tag et demande seulement : seul job qui cite la clé de signature des mises à jour (issue #50, ADR 0044).
   packages:
+    if: ${{ seve.event_name == 'workflow_dispatch' || startsWith(seve.ref, 'refs/tags/') }}
     runs-on: [linux, docker, amd64]
     timeout-minutes: 90
     steps:
+      # Garde du tag (ADR 0044) : clés publiques de mise à jour (courante et secours) posées.
+      - name: Garde des clés de mise à jour (tag)
+        if: ${{ startsWith(seve.ref, 'refs/tags/') }}
+        cache: false
+        run: node tools/release/sign-update.mjs check-release
       - id: build
         name: Construction (cargo-zigbuild, nfpm ; x86_64 et aarch64)
         uses: seve/docker-build@v1
@@ -91,9 +98,19 @@ jobs:
         run: node tools/release/verifier-dist.mjs dist --commit "${{ seve.sha }}"
       - name: Manifeste
         run: cat dist/manifest.json
-      # Pas d'artefact pour la construction de nuit (vérification seule).
+      # Signature détachée des mises à jour (ADR 0044), après la construction et ses gardes : le secret n'est
+      # remis qu'à cette étape. Au tag, sans clé ou avec une clé inconnue des agents : échec avant la release.
+      - name: Signature des mises à jour (Ed25519)
+        cache: false
+        env:
+          RMM_AGENT_UPDATE_SIGNING_KEY: ${{ secrets.RMM_AGENT_UPDATE_SIGNING_KEY }}
+          REF: ${{ seve.ref }}
+        run: |
+          case "$REF" in
+            refs/tags/*) node tools/release/sign-update.mjs sign --os linux --dist dist ;;
+            *) node tools/release/sign-update.mjs sign --os linux --dist dist --optional ;;
+          esac
       - name: Publication en artefact
-        if: ${{ seve.event_name != 'schedule' }}
         uses: seve/upload-artifact@v1
         with:
           name: agent-linux
@@ -181,3 +198,77 @@ jobs:
           PUBLIC_URL: ${{ steps.release_linux_bin_aarch64.outputs.public_url }}
           VERSION: ${{ seve.ref_name }}
         run: sh tools/release/adresses-publiques.sh agent-linux-bin-aarch64 "$VERSION"
+
+  # Construction de nuit : mêmes essais, sans artefact, AUCUN secret référencé.
+  nightly:
+    if: ${{ seve.event_name == 'schedule' }}
+    runs-on: [linux, docker, amd64]
+    timeout-minutes: 90
+    steps:
+      - id: build
+        name: Construction (cargo-zigbuild, nfpm ; x86_64 et aarch64)
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/agent-linux/Dockerfile
+          build-args: |
+            GIT_COMMIT=${{ seve.sha }}
+      - name: Unité systemd (systemd-analyze verify)
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/agent-linux/Dockerfile
+          target: verify-unit
+      - name: Bureau X11 sous Xvfb et changement de compte en root (lot 9)
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/agent-linux/Dockerfile
+          target: test-x11
+      - name: Essai d'installation Debian 12
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/agent-linux/Dockerfile
+          target: test-debian12
+      - name: Essai d'installation Debian 13
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/agent-linux/Dockerfile
+          target: test-debian13
+      - name: Essai d'installation Ubuntu 24.04
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/agent-linux/Dockerfile
+          target: test-ubuntu2404
+      - name: Essai d'installation Ubuntu 26.04
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/agent-linux/Dockerfile
+          target: test-ubuntu2604
+      - name: Essai d'installation Rocky Linux 9
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/agent-linux/Dockerfile
+          target: test-rocky9
+      - name: Essai d'installation AlmaLinux 9
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/agent-linux/Dockerfile
+          target: test-alma9
+      - name: Essai d'installation Fedora 44
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/agent-linux/Dockerfile
+          target: test-fedora44
+      - name: Essai d'installation Fedora 45
+        uses: seve/docker-build@v1
+        with:
+          dockerfile: build/agent-linux/Dockerfile
+          target: test-fedora45
+      - name: Extraction des binaires et paquets de l'image
+        cache: false
+        run: node build/agent-windows/extract-oci.mjs "${{ steps.build.outputs.image }}" dist
+      # Issue #75 : les fichiers publiés sont, octet pour octet, ceux que la construction a contrôlés puis
+      # décrits dans manifest.json (écrit après la vérification de la signature, s'il y en a une).
+      - name: Contrôle des empreintes (fichiers extraits, manifeste, commit)
+        cache: false
+        run: node tools/release/verifier-dist.mjs dist --commit "${{ seve.sha }}"
+      - name: Manifeste
+        run: cat dist/manifest.json

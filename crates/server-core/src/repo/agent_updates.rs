@@ -90,6 +90,33 @@ pub fn check_version(value: &str) -> Result<String> {
     Ok(value.to_owned())
 }
 
+/// Forme de la signature d'une mise à jour (ADR 0044) : `v1:` et 128 chiffres hexadécimaux
+/// minuscules, pour un binaire Windows, Linux ou macOS seulement. Le serveur la transporte ; c'est
+/// l'agent qui la vérifie, avec ses clés publiques.
+pub fn check_update_signature(
+    value: Option<&str>,
+    os_family: OsFamily,
+    kind: ReleaseKind,
+) -> Result<()> {
+    let Some(value) = value else {
+        return Ok(());
+    };
+    if kind != ReleaseKind::Binary || os_family == OsFamily::Android {
+        return Err(Error::Invalid(
+            "signature : réservée aux binaires Windows, Linux et macOS".into(),
+        ));
+    }
+    let valid = value.strip_prefix("v1:").is_some_and(|hex| {
+        hex.len() == 128 && hex.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+    });
+    if !valid {
+        return Err(Error::Invalid(
+            "signature : « v1: » suivi de 128 chiffres hexadécimaux minuscules attendu".into(),
+        ));
+    }
+    Ok(())
+}
+
 /// Type de fichier d'une version publiée (ADR 0015).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ReleaseKind {
@@ -133,6 +160,8 @@ pub struct AgentRelease {
     pub sha256: [u8; 32],
     pub size: u64,
     pub notes: String,
+    /// Signature transmise aux agents (ADR 0044) ; absente d'une version publiée sans elle.
+    pub update_signature: Option<String>,
     pub published_by: String,
     pub published_at: OffsetDateTime,
     pub retired_at: Option<OffsetDateTime>,
@@ -147,6 +176,8 @@ pub struct NewAgentRelease {
     pub kind: ReleaseKind,
     pub file_name: String,
     pub notes: String,
+    /// Voir [`check_update_signature`].
+    pub update_signature: Option<String>,
 }
 
 /// Machines visées : une sélection, ou les machines actives d'un groupe à la création.
@@ -377,6 +408,7 @@ pub struct UpdateDispatch {
     pub machine_id: MachineId,
     pub sha256: [u8; 32],
     pub size: u64,
+    pub update_signature: Option<String>,
 }
 
 /// Campagne active vue par le planificateur.
@@ -399,7 +431,7 @@ pub struct ReleaseGrant {
 }
 
 const RELEASE_COLUMNS: &str = "id, version, os_family, arch, kind, file_name, sha256, size_bytes, \
-     notes, published_by, published_at, retired_at";
+     notes, update_signature, published_by, published_at, retired_at";
 
 #[derive(sqlx::FromRow)]
 struct ReleaseRow {
@@ -412,6 +444,7 @@ struct ReleaseRow {
     sha256: Vec<u8>,
     size_bytes: i64,
     notes: String,
+    update_signature: Option<String>,
     published_by: String,
     published_at: OffsetDateTime,
     retired_at: Option<OffsetDateTime>,
@@ -431,6 +464,7 @@ impl TryFrom<ReleaseRow> for AgentRelease {
             sha256: sha256_from_db("agent_releases.sha256", &row.sha256)?,
             size: u64::try_from(row.size_bytes).unwrap_or(0),
             notes: row.notes,
+            update_signature: row.update_signature,
             published_by: row.published_by,
             published_at: row.published_at,
             retired_at: row.retired_at,
@@ -565,8 +599,8 @@ impl TryFrom<TargetRow> for CampaignTarget {
 }
 
 /// Motif d'une machine écartée parce que son agent n'annonce pas l'auto-mise à jour.
-pub const SELF_UPDATE_DECLINED: &str =
-    "l'agent ne se met pas à jour par la console (installé depuis Google Play, ou hors service)";
+pub const SELF_UPDATE_DECLINED: &str = "l'agent ne se met pas à jour par la console \
+     (installé depuis Google Play, hors service, ou construit sans clé de mise à jour)";
 
 /// Machine visée lue à la création d'une campagne.
 #[derive(sqlx::FromRow)]
@@ -777,13 +811,18 @@ impl Database {
                 "type : les paquets deb et rpm sont réservés à Linux".into(),
             ));
         }
+        check_update_signature(
+            request.update_signature.as_deref(),
+            request.os_family,
+            request.kind,
+        )?;
         let mut tx = self.begin_write(scope).await?;
         // Une suppression d'orphelin concurrente du même contenu attend cette publication.
         lock_package_file(tx.conn(), &file.sha256).await?;
         let row: ReleaseRow = sqlx::query_as(&format!(
             "INSERT INTO rmm.agent_releases (id, version, os_family, arch, kind, file_name, \
-             sha256, size_bytes, notes, published_by) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) \
+             sha256, size_bytes, notes, update_signature, published_by) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) \
              RETURNING {RELEASE_COLUMNS}"
         ))
         .bind(AgentReleaseId::new_random().0)
@@ -795,6 +834,7 @@ impl Database {
         .bind(file.sha256.as_slice())
         .bind(i64::try_from(file.size).unwrap_or(i64::MAX))
         .bind(&notes)
+        .bind(&request.update_signature)
         .bind(scope.actor().id())
         .fetch_one(tx.conn())
         .await
@@ -816,6 +856,7 @@ impl Database {
                     "file_name": release.file_name,
                     "sha256": sha256_hex(&release.sha256),
                     "size": release.size,
+                    "update_signature": release.update_signature,
                 })),
         )
         .await?;
@@ -1503,7 +1544,7 @@ impl Database {
             if claimed.len() >= free {
                 break;
             }
-            let row: Option<(Vec<u8>, i64)> = sqlx::query_as(
+            let row: Option<(Vec<u8>, i64, Option<String>)> = sqlx::query_as(
                 "UPDATE rmm.agent_update_targets t SET status = 'sent', reason = NULL, \
                  dispatched_at = $4, updated_at = $4, download_token_hash = $5, \
                  download_token_expires_at = $6 \
@@ -1513,7 +1554,7 @@ impl Database {
                  AND r.kind = 'binary' \
                  AND EXISTS (SELECT 1 FROM rmm.machines m WHERE m.organization_id = $1 \
                    AND m.id = $3 AND m.deleted_at IS NULL) \
-                 RETURNING r.sha256, r.size_bytes",
+                 RETURNING r.sha256, r.size_bytes, r.update_signature",
             )
             .bind(org)
             .bind(id.0)
@@ -1523,11 +1564,12 @@ impl Database {
             .bind(token_expires_at)
             .fetch_optional(&mut *tx)
             .await?;
-            if let Some((sha256, size)) = row {
+            if let Some((sha256, size, update_signature)) = row {
                 claimed.push(UpdateDispatch {
                     machine_id: *machine,
                     sha256: sha256_from_db("agent_releases.sha256", &sha256)?,
                     size: u64::try_from(size).unwrap_or(0),
+                    update_signature,
                 });
             }
         }
