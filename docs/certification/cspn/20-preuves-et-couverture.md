@@ -273,6 +273,7 @@ Jouées avant ce registre, sans fiche : aucune ne vaut pour un candidat.
 | --- | --- | --- |
 | TEST-01 | [installation-profil-cspn.md](../../recette/installation-profil-cspn.md) | 0.17.20, par l'éditeur, serveur seul, sans domaine public |
 | TEST-01 | [installation-restauration-vm-linux.md](../../recette/installation-restauration-vm-linux.md) | commit dae3b3a, par l'éditeur, arm64 |
+| TEST-01 | [installation-reprise-banc-local.md](../../recette/installation-reprise-banc-local.md) | 0.17.24, par l'éditeur, depuis un paquet d'essai, agents Linux, sans domaine public |
 | TEST-07 | [securite-e6.md](../../recette/securite-e6.md) | commit 9798be2, Windows 11 ARM64, installation seulement |
 | TEST-15 | [installation-profil-cspn.md](../../recette/installation-profil-cspn.md) | 0.17.20, par l'éditeur, deux réseaux simulés, IPv4 et IPv6 |
 | TEST-16 | [installation-profil-cspn.md](../../recette/installation-profil-cspn.md) | 0.17.20, par l'éditeur, ports du serveur seulement |
@@ -283,6 +284,8 @@ Jouées avant ce registre, sans fiche : aucune ne vaut pour un candidat.
 | TEST-35 | [installation-profil-cspn.md](../../recette/installation-profil-cspn.md) | 0.17.20, par l'éditeur, quatre images |
 | TEST-40 | [sauvegarde-b3.md](../../recette/sauvegarde-b3.md) | 27 novembre 2026, poste local, une machine |
 | TEST-40 | [installation-restauration-vm-linux.md](../../recette/installation-restauration-vm-linux.md) | commit dae3b3a, par l'éditeur, arm64 |
+| TEST-40 | [installation-reprise-banc-local.md](../../recette/installation-reprise-banc-local.md) | 0.17.24, par l'éditeur, second hôte virtuel vierge, agents Linux |
+| TEST-41 | [installation-reprise-banc-local.md](../../recette/installation-reprise-banc-local.md) | 0.17.24, par l'éditeur, perte et nouvelle identité, agents Linux ; transition d'identité non livrée |
 | TEST-43 | [installation-profil-cspn.md](../../recette/installation-profil-cspn.md) | 0.17.20, par l'éditeur, journaux du serveur seulement |
 | TEST-44 | [lot-x86_64-windows.md](../../recette/lot-x86_64-windows.md) | commit 8c468c6, agent non signé |
 

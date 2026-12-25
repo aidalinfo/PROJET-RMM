@@ -39,7 +39,7 @@ Chaque ligne exige un résultat constaté, pas simplement l'existence d'une asse
 
 | ID | Cas et préconditions | Résultat attendu / preuve | Support existant ou travail |
 | --- | --- | --- | --- |
-| TEST-01 | Réinstaller le paquet sur serveur et poste vierges par un tiers | Installation réussie depuis les seules fournitures ; versions et digests identiques | Guide installation, recette externe à refaire |
+| TEST-01 | Réinstaller le paquet sur serveur et poste vierges par un tiers | Installation réussie depuis les seules fournitures ; versions et digests identiques | Protocole [21](21-essai-installation-et-reprise.md), partie A ; [répétition de l'éditeur](../../recette/installation-reprise-banc-local.md) ; essai par un tiers à faire |
 | TEST-02 | Comparer artefact reçu et manifeste ; copie altérée sur banc | Copie altérée refusée avant exécution ; preuve de provenance selon politique | `tools/release/paquet-livraison.mjs` (`verifier`, `signatures`), tests sur pièces synthétiques ; à jouer sur le paquet candidat |
 | TEST-03 | Enrôler agent avec jeton valide/expiré/révoqué/épuisé | Seul cas valide accepté ; organisation et identité exactes ; audit | gateway/tests/handshake.rs, agent/tests/connection.rs |
 | TEST-04 | Consommations concurrentes d'un jeton limité | Nombre maximal respecté et pas d'inscription croisée | Tests DB/gateway à enrichir |
@@ -76,10 +76,10 @@ Chaque ligne exige un résultat constaté, pas simplement l'existence d'une asse
 | TEST-35 | Fichiers et contexte Docker contenant secrets de test | Aucun secret embarqué/consigné ; détection et refus | #37/#38, scan contexte/artefacts |
 | TEST-36 | Construction depuis source non approuvée ou contexte non autorisé | Aucune clé de livraison remise et aucune publication autorisée | #10/#12/#40/#50 ; preuve attendue de l'exploitant de Sève ([10](10-configuration-et-livraison.md) § 9), essai non tenté |
 | TEST-37 | Nouvelle vulnérabilité de dépendance sans commit produit | Veille la détecte ; exception expirée bloque selon politique | #41, `.seve/workflows/audit-quotidien.yml` (dépendances) ; analyse des images chaque nuit, informative |
-| TEST-38 | Sauvegarde valide au format 2 et quatre archives attendues | Chiffrement, signature, empreintes, clés séparées, pas de secret dans manifeste ; compatibilité du format 1 traitée séparément | backup/tests, guide sauvegarde |
-| TEST-39 | Sauvegarde altérée, signature inconnue, état ancien | Refus ou décision de reprise explicitement contrôlée ; aucun démarrage automatique non validé | #34/#35 |
-| TEST-40 | Restauration totale sur seconde pile vierge | Identité applicative serveur et paire clé/certificat TLS restaurées et vérifiées avant premier démarrage ; fichiers TLS externes rétablis si utilisés ; données cohérentes, agents reconnectés, accès anciens maîtrisés | E7/B3 ; recette externe |
-| TEST-41 | Perte puis compromission simulées des clés de test | Procédures distinctes, rotation/réenrôlement, anciennes clés refusées selon borne | Dossier crypto, campagne nouvelle |
+| TEST-38 | Sauvegarde valide au format 2 et quatre archives attendues | Chiffrement, signature, empreintes, clés séparées, pas de secret dans manifeste ; compatibilité du format 1 traitée séparément | backup/tests, guide sauvegarde ; protocole [21](21-essai-installation-et-reprise.md), B1 à B4 |
+| TEST-39 | Sauvegarde altérée, signature inconnue, état ancien | Refus ou décision de reprise explicitement contrôlée ; aucun démarrage automatique non validé | #34/#35, corrigées ; protocole [21](21-essai-installation-et-reprise.md) § 4.1 |
+| TEST-40 | Restauration totale sur seconde pile vierge | Identité applicative serveur et paire clé/certificat TLS restaurées et vérifiées avant premier démarrage ; fichiers TLS externes rétablis si utilisés ; données cohérentes, agents reconnectés, accès anciens maîtrisés | E7/B3 ; protocole [21](21-essai-installation-et-reprise.md), B5 à B15 ; essai par un tiers à faire |
+| TEST-41 | Perte puis compromission simulées des clés de test | Procédures distinctes, rotation/réenrôlement, anciennes clés refusées selon borne | Dossier crypto ; protocole [21](21-essai-installation-et-reprise.md), C6, C9 et C10 |
 | TEST-42 | Changement d'arguments d'un paquet puis relance | Paramètres exécutés immuables ou versionnés, historique fidèle | #58 |
 | TEST-43 | Revue des messages/logs/captures proxy | Aucun token, cookie, secret ou URL à capacité en clair | #20 et nouvelles routes APK |
 | TEST-44 | Matrice Windows/Linux/macOS/Android réellement retenue | Aucune extrapolation entre OS ; helpers/consentement/signatures testés séparément | #44/#52/#60 et recettes OS |

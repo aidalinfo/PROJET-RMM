@@ -54,7 +54,7 @@ before(() => {
   const git = (...args) => execFileSync('git', ['-C', repo, '-c', 'user.name=essai', '-c', 'user.email=essai@example.invalid', '-c', 'commit.gpgsign=false', ...args], { encoding: 'utf8' }).trim()
   git('init', '-q')
   write(repo, 'apps/console/package.json', { version: V })
-  for (const f of ['Cargo.lock', 'pnpm-lock.yaml', 'build/server/Dockerfile', 'LICENSE', 'NOTICE', 'docs/exploitation/notes-de-version.md']) write(repo, f, `contenu de ${f}\n`)
+  for (const f of ['Cargo.lock', 'pnpm-lock.yaml', 'build/server/Dockerfile', 'LICENSE', 'NOTICE', 'SECURITY.md', 'docs/exploitation/notes-de-version.md', 'docs/exploitation/sauvegarde.md', 'docs/recette/fiche.md', 'docs/adr/0001-essai.md']) write(repo, f, `contenu de ${f}\n`)
   write(repo, 'docs/certification/cspn/README.md', '# Dossier\n')
   const evaluation = (candidate) => write(repo, 'docs/certification/cspn/13-manifeste-evaluation.json', { candidate, documents: [{ path: 'docs/certification/cspn/README.md', sha256: sha('# Dossier\n'), bytes: 10 }] })
   evaluation({ version: null, source_commit: null })

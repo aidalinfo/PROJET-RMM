@@ -3,8 +3,8 @@
 | Métadonnée | Valeur |
 | --- | --- |
 | Référence | RMM-CSPN-INST-001 |
-| Révision / date | 0.3 — 24 décembre 2026 (0.2 : 23 décembre) |
-| État | Projet de guide. Étapes serveur jouées par l'éditeur sur un hôte vierge et jetable ([recette](../../recette/installation-profil-cspn.md)) ; relecture par une personne extérieure **non réalisée** ; non approuvé |
+| Révision / date | 0.4 — 25 décembre 2026 (0.3 : 24 décembre, 0.2 : 23 décembre) |
+| État | Projet de guide. Étapes serveur jouées par l'éditeur sur un hôte vierge et jetable ([recette](../../recette/installation-profil-cspn.md)) ; installation depuis le paquet remis, sauvegarde et reprise répétées par l'éditeur sur la 0.17.24 ([compte rendu](../../recette/installation-reprise-banc-local.md)) ; relecture par une personne extérieure **non réalisée** ([protocole](21-essai-installation-et-reprise.md)) ; non approuvé |
 | Base de code | version 0.17.20, commit `ff711e80a800e60baa1b3e98e8475f042e26a7f0` (la révision 0.1 portait sur 0.9.0) |
 | Pilote proposé | Exploitation, avec validation sécurité |
 
@@ -80,7 +80,41 @@ d'exploitation nominatif. Appartenir au groupe `docker` équivaut à être root 
    reçue par un autre canal ([`release.md` § 6](../../exploitation/release.md)). **À compléter** : aucun paquet candidat
    n'existe encore, et le paquet n'est pas signé ([10](10-configuration-et-livraison.md) § 11,
    [#75](https://github.com/pulsemyit/Palmi/issues/75)).
-2. Récupérer le dépôt au tag de la version, sous le compte d'exploitation, puis vérifier le commit :
+2. Mettre en place les sources et les images, sous le compte d'exploitation, par **une** des deux voies.
+
+   **Voie A — depuis le paquet remis** (celle de l'essai par un tiers) :
+
+   ```bash
+   cd <dossier du paquet>
+   sha256sum SHA256SUMS                           # égal à l'empreinte reçue par un autre canal
+   sha256sum --quiet -c SHA256SUMS                # aucune ligne
+   git get-tar-commit-id < sources/source.tar     # égal au commit du manifeste
+   sudo install -d -o "$(id -un)" -g "$(id -gn)" /opt/rmm
+   tar -xf sources/source.tar -C /opt/rmm --strip-components=1
+   docker info --format '{{.DriverStatus}}'       # doit citer io.containerd.snapshotter.v1
+   champ() { sed -n "s/.*\"$2\": *\"\([^\"]*\)\".*/\1/p" "images/$1/origine.json"; }
+   for i in rmm-server rmm-console rmm-caddy; do
+     docker load -qi "images/$i/image.tar"
+     docker tag "$(champ $i digest)" "$(champ $i repository):$(champ $i tag)"
+     docker image inspect --format '{{.Id}}' "$(champ $i repository)@$(champ $i digest)"   # égal à l'empreinte
+   done
+   ```
+
+   L'image chargée n'a pas de nom : sans `docker tag`, la pile ne la trouve pas. Cette voie exige le magasin
+   d'images **containerd**, celui d'une installation neuve de Docker 29 : c'est le seul essayé. S'il n'est pas
+   cité, prendre les images par la voie B.
+
+   **L'image PostgreSQL n'est pas dans le paquet** : au premier démarrage, elle vient de Docker Hub, par
+   l'empreinte écrite dans `docker-compose.yml`. L'hôte doit donc joindre ce registre (§ 10).
+
+   Pour relire plus tard les fichiers livrés (il n'y a pas de clone git, N13 ne compare rien, § 7.0) :
+
+   ```bash
+   cd /opt/rmm && LC_ALL=C tar -df <dossier du paquet>/sources/source.tar --strip-components=1 2>&1 \
+     | grep -vE ': (Uid|Gid) differs$|^tar: : Warning'      # aucune ligne : rien de modifié ni de supprimé
+   ```
+
+   **Voie B — depuis le dépôt et le registre publics** :
 
    ```bash
    sudo install -d -o "$(id -un)" -g "$(id -gn)" /opt/rmm
@@ -88,6 +122,8 @@ d'exploitation nominatif. Appartenir au groupe `docker` équivaut à être root 
    git -C /opt/rmm rev-parse HEAD          # égal au commit du manifeste
    git -C /opt/rmm status --porcelain      # aucune ligne
    ```
+
+   Les images sont alors tirées au § 6.
 
 Ne pas utiliser `deploy/install.sh install` pour ce profil : il démarre la pile **avant** que la liste d'IP
 soit renseignée et désigne les images par leur tag. Relancé plus tard, il remplacerait les empreintes de
@@ -126,7 +162,7 @@ Contrôler d'abord la configuration écrite (§ 7.0) : elle se corrige avant que
 
 ```bash
 sh ../install.sh check --profil cspn --lang fr   # « aucun écart refusé »
-docker compose pull rmm-server console caddy
+docker compose pull rmm-server console caddy   # voie B seulement ; voie A : images déjà chargées (§ 4)
 docker compose up -d --no-build          # jamais « build » : il remplacerait les images approuvées
 docker compose exec -T caddy wget -qO- http://rmm-server:8080/readyz </dev/null      # « prêt »
 ```
@@ -309,23 +345,31 @@ aucun effet dans le produit** : ne rien configurer en les supposant actives.
 | Activer le profil certifié et couper la mise à jour de l'agent : procédure à écrire une fois le § 9 développé | #65 et #63 |
 | La console propose-t-elle encore l'installeur Windows dans ce profil ? **Non tranché** | l'éditeur |
 | Versions exactes d'OS, navigateur, Windows ; version et empreintes candidates | l'éditeur, au gel |
+| Image PostgreSQL absente du paquet de livraison : l'y ajouter, ou garder Docker Hub comme source déclarée. **Non tranché** | l'éditeur, [#79](https://github.com/pulsemyit/Palmi/issues/79) |
 | Signature du paquet de livraison : choix ouvert ([10](10-configuration-et-livraison.md) § 11) | l'éditeur, [#75](https://github.com/pulsemyit/Palmi/issues/75) |
 
 ## 11. Exploiter ensuite
 
 - **Sauvegarde et reprise** : [`sauvegarde.md`](../../exploitation/sauvegarde.md). Conserver hors du serveur les
   clés privées de déchiffrement et la copie de confiance de la clé de signature. Restaurer le matériel
-  cryptographique avant le premier démarrage de `rmm-server`.
+  cryptographique avant le premier démarrage de `rmm-server`. Après une restauration, l'instance est revenue à
+  la date de la sauvegarde : refaire les retraits et révocations faits depuis **avant** de basculer le DNS, d'après
+  le registre d'exploitation ([07](07-administration-utilisation.md) § 9 et § 10).
 - **Mise à jour** : `install.sh update` refuse une instance dont les images sont désignées par empreinte
   (constaté, code 5, rien n'est modifié). Sauvegarder, se placer au tag approuvé, lancer
   `./generate-secrets.sh`, remplacer les trois empreintes, puis
   `docker compose pull rmm-server console caddy && docker compose up -d --no-build`, et rejouer le § 7.
+  Depuis un paquet : refaire la voie A du § 4 au lieu du tag et du `pull`. Une empreinte fausse fait échouer le
+  `pull` et le `up` sans arrêter la version en place (constaté). Retour arrière : `sauvegarde.md` § 8.
 - **Verrouillage par la liste d'IP** : [`installation.md` § 11](../../exploitation/installation.md). Ne pas la
   vider : corriger la plage.
 - **Fin du banc** : révoquer les jetons, désinstaller les agents, puis `docker compose down -v`, qui
   **détruit définitivement** les données, et effacer `.env` et `amorcage/`.
 
 ## 12. Procès-verbal
+
+Pour l'essai complet par un tiers (installation, sauvegarde, restauration, reprise), le protocole et le
+procès-verbal à remplir sont dans le [document 21](21-essai-installation-et-reprise.md).
 
 Consigner : installateur et relecteur, dates, commit, empreintes, versions de l'hôte, sortie des contrôles du
 § 7, écarts et exceptions, configuration expurgée (`.env` sans aucune valeur secrète) et son empreinte. La

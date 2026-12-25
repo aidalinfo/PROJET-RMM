@@ -233,7 +233,7 @@ d'une adresse. Procédure d'exploitation : [`release.md` § 6](../../exploitatio
 | `images/<nom>/` | Image du registre, copiée sans changer son empreinte, et son origine | Empreinte recalculée depuis le contenu, étiquette, plateforme, commit |
 | `preuves/seve-proof.json` | Certificat Sève du commit | Même commit ; chaque run de livraison cité est réussi et `delivery` |
 | `sources/source.tar` | Sources exactes du commit | Commit inscrit dans l'archive ; empreinte des entrées de construction |
-| `documents/` | Ce dossier et les notes de version | Empreintes du [manifeste d'évaluation](13-manifeste-evaluation.json) |
+| `documents/` | Ce dossier, les guides d'exploitation, les recettes, les ADR et `SECURITY.md`, que les guides font suivre | Empreintes du [manifeste d'évaluation](13-manifeste-evaluation.json) |
 | `sbom/`, `crypto/` | SBOM et fournitures cryptographiques **de la version remise**. L'inventaire de la 0.17.20 ([19](19-inventaire-et-sbom.md)) et la fourniture de préparation ([04](04-mecanismes-cryptographiques.md)) sont dans `documents/` et n'en tiennent pas lieu | Présence seulement |
 | `manifeste.json`, `BORDEREAU.md`, `SHA256SUMS` | Liste complète, bordereau de remise, empreintes | Recalculés à la vérification |
 

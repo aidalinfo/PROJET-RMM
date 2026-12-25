@@ -15,8 +15,8 @@
 //   images/<nom>/origine.json         { "repository", "tag", "digest", "run" }
 //   preuves/seve-proof.json           `seve proof <sha> --json`
 //   sbom/, crypto/                    SBOM et fournitures cryptographiques de CETTE version (documents 19 et 04 du dossier)
-// Pièces ajoutées par `assembler` : sources/source.tar (git archive du commit), documents/ (dossier CSPN et
-// notes, au commit --documents), manifeste.json, BORDEREAU.md, SHA256SUMS.
+// Pièces ajoutées par `assembler` : sources/source.tar (git archive du commit), documents/ (dossier CSPN,
+// guides, recettes et ADR, au commit --documents), manifeste.json, BORDEREAU.md, SHA256SUMS.
 //
 // Erreur (refus) : une pièce contredit une autre (empreinte, taille, version, commit, run d'un autre commit,
 // non réussi ou non `delivery`, agent Windows ou Android sans sa signature, version retirée, fichier inattendu).
@@ -42,7 +42,8 @@ const REPO = fileURLToPath(new URL('../..', import.meta.url))
 const GENERATED = ['manifeste.json', 'BORDEREAU.md', 'SHA256SUMS']
 const FOLDERS = ['releases', 'images', 'preuves', 'sources', 'documents', 'sbom', 'crypto']
 const DOSSIER = 'docs/certification/cspn'
-const DOCUMENTS = [DOSSIER, 'docs/exploitation/notes-de-version.md', 'LICENSE', 'NOTICE']
+// Le dossier, et ce que ses guides font suivre au lecteur : un tiers n'a que le paquet (issue #79).
+const DOCUMENTS = [DOSSIER, 'docs/exploitation', 'docs/recette', 'docs/adr', 'SECURITY.md', 'LICENSE', 'NOTICE']
 const REVISION = 'org.opencontainers.image.revision'
 const SHA256 = /^[0-9a-f]{64}$/
 const MACOS_ARCHIVE = /^rmm-agent-macos-\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?\.tar\.gz$/

@@ -364,6 +364,13 @@ done
 mv .env.restauration .env
 env_written=1
 log "  $compose_dir/.env restauré (0600)"
+# Dossier monté par la CLI de secours (console-admin : liste d'IP d'une organisation, nouvel
+# administrateur). Compose refuse de le créer : absent, la CLI ne démarre pas (issue #79). Vide : son
+# contenu n'est pas sauvegardé.
+if [ ! -d amorcage ]; then
+  mkdir -m 700 amorcage || die "$EXIT_ERROR" "création de $compose_dir/amorcage"
+  log "  $compose_dir/amorcage créé, vide (0700) : la CLI console-admin en a besoin"
+fi
 
 # 3. Aucun conteneur du projet ne doit exister : rmm-server n'a jamais démarré sur cette pile.
 log "3. pile vierge ? (projet $project)"
@@ -517,15 +524,18 @@ log "  $served : identique au manifeste, les agents reconnaîtront ce serveur"
 
 cat <<EOF
 
-Restauration terminée. Reste à faire :
-  1. DNS : console.<domaine> et agents.<domaine> vers CE serveur (ports 80 et 443 ouverts).
-  2. Suivre le retour du parc (reconnexion seule, repli plafonné à 30 s ; P6 : moins de 5 min) :
+Restauration terminée. Reste à faire, dans cet ordre :
+  1. AVANT le DNS : l'instance est revenue à la date de la sauvegarde. Refaire ce qui a été retiré ou
+     révoqué depuis (membres, machines désactivées, jetons d'enrôlement, clés de jetons), d'après votre
+     registre d'exploitation, puis vérifier que l'ancien serveur est arrêté et le restera.
+  2. DNS : console.<domaine> et agents.<domaine> vers CE serveur (ports 80 et 443 ouverts).
+  3. Suivre le retour du parc (reconnexion seule, repli plafonné à 30 s ; P6 : moins de 5 min) :
        docker compose exec -e PGOPTIONS="-c search_path=pg_catalog" db psql -U rmm_server -d rmm -Atc \\
          "select status, count(*) from rmm.machines group by status"
-  3. Se connecter à la console avec un compte existant (comptes, organisations et jetons restaurés).
-  4. Le dossier amorcage/ (fichier d'amorçage, jetons écrits par la CLI) n'est pas sauvegardé : le
-     recréer seulement si besoin (docs/exploitation/installation.md § 7).
-  5. Retirer la clé privée age de ce serveur (elle ne doit pas y rester), puis reprendre les
+  4. Se connecter à la console avec un compte existant (comptes, organisations et jetons restaurés).
+     Une page de connexion restée ouverte peut demander de se connecter deux fois.
+  5. Le dossier amorcage/ est vide : son contenu (fichier d'amorçage, jetons) n'est pas sauvegardé.
+  6. Retirer la clé privée age de ce serveur (elle ne doit pas y rester), puis reprendre les
      sauvegardes planifiées (sauvegarder.sh) sur ce serveur.
 EOF
 exit "$EXIT_OK"

@@ -90,20 +90,20 @@
     },
     {
       "path": "docs/certification/cspn/06-installation-securisee.md",
-      "sha256": "77bd236fa396a570172b22ff1534d3f2d3cd9cf222b2e5e3a7b8da3d049d484a",
-      "bytes": 23006,
+      "sha256": "89b605980a842a27c7faaf620086f0acb20dbe1f840d3f0b7c7bbcb4ca0a8ca4",
+      "bytes": 26045,
       "status": "draft_not_approved"
     },
     {
       "path": "docs/certification/cspn/07-administration-utilisation.md",
-      "sha256": "f6de2faf31fcb32cdb5516d22439d9af9454f26ffee998d80c8004232f5f7632",
-      "bytes": 32824,
+      "sha256": "bc6bc16ef2fcbfd33ea856231043b94e6378395efe1912188ceeef1b6586eb79",
+      "bytes": 33374,
       "status": "draft_not_approved"
     },
     {
       "path": "docs/certification/cspn/08-plan-evaluation-et-recette.md",
-      "sha256": "c2666504198a758c21c0b38f3e2b93af089979d6df907cf9d3979fb57cb0210f",
-      "bytes": 25613,
+      "sha256": "32fa51b38f8b42e74039f2fe20190537669b63e76a5653ef7b3365c4df0bd3dd",
+      "bytes": 26003,
       "status": "draft_not_approved"
     },
     {
@@ -114,8 +114,8 @@
     },
     {
       "path": "docs/certification/cspn/10-configuration-et-livraison.md",
-      "sha256": "3e5abaefaccf3d2ef5eab0d82bf8b8f4692bc01c8e743e0a2a54283bf2ea3186",
-      "bytes": 27373,
+      "sha256": "ca1f10100d88fb7163951e23b42dded45eeb9078881a1a43edea98f0443a8386",
+      "bytes": 27444,
       "status": "draft_not_approved"
     },
     {
@@ -126,20 +126,20 @@
     },
     {
       "path": "docs/certification/cspn/12-dossier-administratif.md",
-      "sha256": "e8c0ace8aaf26daa7be3fb32059d8ae48120cb42e8400d7a450e8df6f5f1932a",
+      "sha256": "e42328a50ea60b5cddf5f9a9caca5746014548c34c3d8ea07211033de3f8608a",
       "bytes": 37528,
       "status": "draft_not_approved"
     },
     {
       "path": "docs/certification/cspn/14-registre-issues.md",
-      "sha256": "affda4b9f1eb693bfd3988bb06072f69f7f2b460ee3361a8ee20c437049d3a63",
-      "bytes": 32289,
+      "sha256": "0c22c1fb6cd33cc59955ffa947d50ab42d98fdd2afe93b02a929917077c58e0d",
+      "bytes": 32490,
       "status": "draft_not_approved"
     },
     {
       "path": "docs/certification/cspn/15-suivi-evaluation.md",
-      "sha256": "3707cfff8abe4d2262942718c48ca1c6b4d07cea4ffda548e59b5add11966c69",
-      "bytes": 10968,
+      "sha256": "d38557def93148e4281b6574a660ac76e827dcecfb9a17877813a541c675bf67",
+      "bytes": 11042,
       "status": "draft_not_approved"
     },
     {
@@ -156,20 +156,26 @@
     },
     {
       "path": "docs/certification/cspn/20-couverture-des-essais.json",
-      "sha256": "3c1a83757a506edf56f2cbcfe7b1fa6f0d4dcc9260095d464d99f3b237af3ad6",
-      "bytes": 54094,
+      "sha256": "befd5c6ec2b7843c9f1c062dd05c86acd9a7e6731344433486f7df3d7ec257d7",
+      "bytes": 54721,
       "status": "draft_not_approved"
     },
     {
       "path": "docs/certification/cspn/20-preuves-et-couverture.md",
-      "sha256": "8eb603228777bd666e610775c70056d5c50495d965db7ac830ae941372c9885a",
-      "bytes": 44353,
+      "sha256": "2c16e604c52e740790f6d686e5e85c380ebc8bfb2c7d5d5eef9a774971210367",
+      "bytes": 44918,
+      "status": "draft_not_approved"
+    },
+    {
+      "path": "docs/certification/cspn/21-essai-installation-et-reprise.md",
+      "sha256": "cff727cf75e9fb66122a7bf9c2f73dd1364976f25ed5c26a38cbf7203941c11f",
+      "bytes": 14586,
       "status": "draft_not_approved"
     },
     {
       "path": "docs/certification/cspn/README.md",
-      "sha256": "5038ed919e19c1d482051b3efe9d3eba459892b13b4e361bfd1da8a30bc29598",
-      "bytes": 10321,
+      "sha256": "4f2908b71dc0ccf3794fe3702446eef0c1988290c848f04563975b49dd144a67",
+      "bytes": 10672,
       "status": "draft_not_approved"
     },
     {

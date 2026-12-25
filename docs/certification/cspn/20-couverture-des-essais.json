@@ -196,6 +196,10 @@
         {
           "path": "docs/recette/installation-restauration-vm-linux.md",
           "covered": "commit dae3b3a, par l'éditeur, arm64"
+        },
+        {
+          "path": "docs/recette/installation-reprise-banc-local.md",
+          "covered": "0.17.24, par l'éditeur, depuis un paquet d'essai, agents Linux, sans domaine public"
         }
       ],
       "missing": "Installation par un tiers, depuis les seules fournitures du candidat, sur un serveur et un poste vierges (#79).",
@@ -1278,6 +1282,10 @@
         {
           "path": "docs/recette/installation-restauration-vm-linux.md",
           "covered": "commit dae3b3a, par l'éditeur, arm64"
+        },
+        {
+          "path": "docs/recette/installation-reprise-banc-local.md",
+          "covered": "0.17.24, par l'éditeur, second hôte virtuel vierge, agents Linux"
         }
       ],
       "missing": "Restauration du candidat sur une seconde pile vierge, avec des agents Windows qui reviennent, par un tiers (#79).",
@@ -1309,6 +1317,12 @@
       "platforms": [
         "linux_amd64",
         "windows_x86_64"
+      ],
+      "past_recipes": [
+        {
+          "path": "docs/recette/installation-reprise-banc-local.md",
+          "covered": "0.17.24, par l'éditeur, perte et nouvelle identité, agents Linux ; transition d'identité non livrée"
+        }
       ],
       "missing": "Exercices de perte et de compromission des clés, avec la transition d'identité du serveur, en cours de développement.",
       "blocked_by": [
