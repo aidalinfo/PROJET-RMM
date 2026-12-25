@@ -1,0 +1,1484 @@
+{
+  "schema_version": 1,
+  "base": {
+    "version": "0.17.24",
+    "commit": "d56a69356e8f9eb19c5175de509dddfffdc25d7c"
+  },
+  "functions": [
+    {
+      "id": "FS-01",
+      "claimed": true,
+      "accept": [
+        "apps/console/tests/integration/auth.spec.ts::activation TOTP puis connexion en deux étapes"
+      ],
+      "refuse": [
+        "apps/console/tests/integration/auth.spec.ts::mauvais mot de passe : refus et entrée d'audit en échec",
+        "apps/console/tests/integration/auth.spec.ts::pas d'inscription libre",
+        "apps/console/tests/integration/auth-hardening.spec.ts::connexion : la 4e tentative en 10 s depuis une même adresse reçoit 429, une autre adresse non",
+        "apps/console/tests/integration/member-admin.spec.ts::2FA exigée : bloqué jusqu'à l'enrôlement, qui reste ouvert ; ensuite plus de désactivation"
+      ]
+    },
+    {
+      "id": "FS-02",
+      "claimed": true,
+      "accept": [
+        "crates/server-auth/src/verifier.rs::jeton_valide",
+        "crates/server-api/tests/roles.rs::chaque_route_respecte_la_matrice_role_capacite"
+      ],
+      "refuse": [
+        "crates/server-auth/src/verifier.rs::signature_d_une_autre_cle_refusee",
+        "crates/server-auth/src/verifier.rs::jeton_expire_refuse",
+        "crates/server-auth/src/verifier.rs::mauvaise_audience_refusee",
+        "crates/server-auth/src/verifier.rs::alg_none_refuse",
+        "crates/server-api/tests/roles.rs::les_routes_de_l_instance_sont_reservees_a_son_administrateur",
+        "crates/server-api/tests/acces.rs::sans_jeton_valide_tout_est_refuse_en_401",
+        "crates/server-relay/src/tests.rs::sans_jeton_neuf_a_l_echeance_la_jambe_du_navigateur_est_fermee",
+        "crates/server-relay/src/tests.rs::un_jeton_neuf_refuse_ferme_la_jambe_aussitot"
+      ]
+    },
+    {
+      "id": "FS-03",
+      "claimed": true,
+      "accept": [
+        "crates/server-core/tests/c3_etancheite.rs::c3_une_machine_retiree_de_b_et_reenrolee_dans_a_laisse_son_historique_a_b",
+        "crates/server/tests/transfert_machine.rs::c4_la_cli_transfere_une_machine_desactivee_et_l_audite_des_deux_cotes"
+      ],
+      "refuse": [
+        "crates/server-core/tests/c3_etancheite.rs::c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b",
+        "crates/server-core/tests/c3_etancheite.rs::c3_une_machine_transferee_ne_recoit_plus_rien_de_son_ancienne_organisation",
+        "crates/server-api/tests/c3_http.rs::c3_http_l_organisation_a_n_atteint_aucune_ressource_de_b",
+        "crates/server/tests/transfert_machine.rs::c4_le_transfert_refuse_une_machine_ou_un_groupe_d_une_autre_organisation"
+      ]
+    },
+    {
+      "id": "FS-04",
+      "claimed": true,
+      "accept": [
+        "crates/protocol/src/handshake.rs::une_poignee_de_main_complete_se_verifie_des_deux_cotes"
+      ],
+      "refuse": [
+        "crates/agent/tests/connection.rs::un_certificat_different_de_l_epingle_est_refuse_sans_rien_envoyer",
+        "crates/agent/tests/connection.rs::une_autre_cle_serveur_que_celle_enregistree_est_refusee",
+        "crates/agent/tests/connection.rs::une_signature_serveur_invalide_est_refusee_a_l_enrolement",
+        "crates/server-gateway/tests/handshake.rs::signature_invalide_interception_et_chemin_inconnu_refuses",
+        "crates/server-gateway/tests/handshake.rs::une_authentification_d_agent_rejouee_est_refusee"
+      ]
+    },
+    {
+      "id": "FS-05",
+      "claimed": true,
+      "accept": [
+        "crates/server-gateway/tests/handshake.rs::enrolement_puis_reconnexion_sans_jeton_et_audit_avec_ip_source",
+        "crates/agent/tests/connection.rs::enrolement_complet_puis_jeton_efface"
+      ],
+      "refuse": [
+        "crates/server-gateway/tests/handshake.rs::s5_jeton_expire_revoque_epuise_ou_inconnu_refuse",
+        "crates/server-core/tests/db_parc.rs::s5_jeton_expire_revoque_ou_epuise_refuse",
+        "crates/server-core/tests/db_parc.rs::la_consommation_d_un_jeton_est_atomique"
+      ]
+    },
+    {
+      "id": "FS-06",
+      "claimed": true,
+      "accept": [
+        "crates/server-relay/src/tests.rs::une_session_relaie_dans_les_deux_sens_puis_se_termine_proprement",
+        "crates/server-api/tests/desktop.rs::les_trois_modes_de_consentement_du_groupe_arrivent_a_l_agent",
+        "crates/agent-windows/src/desktop/consent.rs::les_trois_modes_du_groupe"
+      ],
+      "refuse": [
+        "crates/server-relay/src/tests.rs::un_jeton_rejoue_ou_d_une_autre_session_est_refuse",
+        "crates/server-relay/src/tests.rs::un_spectateur_d_une_autre_organisation_ne_voit_pas_la_session",
+        "crates/server-relay/src/tests.rs::un_refus_de_l_agent_ferme_la_session_aussitot",
+        "crates/agent-windows/src/desktop/consent.rs::refus_et_silence_refusent_la_session",
+        "crates/agent-windows/src/desktop/pipe.rs::le_nom_du_tube_est_propre_a_la_session_et_verifie"
+      ]
+    },
+    {
+      "id": "FS-07",
+      "claimed": true,
+      "accept": [
+        "crates/agent/tests/update.rs::un_nouvel_agent_qui_se_connecte_en_essai_est_bascule"
+      ],
+      "refuse": [
+        "crates/agent/tests/update.rs::un_binaire_corrompu_est_refuse_et_l_ancien_reste_intact",
+        "crates/agent/tests/update.rs::un_nouvel_agent_qui_plante_en_essai_declenche_le_retour_arriere",
+        "crates/agent/src/update/tests.rs::les_ordres_irrecevables_sont_refuses_avant_tout_telechargement",
+        "crates/agent/src/update/tests.rs::le_gardien_remet_l_ancien_binaire_quand_le_nouveau_ne_demarre_jamais"
+      ]
+    },
+    {
+      "id": "FS-08",
+      "claimed": true,
+      "accept": [
+        "crates/server-core/tests/db_parc.rs::s8_l_audit_est_ecrit_dans_la_transaction_de_l_action",
+        "crates/server-api/tests/parc.rs::chaque_action_sensible_est_auditee_avec_acteur_cible_et_ip"
+      ],
+      "refuse": [
+        "crates/server-core/src/db_tests.rs::le_journal_d_audit_ne_se_modifie_pas",
+        "crates/server-api/tests/journaux.rs::le_journal_security_exige_son_droit_et_sa_lecture_est_auditee",
+        "apps/console/tests/integration/console-securite.spec.ts::action d’administration de l’instance dont l’audit échoue : erreur AUDIT_WRITE_FAILED ; ailleurs, au mieux"
+      ]
+    },
+    {
+      "id": "FS-09",
+      "claimed": true,
+      "accept": [
+        "crates/server-core/src/ip.rs::une_ip_listee_passe_une_autre_est_refusee",
+        "crates/server-core/tests/db_parc.rs::s14_liste_d_ip_par_organisation"
+      ],
+      "refuse": [
+        "crates/server-core/src/ip.rs::s14_un_xff_forge_pointant_une_ip_listee_est_rejete",
+        "crates/server-core/src/ip.rs::un_client_direct_qui_forge_x_forwarded_for_est_ignore",
+        "crates/server-api/tests/acces.rs::s14_une_ip_non_listee_avec_un_x_forwarded_for_forge_est_rejetee",
+        "crates/agent-windows/src/sddl.rs::un_repertoire_prepare_par_un_utilisateur_est_refuse_avec_la_marche_a_suivre",
+        "crates/server-gateway/tests/proxy_protocol.rs::proxy_de_confiance_sans_en_tete_connexion_refusee"
+      ]
+    },
+    {
+      "id": "FS-10",
+      "claimed": true,
+      "accept": [
+        "deploy/backup/tests/run.sh::signature valide acceptée",
+        "deploy/backup/tests/run.sh::restauration complète sur pile vierge"
+      ],
+      "refuse": [
+        "deploy/backup/tests/run.sh::manifeste altéré : signature refusée",
+        "deploy/backup/tests/run.sh::manifeste re-signé par l'attaquant : refusé",
+        "deploy/backup/tests/run.sh::signature d'une autre clé que celle de confiance : refusée",
+        "deploy/backup/tests/run.sh::octet altéré : empreinte refusée",
+        "deploy/backup/tests/run.sh::signature absente : restauration refusée",
+        "deploy/backup/tests/run.sh::sauvegarde de plus de 30 jours : refusée par défaut"
+      ]
+    },
+    {
+      "id": "FS-11",
+      "claimed": true,
+      "accept": [
+        "crates/protocol/src/codec.rs::un_message_fait_l_aller_retour_dans_son_enveloppe"
+      ],
+      "refuse": [
+        "crates/protocol/src/codec.rs::une_trame_trop_grande_est_refusee_avant_analyse",
+        "crates/protocol/src/codec.rs::une_trame_illisible_est_une_erreur",
+        "crates/server-relay/src/leg.rs::une_trame_plus_grande_que_la_limite_est_refusee",
+        "crates/server/src/operator.rs::une_connexion_lente_sur_les_en_tetes_est_coupee",
+        "crates/server-gateway/tests/admission.rs::une_trame_d_un_mebioctet_avant_l_authentification_est_refusee",
+        "crates/server-gateway/tests/bornes_session.rs::des_trames_illisibles_en_rafale_coupent_la_session"
+      ]
+    },
+    {
+      "id": "FS-12",
+      "claimed": false,
+      "reason": "Accès automatisé (MCP, OAuth, actions IA) hors du profil visé (D-01, option A). L'exclusion se prouve par TEST-26.",
+      "accept": [],
+      "refuse": []
+    }
+  ],
+  "cases": [
+    {
+      "id": "TEST-01",
+      "class": "system_recipe",
+      "functions": [
+        "FS-09"
+      ],
+      "tests": [
+        "deploy/tests/run.sh::installation : .env 0600, amorcage/ 0700, images au tag, adresses lues dans la configuration, aucun secret affiché"
+      ],
+      "platforms": [
+        "linux_amd64",
+        "windows_x86_64"
+      ],
+      "performed_by": "third_party",
+      "past_recipes": [
+        {
+          "path": "docs/recette/installation-profil-cspn.md",
+          "covered": "0.17.20, par l'éditeur, serveur seul, sans domaine public"
+        },
+        {
+          "path": "docs/recette/installation-restauration-vm-linux.md",
+          "covered": "commit dae3b3a, par l'éditeur, arm64"
+        }
+      ],
+      "missing": "Installation par un tiers, depuis les seules fournitures du candidat, sur un serveur et un poste vierges (#79).",
+      "blocked_by": [],
+      "candidate": {
+        "result": "not_executed",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-02",
+      "class": "system_recipe",
+      "functions": [
+        "FS-07"
+      ],
+      "tests": [
+        "tools/release/paquet-livraison.test.mjs::paquet assemblé : tout changement est vu",
+        "tools/release/paquet-livraison.test.mjs::signatures : paquet modifié refusé avant tout outil ; nom forgé jamais passé à tar comme option",
+        "tools/release/verifier-dist.test.mjs::binaire remplacé après le manifeste : refusé, même de taille égale"
+      ],
+      "platforms": [
+        "linux_amd64"
+      ],
+      "missing": "Vérification du paquet candidat réel, signatures comprises, puis d'une copie altérée : les tests portent sur des pièces synthétiques.",
+      "blocked_by": [],
+      "candidate": {
+        "result": "not_executed",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-03",
+      "class": "existing_test",
+      "functions": [
+        "FS-05"
+      ],
+      "tests": [
+        "crates/server-gateway/tests/handshake.rs::enrolement_puis_reconnexion_sans_jeton_et_audit_avec_ip_source",
+        "crates/server-gateway/tests/handshake.rs::s5_jeton_expire_revoque_epuise_ou_inconnu_refuse",
+        "crates/server-core/tests/db_parc.rs::s5_jeton_expire_revoque_ou_epuise_refuse",
+        "crates/agent/tests/connection.rs::enrolement_complet_puis_jeton_efface"
+      ],
+      "missing": null,
+      "blocked_by": [],
+      "candidate": {
+        "result": "not_executed",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-04",
+      "class": "existing_test",
+      "functions": [
+        "FS-03",
+        "FS-05"
+      ],
+      "tests": [
+        "crates/server-core/tests/db_parc.rs::la_consommation_d_un_jeton_est_atomique",
+        "crates/server-core/tests/db_parc.rs::des_enrolements_concurrents_restent_dans_l_organisation_de_leur_jeton"
+      ],
+      "missing": null,
+      "blocked_by": [],
+      "candidate": {
+        "result": "not_executed",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-05",
+      "class": "existing_test",
+      "functions": [
+        "FS-04"
+      ],
+      "tests": [
+        "crates/agent/tests/connection.rs::un_certificat_different_de_l_epingle_est_refuse_sans_rien_envoyer",
+        "crates/agent/tests/connection.rs::une_autre_cle_serveur_que_celle_enregistree_est_refusee",
+        "crates/agent/tests/connection.rs::une_signature_serveur_invalide_est_refusee_a_l_enrolement",
+        "crates/agent/tests/connection.rs::une_version_de_protocole_inconnue_du_serveur_est_refusee_avant_le_jeton",
+        "crates/protocol/src/handshake.rs::une_interception_tls_fait_echouer_la_signature",
+        "crates/protocol/src/handshake.rs::une_signature_d_agent_ne_vaut_pas_signature_de_serveur",
+        "crates/server-gateway/tests/handshake.rs::signature_invalide_interception_et_chemin_inconnu_refuses"
+      ],
+      "missing": null,
+      "blocked_by": [],
+      "candidate": {
+        "result": "not_executed",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-06",
+      "class": "existing_test",
+      "functions": [
+        "FS-04"
+      ],
+      "tests": [
+        "crates/server-gateway/tests/handshake.rs::une_authentification_d_agent_rejouee_est_refusee",
+        "crates/agent/tests/connection.rs::une_signature_serveur_rejouee_est_refusee",
+        "crates/protocol/src/handshake.rs::une_signature_rejouee_sur_une_autre_connexion_est_refusee"
+      ],
+      "missing": null,
+      "blocked_by": [],
+      "candidate": {
+        "result": "not_executed",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-07",
+      "class": "system_recipe",
+      "functions": [
+        "FS-04",
+        "FS-09"
+      ],
+      "tests": [
+        "crates/agent-windows/src/sddl.rs::le_repertoire_prive_coupe_l_heritage_et_ne_garde_que_system_et_les_administrateurs",
+        "crates/agent-windows/src/sddl.rs::le_repertoire_d_installation_n_ouvre_aux_utilisateurs_que_lecture_et_execution",
+        "crates/agent-windows/src/sddl.rs::un_repertoire_prepare_par_un_utilisateur_est_refuse_avec_la_marche_a_suivre"
+      ],
+      "platforms": [
+        "windows_x86_64"
+      ],
+      "past_recipes": [
+        {
+          "path": "docs/recette/securite-e6.md",
+          "covered": "commit 9798be2, Windows 11 ARM64, installation seulement"
+        }
+      ],
+      "missing": "Essai avec un compte standard sur Windows x86_64 réel : DACL et DPAPI effectives. Les tests cités lisent des descripteurs, sous Linux.",
+      "blocked_by": [],
+      "candidate": {
+        "result": "not_executed",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-08",
+      "class": "test_to_complete",
+      "functions": [
+        "FS-01",
+        "FS-09"
+      ],
+      "tests": [
+        "apps/console/tests/integration/auth.spec.ts::activation TOTP puis connexion en deux étapes",
+        "apps/console/tests/integration/member-admin.spec.ts::2FA exigée : bloqué jusqu'à l'enrôlement, qui reste ouvert ; ensuite plus de désactivation",
+        "apps/console/tests/integration/member-admin.spec.ts::réinitialiser la 2FA : facteur effacé, sessions fermées, nouvel enrôlement exigé"
+      ],
+      "missing": "Second facteur imposé à chaque compte et parcours de récupération du profil d'authentification (DS-05).",
+      "blocked_by": [
+        68
+      ],
+      "candidate": {
+        "result": "blocked",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-09",
+      "class": "test_to_complete",
+      "functions": [
+        "FS-01",
+        "FS-02"
+      ],
+      "tests": [
+        "apps/console/tests/integration/member-admin.spec.ts::connexion de plus de 15 minutes : actions sensibles et retrait refusés, les autres permises",
+        "apps/console/tests/integration/member-admin.spec.ts::connexion de plus de 15 minutes : changement de rôle et invitation d’un administrateur ou d’un propriétaire refusés, sans effet",
+        "crates/server-api/tests/ai_actions.rs::ni_un_autre_membre_ni_une_connexion_ancienne_ne_valident"
+      ],
+      "missing": "Preuve récente du second facteur exigée par le profil d'authentification (DS-05).",
+      "blocked_by": [
+        68
+      ],
+      "candidate": {
+        "result": "blocked",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-10",
+      "class": "existing_test",
+      "functions": [
+        "FS-02",
+        "FS-03"
+      ],
+      "tests": [
+        "crates/server-api/tests/roles.rs::chaque_route_respecte_la_matrice_role_capacite",
+        "crates/server-api/tests/roles.rs::la_table_des_droits_couvre_exactement_le_contrat",
+        "crates/server-api/tests/roles.rs::les_routes_de_l_instance_sont_reservees_a_son_administrateur",
+        "crates/server-api/tests/fonctionnalites.rs::une_fonctionnalite_coupee_est_refusee_a_tous_les_roles_et_rallumable",
+        "crates/server-api/tests/acces.rs::une_requete_sans_organisation_active_ou_a_role_inconnu_est_refusee",
+        "apps/console/tests/integration/matrice-roles.spec.ts::nommer, rétrograder, retirer un propriétaire : au seul propriétaire",
+        "apps/console/tests/integration/matrice-roles.spec.ts::administration de l’instance : refusée à tout rôle d’organisation, propriétaire compris",
+        "apps/console/tests/integration/auth.spec.ts::un administrateur ne nomme pas de propriétaire"
+      ],
+      "missing": null,
+      "blocked_by": [],
+      "candidate": {
+        "result": "not_executed",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-11",
+      "class": "existing_test",
+      "functions": [
+        "FS-03"
+      ],
+      "tests": [
+        "crates/server-core/tests/c3_etancheite.rs::c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b",
+        "crates/server-core/tests/c3_etancheite.rs::c3_meta_toute_table_avec_organization_id_est_couverte_par_le_test",
+        "crates/server-core/tests/c3_etancheite.rs::c3_meta_toute_fonction_a_portee_d_organisation_est_appelee_par_le_test",
+        "crates/server-api/tests/c3_http.rs::c3_http_l_organisation_a_n_atteint_aucune_ressource_de_b",
+        "crates/server-api/tests/c3_http.rs::c3_http_le_flux_sse_de_a_ne_recoit_rien_de_b",
+        "apps/console/tests/integration/c3-console.spec.ts::chaque route de server/api/** est éprouvée, ou déclarée sans ressource d'organisation",
+        "apps/console/tests/integration/c3-console.spec.ts::chaque endpoint de Better Auth est éprouvé, ou déclaré sans ressource d'organisation",
+        "apps/console/tests/integration/c3-console.spec.ts::B est intact après toutes les tentatives de A",
+        "crates/server-relay/src/tests.rs::un_spectateur_d_une_autre_organisation_ne_voit_pas_la_session",
+        "crates/server-relay/src/tests.rs::une_organisation_ne_peut_pas_epuiser_le_relais_des_autres"
+      ],
+      "missing": null,
+      "blocked_by": [],
+      "candidate": {
+        "result": "not_executed",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-12",
+      "class": "existing_test",
+      "functions": [
+        "FS-03",
+        "FS-08"
+      ],
+      "tests": [
+        "crates/server-core/tests/c3_etancheite.rs::c3_une_machine_transferee_ne_recoit_plus_rien_de_son_ancienne_organisation",
+        "crates/server/tests/transfert_machine.rs::c4_la_cli_transfere_une_machine_desactivee_et_l_audite_des_deux_cotes",
+        "crates/server/tests/transfert_machine.rs::c4_le_transfert_refuse_une_machine_ou_un_groupe_d_une_autre_organisation",
+        "crates/server-core/tests/db_parc.rs::c4_changement_d_organisation_explicite_et_audite_des_deux_cotes"
+      ],
+      "missing": null,
+      "blocked_by": [],
+      "candidate": {
+        "result": "not_executed",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-13",
+      "class": "test_to_complete",
+      "functions": [
+        "FS-02",
+        "FS-06"
+      ],
+      "tests": [
+        "crates/server-relay/src/tests.rs::sans_jeton_neuf_a_l_echeance_la_jambe_du_navigateur_est_fermee",
+        "crates/server-relay/src/tests.rs::un_jeton_neuf_refuse_ferme_la_jambe_aussitot",
+        "apps/console/tests/integration/member-admin.spec.ts::compte d'une seule organisation : connexion refusée, sessions et accès coupés, personne prévenue, audit",
+        "apps/console/tests/integration/mcp-oauth.spec.ts::liste, révocation (rafraîchissement refusé, écran de nouveau exigé), 404 ensuite ; audit"
+      ],
+      "missing": "Délai de coupure mesuré de bout en bout après un retrait (REST, WebSocket, flux).",
+      "blocked_by": [
+        67
+      ],
+      "candidate": {
+        "result": "blocked",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-14",
+      "class": "existing_test",
+      "functions": [
+        "FS-02",
+        "FS-05"
+      ],
+      "tests": [
+        "crates/server-api/tests/machine_desactivee.rs::desactiver_une_machine_coupe_sa_session_et_refuse_ses_ordres",
+        "crates/server-api/tests/machine_desactivee.rs::une_machine_retiree_sort_du_parc_et_garde_son_historique_lisible",
+        "crates/server/tests/terminal_e2e.rs::desactiver_ou_retirer_une_machine_ferme_ses_sessions_du_relais",
+        "crates/server-gateway/tests/handshake.rs::un_agent_desactive_est_refuse_et_le_refus_est_audite",
+        "crates/server-tasks/tests/deploiements.rs::une_machine_desactivee_ne_telecharge_plus_meme_avec_un_jeton_valable",
+        "crates/server-core/tests/db_mises_a_jour.rs::une_machine_desactivee_ne_telecharge_plus_le_binaire_de_l_agent"
+      ],
+      "missing": null,
+      "blocked_by": [],
+      "candidate": {
+        "result": "not_executed",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-15",
+      "class": "system_recipe",
+      "functions": [
+        "FS-09"
+      ],
+      "tests": [
+        "crates/server-core/src/ip.rs::s14_un_xff_forge_pointant_une_ip_listee_est_rejete",
+        "crates/server-core/src/ip.rs::une_ipv4_vue_en_ipv6_mappee_est_ramenee_en_ipv4",
+        "crates/server-api/tests/acces.rs::s14_une_ip_non_listee_avec_un_x_forwarded_for_forge_est_rejetee",
+        "apps/console/tests/unit/ip-filter.spec.ts::S14 : IP non listée + X-Forwarded-For forgé pointant une IP listée → rejet"
+      ],
+      "platforms": [
+        "linux_amd64"
+      ],
+      "past_recipes": [
+        {
+          "path": "docs/recette/installation-profil-cspn.md",
+          "covered": "0.17.20, par l'éditeur, deux réseaux simulés, IPv4 et IPv6"
+        }
+      ],
+      "missing": "Essai depuis un réseau non autorisé, IPv4 et IPv6, sur la pile du candidat. `test-proxy.sh` tourne à la construction de Caddy, hors `seve test`.",
+      "blocked_by": [],
+      "candidate": {
+        "result": "not_executed",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-16",
+      "class": "system_recipe",
+      "functions": [
+        "FS-04",
+        "FS-09"
+      ],
+      "tests": [
+        "crates/server/tests/terminal_e2e.rs::l_ecouteur_agents_ne_sert_que_le_plan_agent",
+        "crates/server/src/config.rs::l_ecouteur_des_metriques_est_distinct_des_deux_plans"
+      ],
+      "platforms": [
+        "linux_amd64",
+        "windows_x86_64"
+      ],
+      "past_recipes": [
+        {
+          "path": "docs/recette/installation-profil-cspn.md",
+          "covered": "0.17.20, par l'éditeur, ports du serveur seulement"
+        }
+      ],
+      "missing": "Relevé des ports du serveur, puis des ports et des tubes nommés de l'agent sur Windows x86_64 réel.",
+      "blocked_by": [],
+      "candidate": {
+        "result": "not_executed",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-17",
+      "class": "system_recipe",
+      "functions": [
+        "FS-06",
+        "FS-08"
+      ],
+      "tests": [
+        "crates/server-api/tests/desktop.rs::les_trois_modes_de_consentement_du_groupe_arrivent_a_l_agent",
+        "crates/agent-windows/src/desktop/consent.rs::les_trois_modes_du_groupe",
+        "crates/agent-windows/src/desktop/consent.rs::refus_et_silence_refusent_la_session",
+        "crates/server-relay/src/tests.rs::un_refus_de_l_agent_ferme_la_session_aussitot",
+        "crates/server-relay/src/tests.rs::l_acceptation_d_un_consentement_redemande_est_journalisee"
+      ],
+      "platforms": [
+        "windows_x86_64"
+      ],
+      "past_recipes": [
+        {
+          "path": "docs/recette/lot4-bureau-distant.md",
+          "covered": "Windows 11 ARM64"
+        },
+        {
+          "path": "docs/recette/lot-x86_64-windows.md",
+          "covered": "commit 8c468c6, Windows 11 x86_64"
+        }
+      ],
+      "missing": "Trois modes, refus et silence devant un utilisateur connecté, sur Windows x86_64 réel.",
+      "blocked_by": [],
+      "candidate": {
+        "result": "not_executed",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-18",
+      "class": "test_to_complete",
+      "functions": [
+        "FS-02",
+        "FS-06"
+      ],
+      "tests": [
+        "crates/server-api/tests/fonctionnalites.rs::couper_une_fonctionnalite_laisse_arreter_ce_qui_tourne",
+        "crates/server-api/tests/fonctionnalites.rs::couper_le_terminal_ferme_les_sessions_ouvertes_de_l_organisation",
+        "crates/server-api/tests/fonctionnalites.rs::une_fonctionnalite_coupee_est_refusee_a_tous_les_roles_et_rallumable",
+        "crates/server-tasks/tests/taches_planifiees.rs::fonctionnalite_coupee_ou_passage_manque_saute_le_passage"
+      ],
+      "missing": "Fermeture du bureau et des fichiers à la coupure, sans test dédié ; sort des passages déjà en file, à décider.",
+      "blocked_by": [
+        311
+      ],
+      "candidate": {
+        "result": "blocked",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-19",
+      "class": "system_recipe",
+      "functions": [
+        "FS-06",
+        "FS-08",
+        "FS-11"
+      ],
+      "tests": [
+        "crates/server/tests/files_e2e.rs::envoi_et_recuperation_reprennent_apres_coupure_sans_fichier_partiel",
+        "crates/server/tests/files_e2e.rs::la_fin_par_l_utilisateur_du_poste_est_definitive",
+        "crates/server-api/tests/fichiers.rs::lister_creer_supprimer_passent_par_l_agent_et_sont_audites",
+        "crates/agent/src/files/tests.rs::une_empreinte_fausse_supprime_le_temporaire_et_ne_laisse_rien",
+        "crates/agent/src/files/tests.rs::un_ecrasement_conserve_la_liste_d_acces",
+        "crates/agent/src/files/tests.rs::les_liens_ne_sont_ni_ecrits_ni_lus_a_travers"
+      ],
+      "platforms": [
+        "windows_x86_64"
+      ],
+      "past_recipes": [
+        {
+          "path": "docs/recette/lot-x86_64-windows.md",
+          "covered": "commit 8c468c6, Windows 11 x86_64"
+        }
+      ],
+      "missing": "Coupure, reprise et droits NTFS sur Windows x86_64 réel : les tests cités tournent sous Linux.",
+      "blocked_by": [],
+      "candidate": {
+        "result": "not_executed",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-20",
+      "class": "system_recipe",
+      "functions": [
+        "FS-06"
+      ],
+      "tests": [
+        "crates/agent/tests/orders.rs::le_delai_depasse_termine_le_processus_et_ses_enfants",
+        "crates/agent/tests/orders.rs::un_descendant_qui_change_de_session_est_termine_aussi",
+        "crates/agent/tests/orders.rs::l_annulation_termine_l_execution",
+        "crates/agent-windows/src/exec/mod.rs::la_descendance_suit_les_parents_sans_boucler",
+        "crates/server-tasks/tests/deploiements.rs::annuler_un_deploiement_arrete_ses_installations_en_cours"
+      ],
+      "platforms": [
+        "windows_x86_64"
+      ],
+      "missing": "Annulation et délai dépassé avec des descendants, sur Windows x86_64 réel ; la recette de l'annulation (docs/recette/lot5-annulation-windows.md) est écrite, pas jouée.",
+      "blocked_by": [],
+      "candidate": {
+        "result": "not_executed",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-21",
+      "class": "test_to_complete",
+      "functions": [
+        "FS-07"
+      ],
+      "tests": [
+        "crates/agent/tests/update.rs::un_binaire_corrompu_est_refuse_et_l_ancien_reste_intact",
+        "crates/agent/src/update/tests.rs::les_ordres_irrecevables_sont_refuses_avant_tout_telechargement"
+      ],
+      "missing": "Contrôle de signature du binaire à terminer ; dans le profil visé, ordre de mise à jour refusé (DS-06).",
+      "blocked_by": [
+        63,
+        65
+      ],
+      "candidate": {
+        "result": "blocked",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-22",
+      "class": "system_recipe",
+      "functions": [
+        "FS-07"
+      ],
+      "tests": [
+        "crates/agent/tests/update.rs::un_nouvel_agent_qui_plante_en_essai_declenche_le_retour_arriere",
+        "crates/agent/tests/update.rs::un_nouvel_agent_qui_boucle_remet_l_ancien_qui_le_rapporte",
+        "crates/agent/src/update/tests.rs::le_gardien_remet_l_ancien_binaire_quand_le_nouveau_ne_demarre_jamais",
+        "crates/agent/src/update/tests.rs::une_coupure_de_courant_a_chaque_etape_reste_recuperable",
+        "crates/agent-windows/src/update/mod.rs::la_bascule_arme_le_gardien_sur_l_ancien_binaire_avant_de_changer_le_service"
+      ],
+      "platforms": [
+        "windows_x86_64"
+      ],
+      "past_recipes": [
+        {
+          "path": "docs/recette/retour-arriere-scm.md",
+          "covered": "Windows 11 ARM64, binaires aarch64 et x86_64 émulé"
+        }
+      ],
+      "missing": "Quatre échecs sous le gestionnaire de services de Windows x86_64 réel. À requalifier si la mise à jour automatique est coupée dans le profil (DS-06).",
+      "blocked_by": [],
+      "candidate": {
+        "result": "not_executed",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-23",
+      "class": "test_to_complete",
+      "functions": [
+        "FS-07"
+      ],
+      "tests": [
+        "crates/agent/src/update/tests.rs::une_version_est_un_identifiant_sur",
+        "crates/server-core/tests/db_mises_a_jour.rs::une_version_retiree_n_est_plus_servie_meme_avec_un_jeton_valable"
+      ],
+      "missing": "Politique de version à écrire et à éprouver, ou fonction coupée dans le profil (DS-06).",
+      "blocked_by": [
+        63,
+        65
+      ],
+      "candidate": {
+        "result": "blocked",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-24",
+      "class": "existing_test",
+      "functions": [
+        "FS-02",
+        "FS-12"
+      ],
+      "tests": [
+        "crates/server-api/tests/mcp.rs::une_demande_d_action_est_liee_au_client_oauth_qui_l_a_proposee",
+        "crates/server-api/tests/ai_desktop.rs::une_session_validee_n_est_pilotee_que_par_le_client_oauth_qui_l_a_proposee",
+        "crates/server-core/tests/db_ai_actions.rs::une_demande_n_est_visible_que_du_client_oauth_qui_l_a_proposee"
+      ],
+      "missing": null,
+      "blocked_by": [],
+      "out_of_scope": {
+        "decision": "D-01, option A : MCP, OAuth et actions IA hors du profil",
+        "reference": "docs/certification/cspn/16-perimetre-et-applicabilite.md",
+        "confirmed": false
+      },
+      "candidate": {
+        "result": "not_executed",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-25",
+      "class": "system_recipe",
+      "functions": [
+        "FS-06",
+        "FS-12"
+      ],
+      "tests": [
+        "crates/server-api/tests/ai_desktop.rs::pendant_la_session_toute_ecriture_de_la_console_hors_liste_permise_est_refusee",
+        "crates/server-api/tests/ai_desktop.rs::tant_qu_un_agent_ia_tient_un_poste_la_console_de_la_personne_n_agit_pas",
+        "crates/server-api/tests/mcp.rs::l_agent_propose_et_seule_la_personne_valide_dans_la_console"
+      ],
+      "platforms": [
+        "linux_amd64"
+      ],
+      "missing": "Second facteur à la validation d'une action.",
+      "blocked_by": [
+        68
+      ],
+      "out_of_scope": {
+        "decision": "D-01, option A : MCP, OAuth et actions IA hors du profil",
+        "reference": "docs/certification/cspn/16-perimetre-et-applicabilite.md",
+        "confirmed": false
+      },
+      "candidate": {
+        "result": "blocked",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-26",
+      "class": "test_to_complete",
+      "functions": [
+        "FS-02",
+        "FS-09",
+        "FS-12"
+      ],
+      "tests": [
+        "apps/console/tests/integration/console-securite.spec.ts::inscription anonyme, autorisation, jeton et découverte répondent 404 ; aucun client créé",
+        "apps/console/tests/integration/console-securite.spec.ts::documents de découverte servis par Nitro à la racine : 404",
+        "crates/server/src/config.rs::sans_ressource_le_serveur_mcp_n_est_pas_monte"
+      ],
+      "missing": "Profil `RMM_PROFILE=cspn` : aucune fonction exclue joignable, accès antérieurs invalidés, preuve sur l'artefact.",
+      "blocked_by": [
+        65
+      ],
+      "candidate": {
+        "result": "blocked",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-27",
+      "class": "test_to_complete",
+      "functions": [
+        "FS-09"
+      ],
+      "tests": [
+        "apps/console/tests/integration/billing.spec.ts::aucune route de facturation, le reste fonctionne",
+        "apps/console/tests/unit/feedback.spec.ts::sans aucune variable : désactivé, rien à charger",
+        "apps/console/tests/unit/lead.spec.ts::sans configuration : 503 sans appel",
+        "apps/console/tests/unit/signup.spec.ts::fermée par défaut, en auto-hébergé comme en hébergé, même avec les autres réglages posés",
+        "crates/server-api/tests/usage_facturable.rs::en_auto_hebergement_la_route_n_existe_pas"
+      ],
+      "missing": "Retrait des routes et exemptions restantes, refus des agents autres que Windows x86_64, preuve sur l'artefact.",
+      "blocked_by": [
+        65
+      ],
+      "candidate": {
+        "result": "blocked",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-28",
+      "class": "test_to_complete",
+      "functions": [
+        "FS-08"
+      ],
+      "tests": [
+        "crates/server-api/tests/parc.rs::chaque_action_sensible_est_auditee_avec_acteur_cible_et_ip",
+        "crates/server-api/tests/roles.rs::les_refus_en_rafale_sont_audites_dans_une_limite",
+        "apps/console/tests/integration/impersonation.spec.ts::chaque route d’écriture de la console est refusée et auditée, les sept actions sur un membre comprises",
+        "apps/console/tests/integration/auth.spec.ts::l'action faite sous l'identité d'un autre est auditée avec l'administrateur réel (impersonatedBy)",
+        "apps/console/tests/integration/console-securite.spec.ts::chaque chemin modifiant (POST) de Better Auth est audité, ou déclaré sans audit avec sa raison"
+      ],
+      "missing": "Exhaustivité et intégrité du journal : limites connues suivies par #77.",
+      "blocked_by": [
+        77
+      ],
+      "candidate": {
+        "result": "blocked",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-29",
+      "class": "test_to_complete",
+      "functions": [
+        "FS-08",
+        "FS-11"
+      ],
+      "tests": [
+        "apps/console/tests/integration/console-securite.spec.ts::action d’administration de l’instance dont l’audit échoue : erreur AUDIT_WRITE_FAILED ; ailleurs, au mieux",
+        "crates/server-relay/src/tests.rs::base_en_echec_la_session_continue_et_l_enregistrement_est_tronque",
+        "crates/server-relay/src/tests.rs::file_saturee_la_session_n_attend_pas_et_l_enregistrement_est_tronque"
+      ],
+      "missing": "Comportement et alerte quand le journal ou son export échoue : à décider, puis à éprouver.",
+      "blocked_by": [
+        77
+      ],
+      "candidate": {
+        "result": "blocked",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-30",
+      "class": "test_to_complete",
+      "functions": [
+        "FS-08"
+      ],
+      "tests": [
+        "crates/server-core/src/db_tests.rs::la_purge_respecte_la_retention",
+        "crates/server-core/tests/db_terminal_recordings.rs::la_purge_supprime_les_enregistrements_hors_retention_et_leurs_lots",
+        "crates/server-core/tests/db_robustesse.rs::e3_l_historique_d_execution_est_purge_a_la_retention",
+        "crates/server-core/tests/db_fin_de_contrat.rs::les_donnees_sont_supprimees_a_l_echeance_et_pas_avant"
+      ],
+      "missing": "Aucun test ne joue le passage planifié : seules les suppressions elles-mêmes sont éprouvées.",
+      "blocked_by": [],
+      "candidate": {
+        "result": "not_executed",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-31",
+      "class": "test_to_complete",
+      "functions": [
+        "FS-08",
+        "FS-11"
+      ],
+      "tests": [
+        "crates/server-api/tests/terminal_recordings.rs::une_session_est_enregistree_et_relue_par_l_admin_chaque_lecture_auditee",
+        "crates/server-api/tests/terminal_recordings.rs::la_relecture_sert_chaque_lot_dans_l_ordre",
+        "crates/server-relay/src/tests.rs::au_dela_du_plafond_la_sortie_n_est_plus_enregistree_mais_les_saisies_si",
+        "crates/server-relay/src/tests.rs::au_plafond_des_saisies_la_session_est_fermee_et_rien_ne_passe_sans_trace"
+      ],
+      "missing": "Borne de taille complète d'un enregistrement.",
+      "blocked_by": [
+        73,
+        283
+      ],
+      "candidate": {
+        "result": "blocked",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-32",
+      "class": "system_recipe",
+      "functions": [
+        "FS-11"
+      ],
+      "tests": [
+        "crates/server-gateway/tests/bornes_session.rs::un_agent_trop_bavard_est_ralenti",
+        "crates/server-gateway/tests/bornes_session.rs::l_inventaire_est_borne_et_espace",
+        "crates/server-gateway/tests/load.rs::p1_p6_cent_agents_connectes_puis_reconnexion_de_masse",
+        "crates/server-gateway/tests/admission.rs::le_plafond_des_connexions_en_cours_d_admission_est_tenu_puis_libere"
+      ],
+      "platforms": [
+        "linux_amd64"
+      ],
+      "missing": "Protocole de saturation (08, § 7.6) non joué.",
+      "blocked_by": [
+        73,
+        284
+      ],
+      "candidate": {
+        "result": "blocked",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-33",
+      "class": "test_to_complete",
+      "functions": [
+        "FS-06",
+        "FS-11"
+      ],
+      "tests": [
+        "crates/protocol/tests/entrees_hostiles.rs::la_poignee_de_main_supporte_les_mutations",
+        "crates/protocol/tests/entrees_hostiles.rs::les_messages_de_controle_supportent_les_mutations",
+        "crates/protocol/tests/entrees_hostiles.rs::une_trame_de_controle_trop_grande_est_refusee_sans_allocation",
+        "crates/desktop/tests/tube_hostile.rs::le_tube_supporte_les_mutations",
+        "crates/server-relay/tests/images_hostiles.rs::les_images_supportent_les_mutations"
+      ],
+      "missing": "Campagne longue (`fuzz.yml`) jamais lancée : seule la version courte tourne à chaque CI.",
+      "blocked_by": [
+        73
+      ],
+      "candidate": {
+        "result": "blocked",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-34",
+      "class": "system_recipe",
+      "functions": [
+        "FS-01",
+        "FS-02",
+        "FS-09"
+      ],
+      "tests": [
+        "crates/server-auth/src/verifier.rs::cle_retiree_puis_panne_repetee_refusee_a_la_borne",
+        "crates/server-auth/src/verifier.rs::rotation_recouvrement_retrait_puis_redemarrage",
+        "crates/server-auth/src/verifier.rs::invalidation_refuse_aussitot_la_cle_revoquee",
+        "crates/server/tests/observabilite.rs::sighup_revoque_a_chaud_les_cles_de_jetons",
+        "apps/console/tests/integration/jwks-rotation.spec.ts::révocation d'urgence : la clé supprimée n'est plus publiée et une autre signe"
+      ],
+      "platforms": [
+        "linux_amd64"
+      ],
+      "missing": "Exercice du runbook de révocation sur une pile réelle : non joué.",
+      "blocked_by": [
+        69
+      ],
+      "candidate": {
+        "result": "blocked",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-35",
+      "class": "system_recipe",
+      "functions": [
+        "FS-09"
+      ],
+      "tests": [
+        "apps/console/tests/unit/compose-hardening.spec.ts::le contexte de Caddy exclut .env, ses copies, l’amorçage et les sauvegardes",
+        "apps/console/tests/unit/compose-cspn.spec.ts::n’embarque aucun secret et laisse vides les options hors profil"
+      ],
+      "external_steps": [
+        "Analyse de secrets (gitleaks)"
+      ],
+      "platforms": [
+        "linux_amd64"
+      ],
+      "past_recipes": [
+        {
+          "path": "docs/recette/installation-profil-cspn.md",
+          "covered": "0.17.20, par l'éditeur, quatre images"
+        }
+      ],
+      "missing": "Balayage des images et des contextes de construction du candidat, avec secrets témoins.",
+      "blocked_by": [],
+      "candidate": {
+        "result": "not_executed",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-36",
+      "class": "system_recipe",
+      "functions": [
+        "FS-07",
+        "FS-09"
+      ],
+      "tests": [
+        "tools/secrets-signature.test.mjs::aucun workflow ne remet une clé de signature hors du tag et de la demande",
+        "tools/origine-livraison.test.mjs::agents : fichiers extraits contrôlés contre le manifeste avant tout artefact et toute release",
+        "tools/entrees-figees.test.mjs::outils téléchargés par les scripts : version et SHA-256 figés, téléchargement vérifié"
+      ],
+      "platforms": [
+        "linux_amd64"
+      ],
+      "missing": "Essai réel de construction depuis une source non approuvée ; réglages de Sève à attester par son exploitant (10, § 9).",
+      "blocked_by": [
+        12
+      ],
+      "candidate": {
+        "result": "blocked",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-37",
+      "class": "existing_test",
+      "functions": [
+        "FS-07",
+        "FS-09",
+        "FS-11"
+      ],
+      "tests": [
+        "tools/exceptions.test.mjs::audit : l'échéance du jour même est encore valable, celle de la veille non",
+        "tools/exceptions.test.mjs::audit : sans date, date dépassée ou trop lointaine, refusée",
+        "tools/trivy-bloquant.test.mjs::main.yml : chaque publication au registre est précédée de Trivy bloquant sur CRITICAL"
+      ],
+      "external_steps": [
+        "Audit des dépendances Rust (RustSec)",
+        "Audit des dépendances npm (production, high)"
+      ],
+      "missing": null,
+      "blocked_by": [],
+      "candidate": {
+        "result": "not_executed",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-38",
+      "class": "existing_test",
+      "functions": [
+        "FS-10"
+      ],
+      "tests": [
+        "deploy/backup/tests/run.sh::sauvegarde complète",
+        "deploy/backup/tests/run.sh::manifeste : empreintes du certificat et de la clé, images, quatre fichiers, paquets",
+        "deploy/backup/tests/run.sh::aucun secret en clair dans la sauvegarde ni dans la sortie",
+        "deploy/backup/tests/run.sh::signature valide acceptée",
+        "deploy/backup/tests/run.sh::matériel chiffré pour une autre clé : refusé",
+        "deploy/backup/tests/run.sh::format 1 : vérifiable avec les deux clés"
+      ],
+      "missing": null,
+      "blocked_by": [],
+      "candidate": {
+        "result": "not_executed",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-39",
+      "class": "existing_test",
+      "functions": [
+        "FS-10"
+      ],
+      "tests": [
+        "deploy/backup/tests/run.sh::octet altéré : empreinte refusée",
+        "deploy/backup/tests/run.sh::manifeste altéré : signature refusée",
+        "deploy/backup/tests/run.sh::manifeste re-signé par l'attaquant : refusé",
+        "deploy/backup/tests/run.sh::restauration d'une sauvegarde forgée : refusée",
+        "deploy/backup/tests/run.sh::sauvegarde de plus de 30 jours : refusée par défaut",
+        "deploy/backup/tests/run.sh::--sans-signature : arrêt après l'affichage des images"
+      ],
+      "missing": null,
+      "blocked_by": [],
+      "candidate": {
+        "result": "not_executed",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-40",
+      "class": "system_recipe",
+      "functions": [
+        "FS-09",
+        "FS-10"
+      ],
+      "tests": [
+        "deploy/backup/tests/run.sh::ordre : create, matériel, base, démarrage, contrôle de l'empreinte",
+        "deploy/backup/tests/run.sh::restauration complète sur pile vierge",
+        "crates/server-gateway/tests/renouvellement_identites.rs::le_materiel_sauvegarde_ramene_le_parc_apres_un_demarrage_a_vide"
+      ],
+      "platforms": [
+        "linux_amd64"
+      ],
+      "performed_by": "third_party",
+      "past_recipes": [
+        {
+          "path": "docs/recette/sauvegarde-b3.md",
+          "covered": "27 novembre 2026, poste local, une machine"
+        },
+        {
+          "path": "docs/recette/installation-restauration-vm-linux.md",
+          "covered": "commit dae3b3a, par l'éditeur, arm64"
+        }
+      ],
+      "missing": "Restauration du candidat sur une seconde pile vierge, avec des agents Windows qui reviennent, par un tiers (#79).",
+      "blocked_by": [],
+      "candidate": {
+        "result": "not_executed",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-41",
+      "class": "system_recipe",
+      "functions": [
+        "FS-04",
+        "FS-05",
+        "FS-09",
+        "FS-10"
+      ],
+      "tests": [
+        "crates/agent/tests/renouvellement_identites.rs::une_nouvelle_cle_serveur_exige_l_effacement_de_l_ancienne_sur_le_poste",
+        "crates/agent/tests/renouvellement_identites.rs::un_agent_absent_pendant_le_renouvellement_reste_bloque_a_son_retour",
+        "crates/server-gateway/tests/renouvellement_identites.rs::un_poste_remis_en_confiance_garde_sa_machine_et_refuse_l_ancien_materiel",
+        "crates/recovery/tests/ceremonie.rs::les_demandes_piegees_sont_refusees_sans_rien_ecrire"
+      ],
+      "platforms": [
+        "linux_amd64",
+        "windows_x86_64"
+      ],
+      "missing": "Exercices de perte et de compromission des clés, avec la transition d'identité du serveur, en cours de développement.",
+      "blocked_by": [
+        69,
+        70
+      ],
+      "candidate": {
+        "result": "blocked",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-42",
+      "class": "existing_test",
+      "functions": [
+        "FS-06",
+        "FS-08"
+      ],
+      "tests": [
+        "crates/server-core/tests/db_robustesse.rs::s8_les_arguments_d_une_version_corrigee_puis_relancee_sont_audites",
+        "crates/server-tasks/tests/deploiements.rs::apres_relancer_un_ancien_resultat_ne_clot_pas_la_nouvelle_tentative"
+      ],
+      "missing": null,
+      "blocked_by": [],
+      "candidate": {
+        "result": "not_executed",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-43",
+      "class": "system_recipe",
+      "functions": [
+        "FS-08",
+        "FS-09"
+      ],
+      "tests": [
+        "crates/server/tests/observabilite.rs::aucun_secret_dans_les_journaux",
+        "crates/server-api/tests/executions.rs::les_parametres_d_un_script_partent_en_variables_et_les_secrets_ne_sont_jamais_conserves",
+        "apps/console/tests/unit/ip-filter.spec.ts::journal des refus : ni chaîne de requête, ni jeton de réinitialisation, ni identifiant d’invitation",
+        "crates/server-core/src/db_tests.rs::s11_le_jeton_est_stocke_hache"
+      ],
+      "platforms": [
+        "linux_amd64",
+        "windows_x86_64"
+      ],
+      "past_recipes": [
+        {
+          "path": "docs/recette/installation-profil-cspn.md",
+          "covered": "0.17.20, par l'éditeur, journaux du serveur seulement"
+        }
+      ],
+      "missing": "Relecture des journaux réels du serveur, du proxy et de l'agent Windows, jetons compris.",
+      "blocked_by": [],
+      "candidate": {
+        "result": "not_executed",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-44",
+      "class": "system_recipe",
+      "functions": [
+        "FS-04",
+        "FS-06",
+        "FS-09",
+        "FS-11"
+      ],
+      "tests": [
+        "crates/agent-windows/src/install/mod.rs::le_jeton_en_argument_est_refuse"
+      ],
+      "platforms": [
+        "windows_x86_64"
+      ],
+      "past_recipes": [
+        {
+          "path": "docs/recette/lot-x86_64-windows.md",
+          "covered": "commit 8c468c6, agent non signé"
+        }
+      ],
+      "missing": "Campagne complète de l'agent signé sur Windows x86_64 réel, seul système admis dans le profil (DS-04).",
+      "blocked_by": [],
+      "candidate": {
+        "result": "not_executed",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-45",
+      "class": "system_recipe",
+      "functions": [
+        "FS-09"
+      ],
+      "tests": [],
+      "platforms": [
+        "linux_amd64"
+      ],
+      "performed_by": "third_party",
+      "missing": "Parcours complet par un relecteur extérieur, avec les seuls guides (#79).",
+      "blocked_by": [],
+      "candidate": {
+        "result": "not_executed",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    },
+    {
+      "id": "TEST-46",
+      "class": "cesti",
+      "functions": [
+        "FS-01",
+        "FS-02",
+        "FS-03",
+        "FS-04",
+        "FS-05",
+        "FS-06",
+        "FS-07",
+        "FS-08",
+        "FS-09",
+        "FS-10",
+        "FS-11"
+      ],
+      "tests": [],
+      "missing": "Revue du paquet final avec le laboratoire, après le gel. Aucun CESTI n'est choisi.",
+      "blocked_by": [],
+      "candidate": {
+        "result": "not_executed",
+        "evidence": []
+      },
+      "independent": {
+        "result": "not_executed",
+        "evidence": []
+      }
+    }
+  ],
+  "regressions": [
+    {
+      "subject": "Contrôle de l'organisation dans une écriture de la couche d'accès aux données",
+      "tests": [
+        "crates/server-core/tests/c3_etancheite.rs::c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b"
+      ],
+      "before": "r_9z4v0yzc01nu1ui9",
+      "after": "r_qw0zs7pt9handobh"
+    },
+    {
+      "subject": "Toute fonction à portée d'organisation appelée par le test C3",
+      "tests": [
+        "crates/server-core/tests/c3_etancheite.rs::c3_meta_toute_fonction_a_portee_d_organisation_est_appelee_par_le_test"
+      ],
+      "before": "r_9z4v0yzc01nu1ui9",
+      "after": "r_qw0zs7pt9handobh"
+    }
+  ]
+}

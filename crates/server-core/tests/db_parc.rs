@@ -144,6 +144,70 @@ async fn la_consommation_d_un_jeton_est_atomique() {
     );
 }
 
+/// Deux organisations consomment leur jeton en même temps : chacune garde son plafond, et chaque
+/// machine rejoint l'organisation et le groupe du jeton présenté, jamais ceux de l'autre.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn des_enrolements_concurrents_restent_dans_l_organisation_de_leur_jeton() {
+    let db = database().await;
+    let mut tenants = Vec::new();
+    for prefix in ["A", "B"] {
+        let scope = owner(&random_org());
+        let g = group(&db, &scope, "Postes").await;
+        let (token, secret) = db
+            .create_enrollment_token(&scope, token_request(g.id, 3, Duration::hours(1)))
+            .await
+            .expect("jeton");
+        tenants.push((prefix, scope, g.id, token.id, secret.expose().to_owned()));
+    }
+    let mut tasks = Vec::new();
+    for i in 0..8 {
+        for (prefix, scope, group_id, _, secret) in &tenants {
+            let (db, secret, org, group_id) = (
+                db.clone(),
+                secret.clone(),
+                scope.org_id().clone(),
+                *group_id,
+            );
+            let hostname = format!("PC-{prefix}-{i}");
+            tasks.push(tokio::spawn(async move {
+                match db
+                    .enroll_agent(&secret, &random_key(), &agent_info(&hostname))
+                    .await
+                {
+                    Ok(session) => {
+                        assert_eq!(session.scope.org_id(), &org, "{hostname} : organisation");
+                        assert_eq!(session.machine.group_id, group_id, "{hostname} : groupe");
+                    }
+                    Err(Error::EnrollmentRefused) => {}
+                    Err(other) => panic!("erreur inattendue : {other:?}"),
+                }
+            }));
+        }
+    }
+    for task in tasks {
+        task.await.expect("tâche");
+    }
+    for (prefix, scope, _, token, _) in &tenants {
+        let used = db
+            .get_enrollment_token(scope, *token)
+            .await
+            .expect("jeton")
+            .use_count;
+        assert_eq!(used, 3, "organisation {prefix} : plafond du jeton");
+        let machines = db
+            .list_machines(scope, &MachineFilter::default(), PageRequest::first(50))
+            .await
+            .expect("machines");
+        assert_eq!(machines.items.len(), 3, "organisation {prefix} : machines");
+        let own = format!("PC-{prefix}-");
+        assert!(
+            machines.items.iter().all(|m| m.hostname.starts_with(&own)),
+            "organisation {prefix} : machine de l'autre organisation"
+        );
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
 async fn un_agent_deja_enrole_ne_consomme_pas_d_usage_et_un_agent_desactive_est_refuse() {

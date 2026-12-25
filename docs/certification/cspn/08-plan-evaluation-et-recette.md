@@ -35,7 +35,7 @@ Les tests d'injection, de charge et de fichiers malformés sont conduits uniquem
 
 ## 3. Catalogue de tests à compléter et à exécuter
 
-Chaque ligne exige un résultat constaté, pas simplement l'existence d'une assertion. Les paramètres précis, seuils et formats d'erreur seront arrêtés avant exécution.
+Chaque ligne exige un résultat constaté, pas simplement l'existence d'une assertion. Le classement de chaque cas, ses tests et son résultat sont tenus dans [20](20-preuves-et-couverture.md). Les paramètres précis, seuils et formats d'erreur seront arrêtés avant exécution.
 
 | ID | Cas et préconditions | Résultat attendu / preuve | Support existant ou travail |
 | --- | --- | --- | --- |

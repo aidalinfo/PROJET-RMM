@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "type": "seve_run",
+  "id": "r_9z4v0yzc01nu1ui9",
+  "workflow": ".seve/workflows/tache.yml",
+  "event": "snapshot",
+  "attempt": 1,
+  "commit": "1d700ea6d608c0b8eda36088962a13def03a10f0",
+  "status": "failed",
+  "started_at": "2026-12-25T18:48:31.487Z",
+  "finished_at": "2026-12-25T18:59:29.084Z",
+  "platform": [
+    "amd64",
+    "linux"
+  ],
+  "commands_from": {
+    "path": ".seve/workflows/checks.yml",
+    "commit": "1d700ea6d608c0b8eda36088962a13def03a10f0",
+    "sha256": "24baab21b976b772f74ac80f585111299714a8ce96b120de238dae51b52ba75c"
+  },
+  "logs": {
+    "j_my3cg10mv19256dmvr": {
+      "stdout": {
+        "sha256": "8167393c93c7570e873cc5c82489d12ccf7a4984c35420def8744547c1464784",
+        "bytes": 86572
+      },
+      "stderr": {
+        "sha256": "63176c28d49234ec3b0210d5589edc497dea00ba009cba494864beccee9d8a8c",
+        "bytes": 18336
+      }
+    },
+    "j_my3cg10s4jft880xsf": {
+      "stdout": {
+        "sha256": "c2cadae6b6b854cc3d3157707ab6d1be10696600b7283d2a21167c9ee4b6ba66",
+        "bytes": 4567
+      },
+      "stderr": {
+        "sha256": "4e6427a8363142f21e18d178813590dfbfe2e63d717a1d9d8ec9dd2850cf6250",
+        "bytes": 11879
+      }
+    }
+  },
+  "steps": [
+    {
+      "name": "Tests Rust · serveur et reste du workspace",
+      "job": "checks / rust",
+      "command": "cargo test --workspace --locked --exclude rmm-protocol --exclude rmm-desktop --exclude rmm-agent-linux --exclude rmm-agent-macos --exclude rmm-agent-windows --exclude rmm-agent --exclude rmm-agent-windows-host --exclude rmm-agent-android",
+      "status": "failed",
+      "fingerprint": "1088872b5b03cf3f34c51350475e5ec7806e91c8d7681ff5c1fa11e929711398",
+      "log": "j_my3cg10mv19256dmvr",
+      "origin": null
+    },
+    {
+      "name": "Tests base de données (server-core)",
+      "job": "checks / rust-db",
+      "command": "cargo test -p rmm-server-core --locked -- --ignored",
+      "status": "failed",
+      "fingerprint": "d3caa0c31c1c281499931019d5c6e701713d3af0929643866e6921d3153ad089",
+      "log": "j_my3cg10s4jft880xsf",
+      "origin": null
+    }
+  ],
+  "tests": {
+    "crates/server-core/tests/c3_etancheite.rs::c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b": {
+      "result": "failed",
+      "step": 1
+    },
+    "crates/server-core/tests/c3_etancheite.rs::c3_meta_toute_fonction_a_portee_d_organisation_est_appelee_par_le_test": {
+      "result": "failed",
+      "step": 0
+    }
+  }
+}

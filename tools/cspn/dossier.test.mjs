@@ -43,8 +43,8 @@ test('relativeLinks ignore URL, ancres seules et courriels, et retire l\'ancre',
 
 test('un document modifié sans recalcul est refusé, puis --write le remet d\'aplomb', (t) => {
   const root = copy(t)
-  // Liens vers le code : hors de la copie, on ne garde que les écarts d'empreinte.
-  const hashErrors = () => checkDossier(root).filter((e) => !e.includes(' : lien '))
+  // Liens et tests cités : le code est hors de la copie, on ne garde que les écarts d'empreinte.
+  const hashErrors = () => checkDossier(root).filter((e) => !e.includes(' : lien ') && !e.includes(' : fichier absent') && !/ : recette \S+ absente$/.test(e))
   assert.deepEqual(hashErrors(), [])
   appendFileSync(join(root, DOSSIER, '00-synthese-audit.md'), '\nAjout.\n')
   assert.deepEqual(hashErrors(), [`${DOSSIER}/00-synthese-audit.md : empreinte ou taille différente du manifeste (node tools/cspn/dossier.mjs --write)`])

@@ -102,14 +102,14 @@
     },
     {
       "path": "docs/certification/cspn/08-plan-evaluation-et-recette.md",
-      "sha256": "588c9a646ba1b6ee11e5217c5d33aee4823c9df8f9895aaf08e093ac16b79a9b",
-      "bytes": 25506,
+      "sha256": "c2666504198a758c21c0b38f3e2b93af089979d6df907cf9d3979fb57cb0210f",
+      "bytes": 25613,
       "status": "draft_not_approved"
     },
     {
       "path": "docs/certification/cspn/09-matrice-exigences-preuves.md",
-      "sha256": "9a7806cc3d2d36a7f591990a90cedb0ca7bb468bd01a168c764ef05d6c7ee8e0",
-      "bytes": 46772,
+      "sha256": "04264d8accbf1ad3ccd9df86c19bc5e3d3c8c6ddecd133144f45b2f5cc0de0b9",
+      "bytes": 46998,
       "status": "draft_not_approved"
     },
     {
@@ -155,9 +155,45 @@
       "status": "draft_not_approved"
     },
     {
+      "path": "docs/certification/cspn/20-couverture-des-essais.json",
+      "sha256": "3c1a83757a506edf56f2cbcfe7b1fa6f0d4dcc9260095d464d99f3b237af3ad6",
+      "bytes": 54094,
+      "status": "draft_not_approved"
+    },
+    {
+      "path": "docs/certification/cspn/20-preuves-et-couverture.md",
+      "sha256": "8eb603228777bd666e610775c70056d5c50495d965db7ac830ae941372c9885a",
+      "bytes": 44353,
+      "status": "draft_not_approved"
+    },
+    {
       "path": "docs/certification/cspn/README.md",
-      "sha256": "87e4b3464142d37861ccc1742853f562fef5bad97ddf3af88e0f939aff0a2ccd",
-      "bytes": 9825,
+      "sha256": "5038ed919e19c1d482051b3efe9d3eba459892b13b4e361bfd1da8a30bc29598",
+      "bytes": 10321,
+      "status": "draft_not_approved"
+    },
+    {
+      "path": "docs/certification/cspn/preuves/README.md",
+      "sha256": "9cd4e03dbdef4d64aef2006f1ddf59941c403be07f6af18ccb75158e9e8c36fc",
+      "bytes": 417,
+      "status": "draft_not_approved"
+    },
+    {
+      "path": "docs/certification/cspn/preuves/r_9z4v0yzc01nu1ui9.json",
+      "sha256": "a6004892969300c2933590e97f6c29a3b96be522dd3a51d645a48d00ca356fc5",
+      "bytes": 2462,
+      "status": "draft_not_approved"
+    },
+    {
+      "path": "docs/certification/cspn/preuves/r_gapwr6coakhi7y0t.json",
+      "sha256": "5d0b5ac2e8ed265fa4fee3cc4b2387a1ed475a8040d2d5c0f94ddf24abc16111",
+      "bytes": 53442,
+      "status": "draft_not_approved"
+    },
+    {
+      "path": "docs/certification/cspn/preuves/r_qw0zs7pt9handobh.json",
+      "sha256": "db36d30d95ddd96a727289030aa81d7b2dc03bedb930511ca8559361a2d6603e",
+      "bytes": 5298,
       "status": "draft_not_approved"
     }
   ],
@@ -952,12 +988,12 @@
       },
       {
         "id": "TEST-08",
-        "status": "not_executed_in_this_preparation",
+        "status": "blocked",
         "evidence": []
       },
       {
         "id": "TEST-09",
-        "status": "not_executed_in_this_preparation",
+        "status": "blocked",
         "evidence": []
       },
       {
@@ -977,7 +1013,7 @@
       },
       {
         "id": "TEST-13",
-        "status": "not_executed_in_this_preparation",
+        "status": "blocked",
         "evidence": []
       },
       {
@@ -1002,7 +1038,7 @@
       },
       {
         "id": "TEST-18",
-        "status": "not_executed_in_this_preparation",
+        "status": "blocked",
         "evidence": []
       },
       {
@@ -1017,7 +1053,7 @@
       },
       {
         "id": "TEST-21",
-        "status": "not_executed_in_this_preparation",
+        "status": "blocked",
         "evidence": []
       },
       {
@@ -1027,7 +1063,7 @@
       },
       {
         "id": "TEST-23",
-        "status": "not_executed_in_this_preparation",
+        "status": "blocked",
         "evidence": []
       },
       {
@@ -1037,27 +1073,27 @@
       },
       {
         "id": "TEST-25",
-        "status": "not_executed_in_this_preparation",
+        "status": "blocked",
         "evidence": []
       },
       {
         "id": "TEST-26",
-        "status": "not_executed_in_this_preparation",
+        "status": "blocked",
         "evidence": []
       },
       {
         "id": "TEST-27",
-        "status": "not_executed_in_this_preparation",
+        "status": "blocked",
         "evidence": []
       },
       {
         "id": "TEST-28",
-        "status": "not_executed_in_this_preparation",
+        "status": "blocked",
         "evidence": []
       },
       {
         "id": "TEST-29",
-        "status": "not_executed_in_this_preparation",
+        "status": "blocked",
         "evidence": []
       },
       {
@@ -1067,22 +1103,22 @@
       },
       {
         "id": "TEST-31",
-        "status": "not_executed_in_this_preparation",
+        "status": "blocked",
         "evidence": []
       },
       {
         "id": "TEST-32",
-        "status": "not_executed_in_this_preparation",
+        "status": "blocked",
         "evidence": []
       },
       {
         "id": "TEST-33",
-        "status": "not_executed_in_this_preparation",
+        "status": "blocked",
         "evidence": []
       },
       {
         "id": "TEST-34",
-        "status": "not_executed_in_this_preparation",
+        "status": "blocked",
         "evidence": []
       },
       {
@@ -1092,7 +1128,7 @@
       },
       {
         "id": "TEST-36",
-        "status": "not_executed_in_this_preparation",
+        "status": "blocked",
         "evidence": []
       },
       {
@@ -1117,7 +1153,7 @@
       },
       {
         "id": "TEST-41",
-        "status": "not_executed_in_this_preparation",
+        "status": "blocked",
         "evidence": []
       },
       {

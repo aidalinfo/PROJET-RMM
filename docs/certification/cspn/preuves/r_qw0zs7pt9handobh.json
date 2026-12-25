@@ -1,0 +1,146 @@
+{
+  "schema_version": 1,
+  "type": "seve_run",
+  "id": "r_qw0zs7pt9handobh",
+  "workflow": ".seve/workflows/tache.yml",
+  "event": "snapshot",
+  "attempt": 1,
+  "commit": "5eac93f7b96e4ddb9029efa3cd7ff1b58800c559",
+  "status": "passed",
+  "started_at": "2026-12-25T19:22:47.287Z",
+  "finished_at": "2026-12-25T19:32:54.496Z",
+  "platform": [
+    "amd64",
+    "linux"
+  ],
+  "commands_from": {
+    "path": ".seve/workflows/checks.yml",
+    "commit": "5eac93f7b96e4ddb9029efa3cd7ff1b58800c559",
+    "sha256": "82d7dde465b3e8348b407cb5bf616637c6bbe44b18e655892ecd9e3ceec043db"
+  },
+  "logs": {
+    "j_my38nrhu78e4swjuxf": {
+      "stdout": {
+        "sha256": "ab9e40b3e7b1d0f8231682347d93d6cc8f82334204787ec2ef466d58062a29b4",
+        "bytes": 6667
+      },
+      "stderr": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytes": 0
+      }
+    },
+    "j_my3cuooahi8k94dwek": {
+      "stdout": {
+        "sha256": "cc68bc9b817a7d15ba98f2f802d2b6eb245557a4a11a5c4ee656cb333df49023",
+        "bytes": 86262
+      },
+      "stderr": {
+        "sha256": "b392263a443719c9fff3adb87edd45a31fdfeec5d169d166557ffa0fb5ddfc84",
+        "bytes": 29076
+      }
+    },
+    "j_my3cuooddlvydhiclk": {
+      "stdout": {
+        "sha256": "750f806dbfb69dab131109d19d20851d4b4da2b3da58b6f3fa0198d535671239",
+        "bytes": 30513
+      },
+      "stderr": {
+        "sha256": "930e41e7fedbeb8556b7b267685ce26d6007f1096b7d0d89ad3f248e16cc5422",
+        "bytes": 36003
+      }
+    },
+    "j_my3do36qblh6flnsvr": {
+      "stdout": {
+        "sha256": "a87e561d341d215ee30c24f54d294da2adc678ac7eb236953930ebd8ce16a987",
+        "bytes": 5101
+      },
+      "stderr": {
+        "sha256": "35e713b440ccda6dfdac730cac2460ed2f83538b99740d2391a8c68e80f9a353",
+        "bytes": 399
+      }
+    }
+  },
+  "steps": [
+    {
+      "name": "Tests Rust · serveur et reste du workspace",
+      "job": "checks / rust",
+      "command": "cargo test --workspace --locked --exclude rmm-protocol --exclude rmm-desktop --exclude rmm-agent-linux --exclude rmm-agent-macos --exclude rmm-agent-windows --exclude rmm-agent --exclude rmm-agent-windows-host --exclude rmm-agent-android",
+      "status": "proven",
+      "fingerprint": "1fc92b188677ebe174a242c3b5a3d72a4a7944587816afa2dfbdbcca2c1a021e",
+      "log": "j_my3cuooahi8k94dwek",
+      "origin": {
+        "job": "j_my3cuooahi8k94dwek",
+        "run": "r_leqq5x9b37xcnfge",
+        "commit": "8a18bf8cacca7b9cd8909edd10610f7786748cb4",
+        "finished_at": "2026-12-25T19:22:04.910Z"
+      }
+    },
+    {
+      "name": "Tests base de données (server-core)",
+      "job": "checks / rust-db",
+      "command": "cargo test -p rmm-server-core --locked -- --ignored",
+      "status": "proven",
+      "fingerprint": "56eff2e8ef4324465a487ee21f05a69b10cfe58f019b0f2c24e50a8659dfefdf",
+      "log": "j_my3cuooddlvydhiclk",
+      "origin": {
+        "job": "j_my3cuooddlvydhiclk",
+        "run": "r_leqq5x9b37xcnfge",
+        "commit": "8a18bf8cacca7b9cd8909edd10610f7786748cb4",
+        "finished_at": "2026-12-25T19:22:04.910Z"
+      }
+    },
+    {
+      "name": "Paquet de livraison et versions retirées (tests)",
+      "job": "checks / version",
+      "command": "node --test tools/release/verifier-dist.test.mjs tools/release/versions-retirees.test.mjs tools/release/paquet-livraison.test.mjs",
+      "status": "proven",
+      "fingerprint": "6e595771bf279915e69d547daca7983965f98d4a71ea170c8320a3c2ee5ff4e4",
+      "log": "j_my38nrhu78e4swjuxf",
+      "origin": {
+        "job": "j_my38nrhu78e4swjuxf",
+        "run": "r_8cdtcfmju92pq1o5",
+        "commit": "b0a80f1a5c46a2d0120d58dd65a8dd872df796aa",
+        "finished_at": "2026-12-25T17:05:42.773Z"
+      }
+    },
+    {
+      "name": "Origine des artefacts livrés (contrôle statique)",
+      "job": "checks / audit",
+      "command": "node --test tools/origine-livraison.test.mjs",
+      "status": "passed",
+      "fingerprint": "9a5a3c96d91b1bec270f702ae357ee59bae65917b9440a5a596151da06d29344",
+      "log": "j_my3do36qblh6flnsvr",
+      "origin": null
+    }
+  ],
+  "tests": {
+    "crates/server-core/tests/c3_etancheite.rs::c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b": {
+      "result": "passed",
+      "step": 1
+    },
+    "crates/server-core/tests/c3_etancheite.rs::c3_meta_toute_fonction_a_portee_d_organisation_est_appelee_par_le_test": {
+      "result": "passed",
+      "step": 0
+    },
+    "crates/server-core/tests/db_parc.rs::des_enrolements_concurrents_restent_dans_l_organisation_de_leur_jeton": {
+      "result": "passed",
+      "step": 1
+    },
+    "tools/origine-livraison.test.mjs::agents : fichiers extraits contrôlés contre le manifeste avant tout artefact et toute release": {
+      "result": "passed",
+      "step": 3
+    },
+    "tools/release/paquet-livraison.test.mjs::paquet assemblé : tout changement est vu": {
+      "result": "passed",
+      "step": 2
+    },
+    "tools/release/paquet-livraison.test.mjs::signatures : paquet modifié refusé avant tout outil ; nom forgé jamais passé à tar comme option": {
+      "result": "passed",
+      "step": 2
+    },
+    "tools/release/verifier-dist.test.mjs::binaire remplacé après le manifeste : refusé, même de taille égale": {
+      "result": "passed",
+      "step": 2
+    }
+  }
+}

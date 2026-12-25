@@ -10,10 +10,13 @@
 //   - les cas d'essai du plan (08, lignes `| TEST-NN |`) et ceux du manifeste sont les mêmes ;
 //   - chaque chantier enfant du manifeste figure dans le registre des issues (14) ;
 //   - le candidat (`candidate.version`, `tag`, `source_commit`) est vide, ou inscrit en entier, comme chaque
-//     candidat qu'il a remplacé (`candidate.replaced_candidates`).
+//     candidat qu'il a remplacé (`candidate.replaced_candidates`) ;
+//   - la couverture des essais (20) tient : tests cités présents, résultats adossés à une fiche, tableaux à
+//     jour (tools/cspn/couverture.mjs). Dès qu'une date de gel est inscrite, la revue de gel doit passer.
 //
 //   node tools/cspn/dossier.mjs --check   # contrôle, code 1 et liste des écarts sinon
-//   node tools/cspn/dossier.mjs --write   # recalcule empreintes et tailles des documents du manifeste
+//   node tools/cspn/dossier.mjs --write   # recalcule tableaux de couverture, empreintes et tailles du manifeste
+//   node tools/cspn/dossier.mjs --gel     # revue de gel : code 1 tant qu'une fonction revendiquée n'est pas prouvée
 //   node tools/cspn/dossier.mjs --candidat --version 1.2.4 --commit <sha complet> [--remplace 1.2.3] [--simulation]
 //                                         # inscrit le candidat décidé par l'éditeur (code 1 : refus, rien n'est écrit)
 import { spawnSync } from 'node:child_process'
@@ -25,6 +28,7 @@ import { fileURLToPath } from 'node:url'
 import { PublishError } from '../release/errors.mjs'
 import { COMMIT } from '../release/verifier-dist.mjs'
 import { assertNotRetired, loadRetired, VERSION } from '../release/versions-retirees.mjs'
+import { checkCoverage, freezeReview, proofFiles, refreshCoverage } from './couverture.mjs'
 
 export const DOSSIER = 'docs/certification/cspn'
 export const MANIFEST = `${DOSSIER}/13-manifeste-evaluation.json`
@@ -33,12 +37,13 @@ const REGISTER = `${DOSSIER}/14-registre-issues.md`
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
 
-/** Documents du dossier (chemins depuis la racine du dépôt, triés), manifeste exclu. */
+/** Documents du dossier et fiches de preuve (chemins depuis la racine du dépôt, triés), manifeste exclu. */
 export function dossierFiles (root) {
   return readdirSync(join(root, DOSSIER), { withFileTypes: true })
     .filter((e) => e.isFile())
     .map((e) => `${DOSSIER}/${e.name}`)
     .filter((path) => path !== MANIFEST)
+    .concat(proofFiles(root).filter((path) => !path.endsWith('/')))
     .sort()
 }
 
@@ -190,18 +195,20 @@ export function checkDossier (root) {
     checkTests(root, manifest, errors)
     checkIssues(root, manifest, errors)
     checkCandidate(manifest, errors)
+    checkCoverage(root, manifest, errors)
   }
   checkLinks(root, errors)
   return errors
 }
 
 /**
- * Recalcule empreinte et taille de chaque document du dossier dans le manifeste. Un document nouveau
- * est ajouté avec le statut `draft_not_approved` ; un document disparu est retiré. Statuts conservés.
+ * Réécrit les tableaux de couverture, puis recalcule empreinte et taille de chaque document du dossier dans
+ * le manifeste. Un document nouveau est ajouté avec le statut `draft_not_approved` ; un document disparu est retiré. Statuts conservés.
  */
 export function refreshManifest (root) {
   const file = join(root, MANIFEST)
   const manifest = JSON.parse(readFileSync(file, 'utf8'))
+  refreshCoverage(root, manifest)
   const previous = new Map((manifest.documents ?? []).map((d) => [d.path, d]))
   manifest.documents = dossierFiles(root).map((path) => {
     const bytes = readFileSync(join(root, path))
@@ -290,7 +297,7 @@ export function inscribeCandidate (root, { version, commit, replaces, simulate =
   return { changes, replaced: current }
 }
 
-const USAGE = `usage : node tools/cspn/dossier.mjs --check | --write
+const USAGE = `usage : node tools/cspn/dossier.mjs --check | --write | --gel
         node tools/cspn/dossier.mjs --candidat --version <x.y.z> --commit <sha complet> [--remplace <x.y.z>] [--simulation]`
 
 const CANDIDATE_OPTIONS = { '--version': 'version', '--commit': 'commit', '--remplace': 'replaces' }
@@ -322,6 +329,17 @@ function main (root, [mode, ...rest]) {
       return 1
     }
     console.log('dossier CSPN : cohérent')
+    return 0
+  }
+  if (mode === '--gel' && rest.length === 0) {
+    const errors = checkDossier(root)
+    if (errors.length === 0) errors.push(...freezeReview(root))
+    if (errors.length > 0) {
+      for (const e of errors) console.error(`✗ ${e}`)
+      console.error(`revue de gel : refusée, ${errors.length} point(s) à lever`)
+      return 1
+    }
+    console.log('revue de gel : chaque fonction revendiquée est prouvée sur le candidat. Le gel reste une décision humaine.')
     return 0
   }
   const options = mode === '--candidat' ? candidateOptions(rest) : null

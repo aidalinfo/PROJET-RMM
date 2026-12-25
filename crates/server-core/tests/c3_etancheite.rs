@@ -12,6 +12,7 @@ mod common;
 
 use std::collections::BTreeSet;
 use std::net::IpAddr;
+use std::path::Path;
 
 use common::*;
 use rmm_protocol::command::{CommandFinished, CommandStatus, ExecContext, OutputStream, Shell};
@@ -25,6 +26,7 @@ use rmm_server_core::ip::IpDecision;
 use rmm_server_core::repo::agent_updates::{
     CampaignStatus, CampaignTargets, NewAgentRelease, NewCampaign, UpdateTargetStatus,
 };
+use rmm_server_core::repo::ai_access::AiAccessSettings;
 use rmm_server_core::repo::ai_actions::{
     AiActionFilter, AiActionOutcome, AiActionStatus, AiActionTargets, NewAiActionRequest,
     NewAiDesktopRequest,
@@ -207,6 +209,17 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
     let groups = db.list_groups(&a, page()).await.expect("list_groups");
     assert!(groups.items.iter().all(|g| g.id != group_b.id));
     assert_eq!(groups.items.len(), 1);
+    // Un nom de groupe n'est unique que dans son organisation : A peut reprendre celui de B et obtient
+    // son propre groupe, invisible de B. Celui de B reste intact (vérifié en fin de test).
+    let homonym = db
+        .create_group(&a, "Comptabilité", ConsentMode::Notify)
+        .await
+        .expect("groupe homonyme de A");
+    assert_ne!(homonym.id, group_b.id);
+    assert_not_found(db.get_group(&b, homonym.id).await, "get_group (homonyme)");
+    db.delete_group(&a, homonym.id)
+        .await
+        .expect("suppression du groupe homonyme");
     covered.insert("machine_groups");
 
     // --- machines
@@ -844,6 +857,37 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
     db.set_ai_access(&a, false).await.expect("accès IA de A");
     assert!(db.ai_access(&b).await.expect("accès IA de B"));
     assert!(!db.ai_access(&a).await.expect("accès IA de A"));
+    // Les réglages complets (actions, dépannage visuel) aussi, dans les deux sens.
+    let ai_b = AiAccessSettings {
+        enabled: true,
+        actions_enabled: true,
+        desktop_enabled: true,
+    };
+    db.set_ai_access_settings(&b, ai_b)
+        .await
+        .expect("réglages IA de B");
+    assert_eq!(
+        db.ai_access_settings(&a).await.expect("réglages IA de A"),
+        AiAccessSettings::default(),
+        "A lit les réglages des agents IA de B"
+    );
+    db.set_ai_access_settings(
+        &a,
+        AiAccessSettings {
+            enabled: true,
+            ..AiAccessSettings::default()
+        },
+    )
+    .await
+    .expect("réglages IA de A");
+    assert_eq!(
+        db.ai_access_settings(&b).await.expect("réglages IA de B"),
+        ai_b,
+        "A a changé les réglages des agents IA de B"
+    );
+    db.set_ai_access_settings(&a, AiAccessSettings::default())
+        .await
+        .expect("réglages IA de A");
     covered.insert("org_ai_access");
 
     // --- agent_download_pages (ADR 0027) : la page de B ne se lit, ne se règle ni ne se régénère
@@ -1193,6 +1237,29 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
     )
     .await
     .expect("enregistrement B");
+    // Créer dans A un enregistrement qui désigne la machine de B : refusé, rien n'est écrit (la table
+    // n'a pas de clé étrangère vers les machines, c'est l'écriture qui le vérifie).
+    let forged = uuid::Uuid::new_v4();
+    assert_not_found(
+        db.create_terminal_recording(
+            &a,
+            &NewTerminalRecording {
+                id: forged,
+                machine_id: machine_b,
+                opened_at: OffsetDateTime::now_utc(),
+                shell: Shell::PowerShell,
+                context: ExecContext::System,
+                cols: 120,
+                rows: 30,
+            },
+        )
+        .await,
+        "create_terminal_recording",
+    );
+    assert_not_found(
+        db.get_terminal_recording(&a, forged).await,
+        "get_terminal_recording (enregistrement refusé)",
+    );
     let progress_b = RecordingProgress {
         bytes_out: 6,
         bytes_in: 0,
@@ -1333,6 +1400,82 @@ async fn c3_meta_toute_table_avec_organization_id_est_couverte_par_le_test() {
     assert_eq!(
         all, scoped,
         "une table du schéma rmm n'a pas de colonne organization_id"
+    );
+}
+
+/// Texte sans ses lignes de commentaire : un nom cité dans un commentaire ne vaut pas un appel.
+fn without_comments(source: &str) -> String {
+    source
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("//"))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Fonctions publiques de `dir` (et de ses sous-répertoires) qui reçoivent une portée
+/// d'organisation, lues dans le code : aucune liste à tenir à la main.
+fn scoped_functions(dir: &Path, found: &mut BTreeSet<String>) {
+    for entry in std::fs::read_dir(dir).expect("répertoire des sources") {
+        let path = entry.expect("entrée du répertoire").path();
+        if path.is_dir() {
+            scoped_functions(&path, found);
+            continue;
+        }
+        if path.extension().is_none_or(|extension| extension != "rs") {
+            continue;
+        }
+        let source = without_comments(&std::fs::read_to_string(&path).expect("source"));
+        for (start, keyword) in source.match_indices("pub ") {
+            let item = &source[start + keyword.len()..];
+            let item = item.strip_prefix("async ").unwrap_or(item);
+            let Some(item) = item.strip_prefix("fn ") else {
+                continue;
+            };
+            let signature = item.split('{').next().unwrap_or_default();
+            // Les paramètres seulement : rendre une portée n'est pas en recevoir une.
+            let parameters = signature
+                .rsplit_once(") ->")
+                .map_or(signature, |(parameters, _)| parameters);
+            if parameters.contains("OrgScope") {
+                let name = item
+                    .split(|c: char| !c.is_alphanumeric() && c != '_')
+                    .next()
+                    .unwrap_or_default();
+                found.insert(name.to_owned());
+            }
+        }
+    }
+}
+
+/// Pendant du méta-test des tables, pour les **fonctions** : une table déjà couverte peut recevoir une
+/// nouvelle lecture ou écriture que rien n'éprouve. Toute fonction publique de la couche d'accès aux
+/// données qui reçoit une portée d'organisation doit être appelée dans ce fichier.
+///
+/// Limite : l'appel est exigé, pas ce qu'il éprouve (portée de A sur une ressource de B), qui reste à
+/// la relecture. Sans base : il tourne aussi dans le job `rust`.
+#[test]
+fn c3_meta_toute_fonction_a_portee_d_organisation_est_appelee_par_le_test() {
+    let mut functions = BTreeSet::new();
+    scoped_functions(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+        &mut functions,
+    );
+    // Témoins : le relevé lit bien les sources, sur une ou plusieurs lignes de paramètres.
+    for witness in ["get_machine", "create_terminal_recording", "record_audit"] {
+        assert!(
+            functions.contains(witness),
+            "relevé des fonctions défaillant : {witness} absente"
+        );
+    }
+    let calls = without_comments(include_str!("c3_etancheite.rs"));
+    let missing: Vec<&String> = functions
+        .iter()
+        .filter(|name| !calls.contains(&format!(".{name}(")))
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "fonctions à portée d'organisation jamais appelées par le test C3 : {missing:?} ; ajoutez-les \
+         à c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b"
     );
 }
 

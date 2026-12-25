@@ -11,6 +11,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, sta
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { COVERAGE, REGISTRY } from './couverture.mjs'
 import { DOSSIER, MANIFEST, refreshManifest } from './dossier.mjs'
 
 const source = fileURLToPath(new URL('../..', import.meta.url))
@@ -39,11 +40,16 @@ before(() => {
   // Chemin réel : la commande ne démarre que si son chemin est celui du module, liens résolus.
   base = realpathSync(mkdtempSync(join(tmpdir(), 'rmm-candidat-')))
   model = join(base, 'modele')
-  for (const path of ['tools/cspn/dossier.mjs', 'tools/release/errors.mjs', 'tools/release/verifier-dist.mjs', 'tools/release/versions-retirees.mjs']) cpSync(join(source, path), join(model, path), { recursive: true })
+  for (const path of ['tools/cspn/dossier.mjs', 'tools/cspn/couverture.mjs', 'tools/release/errors.mjs', 'tools/release/verifier-dist.mjs', 'tools/release/versions-retirees.mjs']) cpSync(join(source, path), join(model, path), { recursive: true })
   write(model, 'tools/release/versions-retirees.json', { versions: [] })
   write(model, `${DOSSIER}/README.md`, '# Dossier\n')
   write(model, `${DOSSIER}/08-plan-evaluation-et-recette.md`, '| TEST-01 | essai |\n')
   write(model, `${DOSSIER}/14-registre-issues.md`, '#62\n')
+  write(model, `${DOSSIER}/02-cible-de-securite.md`, '### FS-01 — essai\n')
+  // Couverture minimale : une fonction non revendiquée, un essai du laboratoire, aucune fiche.
+  const open = { result: 'not_executed', evidence: [] }
+  write(model, REGISTRY, { functions: [{ id: 'FS-01', claimed: false, reason: 'Essai.', accept: [], refuse: [] }], cases: [{ id: 'TEST-01', class: 'cesti', functions: ['FS-01'], tests: [], missing: 'Essai.', blocked_by: [], candidate: open, independent: open }] })
+  write(model, COVERAGE, '# Couverture\n')
   // Vrai manifeste, sauf ce que le dossier d'essai ne contient pas. Candidat remis à vide : ces essais restent
   // valables le jour où un candidat est inscrit pour de bon.
   const real = JSON.parse(text(source))
@@ -246,6 +252,17 @@ test('option absente, inconnue, répétée ou d\'un autre mode : code 2, rien n\
     const { code, err } = untouched(root, () => run(root, ...args))
     assert.equal(code, 2, args.join(' '))
     assert.match(err, /usage/)
+  }
+})
+
+test('--gel : refusé sans candidat, puis tant que ses artefacts ne sont pas inscrits, sans rien écrire', (t) => {
+  const root = copy(t)
+  for (const [prepare, pattern] of [[() => {}, /aucun candidat inscrit/], [() => assert.equal(inscribe(root, V, commit).code, 0), /aucun artefact du candidat inscrit/]]) {
+    prepare()
+    const { code, err } = untouched(root, () => run(root, '--gel'))
+    assert.equal(code, 1, err)
+    assert.match(err, pattern)
+    assert.match(err, /revue de gel : refusée/)
   }
 })
 

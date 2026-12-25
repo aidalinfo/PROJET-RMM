@@ -317,7 +317,7 @@ jobs:
     steps:
       - name: Dossier CSPN (tests du contrôle)
         inputs: ['tools/cspn/**', 'tools/release/*.mjs', 'tools/release/versions-retirees.json', 'docs/certification/cspn/**']
-        run: node --test tools/cspn/dossier.test.mjs tools/cspn/inventaire.test.mjs tools/cspn/candidat.test.mjs
+        run: node --test tools/cspn/dossier.test.mjs tools/cspn/inventaire.test.mjs tools/cspn/candidat.test.mjs tools/cspn/couverture.test.mjs tools/cspn/preuves.test.mjs
       - name: Dossier CSPN cohérent
         run: node tools/cspn/dossier.mjs --check
 

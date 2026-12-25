@@ -176,16 +176,20 @@ impl Database {
     }
 
     /// Ouvre l'enregistrement d'une session terminal dans l'organisation de la portée, au nom de
-    /// son acteur (celui qui a ouvert la session).
+    /// son acteur (celui qui a ouvert la session). Machine inconnue dans l'organisation :
+    /// [`Error::NotFound`], rien n'est écrit (la table n'a pas de clé étrangère, pour que
+    /// l'enregistrement survive au retrait de la machine). Une machine retirée reste admise : la
+    /// session a pu s'ouvrir juste avant.
     pub async fn create_terminal_recording(
         &self,
         scope: &OrgScope,
         recording: &NewTerminalRecording,
     ) -> Result<()> {
-        sqlx::query(
+        let inserted = sqlx::query(
             "INSERT INTO rmm.terminal_recordings \
              (id, organization_id, machine_id, opened_by, opened_at, shell, context, cols, rows) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+             SELECT $1, m.organization_id, m.id, $4, $5, $6, $7, $8, $9 \
+             FROM rmm.machines m WHERE m.organization_id = $2 AND m.id = $3",
         )
         .bind(recording.id)
         .bind(scope.org_id().as_str())
@@ -198,6 +202,9 @@ impl Database {
         .bind(i32::from(recording.rows))
         .execute(self.pool())
         .await?;
+        if inserted.rows_affected() == 0 {
+            return Err(Error::NotFound);
+        }
         Ok(())
     }
 
