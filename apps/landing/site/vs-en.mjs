@@ -161,7 +161,7 @@ const BRUT_EN = [
         ]
       }
     ],
-    "note": "Comparison prepared by Pulse myIT. Versions, plans, scope and sources are identified above; sources last checked on 19 December 2026. Features and prices may change. Product names are used for identification; Pulse myIT is not affiliated with any of the vendors named. Report an error: hello@pulsemyit.fr."
+    "note": "Comparison prepared by Pulse myIT. Versions, plans, scope and sources are identified above; all sources last checked together on 19 December 2026; only the lines dated 24/12/2026 were rechecked on that date. Features and prices may change. Product names are used for identification; Pulse myIT is not affiliated with any of the vendors named. Report an error: hello@pulsemyit.fr."
   },
   {
     "key": "palmi-vs-teamviewer",
@@ -221,8 +221,8 @@ const BRUT_EN = [
               [
                 "Software deployment",
                 "Included: MSI, EXE, winget, .deb, .rpm",
-                "\"Mass deployment\" (installing and configuring TeamViewer on several devices at once), listed for Premium and Corporate; the page does not describe deploying third-party software",
-                "https://www.teamviewer.com/fr/pricing/overview/"
+                "\"Mass deployment\" (installing and configuring TeamViewer on several devices at once), listed for Premium and Corporate; the pricing page does not describe deploying third-party software. The TeamViewer ONE \"Asset and patch management\" page states: \"Deploy software remotely and at scale\"",
+                "https://www.teamviewer.com/fr/pricing/overview/ (checked 19/12/2026) and https://www.teamviewer.com/en/platform/one/features/asset-patch-management/ (checked 24/12/2026)"
               ],
               [
                 "Monitoring and alerts",
@@ -310,7 +310,7 @@ const BRUT_EN = [
         ]
       }
     ],
-    "note": "Comparison prepared by Pulse myIT. Versions, plans, scope and sources are identified above; sources last checked on 19 December 2026. Features and prices may change. Product names are used for identification; Pulse myIT is not affiliated with any of the vendors named. Report an error: hello@pulsemyit.fr."
+    "note": "Comparison prepared by Pulse myIT. Versions, plans, scope and sources are identified above; all sources last checked together on 19 December 2026; only the lines dated 24/12/2026 were rechecked on that date. Features and prices may change. Product names are used for identification; Pulse myIT is not affiliated with any of the vendors named. Report an error: hello@pulsemyit.fr."
   },
   {
     "key": "palmi-vs-meshcentral",
@@ -445,7 +445,7 @@ const BRUT_EN = [
         ]
       }
     ],
-    "note": "Comparison prepared by Pulse myIT. Versions, plans, scope and sources are identified above; sources last checked on 19 December 2026. Features and prices may change. Product names are used for identification; Pulse myIT is not affiliated with any of the vendors named. Report an error: hello@pulsemyit.fr."
+    "note": "Comparison prepared by Pulse myIT. Versions, plans, scope and sources are identified above; all sources last checked together on 19 December 2026; only the lines dated 24/12/2026 were rechecked on that date. Features and prices may change. Product names are used for identification; Pulse myIT is not affiliated with any of the vendors named. Report an error: hello@pulsemyit.fr."
   },
   {
     "key": "palmi-vs-rustdesk",
@@ -584,7 +584,7 @@ const BRUT_EN = [
         ]
       }
     ],
-    "note": "Comparison prepared by Pulse myIT. Versions, plans, scope and sources are identified above; sources last checked on 19 December 2026. Features and prices may change. Product names are used for identification; Pulse myIT is not affiliated with any of the vendors named. Report an error: hello@pulsemyit.fr."
+    "note": "Comparison prepared by Pulse myIT. Versions, plans, scope and sources are identified above; all sources last checked together on 19 December 2026; only the lines dated 24/12/2026 were rechecked on that date. Features and prices may change. Product names are used for identification; Pulse myIT is not affiliated with any of the vendors named. Report an error: hello@pulsemyit.fr."
   },
   {
     "key": "palmi-vs-ninjaone",
@@ -618,7 +618,7 @@ const BRUT_EN = [
                 "Delivery model",
                 "Available now, with no license fee (AGPL-3.0): PALMI server and agents publicly downloadable (Windows, Linux, macOS, Android; the macOS agent is not notarized by Apple). Service hosted by Pulse myIT in France planned, not yet open (SaaS waiting list).",
                 "SaaS platform (\"SaaS-native platform\")",
-                "https://www.ninjaone.com/patch-management/ and https://www.ninjaone.com/msp/"
+                "https://www.ninjaone.com/msp/ (checked 24/12/2026)"
               ],
               [
                 "Multi-tenant",
@@ -659,8 +659,8 @@ const BRUT_EN = [
               [
                 "AI / MCP",
                 "Through the MCP server, an AI agent can read fleet information and propose scripts, whose execution requires human approval in the console. It can also request a visual troubleshooting session lasting 5 to 30 minutes, followed live, which a person must accept in the console before it starts. MCP server and AI agents included, with no additional charge per user or per AI-agent connection. The AI provider subscription remains the customer's responsibility.",
-                "MCP server in early access; \"monitoring\" scope only for now, expansion to the \"management\" scope announced",
-                "https://www.ninjaone.com/docs/ticketing/katana-ai-getting-started-with-the-model-context-protocol/"
+                "MCP server in early access: read access, scripts, reboots, tickets",
+                "https://www.ninjaone.com/docs/ticketing/katana-ai-getting-started-with-the-model-context-protocol/ (checked 24/12/2026)"
               ],
               [
                 "Operating systems",
@@ -741,7 +741,7 @@ const BRUT_EN = [
         ]
       }
     ],
-    "note": "Comparison prepared by Pulse myIT. Versions, plans, scope and sources are identified above; sources last checked on 19 December 2026. Features and prices may change. Product names are used for identification; Pulse myIT is not affiliated with any of the vendors named. Report an error: hello@pulsemyit.fr."
+    "note": "Comparison prepared by Pulse myIT. Versions, plans, scope and sources are identified above; all sources last checked together on 19 December 2026; only the lines dated 24/12/2026 were rechecked on that date. Features and prices may change. Product names are used for identification; Pulse myIT is not affiliated with any of the vendors named. Report an error: hello@pulsemyit.fr."
   },
   {
     "key": "palmi-vs-atera",

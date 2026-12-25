@@ -1,0 +1,10 @@
+Source : https://www.teamviewer.com/en/platform/one/features/asset-patch-management/
+Relevé : 2026-12-24
+SHA-256 de l'original : 07637286c6921cccebada0b4b282e47dab4ad159ad9dc84973b29c523518ef60
+Passages cités (original complet conservé hors du dépôt) :
+
+TeamViewer ONE Platform
+
+Deploy software remotely and at scale
+
+manual or automated patching, and custom patch policies

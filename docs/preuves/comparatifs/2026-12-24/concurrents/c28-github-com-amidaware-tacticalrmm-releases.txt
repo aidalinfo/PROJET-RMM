@@ -1,0 +1,6 @@
+Source : https://github.com/amidaware/tacticalrmm/releases
+Relevé : 2026-12-24
+SHA-256 de l'original : 599f15624acf1842cdcd4157354bcfe8c28f98e145386ade02aac7422e9c3643
+Passages cités (original complet conservé hors du dépôt) :
+
+Every file operation is recorded in the Audit Log.

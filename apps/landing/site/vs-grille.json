@@ -592,8 +592,18 @@
       "e": "nv",
       "fr": "",
       "en": "",
-      "preuves": [],
-      "remarque": "Les captures citent un « maintenance mode » (menu et liste d'actions) sans dire qu'il se planifie en fenêtres : aucun extrait n'établit la case seul."
+      "preuves": [
+        {
+          "f": "../2026-12-24/concurrents/c29-docs-tacticalrmm-com-maintenance-mode.txt",
+          "x": "Enabling maintenance mode for an agent will prevent any overdue/check/task email/sms alerts from being sent."
+        }
+      ],
+      "remarque": "Le mode maintenance suspend les alertes ; aucune fenêtre planifiée des actions n’est établie.",
+      "verifie": "24/12/2026",
+      "precision": {
+        "fr": "Un mode maintenance suspend les alertes d’un agent",
+        "en": "A maintenance mode suspends the alerts of an agent"
+      }
     },
     "journaux": {
       "e": "oui",
@@ -608,11 +618,17 @@
       "remarque": "Fonction listée explicitement ; la source ne précise pas « Windows » dans cet item, d'où un libellé fidèle sans ce mot."
     },
     "audit": {
-      "e": "nv",
-      "fr": "",
-      "en": "",
-      "preuves": [],
-      "remarque": "Aucune mention d'un journal d'audit des actions dans les captures c01 à c04."
+      "e": "oui",
+      "fr": "Journal d’audit, qui consigne notamment les opérations sur les fichiers",
+      "en": "Audit log, which records file operations among other things",
+      "verifie": "24/12/2026",
+      "preuves": [
+        {
+          "f": "../2026-12-24/concurrents/c28-github-com-amidaware-tacticalrmm-releases.txt",
+          "x": "Every file operation is recorded in the Audit Log."
+        }
+      ],
+      "remarque": "Notes de la version 1.6.0."
     },
     "ia": {
       "e": "nv",
@@ -823,18 +839,38 @@
       "remarque": "Aucun extrait des captures ne décrit des tâches planifiées."
     },
     "deploiement": {
-      "e": "nv",
-      "fr": "",
-      "en": "",
-      "preuves": [],
-      "remarque": "« Déploiement en masse » vise l’installation de TeamViewer lui-même, pas de logiciels tiers (ligne 57 des preuves)."
+      "e": "partiel",
+      "fr": "Dans TeamViewer ONE",
+      "en": "In TeamViewer ONE",
+      "verifie": "24/12/2026",
+      "preuves": [
+        {
+          "f": "../2026-12-24/concurrents/c32-teamviewer-com-asset-patch-management.txt",
+          "x": "TeamViewer ONE Platform"
+        },
+        {
+          "f": "../2026-12-24/concurrents/c32-teamviewer-com-asset-patch-management.txt",
+          "x": "Deploy software remotely and at scale"
+        }
+      ],
+      "remarque": "La page des tarifs ne décrit, elle, que le déploiement de TeamViewer."
     },
     "correctifs": {
-      "e": "nv",
-      "fr": "",
-      "en": "",
-      "preuves": [],
-      "remarque": "Seule mention : article MCP (« unites … patch management »), sans offre ni périmètre : non retenue."
+      "e": "partiel",
+      "fr": "Gestion des correctifs dans TeamViewer ONE ; systèmes non précisés",
+      "en": "Patch management in TeamViewer ONE; systems not specified",
+      "verifie": "24/12/2026",
+      "preuves": [
+        {
+          "f": "../2026-12-24/concurrents/c32-teamviewer-com-asset-patch-management.txt",
+          "x": "TeamViewer ONE Platform"
+        },
+        {
+          "f": "../2026-12-24/concurrents/c32-teamviewer-com-asset-patch-management.txt",
+          "x": "manual or automated patching, and custom patch policies"
+        }
+      ],
+      "remarque": "La page ne précise pas les systèmes."
     },
     "maintenance": {
       "e": "nv",
@@ -1047,11 +1083,21 @@
       "remarque": "Transfert de fichiers explicitement décrit dans le guide."
     },
     "scripts": {
-      "e": "nv",
-      "fr": "",
-      "en": "",
-      "preuves": [],
-      "remarque": "Seul le terminal est décrit pour « scripting » (déjà utilisé dans le tableau) et la commande d'agent « eval » exécute du JavaScript ; aucune capture ne décrit une exécution de scripts à distance comme fonction distincte. Le tableau publié note que l'absence n'est pas prouvée."
+      "e": "partiel",
+      "fr": "Exécution de commandes ; bibliothèque de scripts non trouvée",
+      "en": "Running commands; no script library found",
+      "verifie": "24/12/2026",
+      "preuves": [
+        {
+          "f": "../2026-12-24/concurrents/c30-docs-meshcentral-com-devicetabs.txt",
+          "x": "Run Commands"
+        },
+        {
+          "f": "../2026-12-24/concurrents/c31-docs-meshcentral-com-meshctrl.txt",
+          "x": "runcommand"
+        }
+      ],
+      "remarque": "Aucune bibliothèque de scripts trouvée dans les pages lues : ce n’est pas une preuve d’absence."
     },
     "taches": {
       "e": "nv",
@@ -1089,11 +1135,17 @@
       "remarque": "Les captures citent des vues « Device events » de l'interface, sans établir la consultation des journaux d'événements Windows."
     },
     "audit": {
-      "e": "nv",
-      "fr": "",
-      "en": "",
-      "preuves": [],
-      "remarque": "Des vues « User Events », « Events Report » et « Users Recordings » sont listées comme modes d'affichage, mais aucun extrait n'établit à lui seul un journal d'audit des actions des techniciens."
+      "e": "oui",
+      "fr": "Journal des actions effectuées sur l’agent depuis le serveur",
+      "en": "Log of the actions taken on the agent from the server",
+      "verifie": "24/12/2026",
+      "preuves": [
+        {
+          "f": "../2026-12-24/concurrents/c30-docs-meshcentral-com-devicetabs.txt",
+          "x": "This is your audit log to see what actions have been taken on the agent from the MeshCentral server."
+        }
+      ],
+      "remarque": "Onglet « Events » d’un appareil."
     },
     "ia": {
       "e": "nv",
@@ -1218,11 +1270,17 @@
       "remarque": "Fonction principale du produit, dite explicitement par le dépôt et la documentation."
     },
     "terminal": {
-      "e": "nv",
-      "fr": "",
-      "en": "",
-      "preuves": [],
-      "remarque": "Aucune capture ne mentionne de terminal distant interactif (les « Command Line Parameters » concernent le client local)."
+      "e": "oui",
+      "fr": "Terminal activable pour les connexions entrantes",
+      "en": "Terminal can be enabled for incoming connections",
+      "verifie": "24/12/2026",
+      "preuves": [
+        {
+          "f": "../2026-12-24/concurrents/c27-rustdesk-com-advanced-settings.txt",
+          "x": "Enable terminal for incoming connections."
+        }
+      ],
+      "remarque": "Réglage « enable-terminal » des clients personnalisés ; fonction non testée."
     },
     "fichiers": {
       "e": "oui",
@@ -1438,11 +1496,17 @@
       "remarque": "La page RMM cite l'ouverture de sessions de terminal et, plus loin, « Remote command line / PowerShell / terminal »."
     },
     "fichiers": {
-      "e": "nv",
-      "fr": "",
-      "en": "",
-      "preuves": [],
-      "remarque": "Seul « File explorer / finder » figure dans une liste d'outils ; aucun extrait ne parle explicitement de transfert de fichiers vers ou depuis l'appareil."
+      "e": "oui",
+      "fr": "Explorateur de fichiers : voir, modifier et télécharger à distance",
+      "en": "File browser: view, edit and download files remotely",
+      "verifie": "24/12/2026",
+      "preuves": [
+        {
+          "f": "../2026-12-24/concurrents/c34-ninjaone-com-remote-file-browser.txt",
+          "x": "allows you to view, edit, and download files on endpoint devices remotely"
+        }
+      ],
+      "remarque": "Fonction non testée."
     },
     "scripts": {
       "e": "oui",
@@ -1501,41 +1565,100 @@
       "remarque": "Extrait déjà retenu dans les preuves (ligne 9 FR)."
     },
     "maintenance": {
-      "e": "nv",
-      "fr": "",
-      "en": "",
-      "preuves": [],
-      "remarque": "Aucune capture ne parle de fenêtres de maintenance (le mot « maintenance » n'apparaît qu'au sens d'automatisation de tâches)."
-    },
-    "journaux": {
-      "e": "nv",
-      "fr": "",
-      "en": "",
-      "preuves": [],
-      "remarque": "Aucune capture ne mentionne la consultation à distance des journaux d'événements Windows."
-    },
-    "audit": {
-      "e": "nv",
-      "fr": "",
-      "en": "",
-      "preuves": [],
-      "remarque": "Journal des approbations de correctifs et piste d audit de l IA seulement : non retenu comme journal des actions des techniciens."
-    },
-    "ia": {
       "e": "partiel",
-      "fr": "Serveur MCP en accès anticipé, périmètre « monitoring » seulement à ce jour",
-      "en": "MCP server in early access, monitoring scope only for now",
+      "fr": "Récurrentes, suspendent alertes, tâches et correctifs ; horaires propres aux correctifs",
+      "en": "Recurring, suppress alerts, tasks and patching; patching has its own schedule",
+      "verifie": "24/12/2026",
       "preuves": [
         {
-          "f": "concurrents/c25-ninjaone-com-docs-ticketing-katana-ai-getting-started-with-the-model-c.txt",
+          "f": "../2026-12-24/concurrents/c37-ninjaone-com-maintenance-mode.txt",
+          "x": "flexible, recurring maintenance windows that suppress alerts and notifications"
+        },
+        {
+          "f": "../2026-12-24/concurrents/c38-ninjaone-com-os-patch-guide.txt",
+          "x": "Specify how long the scan or update actions will run"
+        },
+        {
+          "f": "../2026-12-24/concurrents/c37-ninjaone-com-maintenance-mode.txt",
+          "x": "suppress selected features, such as patching and alerts"
+        },
+        {
+          "f": "../2026-12-24/concurrents/c37-ninjaone-com-maintenance-mode.txt",
+          "x": "suppresses all scheduled tasks and scheduled scripts"
+        },
+        {
+          "f": "../2026-12-24/concurrents/c37-ninjaone-com-maintenance-mode.txt",
+          "x": "suppresses all scheduled or ad-hoc OS and software patch scans and apply cycles"
+        },
+        {
+          "f": "../2026-12-24/concurrents/c38-ninjaone-com-os-patch-guide.txt",
+          "x": "Use the drop-down menu to choose the scan or update frequency"
+        }
+      ],
+      "remarque": "Correctifs : jours, heure et durée propres."
+    },
+    "journaux": {
+      "e": "oui",
+      "fr": "Erreurs, avertissements, échecs d’audit ; autres événements sur condition",
+      "en": "Errors, warnings and audit failures; other events require a condition",
+      "verifie": "24/12/2026",
+      "preuves": [
+        {
+          "f": "../2026-12-24/concurrents/c35-ninjaone-com-device-details.txt",
+          "x": "NinjaOne automatically displays all events classified as Critical , Error , Warning , or Failure Audit ."
+        },
+        {
+          "f": "../2026-12-24/concurrents/c35-ninjaone-com-device-details.txt",
+          "x": "Other event types appear only if you have a condition set up to monitor for their occurrence."
+        }
+      ],
+      "remarque": "Fiche d’un appareil."
+    },
+    "audit": {
+      "e": "oui",
+      "fr": "Actions des utilisateurs, événements et changements, journal filtrable",
+      "en": "User actions, device events and changes, filterable audit trail",
+      "verifie": "24/12/2026",
+      "preuves": [
+        {
+          "f": "../2026-12-24/concurrents/c36-ninjaone-com-audit-logging.txt",
+          "x": "records user actions, device events, and management changes as a filterable audit trail"
+        }
+      ],
+      "remarque": "Fonction non testée."
+    },
+    "ia": {
+      "e": "oui",
+      "fr": "Serveur MCP en accès anticipé : lecture, scripts, redémarrage, tickets",
+      "en": "MCP server in early access: read access, scripts, reboots, tickets",
+      "precision": {
+        "fr": "Accès anticipé",
+        "en": "Early access"
+      },
+      "verifie": "24/12/2026",
+      "preuves": [
+        {
+          "f": "../2026-12-24/concurrents/c33-ninjaone-com-mcp.txt",
           "x": "This feature is in early access."
         },
         {
-          "f": "concurrents/c25-ninjaone-com-docs-ticketing-katana-ai-getting-started-with-the-model-c.txt",
-          "x": "Currently, we only support the monitoring scope for the MCP."
+          "f": "../2026-12-24/concurrents/c33-ninjaone-com-mcp.txt",
+          "x": "General operations (reboot, patching, scripting, user and organization management, among others)"
+        },
+        {
+          "f": "../2026-12-24/concurrents/c33-ninjaone-com-mcp.txt",
+          "x": "rebootDevices runScriptOnDevice"
+        },
+        {
+          "f": "../2026-12-24/concurrents/c33-ninjaone-com-mcp.txt",
+          "x": "Device‑focused data (hardware, alerts, activities, patches, custom fields)"
+        },
+        {
+          "f": "../2026-12-24/concurrents/c33-ninjaone-com-mcp.txt",
+          "x": "Ticket CRUD, comments, forms, status lists, and board triggers"
         }
       ],
-      "remarque": "La doc MCP dit l'accès anticipé et le seul périmètre monitoring (reprend le tableau publié, ligne 11 FR)."
+      "remarque": "Page mise à jour le 21/12/2026."
     },
     "supervision": {
       "e": "oui",
@@ -1570,14 +1693,24 @@
       "fr": "",
       "en": "",
       "preuves": [],
-      "remarque": "Les sources décrivent une plateforme SaaS (« SaaS-native platform », « 100% cloud-based ») mais aucune ne dit explicitement que l'auto-hébergement est impossible : « non » serait une déduction."
+      "remarque": "Rien trouvé dans les pages lues le 24/12/2026 : ni offre auto-hébergée, ni absence écrite."
     },
     "france": {
-      "e": "nv",
-      "fr": "",
-      "en": "",
-      "preuves": [],
-      "remarque": "Aucune capture n'indique la localisation de l'hébergement (seul un numéro commercial français apparaît)."
+      "e": "info",
+      "fr": "Plateforme : États-Unis, Canada, Allemagne, Australie ; sauvegardes au choix, dont Paris",
+      "en": "Platform: USA, Canada, Germany, Australia; backup storage by choice, including Paris",
+      "verifie": "24/12/2026",
+      "preuves": [
+        {
+          "f": "../2026-12-24/concurrents/c39-trustpage-ninjaone-com-subprocessors.txt",
+          "x": "Amazon Web Services (AWS) Cloud infrastructure/hosting USA, Canada, Germany, Australia"
+        },
+        {
+          "f": "../2026-12-24/concurrents/c40-ninjaone-com-backup-faq.txt",
+          "x": "Partners using the EU instance may select between Frankfurt, Stockholm, Ireland, Zurich, London, and Paris."
+        }
+      ],
+      "remarque": "Paris : stockage des sauvegardes, instance UE."
     },
     "prix": {
       "e": "info",

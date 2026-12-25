@@ -1,0 +1,6 @@
+Source : https://www.ninjaone.com/docs/backup/ninjaone-backup-faq/
+Relevé : 2026-12-24 20:32 CET
+SHA-256 de l'original : bd49fe7ba19c2e458793956300bc9aaea53f51e61a4dfc44dbbad07d14aeb475
+Passages cités (original complet conservé hors du dépôt) :
+
+Partners using the EU instance may select between Frankfurt, Stockholm, Ireland, Zurich, London, and Paris.

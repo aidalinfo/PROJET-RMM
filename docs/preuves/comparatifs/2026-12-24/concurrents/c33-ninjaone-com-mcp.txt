@@ -1,0 +1,14 @@
+Source : https://www.ninjaone.com/docs/ticketing/katana-ai-getting-started-with-the-model-context-protocol/
+Relevé : 2026-12-24 20:32 CET
+SHA-256 de l'original : 84a87551b03af67252ab8c48dc662c8050654bec92ee037f837526414fa72003
+Passages cités (original complet conservé hors du dépôt) :
+
+This feature is in early access.
+
+General operations (reboot, patching, scripting, user and organization management, among others)
+
+rebootDevices runScriptOnDevice
+
+Device‑focused data (hardware, alerts, activities, patches, custom fields)
+
+Ticket CRUD, comments, forms, status lists, and board triggers

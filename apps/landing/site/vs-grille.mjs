@@ -1,7 +1,9 @@
 // Grille de fonctionnalités des comparatifs « PALMI vs X » (issue #267) : une ligne par fonction, une case par
 // produit, lisible d'un coup d'œil, puis un bloc « Conditions » en texte et le détail de chaque ligne avec ses
 // sources. Les cases viennent de vs-grille.json ; chacune (sauf « non vérifié ») porte ses extraits de sources,
-// recopiés mot pour mot des captures de docs/preuves/comparatifs/ (dossiers du 18/12/2026 et du 19/12/2026).
+// recopiés mot pour mot des captures de docs/preuves/comparatifs/ (dossiers du 18/12, du 19/12 et du 24/12/2026).
+// Une case relue après la revue d'ensemble porte sa propre date (`verifie`, #388), affichée dessous ; une case
+// « non vérifié » peut dire ce qu'une source établit malgré tout (`precision`, avec ses extraits).
 // tools/comparatifs/grille-preuves.mjs en écrit la section « Grille » de PREUVES-LIGNE-A-LIGNE.md ;
 // tests/comparatifs.test.mjs vérifie chaque extrait dans son fichier et l'accord du fichier de preuves avec ces
 // données. Une case sans extrait s'affiche « Non vérifié », jamais « Non ».
@@ -65,6 +67,8 @@ const T = {
     verifie: `Sources vérifiées le ${VERIFIE_LE}`,
     etats: { oui: 'Oui', partiel: 'Partiel', non: 'Non', nv: 'Non vérifié', info: '' },
     note: (n) => `source ${n}`,
+    relu: (d) => `Relu le ${d}`,
+    sauf: (d) => `, sauf les cases datées du ${d}`,
     conditions: 'Conditions',
     prix: `Prix hors taxes quand la source le précise, consultés le ${VERIFIE_LE}.`,
     verdict: 'Lequel choisir ?',
@@ -82,6 +86,8 @@ const T = {
     verifie: `Sources checked on ${VERIFIE_LE}`,
     etats: { oui: 'Yes', partiel: 'Partial', non: 'No', nv: 'Not verified', info: '' },
     note: (n) => `source ${n}`,
+    relu: (d) => `Rechecked on ${d}`,
+    sauf: (d) => `, except the cells dated ${d}`,
     conditions: 'Terms',
     prix: `Prices excluding tax where the source says so, checked on ${VERIFIE_LE}.`,
     verdict: 'Which one to choose?',
@@ -117,9 +123,11 @@ const th = (l, lang) => (l.page ? `<a href="${page(l.page)[lang].path}">${esc(no
 const pastille = (e, lang) => `<span class="etat ${e}"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-etat-${e}"/></svg>${T[lang].etats[e]}</span>`
 
 /** Légende sur une ligne, au-dessus de la grille, avec la date de vérification des sources. */
-function legende (lang) {
+function legende (cle, lang) {
   const t = T[lang]
-  return `<div class="legende"><ul aria-label="${t.legende}">${['oui', 'partiel', 'non', 'nv'].map((e) => `<li>${pastille(e, lang)}</li>`).join('')}</ul><p>${t.verifie}</p></div>`
+  const dates = [...new Set(Object.values(GRILLE[cle] ?? {}).map((c) => c.verifie).filter(Boolean))]
+  const sauf = dates.length ? t.sauf(dates.join(', ')) : ''
+  return `<div class="legende"><ul aria-label="${t.legende}">${['oui', 'partiel', 'non', 'nv'].map((e) => `<li>${pastille(e, lang)}</li>`).join('')}</ul><p>${t.verifie}${sauf}</p></div>`
 }
 
 /**
@@ -135,11 +143,18 @@ export function notes (cle) {
   return out
 }
 
+/** Vrai si la précision d'une case apporte autre chose que son libellé (sinon on ne l'écrit pas deux fois). */
+export const precisionEnPlus = (c, lang) => Boolean(c.precision) && !c[lang].toLowerCase().includes(c.precision[lang].toLowerCase())
+
+/** Date propre d'une case relue après la revue d'ensemble. */
+const relu = (c, lang) => (c.verifie ? ` <span class="relu">${T[lang].relu(c.verifie)}</span>` : '')
+
 /** Case de la grille : picto et mot ; « Partiel » porte sa précision dessous ; nom accessible « Partiel : … ». */
 function cellule (c, lang, n, cle) {
-  const prec = c.e === 'partiel' && c[lang] ? `<span class="sr"> : </span><span class="prec">${esc(c[lang])}</span>` : ''
+  const texte = c.e === 'partiel' ? c[lang] : c.precision?.[lang]
+  const prec = texte ? `<span class="sr"> : </span><span class="prec">${esc(texte)}</span>` : ''
   const ref = n ? `<a class="ref" href="#src-${cle}-${n}" aria-label="${T[lang].note(n)}">${n}</a>` : ''
-  return `<td class="g-${c.e}">${pastille(c.e, lang)}${ref}${prec}</td>`
+  return `<td class="g-${c.e}">${pastille(c.e, lang)}${ref}${prec}${relu(c, lang)}</td>`
 }
 
 /** Grille d'un comparatif : en-tête collant « Fonction | PALMI | X », un groupe par `tbody`. */
@@ -150,7 +165,7 @@ export function grille (cle, nom, lang) {
 <tr class="groupe"><th colspan="3" scope="colgroup">${g[lang]}</th></tr>
 ${g.lignes.map((l) => `<tr><th scope="row">${th(l, lang)}</th>${cellule(caseDe('palmi', l.key), lang, 0, cle)}${cellule(caseDe(cle, l.key), lang, n.get(l.key), cle)}</tr>`).join('\n')}
 </tbody>`).join('\n')
-  return `${legende(lang)}
+  return `${legende(cle, lang)}
 <table class="grille"><caption class="sr">${esc(t.titre(nom))}</caption>
 <colgroup><col class="c-nom"><col class="c-palmi"><col class="c-x"></colgroup>
 <thead><tr><th scope="col">${t.fonction}</th><th scope="col" class="palmi"><img src="/palmi-tuile.svg" alt="" width="20" height="20">PALMI</th><th scope="col">${esc(nom)}</th></tr></thead>
@@ -159,10 +174,12 @@ ${corps}
 }
 
 /** Bloc « Conditions » : licence, auto-hébergement, hébergement en France, prix, systèmes, en texte. */
-export function conditions (cle, nom, lang) {
+export function conditions (cle, nom, lang, meta) {
   const t = T[lang]
   const texte = (c) => (c[lang] ? esc(c[lang]) : t.etats.nv)
-  const lignes = CONDITIONS.map((l) => `<tr><th scope="row">${esc(l[lang])}</th><td data-label="PALMI">${texte(caseDe('palmi', l.key))}</td><td data-label="${esc(nom)}">${texte(caseDe(cle, l.key))}</td></tr>`).join('\n')
+  // le bloc n'a pas de détails : une case relue (#388) porte ici sa date et ses sources
+  const relue = (c) => (c.verifie ? `${relu(c, lang)}<ul class="sources">${c.preuves.map((s) => source(s, meta, lang)).join('')}</ul>` : '')
+  const lignes = CONDITIONS.map((l) => `<tr><th scope="row">${esc(l[lang])}</th><td data-label="PALMI">${texte(caseDe('palmi', l.key))}</td><td data-label="${esc(nom)}">${texte(caseDe(cle, l.key))}${relue(caseDe(cle, l.key))}</td></tr>`).join('\n')
   return `<h3 class="cond-titre">${t.conditions}</h3>
 <table class="tbl vs cond"><caption class="sr">${t.conditions}</caption>
 <thead><tr><th scope="col">${t.conditions}</th><th scope="col">PALMI</th><th scope="col">${esc(nom)}</th></tr></thead>
@@ -173,8 +190,8 @@ ${lignes}
 }
 
 /** Section « grille » d'une page comparative : légende, grille, conditions. */
-export function sectionGrille (cle, nom, lang) {
-  return { title: esc(T[lang].titre(nom)), intro: T[lang].intro, id: 'grille', body: `${grille(cle, nom, lang)}\n${conditions(cle, nom, lang)}` }
+export function sectionGrille (cle, nom, lang, meta) {
+  return { title: esc(T[lang].titre(nom)), intro: T[lang].intro, id: 'grille', body: `${grille(cle, nom, lang)}\n${conditions(cle, nom, lang, meta)}` }
 }
 
 /** Langue d'une source : pages PALMI en français (palmi/), pages TeamViewer en français (c05, c06), sinon anglais. */
@@ -204,7 +221,7 @@ export function details (cle, nom, lang, meta) {
   const n = notes(cle)
   const bloc = (prod, produit, c, id) => {
     const ps = preuvesDe(produit, c, lang)
-    return `<div class="det-case"${id ? ` id="${id}"` : ''}><p><strong>${prod}</strong> ${pastille(c.e, lang)}${c[lang] ? ` ${esc(c[lang])}` : ''}</p>${ps.length ? `<ul class="sources">${ps.map((s) => source(s, meta, lang)).join('')}</ul>` : ''}</div>`
+    return `<div class="det-case"${id ? ` id="${id}"` : ''}><p><strong>${prod}</strong> ${pastille(c.e, lang)}${c[lang] ? ` ${esc(c[lang])}` : ''}${precisionEnPlus(c, lang) ? ` ${esc(c.precision[lang])}` : ''}${relu(c, lang)}</p>${ps.length ? `<ul class="sources">${ps.map((s) => source(s, meta, lang)).join('')}</ul>` : ''}</div>`
   }
   const ligne = (l) => {
     const num = n.get(l.key)

@@ -19,7 +19,7 @@ import { cibles, MAJ_VS } from '../site/vs.mjs'
 import { esc } from '../site/composants.mjs'
 import { GRILLE, GROUPES, LIGNES, CONDITIONS, ETATS, VERIFIE_LE, caseDe, nomLigne, notes } from '../site/vs-grille.mjs'
 import { BESOINS, GEO } from '../site/vs-geo.mjs'
-import { DEBUT, PRODUITS, extraitMd, preuvesDe, sectionPreuves } from '../site/vs-grille-preuves.mjs'
+import { DEBUT, PRODUITS, extraitMd, metaFichiers, preuvesDe, sectionPreuves } from '../site/vs-grille-preuves.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const read = (file) => readFileSync(join(ROOT, file), 'utf8')
@@ -115,10 +115,10 @@ test('liens de sources externes en nofollow noopener ; liens des agents définis
   for (const p of vsPages()) {
     for (const l of ['fr', 'en']) {
       const html = read(fileOf(p.key, l)).replace(/<head>[\s\S]*?<\/head>|<footer[\s\S]*?<\/footer>|<header[\s\S]*?<\/header>|<nav[\s\S]*?<\/nav>|<div class="act">[\s\S]*?<\/div>/g, '')
-      for (const [, attrs, href] of [...html.matchAll(/<a ([^>]*?)href="(https?:\/\/[^"]+)"/g)].map((m) => [m[0], m[0], m[2]])) {
+      // chaque balise est contrôlée elle-même : une adresse peut être le début d'une autre, plus longue (#388)
+      for (const [balise, href] of html.matchAll(/<a [^>]*?href="(https?:\/\/[^"]+)"[^>]*>/g)) {
         if (AGENTS.some((a) => a.href === href)) continue
-        assert.ok(/rel="nofollow noopener"/.test(html.slice(html.indexOf(href), html.indexOf(href) + href.length + 60)), `${p.key}/${l} : ${href}`)
-        assert.ok(attrs)
+        assert.ok(balise.includes('rel="nofollow noopener"'), `${p.key}/${l} : ${href}`)
       }
       for (const a of AGENTS) assert.ok(html.includes(`href="${a.href}"`), `${p.key}/${l} : ${a[l]}`)
       assert.ok(html.includes('id="telecharger-agents"'))
@@ -284,7 +284,7 @@ test('grille : chaque case autre que « non vérifié » a un libellé FR et EN 
         const ps = preuvesDe(p.cle, c, lang)
         assert.ok(ps.length >= 1, `${lieu}/${lang} : aucune preuve`)
         for (const x of ps) {
-          assert.ok(p.cle === 'palmi' ? (lang === 'fr' ? /^palmi\// : /^palmi-en\//).test(x.f) : /^(\.\.\/2026-12-19\/)?concurrents\//.test(x.f), `${lieu} : ${x.f}`) // captures du 18/12, ou du 19/12 (revue, #267)
+          assert.ok(p.cle === 'palmi' ? (lang === 'fr' ? /^palmi\// : /^palmi-en\//).test(x.f) : /^(\.\.\/2026-12-(19|24)\/)?concurrents\//.test(x.f), `${lieu} : ${x.f}`) // captures du 18/12, du 19/12 (revue, #267) ou du 24/12 (#388)
           assert.ok(espaces(readFileSync(join(PREUVES, x.f), 'utf8')).includes(espaces(x.x)), `${lieu} : extrait absent de ${x.f} : « ${x.x.slice(0, 60)} »`)
           n++
         }
@@ -292,6 +292,21 @@ test('grille : chaque case autre que « non vérifié » a un libellé FR et EN 
     }
   }
   assert.ok(n > 100, `${n} extraits`)
+})
+
+test('grille : une case datée ou précisée (#388) garde ses extraits, sa date affichée et son adresse', () => {
+  const meta = metaFichiers(readFileSync(join(PREUVES, 'PREUVES-LIGNE-A-LIGNE.md'), 'utf8'))
+  for (const d of VS_FR) for (const l of LIGNES) {
+    const c = GRILLE[d.key][l.key]
+    if (!c.verifie) continue
+    for (const x of c.preuves) {
+      assert.ok(espaces(readFileSync(join(PREUVES, x.f), 'utf8')).includes(espaces(x.x)), `${d.key}/${l.key} : ${x.x.slice(0, 60)}`)
+      for (const lang of ['fr', 'en']) assert.ok(read(fileOf(d.key, lang)).includes(`href="${esc(meta[x.f].url)}"`), `${d.key}/${lang} : ${meta[x.f].url}`)
+    }
+    for (const [lang, mot] of [['fr', 'Relu le'], ['en', 'Rechecked on']]) assert.ok(sansInsecable(read(fileOf(d.key, lang))).includes(`${mot} ${c.verifie}`), `${d.key}/${lang} : date`)
+  }
+  // la phrase retirée le 24/12 ne revient pas
+  for (const lang of ['fr', 'en']) assert.ok(!/monitoring » seulement|"monitoring" scope|monitoring scope/.test(read(fileOf('palmi-vs-ninjaone', lang))), lang)
 })
 
 test('grille : PREUVES-LIGNE-A-LIGNE.md porte une ligne par case, à jour (tools/comparatifs/grille-preuves.mjs)', () => {

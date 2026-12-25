@@ -1,0 +1,6 @@
+Source : https://www.ninjaone.com/msp/
+Relevé : 2026-12-24 20:32 CET
+SHA-256 de l'original : 86df5f25df28affca6cfdc6440dbc1aa959ae2a8558e54d6a0c45a801d2f94a0
+Passages cités (original complet conservé hors du dépôt) :
+
+replace four or more tools with one SaaS-native platform

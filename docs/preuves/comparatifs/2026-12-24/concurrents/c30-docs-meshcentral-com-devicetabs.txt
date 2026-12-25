@@ -1,0 +1,8 @@
+Source : https://docs.meshcentral.com/meshcentral/devicetabs/
+Relevé : 2026-12-24
+SHA-256 de l'original : 48dfbd899f98b96be40597994dc27feaa549b44d775e48c8c2883e2537fea12d
+Passages cités (original complet conservé hors du dépôt) :
+
+Run Commands
+
+This is your audit log to see what actions have been taken on the agent from the MeshCentral server.

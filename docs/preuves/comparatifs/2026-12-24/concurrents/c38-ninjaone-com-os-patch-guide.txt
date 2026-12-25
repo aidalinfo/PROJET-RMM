@@ -1,0 +1,8 @@
+Source : https://www.ninjaone.com/docs/patch-management/os-patch-guide/
+Relevé : 2026-12-24 20:32 CET
+SHA-256 de l'original : e0623c55a2e2503d1686d11abe2a6474eed15d52c28af9ba6edef143a5b47de9
+Passages cités (original complet conservé hors du dépôt) :
+
+Specify how long the scan or update actions will run
+
+Use the drop-down menu to choose the scan or update frequency
