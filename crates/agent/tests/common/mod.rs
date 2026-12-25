@@ -75,6 +75,9 @@ pub enum ServerBehavior {
     Honest,
     /// Signature altérée.
     CorruptSignature,
+    /// Signature authentique du serveur, mais faite pour une autre connexion (autre nonce de
+    /// l'agent) : un rejeu.
+    SignatureOfAnotherConnection,
     /// Signe correctement, mais avec une autre clé que celle enregistrée par l'agent.
     OtherKey(Box<SigningKey>),
 }
@@ -164,7 +167,7 @@ pub struct ServerConn {
 }
 
 impl ServerConn {
-    async fn recv_text(&mut self) -> String {
+    pub async fn recv_text(&mut self) -> String {
         loop {
             let frame = tokio::time::timeout(STEP, self.ws.next())
                 .await
@@ -229,6 +232,21 @@ impl ServerConn {
                 let mut signature = transcript.sign_as_server(&server.server_key);
                 signature[0] ^= 0x01;
                 (server.server_key.verifying_key().to_bytes(), signature)
+            }
+            ServerBehavior::SignatureOfAnotherConnection => {
+                let mut earlier_nonce = hello.agent_nonce;
+                earlier_nonce[0] ^= 0x01;
+                let earlier = Transcript::new(
+                    PROTOCOL_VERSION,
+                    &fingerprint,
+                    &earlier_nonce,
+                    &server_nonce,
+                    &auth.agent_public_key,
+                );
+                (
+                    server.server_key.verifying_key().to_bytes(),
+                    earlier.sign_as_server(&server.server_key),
+                )
             }
             ServerBehavior::OtherKey(key) => (
                 key.verifying_key().to_bytes(),

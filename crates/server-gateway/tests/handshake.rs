@@ -273,6 +273,114 @@ async fn une_machine_retiree_est_refusee_comme_un_inconnu_puis_reenrolee() {
     gateway.stop().await;
 }
 
+/// Poignée de main faite main : annonce `version` et `agent_nonce`, puis envoie la réponse que
+/// `answer` donne au défi. Rend la première réponse du serveur qui n'est pas un défi.
+async fn raw_handshake(
+    gateway: &TestGateway,
+    version: u16,
+    agent_nonce: [u8; 32],
+    answer: impl FnOnce([u8; 32], &ServerChallenge) -> AgentAuth,
+) -> ServerAuth {
+    let connector =
+        PinnedConnector::new(gateway.fingerprint, Duration::from_secs(10)).expect("connecteur");
+    let (mut ws, seen) = connector.connect(&gateway.url()).await.expect("connexion");
+    let hello = AgentHello {
+        protocol_version: version,
+        server_certificate_sha256: seen,
+        agent_nonce,
+    };
+    ws.send(Message::text(codec::encode(&hello).expect("encodage")))
+        .await
+        .expect("envoi");
+    let mut answer = Some(answer);
+    loop {
+        let Message::Text(text) = ws.next().await.expect("réponse").expect("trame") else {
+            continue;
+        };
+        if let Ok(challenge) = codec::decode::<ServerChallenge>(text.as_str()) {
+            let answer = answer.take().expect("un seul défi");
+            let auth = answer(seen, &challenge);
+            ws.send(Message::text(codec::encode(&auth).expect("encodage")))
+                .await
+                .expect("envoi");
+        } else {
+            return codec::decode(text.as_str()).expect("réponse");
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn une_version_de_protocole_inconnue_est_refusee_avant_le_defi() {
+    let _db = database(5).await;
+    let dir = tempfile::tempdir().expect("répertoire");
+    let gateway = TestGateway::start(dir.path(), None).await;
+    let answer = raw_handshake(&gateway, PROTOCOL_VERSION + 1, [5u8; 32], |_, _| {
+        panic!("aucun défi ne doit être envoyé")
+    })
+    .await;
+    assert_eq!(
+        answer,
+        ServerAuth::Rejected {
+            reason: RejectReason::UnsupportedVersion
+        }
+    );
+    gateway.stop().await;
+}
+
+/// Une réponse d'agent valide, acceptée une fois puis renvoyée telle quelle sur une autre connexion
+/// avec le même nonce d'agent : le nonce du serveur a changé, la signature ne vaut plus.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn une_authentification_d_agent_rejouee_est_refusee() {
+    let db = database(5).await;
+    let dir = tempfile::tempdir().expect("répertoire");
+    let gateway = TestGateway::start(dir.path(), None).await;
+    let scope = system(&random_org());
+    let group = group(&db, &scope).await;
+    // Deux utilisations : le refus du rejeu ne doit rien à l'épuisement du jeton.
+    let secret = token(&db, &scope, &group, 2, time::Duration::hours(1)).await;
+
+    let key = random_signing_key();
+    let agent_nonce = [6u8; 32];
+    let mut recorded = None;
+    let first = raw_handshake(
+        &gateway,
+        PROTOCOL_VERSION,
+        agent_nonce,
+        |seen, challenge| {
+            let public = key.verifying_key().to_bytes();
+            let transcript = Transcript::new(
+                PROTOCOL_VERSION,
+                &seen,
+                &agent_nonce,
+                &challenge.server_nonce,
+                &public,
+            );
+            let auth = AgentAuth {
+                agent_public_key: public,
+                signature: transcript.sign_as_agent(&key),
+                info: agent_info("PC-REJEU"),
+                enrollment_token: Some(secret),
+            };
+            recorded = Some(auth.clone());
+            auth
+        },
+    )
+    .await;
+    assert!(matches!(first, ServerAuth::Accepted { .. }), "{first:?}");
+
+    let recorded = recorded.expect("réponse enregistrée");
+    let replayed = raw_handshake(&gateway, PROTOCOL_VERSION, agent_nonce, |_, _| recorded).await;
+    assert_eq!(
+        replayed,
+        ServerAuth::Rejected {
+            reason: RejectReason::InvalidSignature
+        }
+    );
+    gateway.stop().await;
+}
+
 /// Client fait main : signature corrompue, ou empreinte de certificat d'un intermédiaire.
 async fn tampered_handshake(gateway: &TestGateway, wrong_certificate: bool) -> ServerAuth {
     let connector =

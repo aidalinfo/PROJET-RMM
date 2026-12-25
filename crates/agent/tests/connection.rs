@@ -11,11 +11,16 @@ use common::{
     AgentFiles, FakeServer, RunningAgent, STEP, ServerBehavior, TlsIdentity, is_connected,
     random_signing_key,
 };
+use futures_util::StreamExt;
 use rmm_agent::{AgentEvent, ConnectError, KeyStore, SessionEnd};
-use rmm_protocol::handshake::{AgentCapability, HandshakeError, OsFamily};
+use rmm_protocol::handshake::{
+    AgentCapability, AgentHello, HandshakeError, OsFamily, ServerChallenge,
+};
 use rmm_protocol::ids::{AgentId, DeploymentId};
 use rmm_protocol::messages::{AgentMessage, ServerMessage};
 use rmm_protocol::package::{CANCELLED_NOT_RUNNING, InstallStatus};
+use rmm_protocol::{PROTOCOL_VERSION, codec};
+use tokio_tungstenite::tungstenite::Message;
 
 const TOKEN: &str = "jeton-de-groupe-42";
 
@@ -113,6 +118,74 @@ async fn un_certificat_different_de_l_epingle_est_refuse_sans_rien_envoyer() {
         "le jeton n'est pas consommé"
     );
     assert_eq!(files.key_store().load_server_key().expect("lecture"), None);
+}
+
+#[tokio::test]
+async fn une_signature_serveur_rejouee_est_refusee() {
+    let server = FakeServer::start().await;
+    let files = AgentFiles::new(&server.url(), server.tls().fingerprint(), Some(TOKEN), "");
+    let mut agent = files.agent();
+
+    let (agent_side, _) = tokio::join!(agent.connect_once(), async {
+        let mut conn = server.accept().await;
+        conn.handshake(&server, ServerBehavior::SignatureOfAnotherConnection, 30)
+            .await;
+        conn
+    });
+    let error = agent_side.err().expect("refus attendu");
+    assert!(
+        matches!(
+            error,
+            ConnectError::Handshake(HandshakeError::InvalidSignature)
+        ),
+        "{error:?}"
+    );
+    assert!(!agent.is_enrolled());
+    assert!(files.config_text().contains(TOKEN));
+    assert_eq!(files.key_store().load_server_key().expect("lecture"), None);
+}
+
+#[tokio::test]
+async fn une_version_de_protocole_inconnue_du_serveur_est_refusee_avant_le_jeton() {
+    let server = FakeServer::start().await;
+    let files = AgentFiles::new(&server.url(), server.tls().fingerprint(), Some(TOKEN), "");
+    let mut agent = files.agent();
+    let version = PROTOCOL_VERSION + 1;
+
+    let (agent_side, next_frame) = tokio::join!(
+        async {
+            // Fermer la connexion de l'agent en fin de bloc : le serveur voit alors la fin du flux.
+            agent.connect_once().await.err().expect("refus attendu")
+        },
+        async {
+            let mut conn = server.accept().await;
+            let hello: AgentHello = codec::decode(&conn.recv_text().await).expect("AgentHello");
+            conn.send_text(
+                codec::encode(&ServerChallenge {
+                    protocol_version: version,
+                    server_certificate_sha256: hello.server_certificate_sha256,
+                    server_nonce: [3u8; 32],
+                })
+                .expect("encodage"),
+            )
+            .await;
+            tokio::time::timeout(STEP, conn.ws.next())
+                .await
+                .expect("délai")
+        }
+    );
+    assert!(
+        matches!(
+            agent_side,
+            ConnectError::Handshake(HandshakeError::UnsupportedVersion(v)) if v == version
+        ),
+        "{agent_side:?}"
+    );
+    assert!(
+        !matches!(next_frame, Some(Ok(Message::Text(_)))),
+        "l'agent n'envoie ni signature ni jeton : {next_frame:?}"
+    );
+    assert!(files.config_text().contains(TOKEN));
 }
 
 #[tokio::test]

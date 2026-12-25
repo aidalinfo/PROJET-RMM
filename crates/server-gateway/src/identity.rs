@@ -430,4 +430,124 @@ mod tests {
         assert!(!shown.contains(&seed));
         assert!(shown.contains(&identity.certificate_fingerprint_hex()));
     }
+
+    /// Fait passer les octets en attente d'un côté à l'autre jusqu'à ce que plus rien ne circule.
+    fn pump(client: &mut rustls::ClientConnection, server: &mut rustls::ServerConnection) {
+        loop {
+            let mut to_server = Vec::new();
+            while client.wants_write() {
+                client.write_tls(&mut to_server).expect("écriture client");
+            }
+            let mut input = to_server.as_slice();
+            while !input.is_empty() {
+                server.read_tls(&mut input).expect("lecture serveur");
+                server.process_new_packets().expect("serveur");
+            }
+            let mut to_client = Vec::new();
+            while server.wants_write() {
+                server.write_tls(&mut to_client).expect("écriture serveur");
+            }
+            let mut input = to_client.as_slice();
+            while !input.is_empty() {
+                client.read_tls(&mut input).expect("lecture client");
+                client.process_new_packets().expect("client");
+            }
+            if to_server.is_empty() && to_client.is_empty() {
+                return;
+            }
+        }
+    }
+
+    /// Paramètres négociés entre la vraie configuration de l'agent et celle de la passerelle, avec
+    /// le certificat généré par défaut (dossier CSPN, document 04).
+    #[test]
+    fn l_agent_et_la_passerelle_negocient_les_parametres_attendus() {
+        use rustls::{CipherSuite, HandshakeKind, NamedGroup, ProtocolVersion};
+
+        let dir = tempfile::tempdir().expect("répertoire");
+        let identity = ServerIdentity::load_or_create(&files(dir.path())).expect("création");
+        let server_config = identity.tls_server_config().expect("configuration serveur");
+        let client_config =
+            rmm_agent::tls::client_config(identity.certificate_sha256()).expect("configuration");
+
+        // Seconde connexion : reprise de session TLS, dans la même exécution des deux programmes.
+        for expected in [HandshakeKind::Full, HandshakeKind::Resumed] {
+            let name = rustls::pki_types::ServerName::try_from("agents.example").expect("nom");
+            let mut client =
+                rustls::ClientConnection::new(client_config.clone(), name).expect("client");
+            let mut server = rustls::ServerConnection::new(server_config.clone()).expect("serveur");
+            pump(&mut client, &mut server);
+            assert!(!client.is_handshaking() && !server.is_handshaking());
+            assert_eq!(client.handshake_kind(), Some(expected));
+            assert_eq!(client.protocol_version(), Some(ProtocolVersion::TLSv1_3));
+            assert_eq!(
+                client.negotiated_cipher_suite().map(|suite| suite.suite()),
+                Some(CipherSuite::TLS13_AES_256_GCM_SHA384)
+            );
+            // Présent aussi à la reprise : l'échange éphémère est refait.
+            assert_eq!(
+                client
+                    .negotiated_key_exchange_group()
+                    .map(|group| group.name()),
+                Some(NamedGroup::X25519)
+            );
+            assert_eq!(client.alpn_protocol(), None);
+            assert!(server.peer_certificates().is_none(), "pas de mTLS");
+        }
+    }
+
+    #[test]
+    fn le_certificat_genere_est_en_ecdsa_p256_sha256() {
+        // Encodages DER des identifiants prime256v1 et ecdsa-with-SHA256.
+        const PRIME256V1: &[u8] = &[0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07];
+        const ECDSA_WITH_SHA256: &[u8] =
+            &[0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x04, 0x03, 0x02];
+
+        let dir = tempfile::tempdir().expect("répertoire");
+        let identity = ServerIdentity::load_or_create(&files(dir.path())).expect("création");
+        let der = identity.certificate_chain[0].as_ref();
+        for oid in [PRIME256V1, ECDSA_WITH_SHA256] {
+            assert!(der.windows(oid.len()).any(|window| window == oid));
+        }
+        // Seul schéma de signature possible avec cette clé pour `CertificateVerify`.
+        let key = rustls::crypto::ring::sign::any_supported_type(&identity.tls_key).expect("clé");
+        let signer = key
+            .choose_scheme(&[
+                rustls::SignatureScheme::ECDSA_NISTP384_SHA384,
+                rustls::SignatureScheme::ECDSA_NISTP256_SHA256,
+                rustls::SignatureScheme::ED25519,
+            ])
+            .expect("schéma");
+        assert_eq!(
+            signer.scheme(),
+            rustls::SignatureScheme::ECDSA_NISTP256_SHA256
+        );
+    }
+
+    #[test]
+    fn un_client_limite_a_tls_1_2_est_refuse() {
+        let dir = tempfile::tempdir().expect("répertoire");
+        let identity = ServerIdentity::load_or_create(&files(dir.path())).expect("création");
+        let config = rmm_agent::tls::client_config(identity.certificate_sha256()).expect("client");
+        let name = rustls::pki_types::ServerName::try_from("agents.example").expect("nom");
+        let mut client = rustls::ClientConnection::new(config, name).expect("client");
+        let mut hello = Vec::new();
+        client.write_tls(&mut hello).expect("ClientHello");
+
+        // L'extension supported_versions n'annonce plus que TLS 1.2 (0x0303).
+        let only_tls13 = [0x00, 0x2b, 0x00, 0x03, 0x02, 0x03, 0x04];
+        let at = hello
+            .windows(only_tls13.len())
+            .position(|window| window == only_tls13)
+            .expect("extension supported_versions");
+        hello[at + only_tls13.len() - 1] = 0x03;
+
+        let config = identity.tls_server_config().expect("configuration serveur");
+        let mut server = rustls::ServerConnection::new(config).expect("serveur");
+        server.read_tls(&mut hello.as_slice()).expect("lecture");
+        assert!(matches!(
+            server.process_new_packets(),
+            Err(rustls::Error::PeerIncompatible(_))
+        ));
+    }
 }

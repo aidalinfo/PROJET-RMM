@@ -230,4 +230,62 @@ mod tests {
         let config = client_config([1u8; 32]).expect("configuration");
         assert!(config.alpn_protocols.is_empty());
     }
+
+    /// Ce que l'agent propose vraiment sur le fil, lu dans le `ClientHello` émis par sa configuration
+    /// (dossier CSPN, document 04). La liste est exacte : une mise à jour de rustls qui l'élargit doit
+    /// se voir ici. Les suites TLS 1.2 n'apparaissent pas parce que la fonctionnalité `tls12` de
+    /// rustls n'est pas compilée avec l'agent ; compiler ce test avec tout le workspace l'activerait
+    /// par unification, d'où une étape `cargo test` propre aux crates de l'agent dans `checks.yml`.
+    #[test]
+    fn le_client_hello_ne_propose_que_les_parametres_attendus() {
+        use rustls::{CipherSuite, NamedGroup};
+
+        let name = ServerName::try_from("localhost").expect("nom");
+        let config = client_config([1u8; 32]).expect("configuration");
+        let mut client = rustls::ClientConnection::new(config, name).expect("client");
+        let mut wire = Vec::new();
+        client.write_tls(&mut wire).expect("ClientHello");
+
+        // Extension supported_versions (0x002b) : une seule version, TLS 1.3 (0x0304).
+        let only_tls13 = [0x00, 0x2b, 0x00, 0x03, 0x02, 0x03, 0x04];
+        assert!(wire.windows(only_tls13.len()).any(|w| w == only_tls13));
+
+        let mut acceptor = rustls::server::Acceptor::default();
+        acceptor.read_tls(&mut wire.as_slice()).expect("lecture");
+        let Ok(Some(accepted)) = acceptor.accept() else {
+            panic!("ClientHello complet attendu");
+        };
+        let hello = accepted.client_hello();
+        assert_eq!(
+            hello.cipher_suites(),
+            [
+                CipherSuite::TLS13_AES_256_GCM_SHA384,
+                CipherSuite::TLS13_AES_128_GCM_SHA256,
+                CipherSuite::TLS13_CHACHA20_POLY1305_SHA256,
+            ]
+        );
+        assert_eq!(
+            hello.named_groups().expect("groupes"),
+            [
+                NamedGroup::X25519,
+                NamedGroup::secp256r1,
+                NamedGroup::secp384r1,
+            ]
+        );
+        assert_eq!(
+            hello.signature_schemes(),
+            [
+                SignatureScheme::ECDSA_NISTP384_SHA384,
+                SignatureScheme::ECDSA_NISTP256_SHA256,
+                SignatureScheme::ED25519,
+                SignatureScheme::RSA_PSS_SHA512,
+                SignatureScheme::RSA_PSS_SHA384,
+                SignatureScheme::RSA_PSS_SHA256,
+                SignatureScheme::RSA_PKCS1_SHA512,
+                SignatureScheme::RSA_PKCS1_SHA384,
+                SignatureScheme::RSA_PKCS1_SHA256,
+            ]
+        );
+        assert!(hello.alpn().is_none());
+    }
 }
