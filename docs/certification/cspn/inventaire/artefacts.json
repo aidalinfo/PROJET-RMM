@@ -1,0 +1,126 @@
+{
+  "objet": "Inventaire de la version 0.17.20, prise comme échantillon. Ce n'est pas la version candidate gelée (document 19 § 1).",
+  "releve_le": "2026-12-24",
+  "artefacts": [
+    {
+      "id": "agent-windows-x86_64",
+      "nom": "rmm-agent.exe",
+      "version": "0.17.20",
+      "type": "application",
+      "systeme": "windows/x86_64",
+      "sha256": "a80fc292c0ca7d53ac5494a2dc352ff6a0bc390d2875e913ef7c36f223913866",
+      "empreinte_de": "fichier",
+      "date": "2026-12-23T16:57:39Z",
+      "commit": "ff711e80a800e60baa1b3e98e8475f042e26a7f0",
+      "origine": "r_oi9zxksjl9fob9gv (.seve/workflows/agent-windows.yml, tag v0.17.20)",
+      "inventaire": "v0.17.20/agent-windows-x86_64.tsv",
+      "decompte": {
+        "execution": 125,
+        "construction": 259,
+        "tests": 32,
+        "non-embarque": 276
+      },
+      "sbom_sha256": {
+        "cyclonedx": "706c6df23e9821986d349a9a62e751dc4d7dfb87033ad255bbe7fd3176083cbd",
+        "spdx": "c42ba9ca1aab5d69315ccc0f8e399153b02a06691bba3d538dd2f099a41897fb"
+      },
+      "inventaire_sha256": "296d5bf829851d7e6322f19be2d2d97c4cd5c2ad21c4a3f8d693b365ad113aad"
+    },
+    {
+      "id": "rmm-server-linux-amd64",
+      "nom": "rg.fr-par.scw.cloud/pulsemyit-public/rmm-server:v0.17.20",
+      "version": "0.17.20",
+      "type": "container",
+      "systeme": "linux/amd64",
+      "sha256": "fca708f91bf17780ec7998dce3c2fba2b7e40881b17e90b0ed6989728a628dee",
+      "empreinte_de": "manifeste OCI amd64",
+      "date": "2026-12-23T15:50:07Z",
+      "commit": "ff711e80a800e60baa1b3e98e8475f042e26a7f0",
+      "origine": "r_ejhp0cqdspwzyi8a (.seve/workflows/main.yml)",
+      "inventaire": "v0.17.20/rmm-server-linux-amd64.tsv",
+      "decompte": {
+        "execution": 263,
+        "construction": 234,
+        "tests": 98,
+        "non-embarque": 75
+      },
+      "sbom_sha256": {
+        "cyclonedx": "a9660835b1485bce798c8d88d7e4e549fbce26eb86fc339d7ab07d5e346ed4b6",
+        "spdx": "d6355de55cac4958b28fdd24d4e83685dbbe69fb78e650bf24789d9df936367a"
+      },
+      "inventaire_sha256": "ef40d3c6e9ab5739d9b818a2e043bf1c6a2464f1631faa7c691c67ea2f30bf9d"
+    },
+    {
+      "id": "rmm-console-linux-amd64",
+      "nom": "rg.fr-par.scw.cloud/pulsemyit-public/rmm-console:v0.17.20",
+      "version": "0.17.20",
+      "type": "container",
+      "systeme": "linux/amd64",
+      "sha256": "14feacb00c4a86e70c14bfada693a7ab983103838d9e219cb473eb6004ccbeab",
+      "empreinte_de": "manifeste OCI amd64",
+      "date": "2026-12-23T16:13:18Z",
+      "commit": "ff711e80a800e60baa1b3e98e8475f042e26a7f0",
+      "origine": "r_ejhp0cqdspwzyi8a (.seve/workflows/main.yml)",
+      "inventaire": "v0.17.20/rmm-console-linux-amd64.tsv",
+      "decompte": {
+        "execution": 151,
+        "construction": 758,
+        "tests": 224,
+        "non-embarque": 167
+      },
+      "sbom_sha256": {
+        "cyclonedx": "99869252e15e5ce09f9269e179cd51f410acc717ac68f6520c70e78a5d8c3c39",
+        "spdx": "e94c714063091dc9ca778ab0fa186f936df9c58d79048f82dd0b199f0233791a"
+      },
+      "inventaire_sha256": "67cb20cc3f559bf83487d6606574ddde3b0f8f5ff1f090e49919a3ba4b45fa1a"
+    },
+    {
+      "id": "rmm-caddy-linux-amd64",
+      "nom": "rg.fr-par.scw.cloud/pulsemyit-public/rmm-caddy:v0.17.20",
+      "version": "0.17.20",
+      "type": "container",
+      "systeme": "linux/amd64",
+      "sha256": "964e7328aba50eb6a2976c69336160c702606a7afe4d8538966b8d8fce4ad784",
+      "empreinte_de": "manifeste OCI amd64",
+      "date": "2026-12-23T15:43:52Z",
+      "commit": "ff711e80a800e60baa1b3e98e8475f042e26a7f0",
+      "origine": "r_ejhp0cqdspwzyi8a (.seve/workflows/main.yml)",
+      "inventaire": "v0.17.20/rmm-caddy-linux-amd64.tsv",
+      "decompte": {
+        "execution": 198,
+        "construction": 37,
+        "tests": 0,
+        "non-embarque": 4
+      },
+      "sbom_sha256": {
+        "cyclonedx": "0b25ebde8a7a25c7934d4e08be1fba3a57af0bd6d83fd8125a0e72162e3747ec",
+        "spdx": "ee2623d0a6374af98c210e5a9763b00055cf4893e4544b579222b7f2c180d7f9"
+      },
+      "inventaire_sha256": "a7ee904a801dd1c8827e86441dca6dee5dfa6ba9642d0ada6fe695c751eb34b4"
+    },
+    {
+      "id": "postgres-linux-amd64",
+      "nom": "docker.io/library/postgres:17.12-trixie",
+      "version": "17.12-trixie",
+      "type": "container",
+      "systeme": "linux/amd64",
+      "sha256": "e711be2c7ff64c9eb8883fc87571621be6caa2f943d825a49e5d20ac5b0221d7",
+      "empreinte_de": "manifeste OCI amd64",
+      "date": "2026-11-24T04:30:34Z",
+      "commit": null,
+      "origine": "image tierce, non construite par le projet",
+      "inventaire": "v0.17.20/postgres-linux-amd64.tsv",
+      "decompte": {
+        "execution": 219,
+        "construction": 0,
+        "tests": 0,
+        "non-embarque": 0
+      },
+      "sbom_sha256": {
+        "cyclonedx": "3072da31e47099b1f9fa5665c99ed513fcdbb7c60f61195e359875d4af30d3d8",
+        "spdx": "72bca5ae0bef7dc5e95b78221acaf9ba8269073ba32ffad404bc3f83c1b80cd6"
+      },
+      "inventaire_sha256": "06266dfe99b3c5b30f04d18f27824c4ebcffd26ea2a9f2be33188936a00c440c"
+    }
+  ]
+}

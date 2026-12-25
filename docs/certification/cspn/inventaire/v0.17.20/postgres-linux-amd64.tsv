@@ -1,0 +1,220 @@
+portee	type	nom	version	licence	source	empreinte	preuve	note
+execution	deb	adduser	3.152	GPL-2+	pkg:deb/debian/adduser@3.152?arch=all&distro=debian-13		constate	
+execution	deb	apt	3.0.4	GPL-2+	pkg:deb/debian/apt@3.0.4?arch=amd64&distro=debian-13		constate	
+execution	deb	base-files	13.8+deb13u8	GPL-2+	pkg:deb/debian/base-files@13.8%2Bdeb13u8?arch=amd64&distro=debian-13		constate	
+execution	deb	base-passwd	3.6.7	GPL-2	pkg:deb/debian/base-passwd@3.6.7?arch=amd64&distro=debian-13		constate	
+execution	deb	bash	5.2.37-2+b10	GPL-3+	pkg:deb/debian/bash@5.2.37-2%2Bb10?arch=amd64&distro=debian-13		constate	
+execution	deb	bsdutils	1:2.41.5-0+deb13u1	GPL-2+	pkg:deb/debian/bsdutils@1%3A2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13		constate	
+execution	deb	coreutils	9.7-3	GPL-3+	pkg:deb/debian/coreutils@9.7-3?arch=amd64&distro=debian-13		constate	
+execution	deb	dash	0.5.12-12	BSD-3-Clause	pkg:deb/debian/dash@0.5.12-12?arch=amd64&distro=debian-13		constate	
+execution	deb	debconf	1.5.91	BSD-2-clause	pkg:deb/debian/debconf@1.5.91?arch=all&distro=debian-13		constate	
+execution	deb	debian-archive-keyring	2025.1	non relevée	pkg:deb/debian/debian-archive-keyring@2025.1?arch=all&distro=debian-13		constate	
+execution	deb	debianutils	5.23.2	GPL-2+	pkg:deb/debian/debianutils@5.23.2?arch=amd64&distro=debian-13		constate	
+execution	deb	diffutils	1:3.10-4	GPL-3+	pkg:deb/debian/diffutils@1%3A3.10-4?arch=amd64&distro=debian-13		constate	
+execution	deb	dirmngr	2.4.7-21+deb13u1+b5	GPL-3+	pkg:deb/debian/dirmngr@2.4.7-21%2Bdeb13u1%2Bb5?arch=amd64&distro=debian-13		constate	
+execution	deb	dpkg	1.22.22	GPL-2+	pkg:deb/debian/dpkg@1.22.22?arch=amd64&distro=debian-13		constate	
+execution	deb	findutils	4.10.0-3	GFDL-NIV-1.3+ OR GFDL-NIV-1.3+	pkg:deb/debian/findutils@4.10.0-3?arch=amd64&distro=debian-13		constate	
+execution	deb	gcc-14-base	14.2.0-19	GPL-3+ avec exception GCC Runtime Library	pkg:deb/debian/gcc-14-base@14.2.0-19?arch=amd64&distro=debian-13		constate	
+execution	deb	gnupg	2.4.7-21+deb13u1	GPL-3+	pkg:deb/debian/gnupg@2.4.7-21%2Bdeb13u1?arch=all&distro=debian-13		constate	
+execution	deb	gnupg-l10n	2.4.7-21+deb13u1	GPL-3+	pkg:deb/debian/gnupg-l10n@2.4.7-21%2Bdeb13u1?arch=all&distro=debian-13		constate	
+execution	deb	gpg	2.4.7-21+deb13u1+b5	GPL-3+	pkg:deb/debian/gpg@2.4.7-21%2Bdeb13u1%2Bb5?arch=amd64&distro=debian-13		constate	
+execution	deb	gpg-agent	2.4.7-21+deb13u1+b5	GPL-3+	pkg:deb/debian/gpg-agent@2.4.7-21%2Bdeb13u1%2Bb5?arch=amd64&distro=debian-13		constate	
+execution	deb	gpgconf	2.4.7-21+deb13u1+b5	GPL-3+	pkg:deb/debian/gpgconf@2.4.7-21%2Bdeb13u1%2Bb5?arch=amd64&distro=debian-13		constate	
+execution	deb	gpgsm	2.4.7-21+deb13u1+b5	GPL-3+	pkg:deb/debian/gpgsm@2.4.7-21%2Bdeb13u1%2Bb5?arch=amd64&distro=debian-13		constate	
+execution	deb	grep	3.11-4	GPL-3+	pkg:deb/debian/grep@3.11-4?arch=amd64&distro=debian-13		constate	
+execution	deb	gzip	1.13-1+deb13u1	GPL-3+	pkg:deb/debian/gzip@1.13-1%2Bdeb13u1?arch=amd64&distro=debian-13		constate	
+execution	deb	hostname	3.25	GPL-2	pkg:deb/debian/hostname@3.25?arch=amd64&distro=debian-13		constate	
+execution	deb	init-system-helpers	1.69~deb13u1	BSD-3-clause	pkg:deb/debian/init-system-helpers@1.69~deb13u1?arch=all&distro=debian-13		constate	
+execution	deb	less	668-1	GPL-3+ OR Less	pkg:deb/debian/less@668-1?arch=amd64&distro=debian-13		constate	
+execution	deb	libacl1	2.3.2-2+b1	GPL-2+	pkg:deb/debian/libacl1@2.3.2-2%2Bb1?arch=amd64&distro=debian-13		constate	
+execution	deb	libapparmor1	4.1.0-1	GPL-2+	pkg:deb/debian/libapparmor1@4.1.0-1?arch=amd64&distro=debian-13		constate	
+execution	deb	libapt-pkg7.0	3.0.4	GPL-2+	pkg:deb/debian/libapt-pkg7.0@3.0.4?arch=amd64&distro=debian-13		constate	
+execution	deb	libassuan9	3.0.2-2	LGPL-2.1+	pkg:deb/debian/libassuan9@3.0.2-2?arch=amd64&distro=debian-13		constate	
+execution	deb	libattr1	1:2.5.2-3	GPL-2+	pkg:deb/debian/libattr1@1%3A2.5.2-3?arch=amd64&distro=debian-13		constate	
+execution	deb	libaudit-common	1:4.0.2-2+deb13u1	GPL-2	pkg:deb/debian/libaudit-common@1%3A4.0.2-2%2Bdeb13u1?arch=all&distro=debian-13		constate	
+execution	deb	libaudit1	1:4.0.2-2+deb13u1	GPL-2	pkg:deb/debian/libaudit1@1%3A4.0.2-2%2Bdeb13u1?arch=amd64&distro=debian-13		constate	
+execution	deb	libblkid1	2.41.5-0+deb13u1	GPL-2+	pkg:deb/debian/libblkid1@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13		constate	
+execution	deb	libbsd0	0.12.2-2	BSD-3-clause	pkg:deb/debian/libbsd0@0.12.2-2?arch=amd64&distro=debian-13		constate	
+execution	deb	libbz2-1.0	1.0.8-6	BSD-variant	pkg:deb/debian/libbz2-1.0@1.0.8-6?arch=amd64&distro=debian-13		constate	
+execution	deb	libc-bin	2.41-12+deb13u5	LGPL-2.1+	pkg:deb/debian/libc-bin@2.41-12%2Bdeb13u5?arch=amd64&distro=debian-13		constate	
+execution	deb	libc-l10n	2.41-12+deb13u5	LGPL-2.1+	pkg:deb/debian/libc-l10n@2.41-12%2Bdeb13u5?arch=all&distro=debian-13		constate	
+execution	deb	libc6	2.41-12+deb13u5	LGPL-2.1+	pkg:deb/debian/libc6@2.41-12%2Bdeb13u5?arch=amd64&distro=debian-13		constate	
+execution	deb	libcap-ng0	0.8.5-4+b1	LGPL-2.1+	pkg:deb/debian/libcap-ng0@0.8.5-4%2Bb1?arch=amd64&distro=debian-13		constate	
+execution	deb	libcap2	1:2.75-10+deb13u1+b3	BSD-3-clause OR GPL-2	pkg:deb/debian/libcap2@1%3A2.75-10%2Bdeb13u1%2Bb3?arch=amd64&distro=debian-13		constate	
+execution	deb	libcom-err2	1.47.2-3+b12	GPL-2	pkg:deb/debian/libcom-err2@1.47.2-3%2Bb12?arch=amd64&distro=debian-13		constate	
+execution	deb	libcrypt1	1:4.4.38-1	non relevée	pkg:deb/debian/libcrypt1@1%3A4.4.38-1?arch=amd64&distro=debian-13		constate	
+execution	deb	libdb5.3t64	5.3.28+dfsg2-9	Sleepycat AND BSD-3-clause	pkg:deb/debian/libdb5.3t64@5.3.28%2Bdfsg2-9?arch=amd64&distro=debian-13		constate	
+execution	deb	libdebconfclient0	0.280	BSD-2-Clause	pkg:deb/debian/libdebconfclient0@0.280?arch=amd64&distro=debian-13		constate	
+execution	deb	libedit2	3.1-20250104-1	BSD-3-clause	pkg:deb/debian/libedit2@3.1-20250104-1?arch=amd64&distro=debian-13		constate	
+execution	deb	libffi8	3.4.8-2	Expat	pkg:deb/debian/libffi8@3.4.8-2?arch=amd64&distro=debian-13		constate	
+execution	deb	libgcc-s1	14.2.0-19	GPL-3+ avec exception GCC Runtime Library	pkg:deb/debian/libgcc-s1@14.2.0-19?arch=amd64&distro=debian-13		constate	
+execution	deb	libgcrypt20	1.11.0-7+deb13u1	non relevée	pkg:deb/debian/libgcrypt20@1.11.0-7%2Bdeb13u1?arch=amd64&distro=debian-13		constate	
+execution	deb	libgdbm-compat4t64	1.24-2	GPL-3+	pkg:deb/debian/libgdbm-compat4t64@1.24-2?arch=amd64&distro=debian-13		constate	
+execution	deb	libgdbm6t64	1.24-2	GPL-3+	pkg:deb/debian/libgdbm6t64@1.24-2?arch=amd64&distro=debian-13		constate	
+execution	deb	libgmp10	2:6.3.0+dfsg-3	GPL-2+ OR LGPL-3+	pkg:deb/debian/libgmp10@2%3A6.3.0%2Bdfsg-3?arch=amd64&distro=debian-13		constate	
+execution	deb	libgnutls30t64	3.8.9-3+deb13u4	non relevée	pkg:deb/debian/libgnutls30t64@3.8.9-3%2Bdeb13u4?arch=amd64&distro=debian-13		constate	
+execution	deb	libgpg-error0	1.51-4	LGPL-2.1+	pkg:deb/debian/libgpg-error0@1.51-4?arch=amd64&distro=debian-13		constate	
+execution	deb	libgssapi-krb5-2	1.21.3-5+deb13u2	non relevée	pkg:deb/debian/libgssapi-krb5-2@1.21.3-5%2Bdeb13u2?arch=amd64&distro=debian-13		constate	
+execution	deb	libhogweed6t64	3.10.1-1	LGPL-3+ OR GPL-2+	pkg:deb/debian/libhogweed6t64@3.10.1-1?arch=amd64&distro=debian-13		constate	
+execution	deb	libicu76	76.1-4	MIT	pkg:deb/debian/libicu76@76.1-4?arch=amd64&distro=debian-13		constate	
+execution	deb	libidn2-0	2.3.8-2	GPL-3+	pkg:deb/debian/libidn2-0@2.3.8-2?arch=amd64&distro=debian-13		constate	
+execution	deb	libjson-perl	4.10000-1	Artistic OR GPL-1+	pkg:deb/debian/libjson-perl@4.10000-1?arch=all&distro=debian-13		constate	
+execution	deb	libk5crypto3	1.21.3-5+deb13u2	non relevée	pkg:deb/debian/libk5crypto3@1.21.3-5%2Bdeb13u2?arch=amd64&distro=debian-13		constate	
+execution	deb	libkeyutils1	1.6.3-6	GPL-2+	pkg:deb/debian/libkeyutils1@1.6.3-6?arch=amd64&distro=debian-13		constate	
+execution	deb	libkrb5-3	1.21.3-5+deb13u2	non relevée	pkg:deb/debian/libkrb5-3@1.21.3-5%2Bdeb13u2?arch=amd64&distro=debian-13		constate	
+execution	deb	libkrb5support0	1.21.3-5+deb13u2	non relevée	pkg:deb/debian/libkrb5support0@1.21.3-5%2Bdeb13u2?arch=amd64&distro=debian-13		constate	
+execution	deb	libksba8	1.6.7-2+b1	non relevée	pkg:deb/debian/libksba8@1.6.7-2%2Bb1?arch=amd64&distro=debian-13		constate	
+execution	deb	liblastlog2-2	2.41.5-0+deb13u1	GPL-2+	pkg:deb/debian/liblastlog2-2@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13		constate	
+execution	deb	libldap2	2.6.10+dfsg-1	OpenLDAP-2.8	pkg:deb/debian/libldap2@2.6.10%2Bdfsg-1?arch=amd64&distro=debian-13		constate	
+execution	deb	libllvm19	1:19.1.7-3+b1	APACHE-2-LLVM-EXCEPTIONS	pkg:deb/debian/libllvm19@1%3A19.1.7-3%2Bb1?arch=amd64&distro=debian-13		constate	
+execution	deb	liblz4-1	1.10.0-4	GPL-2+	pkg:deb/debian/liblz4-1@1.10.0-4?arch=amd64&distro=debian-13		constate	
+execution	deb	liblzma5	5.8.1-1+deb13u2	0BSD	pkg:deb/debian/liblzma5@5.8.1-1%2Bdeb13u2?arch=amd64&distro=debian-13		constate	
+execution	deb	libmd0	1.1.0-2+b1	BSD-3-clause	pkg:deb/debian/libmd0@1.1.0-2%2Bb1?arch=amd64&distro=debian-13		constate	
+execution	deb	libmount1	2.41.5-0+deb13u1	GPL-2+	pkg:deb/debian/libmount1@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13		constate	
+execution	deb	libncursesw6	6.5+20250216-2	non relevée	pkg:deb/debian/libncursesw6@6.5%2B20250216-2?arch=amd64&distro=debian-13		constate	
+execution	deb	libnettle8t64	3.10.1-1	LGPL-3+ OR GPL-2+	pkg:deb/debian/libnettle8t64@3.10.1-1?arch=amd64&distro=debian-13		constate	
+execution	deb	libnpth0t64	1.8-3	LGPL-2.1+	pkg:deb/debian/libnpth0t64@1.8-3?arch=amd64&distro=debian-13		constate	
+execution	deb	libnss-wrapper	1.1.16-1	BSD-3-clauses	pkg:deb/debian/libnss-wrapper@1.1.16-1?arch=amd64&distro=debian-13		constate	
+execution	deb	libp11-kit0	0.25.5-3	BSD-3-clause	pkg:deb/debian/libp11-kit0@0.25.5-3?arch=amd64&distro=debian-13		constate	
+execution	deb	libpam-modules	1.7.0-5	BSD-3-clause OR GPL	pkg:deb/debian/libpam-modules@1.7.0-5?arch=amd64&distro=debian-13		constate	
+execution	deb	libpam-modules-bin	1.7.0-5	BSD-3-clause OR GPL	pkg:deb/debian/libpam-modules-bin@1.7.0-5?arch=amd64&distro=debian-13		constate	
+execution	deb	libpam-runtime	1.7.0-5	BSD-3-clause OR GPL	pkg:deb/debian/libpam-runtime@1.7.0-5?arch=all&distro=debian-13		constate	
+execution	deb	libpam0g	1.7.0-5	BSD-3-clause OR GPL	pkg:deb/debian/libpam0g@1.7.0-5?arch=amd64&distro=debian-13		constate	
+execution	deb	libpcre2-8-0	10.46-1~deb13u3	BSD-3-clause-Cambridge with BINARY LIBRARY-LIKE PACKAGES exception	pkg:deb/debian/libpcre2-8-0@10.46-1~deb13u3?arch=amd64&distro=debian-13		constate	
+execution	deb	libperl5.40	5.40.1-6+deb13u1	GPL-1+ OR Artistic	pkg:deb/debian/libperl5.40@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13		constate	
+execution	deb	libpq5	19.0-2.pgdg13+1	PostgreSQL	pkg:deb/debian/libpq5@19.0-2.pgdg13%2B1?arch=amd64&distro=debian-13&repository_url=apt.postgresql.org		constate	
+execution	deb	libproc2-0	2:4.0.4-9	LGPL-2.1+	pkg:deb/debian/libproc2-0@2%3A4.0.4-9?arch=amd64&distro=debian-13		constate	
+execution	deb	libreadline8t64	8.2-6	GPL-3+	pkg:deb/debian/libreadline8t64@8.2-6?arch=amd64&distro=debian-13		constate	
+execution	deb	libsasl2-2	2.1.28+dfsg1-9	BSD-3-Clause-Attribution	pkg:deb/debian/libsasl2-2@2.1.28%2Bdfsg1-9?arch=amd64&distro=debian-13		constate	
+execution	deb	libsasl2-modules-db	2.1.28+dfsg1-9	BSD-3-Clause-Attribution	pkg:deb/debian/libsasl2-modules-db@2.1.28%2Bdfsg1-9?arch=amd64&distro=debian-13		constate	
+execution	deb	libseccomp2	2.6.0-2	LGPL-2.1	pkg:deb/debian/libseccomp2@2.6.0-2?arch=amd64&distro=debian-13		constate	
+execution	deb	libselinux1	3.8.1-1	public-domain	pkg:deb/debian/libselinux1@3.8.1-1?arch=amd64&distro=debian-13		constate	
+execution	deb	libsemanage-common	3.8.1-1	LGPL-2.1+	pkg:deb/debian/libsemanage-common@3.8.1-1?arch=all&distro=debian-13		constate	
+execution	deb	libsemanage2	3.8.1-1	LGPL-2.1+	pkg:deb/debian/libsemanage2@3.8.1-1?arch=amd64&distro=debian-13		constate	
+execution	deb	libsepol2	3.8.1-1	LGPL-2.1+	pkg:deb/debian/libsepol2@3.8.1-1?arch=amd64&distro=debian-13		constate	
+execution	deb	libsmartcols1	2.41.5-0+deb13u1	GPL-2+	pkg:deb/debian/libsmartcols1@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13		constate	
+execution	deb	libsqlite3-0	3.46.1-7+deb13u2	public-domain	pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2?arch=amd64&distro=debian-13		constate	
+execution	deb	libssl3t64	3.5.9-1~deb13u1	Apache-2.0	pkg:deb/debian/libssl3t64@3.5.9-1~deb13u1?arch=amd64&distro=debian-13		constate	
+execution	deb	libstdc++6	14.2.0-19	GPL-3+ avec exception GCC Runtime Library	pkg:deb/debian/libstdc%2B%2B6@14.2.0-19?arch=amd64&distro=debian-13		constate	
+execution	deb	libsystemd-shared	257.13-1~deb13u1	LGPL-2.1+	pkg:deb/debian/libsystemd-shared@257.13-1~deb13u1?arch=amd64&distro=debian-13		constate	
+execution	deb	libsystemd0	257.13-1~deb13u1	LGPL-2.1+	pkg:deb/debian/libsystemd0@257.13-1~deb13u1?arch=amd64&distro=debian-13		constate	
+execution	deb	libtasn1-6	4.20.0-2+deb13u1	non relevée	pkg:deb/debian/libtasn1-6@4.20.0-2%2Bdeb13u1?arch=amd64&distro=debian-13		constate	
+execution	deb	libtext-charwidth-perl	0.04-11+b4	Artistic OR GPL-1+	pkg:deb/debian/libtext-charwidth-perl@0.04-11%2Bb4?arch=amd64&distro=debian-13		constate	
+execution	deb	libtext-wrapi18n-perl	0.06-10	Artistic OR GPL-1+	pkg:deb/debian/libtext-wrapi18n-perl@0.06-10?arch=all&distro=debian-13		constate	
+execution	deb	libtinfo6	6.5+20250216-2	MIT/X11	pkg:deb/debian/libtinfo6@6.5%2B20250216-2?arch=amd64&distro=debian-13		constate	
+execution	deb	libudev1	257.13-1~deb13u1	LGPL-2.1+	pkg:deb/debian/libudev1@257.13-1~deb13u1?arch=amd64&distro=debian-13		constate	
+execution	deb	libunistring5	1.3-2	GPL-3+	pkg:deb/debian/libunistring5@1.3-2?arch=amd64&distro=debian-13		constate	
+execution	deb	libuuid1	2.41.5-0+deb13u1	GPL-2+	pkg:deb/debian/libuuid1@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13		constate	
+execution	deb	libxml2	2.12.7+dfsg+really2.9.14-2.1+deb13u3	MIT-1	pkg:deb/debian/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3?arch=amd64&distro=debian-13		constate	
+execution	deb	libxslt1.1	1.1.35-1.2+deb13u3	non relevée	pkg:deb/debian/libxslt1.1@1.1.35-1.2%2Bdeb13u3?arch=amd64&distro=debian-13		constate	
+execution	deb	libxxhash0	0.8.3-2	BSD-2-clause	pkg:deb/debian/libxxhash0@0.8.3-2?arch=amd64&distro=debian-13		constate	
+execution	deb	libz3-4	4.13.3-1	Expat	pkg:deb/debian/libz3-4@4.13.3-1?arch=amd64&distro=debian-13		constate	
+execution	deb	libzstd1	1.5.7+dfsg-1	BSD-3-clause OR GPL-2	pkg:deb/debian/libzstd1@1.5.7%2Bdfsg-1?arch=amd64&distro=debian-13		constate	
+execution	deb	locales	2.41-12+deb13u5	LGPL-2.1+	pkg:deb/debian/locales@2.41-12%2Bdeb13u5?arch=all&distro=debian-13		constate	
+execution	deb	login	1:4.16.0-2+really2.41.5-0+deb13u1	GPL-2+	pkg:deb/debian/login@1%3A4.16.0-2%2Breally2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13		constate	
+execution	deb	login.defs	1:4.17.4-2	BSD-3-clause	pkg:deb/debian/login.defs@1%3A4.17.4-2?arch=all&distro=debian-13		constate	
+execution	deb	mawk	1.3.4.20250131-1	GPL-2.0-only	pkg:deb/debian/mawk@1.3.4.20250131-1?arch=amd64&distro=debian-13		constate	
+execution	deb	mount	2.41.5-0+deb13u1	GPL-2+	pkg:deb/debian/mount@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13		constate	
+execution	deb	ncurses-base	6.5+20250216-2	MIT/X11	pkg:deb/debian/ncurses-base@6.5%2B20250216-2?arch=all&distro=debian-13		constate	
+execution	deb	ncurses-bin	6.5+20250216-2	MIT/X11	pkg:deb/debian/ncurses-bin@6.5%2B20250216-2?arch=amd64&distro=debian-13		constate	
+execution	deb	netbase	6.5	GPL-2	pkg:deb/debian/netbase@6.5?arch=all&distro=debian-13		constate	
+execution	deb	openssl	3.5.9-1~deb13u1	Apache-2.0	pkg:deb/debian/openssl@3.5.9-1~deb13u1?arch=amd64&distro=debian-13		constate	
+execution	deb	openssl-provider-legacy	3.5.9-1~deb13u1	Apache-2.0	pkg:deb/debian/openssl-provider-legacy@3.5.9-1~deb13u1?arch=amd64&distro=debian-13		constate	
+execution	deb	passwd	1:4.17.4-2	BSD-3-clause	pkg:deb/debian/passwd@1%3A4.17.4-2?arch=amd64&distro=debian-13		constate	
+execution	deb	perl	5.40.1-6+deb13u1	GPL-1+ OR Artistic	pkg:deb/debian/perl@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13		constate	
+execution	deb	perl-base	5.40.1-6+deb13u1	GPL-1+ OR Artistic	pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13		constate	
+execution	deb	perl-modules-5.40	5.40.1-6+deb13u1	GPL-1+ OR Artistic	pkg:deb/debian/perl-modules-5.40@5.40.1-6%2Bdeb13u1?arch=all&distro=debian-13		constate	
+execution	deb	pinentry-curses	1.3.1-2	GPL-2+	pkg:deb/debian/pinentry-curses@1.3.1-2?arch=amd64&distro=debian-13		constate	
+execution	deb	postgresql-17	17.12-1.pgdg13+1	PostgreSQL	pkg:deb/debian/postgresql-17@17.12-1.pgdg13%2B1?arch=amd64&distro=debian-13&repository_url=apt.postgresql.org		constate	
+execution	deb	postgresql-client-17	17.12-1.pgdg13+1	PostgreSQL	pkg:deb/debian/postgresql-client-17@17.12-1.pgdg13%2B1?arch=amd64&distro=debian-13&repository_url=apt.postgresql.org		constate	
+execution	deb	postgresql-client-common	297.pgdg13+1	GPL-2+	pkg:deb/debian/postgresql-client-common@297.pgdg13%2B1?arch=all&distro=debian-13&repository_url=apt.postgresql.org		constate	
+execution	deb	postgresql-common	297.pgdg13+1	GPL-2+	pkg:deb/debian/postgresql-common@297.pgdg13%2B1?arch=all&distro=debian-13&repository_url=apt.postgresql.org		constate	
+execution	deb	procps	2:4.0.4-9	LGPL-2.1+	pkg:deb/debian/procps@2%3A4.0.4-9?arch=amd64&distro=debian-13		constate	
+execution	deb	readline-common	8.2-6	GPL-3+	pkg:deb/debian/readline-common@8.2-6?arch=all&distro=debian-13		constate	
+execution	deb	sed	4.9-2+deb13u1	GPL-3+	pkg:deb/debian/sed@4.9-2%2Bdeb13u1?arch=amd64&distro=debian-13		constate	
+execution	deb	sensible-utils	0.0.25	GPL-2+	pkg:deb/debian/sensible-utils@0.0.25?arch=all&distro=debian-13		constate	
+execution	deb	sqv	1.3.0-3+b2	LGPL-2.0-or-later	pkg:deb/debian/sqv@1.3.0-3%2Bb2?arch=amd64&distro=debian-13		constate	
+execution	deb	ssl-cert	1.1.3	BSD-3-clause	pkg:deb/debian/ssl-cert@1.1.3?arch=all&distro=debian-13		constate	
+execution	deb	systemd	257.13-1~deb13u1	LGPL-2.1+	pkg:deb/debian/systemd@257.13-1~deb13u1?arch=amd64&distro=debian-13		constate	
+execution	deb	sysvinit-utils	3.14-4	GPL-2.0+	pkg:deb/debian/sysvinit-utils@3.14-4?arch=amd64&distro=debian-13		constate	
+execution	deb	tar	1.35+dfsg-3.1	GPL-3+	pkg:deb/debian/tar@1.35%2Bdfsg-3.1?arch=amd64&distro=debian-13		constate	
+execution	deb	tzdata	2026f-0+deb13u1	public-domain	pkg:deb/debian/tzdata@2026f-0%2Bdeb13u1?arch=all&distro=debian-13		constate	
+execution	deb	ucf	3.0052	GPL-2	pkg:deb/debian/ucf@3.0052?arch=all&distro=debian-13		constate	
+execution	deb	util-linux	2.41.5-0+deb13u1	GPL-2+	pkg:deb/debian/util-linux@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13		constate	
+execution	deb	xz-utils	5.8.1-1+deb13u2	0BSD	pkg:deb/debian/xz-utils@5.8.1-1%2Bdeb13u2?arch=amd64&distro=debian-13		constate	
+execution	deb	zlib1g	1:1.3.dfsg+really1.3.1-1+deb13u1	Zlib	pkg:deb/debian/zlib1g@1%3A1.3.dfsg%2Breally1.3.1-1%2Bdeb13u1?arch=amd64&distro=debian-13		constate	
+execution	deb	zstd	1.5.7+dfsg-1	BSD-3-clause OR GPL-2	pkg:deb/debian/zstd@1.5.7%2Bdfsg-1?arch=amd64&distro=debian-13		constate	
+execution	deb-statique	rust-aho-corasick	1.1.3-1	non relevée	pkg:deb/debian/rust-aho-corasick@1.1.3-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-anstream	0.6.15-1	non relevée	pkg:deb/debian/rust-anstream@0.6.15-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-anstyle	1.0.8-1	non relevée	pkg:deb/debian/rust-anstyle@1.0.8-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-anstyle-parse	0.2.1-1	non relevée	pkg:deb/debian/rust-anstyle-parse@0.2.1-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-anstyle-query	1.0.0-1	non relevée	pkg:deb/debian/rust-anstyle-query@1.0.0-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-anyhow	1.0.95-1	non relevée	pkg:deb/debian/rust-anyhow@1.0.95-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-argon2	0.5.3-1	non relevée	pkg:deb/debian/rust-argon2@0.5.3-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-base64	0.22.1-1	non relevée	pkg:deb/debian/rust-base64@0.22.1-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-base64ct	1.6.0-1	non relevée	pkg:deb/debian/rust-base64ct@1.6.0-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-bitflags	2.8.0-1	non relevée	pkg:deb/debian/rust-bitflags@2.8.0-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-blake2	0.10.6-3	non relevée	pkg:deb/debian/rust-blake2@0.10.6-3?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-block-buffer	0.10.4-1	non relevée	pkg:deb/debian/rust-block-buffer@0.10.4-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-buffered-reader	1.3.1-2	non relevée	pkg:deb/debian/rust-buffered-reader@1.3.1-2?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-cfg-if	1.0.0-1	non relevée	pkg:deb/debian/rust-cfg-if@1.0.0-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-chrono	0.4.39-2	non relevée	pkg:deb/debian/rust-chrono@0.4.39-2?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-clap	4.5.23-1	non relevée	pkg:deb/debian/rust-clap@4.5.23-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-clap-builder	4.5.23-1	non relevée	pkg:deb/debian/rust-clap-builder@4.5.23-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-clap-lex	0.7.4-1	non relevée	pkg:deb/debian/rust-clap-lex@0.7.4-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-colorchoice	1.0.0-1	non relevée	pkg:deb/debian/rust-colorchoice@1.0.0-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-cpufeatures	0.2.16-1	non relevée	pkg:deb/debian/rust-cpufeatures@0.2.16-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-crypto-common	0.1.6-1	non relevée	pkg:deb/debian/rust-crypto-common@0.1.6-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-digest	0.10.7-2	non relevée	pkg:deb/debian/rust-digest@0.10.7-2?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-dyn-clone	1.0.16-1	non relevée	pkg:deb/debian/rust-dyn-clone@1.0.16-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-generic-array	0.14.7-1	non relevée	pkg:deb/debian/rust-generic-array@0.14.7-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-getrandom	0.2.15-1	non relevée	pkg:deb/debian/rust-getrandom@0.2.15-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-iana-time-zone	0.1.63-1	non relevée	pkg:deb/debian/rust-iana-time-zone@0.1.63-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-idna	1.0.3-2	non relevée	pkg:deb/debian/rust-idna@1.0.3-2?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-idna-adapter	1.1.0-1	non relevée	pkg:deb/debian/rust-idna-adapter@1.1.0-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-idna-mapping	1.0.0-1	non relevée	pkg:deb/debian/rust-idna-mapping@1.0.0-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-lalrpop-util	0.20.0-1	non relevée	pkg:deb/debian/rust-lalrpop-util@0.20.0-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-lazy-static	1.5.0-1	non relevée	pkg:deb/debian/rust-lazy-static@1.5.0-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-libc	0.2.169-1	non relevée	pkg:deb/debian/rust-libc@0.2.169-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-linux-raw-sys	0.4.14-1	non relevée	pkg:deb/debian/rust-linux-raw-sys@0.4.14-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-memchr	2.7.4-1	non relevée	pkg:deb/debian/rust-memchr@2.7.4-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-memsec	0.7.0-1	non relevée	pkg:deb/debian/rust-memsec@0.7.0-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-nettle	7.3.0-1	non relevée	pkg:deb/debian/rust-nettle@7.3.0-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-nettle-sys	2.3.1-1	non relevée	pkg:deb/debian/rust-nettle-sys@2.3.1-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-num-traits	0.2.19-2	non relevée	pkg:deb/debian/rust-num-traits@0.2.19-2?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-password-hash	0.5.0-1	non relevée	pkg:deb/debian/rust-password-hash@0.5.0-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-rand-core	0.6.4-2	non relevée	pkg:deb/debian/rust-rand-core@0.6.4-2?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-regex	1.11.1-2	non relevée	pkg:deb/debian/rust-regex@1.11.1-2?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-regex-automata	0.4.9-2	non relevée	pkg:deb/debian/rust-regex-automata@0.4.9-2?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-regex-syntax	0.8.5-1	non relevée	pkg:deb/debian/rust-regex-syntax@0.8.5-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-rustix	0.38.37-4	non relevée	pkg:deb/debian/rust-rustix@0.38.37-4?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-sequoia-openpgp	2.0.0-2+deb13u1	non relevée	pkg:deb/debian/rust-sequoia-openpgp@2.0.0-2%2Bdeb13u1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-sequoia-policy-config	0.8.0-1	non relevée	pkg:deb/debian/rust-sequoia-policy-config@0.8.0-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-serde	1.0.217-1	non relevée	pkg:deb/debian/rust-serde@1.0.217-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-sha1collisiondetection	0.3.2-1	non relevée	pkg:deb/debian/rust-sha1collisiondetection@0.3.2-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-smallvec	1.13.2-1	non relevée	pkg:deb/debian/rust-smallvec@1.13.2-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-strsim-0.10	0.10.0-4	non relevée	pkg:deb/debian/rust-strsim-0.10@0.10.0-4?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-subtle	2.6.1-1	non relevée	pkg:deb/debian/rust-subtle@2.6.1-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-terminal-size	0.4.1-2	non relevée	pkg:deb/debian/rust-terminal-size@0.4.1-2?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-thiserror	2.0.11-1	non relevée	pkg:deb/debian/rust-thiserror@2.0.11-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-thiserror-1	1.0.69-1	non relevée	pkg:deb/debian/rust-thiserror-1@1.0.69-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-tinyvec	1.6.0-2	non relevée	pkg:deb/debian/rust-tinyvec@1.6.0-2?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-tinyvec-macros	0.1.0-1	non relevée	pkg:deb/debian/rust-tinyvec-macros@0.1.0-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-toml-0.5	0.5.11-4	non relevée	pkg:deb/debian/rust-toml-0.5@0.5.11-4?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-typenum	1.17.0-3	non relevée	pkg:deb/debian/rust-typenum@1.17.0-3?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-unicode-bidi	0.3.17-1	non relevée	pkg:deb/debian/rust-unicode-bidi@0.3.17-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-unicode-joining-type	1.0.0-1	non relevée	pkg:deb/debian/rust-unicode-joining-type@1.0.0-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-unicode-normalization	0.1.24-1	non relevée	pkg:deb/debian/rust-unicode-normalization@0.1.24-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-utf8-iter	1.0.4-1	non relevée	pkg:deb/debian/rust-utf8-iter@1.0.4-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-utf8parse	0.2.1-1	non relevée	pkg:deb/debian/rust-utf8parse@0.2.1-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rust-xxhash-rust	0.8.15-1	non relevée	pkg:deb/debian/rust-xxhash-rust@0.8.15-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	deb-statique	rustc	1.85.0+dfsg3-1	non relevée	pkg:deb/debian/rustc@1.85.0%2Bdfsg3-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+execution	go	github.com/moby/sys/user	v0.4.1	non relevée	pkg:golang/github.com/moby/sys/user@v0.4.1		constate	go.sum h1:RgjRlaDKi/Xmyrz4t8lyzXT6v2ooFeO/7xtchmhVWE0=
+execution	go	golang.org/x/sys	v0.1.0	non relevée	pkg:golang/golang.org/x/sys@v0.1.0		constate	go.sum h1:kunALQeHf1/185U1i0GOB/fy1IPRDDpuoOOqRReG57U=
+execution	natif	bibliothèque standard et environnement Go (gosu)	1.24.6	BSD-3-Clause	https://go.dev/dl/		constate	version lue dans gosu
+execution	natif	gosu	1.20.0	Apache-2.0	https://github.com/tianon/gosu/releases/tag/1.20		constate	binaire Go statique, compilé avec Go 1.24.6
+execution	std-rust	addr2line	0.22.0	Apache-2.0 OR MIT	pkg:cargo/addr2line@0.22.0		constate	bibliothèque standard Rust 1.85.0 de Debian, dans sqv
+execution	std-rust	gimli	0.29.0	MIT OR Apache-2.0	pkg:cargo/gimli@0.29.0		constate	bibliothèque standard Rust 1.85.0 de Debian, dans sqv
+execution	std-rust	hashbrown	0.15.2	MIT OR Apache-2.0	pkg:cargo/hashbrown@0.15.2		constate	bibliothèque standard Rust 1.85.0 de Debian, dans sqv
+execution	std-rust	miniz_oxide	0.7.4	MIT OR Zlib OR Apache-2.0	pkg:cargo/miniz_oxide@0.7.4		constate	bibliothèque standard Rust 1.85.0 de Debian, dans sqv
+execution	std-rust	rustc-demangle	0.1.24	MIT/Apache-2.0	pkg:cargo/rustc-demangle@0.1.24		constate	bibliothèque standard Rust 1.85.0 de Debian, dans sqv

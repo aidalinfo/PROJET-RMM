@@ -114,8 +114,8 @@
     },
     {
       "path": "docs/certification/cspn/10-configuration-et-livraison.md",
-      "sha256": "f11cab0cac199f0ac10c3382c4b6d29cc449a286212d71441367f968d4e4d677",
-      "bytes": 8712,
+      "sha256": "fa060d459152c1c3f314a3b64e4b0c1bb1df7d7e6b28ed8029e3f4d9449721f4",
+      "bytes": 9357,
       "status": "draft_not_approved"
     },
     {
@@ -149,9 +149,15 @@
       "status": "draft_not_approved"
     },
     {
+      "path": "docs/certification/cspn/19-inventaire-et-sbom.md",
+      "sha256": "eb87b6fdaa1ffc2a54f18b3f3323266a9e1042968073abe9e773f6215369c34b",
+      "bytes": 19742,
+      "status": "draft_not_approved"
+    },
+    {
       "path": "docs/certification/cspn/README.md",
-      "sha256": "da3184b6f6999231eb1230005a2b7d8974919fe97e2e4bc6af602a4ce0649541",
-      "bytes": 9233,
+      "sha256": "2b1a92d1fb6ba37a655ce6640adc48373aee7cacc9210b7f6a42ffdeed1a9be5",
+      "bytes": 9591,
       "status": "draft_not_approved"
     }
   ],
@@ -857,7 +863,43 @@
     "candidate_sbom": null,
     "candidate_compiled_features": null,
     "current_vulnerability_scan_performed": false,
-    "followup_issue": 74
+    "followup_issue": 74,
+    "sample_inventory": {
+      "version": "0.17.20",
+      "source_commit": "ff711e80a800e60baa1b3e98e8475f042e26a7f0",
+      "is_candidate": false,
+      "recorded_on": "2026-12-24",
+      "document": "docs/certification/cspn/19-inventaire-et-sbom.md",
+      "index": "docs/certification/cspn/inventaire/artefacts.json",
+      "index_sha256": "516cc2f2549b6c8bb23fb5ac094bea375753ee8882f3ec9dcf17bf834d67f3bb",
+      "artifacts": [
+        {
+          "id": "agent-windows-x86_64",
+          "sha256": "a80fc292c0ca7d53ac5494a2dc352ff6a0bc390d2875e913ef7c36f223913866"
+        },
+        {
+          "id": "rmm-server-linux-amd64",
+          "sha256": "fca708f91bf17780ec7998dce3c2fba2b7e40881b17e90b0ed6989728a628dee"
+        },
+        {
+          "id": "rmm-console-linux-amd64",
+          "sha256": "14feacb00c4a86e70c14bfada693a7ab983103838d9e219cb473eb6004ccbeab"
+        },
+        {
+          "id": "rmm-caddy-linux-amd64",
+          "sha256": "964e7328aba50eb6a2976c69336160c702606a7afe4d8538966b8d8fce4ad784"
+        },
+        {
+          "id": "postgres-linux-amd64",
+          "sha256": "e711be2c7ff64c9eb8883fc87571621be6caa2f943d825a49e5d20ac5b0221d7"
+        }
+      ],
+      "sbom_format_decision": "cyclonedx",
+      "sbom_generation_method": "build_graph_and_image_scan",
+      "sbom_release_generation": "not_implemented",
+      "advisory_search_performed_on": "2026-12-24",
+      "advisory_results_location": "outside_public_repository"
+    }
   },
   "observed_external_ci_status": {
     "source": "GitHub_combined_commit_status",

@@ -1,0 +1,693 @@
+portee	type	nom	version	licence	source	empreinte	preuve	note
+execution	cargo	atomic-waker	1.1.2	Apache-2.0 OR MIT	pkg:cargo/atomic-waker@1.1.2	sha256:1505bd5d3d116872e7271a6d4e16d81d0c8570876c8de68093a09ac269d8aac0	constate	
+execution	cargo	base64	0.22.1	MIT OR Apache-2.0	pkg:cargo/base64@0.22.1	sha256:72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6	constate	fonctionnalités : alloc,default,std
+execution	cargo	bitflags	2.13.2	MIT OR Apache-2.0	pkg:cargo/bitflags@2.13.2	sha256:3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06	compile	
+execution	cargo	block-buffer	0.10.4	MIT OR Apache-2.0	pkg:cargo/block-buffer@0.10.4	sha256:3078c7629b62d3f0439517fa394996acacc5cbc91c5a20d8c658e77abd503a71	compile	
+execution	cargo	block-buffer	0.12.1	MIT OR Apache-2.0	pkg:cargo/block-buffer@0.12.1	sha256:d2f6c7dbe95a6ed67ad9f18e57daf93a2f034c524b99fd2b76d18fdfeb6660aa	compile	
+execution	cargo	bytes	1.12.2	MIT	pkg:cargo/bytes@1.12.2	sha256:776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c	constate	fonctionnalités : default,std
+execution	cargo	cfg-if	1.0.5	MIT OR Apache-2.0	pkg:cargo/cfg-if@1.0.5	sha256:4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600	compile	
+execution	cargo	chacha20	0.10.2	MIT OR Apache-2.0	pkg:cargo/chacha20@0.10.2	sha256:65c35e4b699c7e15ccbe7ee35c005e4fc0a278d22238a2857e6ce2dadeda1b06	compile	fonctionnalités : rng
+execution	cargo	chrono	0.4.45	MIT OR Apache-2.0	pkg:cargo/chrono@0.4.45	sha256:1aa79e62e7697b8e29b513a68abacf485adcd1fe8284a4316c5ae868e6633327	constate	fonctionnalités : alloc,serde,std
+execution	cargo	const-oid	0.10.3	Apache-2.0 OR MIT	pkg:cargo/const-oid@0.10.3	sha256:be95d4a884358a21a199689323c29e9256b4a1b315e22f183d155422041d3a9a	compile	
+execution	cargo	cpufeatures	0.2.17	MIT OR Apache-2.0	pkg:cargo/cpufeatures@0.2.17	sha256:59ed5838eebb26a2bb2e58f6d5b5316989ae9d08bab10e0e6d103e656d1b0280	compile	
+execution	cargo	cpufeatures	0.3.1	MIT OR Apache-2.0	pkg:cargo/cpufeatures@0.3.1	sha256:5ca28b0ae3115b884660db4118d803791fd6756b6e88f39c0f3f7859060d7566	compile	
+execution	cargo	crypto-common	0.1.7	MIT OR Apache-2.0	pkg:cargo/crypto-common@0.1.7	sha256:78c8292055d1c1df0cce5d180393dc8cce0abec0a7102adb6c7b1eef6016d60a	compile	fonctionnalités : std
+execution	cargo	crypto-common	0.2.2	MIT OR Apache-2.0	pkg:cargo/crypto-common@0.2.2	sha256:ce6e4c961d6cd6c9a86db418387425e8bdeaf05b3c8bc1411e6dca4c252f1453	compile	
+execution	cargo	curve25519-dalek	5.1.0	BSD-3-Clause	pkg:cargo/curve25519-dalek@5.1.0	sha256:94c1aa5a9b7626ed65ac0cf5ea9d4f1547af89017fbac20bd4de40022fff516f	constate	fonctionnalités : digest,precomputed-tables,zeroize
+execution	cargo	data-encoding	2.11.1	MIT	pkg:cargo/data-encoding@2.11.1	sha256:4583a4551df46e2792f82ceeac45e850d2e2d5debba0b91f102385cda5b11f06	constate	fonctionnalités : alloc,default,std
+execution	cargo	deranged	0.5.9	MIT OR Apache-2.0	pkg:cargo/deranged@0.5.9	sha256:9e9de72ce2ad1f90dc62fa25f0f430ef85eb4b0d8fa0be4f30373bc40a21d28e	compile	fonctionnalités : default,serde
+execution	cargo	digest	0.10.7	MIT OR Apache-2.0	pkg:cargo/digest@0.10.7	sha256:9ed9a281f7bc9b7576e61468ba615a66a5c8cfdff42420a70aa82701a3b1e292	compile	fonctionnalités : alloc,block-buffer,core-api,default,std
+execution	cargo	digest	0.11.3	MIT OR Apache-2.0	pkg:cargo/digest@0.11.3	sha256:f1dd6dbb5841937940781866fa1281a1ff7bd3bf827091440879f9994983d5c2	compile	fonctionnalités : alloc,block-api,default,oid
+execution	cargo	ed25519	3.0.0	Apache-2.0 OR MIT	pkg:cargo/ed25519@3.0.0	sha256:29fcf32e6c73d1079f83ab4d782de2d81620346a5f38c6237a86a22f8368980a	compile	
+execution	cargo	ed25519-dalek	3.0.0	BSD-3-Clause	pkg:cargo/ed25519-dalek@3.0.0	sha256:6ebaa1a2bf1290ab3bfe5a7b771d050ebffab2711c19a81691c683a5144a25de	compile	fonctionnalités : default,fast,zeroize
+execution	cargo	equivalent	1.0.3	Apache-2.0 OR MIT	pkg:cargo/equivalent@1.0.3	sha256:00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826	compile	
+execution	cargo	futures-core	0.3.34	MIT OR Apache-2.0	pkg:cargo/futures-core@0.3.34	sha256:92d699e522242e69e3003b94ecc1f960f3a5e015aa7c5d7486e65ad01dd94f5e	constate	fonctionnalités : alloc,default,std
+execution	cargo	futures-sink	0.3.34	MIT OR Apache-2.0	pkg:cargo/futures-sink@0.3.34	sha256:1944426bf7d03f1d14f708785e4b33efd750b36d48a157b836b3efc15ede8e1d	compile	fonctionnalités : alloc,default,std
+execution	cargo	futures-task	0.3.34	MIT OR Apache-2.0	pkg:cargo/futures-task@0.3.34	sha256:cd417de3d1d015fc3bfd2b1ea46dfc7bab72ef86f1cc7cc9c78e728b34a6d1fd	compile	fonctionnalités : alloc,std
+execution	cargo	futures-util	0.3.34	MIT OR Apache-2.0	pkg:cargo/futures-util@0.3.34	sha256:0d50a92467f8ba5dd6e3ee5d4bd04d73ab2e4e1c44474a0674821dfce14b79bc	compile	fonctionnalités : alloc,async-await,async-await-macro,default,futures-macro,futures-sink,sink,slab,std
+execution	cargo	generic-array	0.14.7	MIT	pkg:cargo/generic-array@0.14.7	sha256:85649ca51fd72272d7821adaf274ad91c288277713d9c18820d8499a7ff69e9a	compile	fonctionnalités : more_lengths
+execution	cargo	getrandom	0.2.17	MIT OR Apache-2.0	pkg:cargo/getrandom@0.2.17	sha256:ff2abc00be7fca6ebc474524697ae276ad847ad0a6b3faa4bcb027e9a4614ad0	compile	
+execution	cargo	getrandom	0.3.4	MIT OR Apache-2.0	pkg:cargo/getrandom@0.3.4	sha256:899def5c37c4fd7b2664648c28120ecec138e4d395b459e5ca34f9cce2dd77fd	compile	
+execution	cargo	getrandom	0.4.3	MIT OR Apache-2.0	pkg:cargo/getrandom@0.4.3	sha256:300e883d756b2e4ec94e02791f39b04b522276138852cfc41d9fb7e904106099	compile	fonctionnalités : std,sys_rng
+execution	cargo	hashbrown	0.17.2	MIT OR Apache-2.0	pkg:cargo/hashbrown@0.17.2	sha256:735eaa21a6a5ffb2e84362faaeb90c05ba8e19797ca30428478cb6ea3a4921bc	constate	
+execution	cargo	hex	0.4.3	MIT OR Apache-2.0	pkg:cargo/hex@0.4.3	sha256:7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70	compile	fonctionnalités : alloc,default,std
+execution	cargo	http	1.5.0	MIT OR Apache-2.0	pkg:cargo/http@1.5.0	sha256:918d3568bebf352712bc2ef3d46a8bcf1a75b373be6539de198e9105cbbf9ce0	constate	fonctionnalités : default,std
+execution	cargo	http-body	1.1.0	MIT	pkg:cargo/http-body@1.1.0	sha256:ca2a8f2913ee65f60facd6a5905613afaa448497a0230cc41ce022d93290bc2c	compile	
+execution	cargo	http-body-util	0.1.5	MIT	pkg:cargo/http-body-util@0.1.5	sha256:23169fe34a5fbcdd3f3862e78fb9b6fccd5f02a6dc6f732547005d45631ce71c	compile	fonctionnalités : default
+execution	cargo	httparse	1.10.1	MIT OR Apache-2.0	pkg:cargo/httparse@1.10.1	sha256:6dbf3de79e51f3d586ab4cb9d5c3e2c14aa28ed23d180cf89b4df0454a69cc87	constate	fonctionnalités : default,std
+execution	cargo	hybrid-array	0.4.15	MIT OR Apache-2.0	pkg:cargo/hybrid-array@0.4.15	sha256:27f864f10dfb56725ce5ce5472bc52252c8f93a4ab86327122cebf62c5f59a17	compile	
+execution	cargo	hyper	1.13.0	MIT	pkg:cargo/hyper@1.13.0	sha256:229c6ff5584df4c6becbfe00567128bac768c8cd32ebc8a8366bd81ed072e8f3	constate	fonctionnalités : client,default,http1
+execution	cargo	hyper-util	0.1.21	MIT	pkg:cargo/hyper-util@0.1.21	sha256:ddc03d96684f9226b8a787cdb71488417b53ab5ea8fdb1dac946cb9431cc8bff	compile	fonctionnalités : tokio
+execution	cargo	indexmap	2.14.2	Apache-2.0 OR MIT	pkg:cargo/indexmap@2.14.2	sha256:cc4e190f5d26ca7051642629da2c52fc03bde85a03197c99408dcd291734c855	constate	fonctionnalités : default,std
+execution	cargo	itoa	1.0.19	MIT OR Apache-2.0	pkg:cargo/itoa@1.0.19	sha256:3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4	compile	
+execution	cargo	jpeg-encoder	0.6.1	(MIT OR Apache-2.0) AND IJG	pkg:cargo/jpeg-encoder@0.6.1	sha256:b454d911ac55068f53495488d8ccd0646eaa540c033a28ee15b07838afafb01f	constate	fonctionnalités : default,std
+execution	cargo	lazy_static	1.5.1	MIT OR Apache-2.0	pkg:cargo/lazy_static@1.5.1	sha256:20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb	constate	
+execution	cargo	log	0.4.35	MIT OR Apache-2.0	pkg:cargo/log@0.4.35	sha256:5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c	compile	fonctionnalités : alloc,std
+execution	cargo	matchers	0.2.0	MIT	pkg:cargo/matchers@0.2.0	sha256:d1525a2a28c7f4fa0fc98bb91ae755d1e2d1505079e05539e35bc876b5d65ae9	constate	
+execution	cargo	memchr	2.8.3	Unlicense OR MIT	pkg:cargo/memchr@2.8.3	sha256:cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98	compile	fonctionnalités : alloc,std
+execution	cargo	mio	1.2.5	MIT	pkg:cargo/mio@1.2.5	sha256:20521a903f02b0a573cd6840e9d0a5a0cc043d361fe924092cd70f8556cc9c4a	constate	fonctionnalités : net,os-ext,os-poll
+execution	cargo	nu-ansi-term	0.50.3	MIT	pkg:cargo/nu-ansi-term@0.50.3	sha256:7957b9740744892f114936ab4a57b3f487491bbeafaf8083688b16841a4240e5	compile	fonctionnalités : default,std
+execution	cargo	num-conv	0.2.2	MIT OR Apache-2.0	pkg:cargo/num-conv@0.2.2	sha256:521739c6d2bac4aa25192232afe6841231376b2b26d4d9fae5ecf8ca5772e441	compile	
+execution	cargo	num-traits	0.2.19	MIT OR Apache-2.0	pkg:cargo/num-traits@0.2.19	sha256:071dfc062690e90b734c0b2273ce72ad0ffa95f0c74596bc250dcfd960262841	compile	
+execution	cargo	once_cell	1.21.4	MIT OR Apache-2.0	pkg:cargo/once_cell@1.21.4	sha256:9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50	constate	fonctionnalités : alloc,default,race,std
+execution	cargo	pin-project-lite	0.2.18	Apache-2.0 OR MIT	pkg:cargo/pin-project-lite@0.2.18	sha256:c938015719552d665fd0553b90d96cd7ff58e83e4c061ca99e6bb78865a72752	compile	
+execution	cargo	powerfmt	0.2.1	MIT OR Apache-2.0	pkg:cargo/powerfmt@0.2.1	sha256:4a6394b9e965e73d0a289ee54f589087e2c676aedf60885baf52c76b771e4958	compile	
+execution	cargo	rand	0.10.4	MIT OR Apache-2.0	pkg:cargo/rand@0.10.4	sha256:8f6fa277c67e6ea590466f04c3fe82cb509f0864fe470643e5570de9514a9b11	constate	fonctionnalités : alloc,default,std,std_rng,sys_rng,thread_rng
+execution	cargo	rand_core	0.10.1	MIT OR Apache-2.0	pkg:cargo/rand_core@0.10.1	sha256:63b8176103e19a2643978565ca18b50549f6101881c443590420e4dc998a3c69	compile	
+execution	cargo	regex-automata	0.4.19	MIT OR Apache-2.0	pkg:cargo/regex-automata@0.4.19	sha256:41d60ef07df457506a0a1a2073112eb4aae5733dbd2813c3da77d1b0fd441158	constate	fonctionnalités : alloc,dfa-build,dfa-search,nfa-thompson,std,syntax
+execution	cargo	regex-syntax	0.8.12	MIT OR Apache-2.0	pkg:cargo/regex-syntax@0.8.12	sha256:d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6	constate	fonctionnalités : std
+execution	cargo	ring	0.17.14	Apache-2.0 AND ISC	pkg:cargo/ring@0.17.14	sha256:a4689e6c2294d81e88dc6261c768b63bc4fcdb852be6d1352498b114f61383b7	constate	fonctionnalités : alloc,default,dev_urandom_fallback
+execution	cargo	rmm-agent	0.17.20	AGPL-3.0-only	https://github.com/pulsemyit/Palmi		compile	code du projet
+execution	cargo	rmm-agent-windows	0.17.20	AGPL-3.0-only	https://github.com/pulsemyit/Palmi		compile	code du projet
+execution	cargo	rmm-agent-windows-host	0.17.20	AGPL-3.0-only	https://github.com/pulsemyit/Palmi		compile	code du projet
+execution	cargo	rmm-desktop	0.17.20	AGPL-3.0-only	https://github.com/pulsemyit/Palmi		compile	code du projet
+execution	cargo	rmm-protocol	0.17.20	AGPL-3.0-only	https://github.com/pulsemyit/Palmi		compile	code du projet
+execution	cargo	roxmltree	0.21.2	MIT OR Apache-2.0	pkg:cargo/roxmltree@0.21.2	sha256:9da7f59328b09405b181fee1018925fad50f157afb43c0c0f5c522c256dd5907	constate	fonctionnalités : default,positions,std
+execution	cargo	rustls	0.23.46	Apache-2.0 OR ISC OR MIT	pkg:cargo/rustls@0.23.46	sha256:48e13bd8c0e9365c43cfa5c9e8f9ad49d3c8444926c9aac819e0e4dc503c8fdf	constate	fonctionnalités : log,logging,ring,std
+execution	cargo	rustls-pki-types	1.16.0	MIT OR Apache-2.0	pkg:cargo/rustls-pki-types@1.16.0	sha256:102f35f7de7b06d8c61f1cff6592f5253e0dea431c74867aad5dfd70f44663fb	constate	fonctionnalités : alloc,default,std
+execution	cargo	rustls-webpki	0.103.17	ISC	pkg:cargo/rustls-webpki@0.103.17	sha256:e3a0760a887c14823fca5a1c970b01d47c328c696c0c64829d1df50e8f853fd5	constate	fonctionnalités : alloc,ring,std
+execution	cargo	serde	1.0.229	MIT OR Apache-2.0	pkg:cargo/serde@1.0.229	sha256:4148590afebada386688f18773da617792bf2ef03ffc1e4cbd2b1d45b023e0ba	constate	fonctionnalités : default,derive,serde_derive,std
+execution	cargo	serde_core	1.0.229	MIT OR Apache-2.0	pkg:cargo/serde_core@1.0.229	sha256:67dca2c9c51e58a4791a4b1ed58308b39c64224d349a935ab5039aa360942a48	constate	fonctionnalités : alloc,result,std
+execution	cargo	serde_json	1.0.157	MIT OR Apache-2.0	pkg:cargo/serde_json@1.0.157	sha256:debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc	constate	fonctionnalités : default,std
+execution	cargo	serde_spanned	0.6.9	MIT OR Apache-2.0	pkg:cargo/serde_spanned@0.6.9	sha256:bf41e0cfaf7226dca15e8197172c295a782857fcb97fad1808a166870dee75a3	compile	fonctionnalités : serde
+execution	cargo	sha1	0.11.0	MIT OR Apache-2.0	pkg:cargo/sha1@0.11.0	sha256:aacc4cc499359472b4abe1bf11d0b12e688af9a805fa5e3016f9a386dc2d0214	compile	fonctionnalités : alloc,default,oid
+execution	cargo	sha2	0.10.9	MIT OR Apache-2.0	pkg:cargo/sha2@0.10.9	sha256:a7507d819769d01a365ab707794a4084392c824f54a7a6a7862f8c3d0892b283	compile	fonctionnalités : default,std
+execution	cargo	sha2	0.11.2	MIT OR Apache-2.0	pkg:cargo/sha2@0.11.2	sha256:5b0e5c7d67bc53f435386b2130fdc900488c5703770f6d8a4633060e34288a27	compile	
+execution	cargo	sharded-slab	0.1.7	MIT	pkg:cargo/sharded-slab@0.1.7	sha256:f40ca3c46823713e0d4209592e8d6e826aa57e928f09752619fc696c499637f6	constate	
+execution	cargo	signature	3.0.0	Apache-2.0 OR MIT	pkg:cargo/signature@3.0.0	sha256:28d567dcbaf0049cb8ac2608a76cd95ff9e4412e1899d389ee400918ca7537f5	constate	
+execution	cargo	slab	0.4.12	MIT	pkg:cargo/slab@0.4.12	sha256:0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5	compile	fonctionnalités : std
+execution	cargo	smallvec	1.16.6	MIT OR Apache-2.0	pkg:cargo/smallvec@1.16.6	sha256:3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59	constate	fonctionnalités : const_generics,const_new
+execution	cargo	socket2	0.6.5	MIT OR Apache-2.0	pkg:cargo/socket2@0.6.5	sha256:c3d1e2c7f27f8d4cb10542a02c49005dbd6e93095799d6f3be745fae9f8fedd4	compile	fonctionnalités : all
+execution	cargo	subtle	2.6.1	BSD-3-Clause	pkg:cargo/subtle@2.6.1	sha256:13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292	compile	fonctionnalités : const-generics
+execution	cargo	thiserror	2.0.21	MIT OR Apache-2.0	pkg:cargo/thiserror@2.0.21	sha256:09e52cb86a36cede5cb101bf8908837b3e4c6e5e59fe7fd85c23fb56200d189e	compile	fonctionnalités : default,std
+execution	cargo	thread_local	1.1.10	MIT OR Apache-2.0	pkg:cargo/thread_local@1.1.10	sha256:1ad99c4c6d32803332c548b1af0540b357b3f5fc0be8f6c6bfe8b2e6ae784070	constate	
+execution	cargo	time	0.3.55	MIT OR Apache-2.0	pkg:cargo/time@0.3.55	sha256:cdb87b95ec50ddfa440816d227a17b2ccbdda963a316a727fda0fc4334f7d134	constate	fonctionnalités : alloc,default,formatting,macros,parsing,serde,serde-well-known,std
+execution	cargo	time-core	0.1.9	MIT OR Apache-2.0	pkg:cargo/time-core@0.1.9	sha256:9e1c906769ad99c88eaa54e728060edef082f8e358ff32030cb7c7d315e81109	compile	
+execution	cargo	tokio	1.54.1	MIT	pkg:cargo/tokio@1.54.1	sha256:b52fd3255258d26fac7264ab5a76b53c13367136dc011d3d6ad4f8ed070396a3	constate	fonctionnalités : bytes,default,fs,io-util,libc,macros,mio,net,process,rt,rt-multi-thread,signal,signal-hook-registry,socket2,sync,time,tokio-macros,windows-sys
+execution	cargo	tokio-rustls	0.26.6	MIT OR Apache-2.0	pkg:cargo/tokio-rustls@0.26.6	sha256:c9cc2678c2cdd569ef8215e2afd7954ada2ae20b4fdd2c5fe6139a3b02d105db	constate	fonctionnalités : logging,ring
+execution	cargo	tokio-tungstenite	0.30.0	MIT	pkg:cargo/tokio-tungstenite@0.30.0	sha256:17a073bfed563fa236697a068031408a93cd9522e08abf9933ead3e73411bd71	constate	fonctionnalités : handshake
+execution	cargo	tokio-util	0.7.20	MIT	pkg:cargo/tokio-util@0.7.20	sha256:e464cf451ba96ebfc6f9b6542f17ee8b8956e33f1e40d9690624e59d7a7f8a4b	constate	fonctionnalités : default,futures-util,rt
+execution	cargo	toml_datetime	0.6.11	MIT OR Apache-2.0	pkg:cargo/toml_datetime@0.6.11	sha256:22cddaf88f4fbc13c51aebbf5f8eceb5c7c5a9da2ac40a13519eb5b0a0e8f11c	compile	fonctionnalités : serde
+execution	cargo	toml_edit	0.22.27	MIT OR Apache-2.0	pkg:cargo/toml_edit@0.22.27	sha256:41fe8c660ae4257887cf66394862d21dbca4a6ddd26f04a3560410406a2f819a	constate	fonctionnalités : default,display,parse,serde
+execution	cargo	toml_write	0.1.2	MIT OR Apache-2.0	pkg:cargo/toml_write@0.1.2	sha256:5d99f8c9a7727884afe522e9bd5edbfc91a3312b36a77b5fb8926e4c31a41801	constate	fonctionnalités : alloc,default,std
+execution	cargo	tracing	0.1.44	MIT	pkg:cargo/tracing@0.1.44	sha256:63e71662fa4b2a2c3a26f570f037eb95bb1f85397f3cd8076caed2f026a6d100	compile	fonctionnalités : attributes,default,std,tracing-attributes
+execution	cargo	tracing-core	0.1.36	MIT	pkg:cargo/tracing-core@0.1.36	sha256:db97caf9d906fbde555dd62fa95ddba9eecfd14cb388e4f491a66d74cd5fb79a	constate	fonctionnalités : default,once_cell,std
+execution	cargo	tracing-log	0.2.0	MIT	pkg:cargo/tracing-log@0.2.0	sha256:ee855f1f400bd0e5c02d150ae5de3840039a3f54b025156404e34c23c03f47c3	constate	fonctionnalités : log-tracer,std
+execution	cargo	tracing-subscriber	0.3.23	MIT	pkg:cargo/tracing-subscriber@0.3.23	sha256:cb7f578e5945fb242538965c2d0b04418d38ec25c79d160cd279bf0731c8d319	constate	fonctionnalités : alloc,ansi,default,env-filter,fmt,matchers,nu-ansi-term,once_cell,registry,sharded-slab,smallvec,std,thread_local,tracing,tracing-log
+execution	cargo	try-lock	0.2.5	MIT	pkg:cargo/try-lock@0.2.5	sha256:e421abadd41a4225275504ea4d6566923418b7f05506fbc9c0fe86ba7396114b	compile	
+execution	cargo	tungstenite	0.30.0	MIT OR Apache-2.0	pkg:cargo/tungstenite@0.30.0	sha256:e48ac77174b19c110a50ab2128b24215ac9cb40e0e12e093fb602d175c569d22	constate	fonctionnalités : data-encoding,handshake,http,httparse,sha1
+execution	cargo	typenum	1.20.1	MIT OR Apache-2.0	pkg:cargo/typenum@1.20.1	sha256:b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20	compile	fonctionnalités : const-generics
+execution	cargo	untrusted	0.9.0	ISC	pkg:cargo/untrusted@0.9.0	sha256:8ecb6da28b8a351d773b68d5825ac39017e680750f980f3a1a85cd8dd28a47c1	constate	
+execution	cargo	uuid	1.29.3	Apache-2.0 OR MIT	pkg:cargo/uuid@1.29.3	sha256:3c14b15dffa2f4bd712103e857140aa04a4f2ff6e955c77d7eb8e53ee02a3b64	constate	fonctionnalités : default,rng,serde,std,v4
+execution	cargo	want	0.3.2	MIT	pkg:cargo/want@0.3.2	sha256:ec4cdd0dd910afe868b7ef477227d8d538b46b3075031afee8a9f2acb0a2ed0b	constate	
+execution	cargo	widestring	1.2.1	MIT OR Apache-2.0	pkg:cargo/widestring@1.2.1	sha256:72069c3113ab32ab29e5584db3c6ec55d416895e60715417b5b883a357c3e471	constate	fonctionnalités : alloc,default,std
+execution	cargo	windows	0.62.2	MIT OR Apache-2.0	pkg:cargo/windows@0.62.2	sha256:527fadee13e0c05939a6a05d5bd6eec6cd2e3dbd648b9f8e447c6518133d8580	constate	fonctionnalités : Win32,Win32_Foundation,Win32_Globalization,Win32_Graphics,Win32_Graphics_Direct3D,Win32_Graphics_Direct3D11,Win32_Graphics_Dwm,Win32_Graphics_Dxgi,Win32_Graphics_Dxgi_Common,Win32_Graphics_Gdi,Win32_Media,Win32_Media_MediaFoundation,Win32_NetworkManagement,Win32_NetworkManagement_IpHelper,Win32_NetworkManagement_Ndis,Win32_NetworkManagement_NetManagement,Win32_Networking,Win32_Networking_WinSock,Win32_Security,Win32_Security_Authorization,Win32_Security_Cryptography,Win32_Storage,Win32_Storage_FileSystem,Win32_System,Win32_System_Com,Win32_System_Console,Win32_System_DataExchange,Win32_System_Diagnostics,Win32_System_Diagnostics_ToolHelp,Win32_System_Environment,Win32_System_EventLog,Win32_System_IO,Win32_System_JobObjects,Win32_System_LibraryLoader,Win32_System_Memory,Win32_System_Ole,Win32_System_Pipes,Win32_System_Registry,Win32_System_RemoteDesktop,Win32_System_StationsAndDesktops,Win32_System_SystemInformation,Win32_System_Threading,Win32_System_UpdateAgent,Win32_System_Variant,Win32_UI,Win32_UI_HiDpi,Win32_UI_Input,Win32_UI_Input_KeyboardAndMouse,Win32_UI_Shell,Win32_UI_WindowsAndMessaging,default,std
+execution	cargo	windows-collections	0.3.2	MIT OR Apache-2.0	pkg:cargo/windows-collections@0.3.2	sha256:23b2d95af1a8a14a3c7367e1ed4fc9c20e0a26e79551b1454d72583c97cc6610	compile	fonctionnalités : std
+execution	cargo	windows-core	0.62.2	MIT OR Apache-2.0	pkg:cargo/windows-core@0.62.2	sha256:b8e83a14d34d0623b51dce9581199302a221863196a1dde71a7663a4c2be9deb	compile	fonctionnalités : std
+execution	cargo	windows-future	0.3.2	MIT OR Apache-2.0	pkg:cargo/windows-future@0.3.2	sha256:e1d6f90251fe18a279739e78025bd6ddc52a7e22f921070ccdc67dde84c605cb	compile	fonctionnalités : std
+execution	cargo	windows-link	0.2.1	MIT OR Apache-2.0	pkg:cargo/windows-link@0.2.1	sha256:f0805222e57f7521d6a62e36fa9163bc891acd422f971defe97d64e70d0a4fe5	compile	
+execution	cargo	windows-numerics	0.3.1	MIT OR Apache-2.0	pkg:cargo/windows-numerics@0.3.1	sha256:6e2e40844ac143cdb44aead537bbf727de9b044e107a0f1220392177d15b0f26	compile	fonctionnalités : std
+execution	cargo	windows-result	0.4.1	MIT OR Apache-2.0	pkg:cargo/windows-result@0.4.1	sha256:7781fa89eaf60850ac3d2da7af8e5242a5ea78d1a11c49bf2910bb5a73853eb5	compile	fonctionnalités : std
+execution	cargo	windows-service	0.8.1	MIT OR Apache-2.0	pkg:cargo/windows-service@0.8.1	sha256:857224b3b211c6f3616921f081ee54721ee3ad2ace2fac6a6337e032f7b4dcf2	constate	
+execution	cargo	windows-strings	0.5.1	MIT OR Apache-2.0	pkg:cargo/windows-strings@0.5.1	sha256:7837d08f69c77cf6b07689544538e017c1bfcf57e34b4c0ff58e6c2cd3b37091	constate	fonctionnalités : std
+execution	cargo	windows-sys	0.61.2	MIT OR Apache-2.0	pkg:cargo/windows-sys@0.61.2	sha256:ae137229bcbd6cdf0f7b80a31df61766145077ddf49416a728b02cb3921ff3fc	compile	fonctionnalités : Wdk,Wdk_Foundation,Wdk_Storage,Wdk_Storage_FileSystem,Wdk_System,Wdk_System_IO,Win32,Win32_Foundation,Win32_Networking,Win32_Networking_WinSock,Win32_Security,Win32_Storage,Win32_Storage_FileSystem,Win32_System,Win32_System_Console,Win32_System_IO,Win32_System_Pipes,Win32_System_Power,Win32_System_RemoteDesktop,Win32_System_Services,Win32_System_SystemServices,Win32_System_Threading,Win32_System_WindowsProgramming,Win32_UI,Win32_UI_WindowsAndMessaging,default
+execution	cargo	windows-threading	0.2.1	MIT OR Apache-2.0	pkg:cargo/windows-threading@0.2.1	sha256:3949bd5b99cafdf1c7ca86b43ca564028dfe27d66958f2470940f73d86d75b37	compile	
+execution	cargo	winnow	0.7.15	MIT	pkg:cargo/winnow@0.7.15	sha256:df79d97927682d2fd8adb29682d1140b343be4ac0f08fd68b7765d9c059d3945	constate	fonctionnalités : alloc,default,std
+execution	cargo	zeroize	1.9.2	Apache-2.0 OR MIT	pkg:cargo/zeroize@1.9.2	sha256:85ccff8a4805aba1eaa4cd4afcd49f7557dd2cf5fd79ffc37f8959466effc5aa	compile	fonctionnalités : alloc,default
+execution	cargo	zmij	1.0.23	MIT	pkg:cargo/zmij@1.0.23	sha256:29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b	compile	
+execution	natif	CRT Microsoft liée statiquement (libcmt, libvcruntime)	14.44.17.14	non relevée	https://aka.ms/vs/17/release/channel		constate	présence constatée dans l'exe, version lue au Dockerfile (XWIN_CRT_VERSION)
+execution	natif	Universal CRT liée statiquement (libucrt)	10.0.26100	non relevée	https://aka.ms/vs/17/release/channel		constate	présence constatée dans l'exe, version lue au Dockerfile (XWIN_SDK_VERSION)
+execution	natif	bibliothèque standard Rust	1.99.1	MIT OR Apache-2.0	https://github.com/rust-lang/rust/tree/58cf8f9c35b355199727627d07ae34a4e2846d67/library		constate	commit rustc 58cf8f9c lu dans le binaire
+execution	natif	ring (C et assembleur dérivés de BoringSSL et CRYPTOGAMS)	0.17.14	Apache-2.0 AND ISC	https://github.com/briansmith/ring/tree/2723abbca9e83347d82b056d5b239c6604f786df		constate	sources contenues dans le crate ring ; pas de version BoringSSL distincte publiée
+execution	std-rust	cfg-if	1.0.4	MIT OR Apache-2.0	pkg:cargo/cfg-if@1.0.4		lu	livré précompilé avec la bibliothèque standard Rust
+execution	std-rust	compiler_builtins	0.1.160	MIT AND Apache-2.0 WITH LLVM-exception AND (MIT OR Apache-2.0)	pkg:cargo/compiler_builtins@0.1.160		lu	livré précompilé avec la bibliothèque standard Rust
+execution	std-rust	foldhash	0.2.0	Zlib	pkg:cargo/foldhash@0.2.0		lu	livré précompilé avec la bibliothèque standard Rust
+execution	std-rust	hashbrown	0.17.1	MIT OR Apache-2.0	pkg:cargo/hashbrown@0.17.1		constate	livré précompilé avec la bibliothèque standard Rust
+execution	std-rust	rustc-demangle	0.1.28	MIT/Apache-2.0	pkg:cargo/rustc-demangle@0.1.28		constate	livré précompilé avec la bibliothèque standard Rust
+construction	cargo	async-trait	0.1.92	MIT OR Apache-2.0	pkg:cargo/async-trait@0.1.92	sha256:82f6aeea286b8eb4dd3431a1be1b59d290ace00f5bfd8e2a159bc2a05e2c1667	compile	macro procédurale, exécutée par le compilateur
+construction	cargo	autocfg	1.5.1	Apache-2.0 OR MIT	pkg:cargo/autocfg@1.5.1	sha256:f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53	compile	script ou outil de construction
+construction	cargo	cc	1.11.3	MIT OR Apache-2.0	pkg:cargo/cc@1.11.3	sha256:02f0e023adb368345ce0ca6cdfc0f24a06554468d0e8503e14a0841de79bfa69	compile	script ou outil de construction
+construction	cargo	curve25519-dalek-derive	0.1.1	MIT/Apache-2.0	pkg:cargo/curve25519-dalek-derive@0.1.1	sha256:f46882e17999c6cc590af592290432be3bce0428cb0d5f8b6715e4dc7b383eb3	compile	macro procédurale, exécutée par le compilateur
+construction	cargo	find-msvc-tools	0.1.15	MIT OR Apache-2.0	pkg:cargo/find-msvc-tools@0.1.15	sha256:1c66915cc5391097de7a2b0b972e8505aa33c0df401fd3a6811dbdb32881ba48	compile	script ou outil de construction
+construction	cargo	futures-macro	0.3.34	MIT OR Apache-2.0	pkg:cargo/futures-macro@0.3.34	sha256:9fb9654ba8355388abeb8dcb4fc62f511300867002afc858860463bdd9fe0c44	compile	macro procédurale, exécutée par le compilateur
+construction	cargo	proc-macro2	1.0.107	MIT OR Apache-2.0	pkg:cargo/proc-macro2@1.0.107	sha256:985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9	compile	script ou outil de construction
+construction	cargo	quote	1.0.47	MIT OR Apache-2.0	pkg:cargo/quote@1.0.47	sha256:1fbf4db142a473a8d80c26bbf18454ed458bf8d26c8219c331daecfdbd079001	compile	script ou outil de construction
+construction	cargo	rustc_version	0.4.1	MIT OR Apache-2.0	pkg:cargo/rustc_version@0.4.1	sha256:cfcb3a22ef46e85b45de6ee7e79d063319ebb6594faafcf1c225ea92ab6e9b92	compile	script ou outil de construction
+construction	cargo	semver	1.0.28	MIT OR Apache-2.0	pkg:cargo/semver@1.0.28	sha256:8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd	compile	script ou outil de construction
+construction	cargo	serde_derive	1.0.229	MIT OR Apache-2.0	pkg:cargo/serde_derive@1.0.229	sha256:e7a5d71263a5a7d47b41f6b3f06ba276f10cc18b0931f1799f710578e2309348	compile	macro procédurale, exécutée par le compilateur
+construction	cargo	shlex	2.0.1	MIT OR Apache-2.0	pkg:cargo/shlex@2.0.1	sha256:f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba	compile	script ou outil de construction
+construction	cargo	syn	2.0.119	MIT OR Apache-2.0	pkg:cargo/syn@2.0.119	sha256:872831b642d1a07999a962a351ed35b955ea2cfc8f3862091e2a240a84f17297	compile	script ou outil de construction
+construction	cargo	syn	3.0.10	MIT OR Apache-2.0	pkg:cargo/syn@3.0.10	sha256:4ae9ccbea3a7b0b09443036490c8f34a8b1b760fd345e5c0dae0aac718faea79	compile	script ou outil de construction
+construction	cargo	thiserror-impl	2.0.21	MIT OR Apache-2.0	pkg:cargo/thiserror-impl@2.0.21	sha256:fe5197923287db20a58125f0bc85c062f7f2c892de97b18c356f9efb14b28524	compile	macro procédurale, exécutée par le compilateur
+construction	cargo	time-macros	0.2.32	MIT OR Apache-2.0	pkg:cargo/time-macros@0.2.32	sha256:7e689342a48d2ea927c87ea50cabf8594854bf940e9310208848d680d668ed85	compile	macro procédurale, exécutée par le compilateur
+construction	cargo	tokio-macros	2.7.2	MIT	pkg:cargo/tokio-macros@2.7.2	sha256:78773a2a397f451582ce068015985c33193cf6dea8b74d2a639fe457b2f07b0e	compile	macro procédurale, exécutée par le compilateur
+construction	cargo	tracing-attributes	0.1.31	MIT	pkg:cargo/tracing-attributes@0.1.31	sha256:7490cfa5ec963746568740651ac6781f701c9c5ea257c58e057f3ba8cf69e8da	compile	macro procédurale, exécutée par le compilateur
+construction	cargo	unicode-ident	1.0.27	(MIT OR Apache-2.0) AND Unicode-3.0	pkg:cargo/unicode-ident@1.0.27	sha256:a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563	compile	script ou outil de construction
+construction	cargo	version_check	0.9.5	MIT/Apache-2.0	pkg:cargo/version_check@0.9.5	sha256:0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a	compile	script ou outil de construction
+construction	cargo	windows-implement	0.60.2	MIT OR Apache-2.0	pkg:cargo/windows-implement@0.60.2	sha256:053e2e040ab57b9dc951b72c264860db7eb3b0200ba345b4e4c3b14f67855ddf	compile	macro procédurale, exécutée par le compilateur
+construction	cargo	windows-interface	0.59.3	MIT OR Apache-2.0	pkg:cargo/windows-interface@0.59.3	sha256:3f316c4a2570ba26bbec722032c4099d8c8bc095efccdc15688708623367e358	compile	macro procédurale, exécutée par le compilateur
+construction	deb	apt	3.0.4	GPL-2+	pkg:deb/debian/apt@3.0.4?arch=amd64&distro=debian-13		constate	
+construction	deb	base-files	13.8+deb13u7	GPL-2+	pkg:deb/debian/base-files@13.8%2Bdeb13u7?arch=amd64&distro=debian-13		constate	
+construction	deb	base-passwd	3.6.7	GPL-2	pkg:deb/debian/base-passwd@3.6.7?arch=amd64&distro=debian-13		constate	
+construction	deb	bash	5.2.37-2+b10	GPL-3+	pkg:deb/debian/bash@5.2.37-2%2Bb10?arch=amd64&distro=debian-13		constate	
+construction	deb	binutils	2.44-3	non relevée	pkg:deb/debian/binutils@2.44-3?arch=amd64&distro=debian-13		constate	
+construction	deb	binutils-common	2.44-3	non relevée	pkg:deb/debian/binutils-common@2.44-3?arch=amd64&distro=debian-13		constate	
+construction	deb	binutils-x86-64-linux-gnu	2.44-3	non relevée	pkg:deb/debian/binutils-x86-64-linux-gnu@2.44-3?arch=amd64&distro=debian-13		constate	
+construction	deb	bsdutils	1:2.41.5-0+deb13u1	GPL-2+	pkg:deb/debian/bsdutils@1%3A2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13		constate	
+construction	deb	ca-certificates	20250419+deb13u1	GPL-2+ et MPL-2.0	pkg:deb/debian/ca-certificates@20250419%2Bdeb13u1?arch=all&distro=debian-13		constate	
+construction	deb	ca-certificates-java	20240118	non relevée	pkg:deb/debian/ca-certificates-java@20240118?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	clang-19	1:19.1.7-3+b1	non relevée	pkg:deb/debian/clang-19@1%3A19.1.7-3%2Bb1?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	coreutils	9.7-3	GPL-3+	pkg:deb/debian/coreutils@9.7-3?arch=amd64&distro=debian-13		constate	
+construction	deb	cpp	4:14.2.0-1	non relevée	pkg:deb/debian/cpp@4%3A14.2.0-1?arch=amd64&distro=debian-13		constate	
+construction	deb	cpp-14	14.2.0-19	non relevée	pkg:deb/debian/cpp-14@14.2.0-19?arch=amd64&distro=debian-13		constate	
+construction	deb	cpp-14-x86-64-linux-gnu	14.2.0-19	non relevée	pkg:deb/debian/cpp-14-x86-64-linux-gnu@14.2.0-19?arch=amd64&distro=debian-13		constate	
+construction	deb	cpp-x86-64-linux-gnu	4:14.2.0-1	non relevée	pkg:deb/debian/cpp-x86-64-linux-gnu@4%3A14.2.0-1?arch=amd64&distro=debian-13		constate	
+construction	deb	curl	8.14.1-2+deb13u7	non relevée	pkg:deb/debian/curl@8.14.1-2%2Bdeb13u7?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	dash	0.5.12-12	BSD-3-Clause	pkg:deb/debian/dash@0.5.12-12?arch=amd64&distro=debian-13		constate	
+construction	deb	debconf	1.5.91	BSD-2-clause	pkg:deb/debian/debconf@1.5.91?arch=all&distro=debian-13		constate	
+construction	deb	debian-archive-keyring	2025.1	non relevée	pkg:deb/debian/debian-archive-keyring@2025.1?arch=all&distro=debian-13		constate	
+construction	deb	debianutils	5.23.2	GPL-2+	pkg:deb/debian/debianutils@5.23.2?arch=amd64&distro=debian-13		constate	
+construction	deb	diffutils	1:3.10-4	GPL-3+	pkg:deb/debian/diffutils@1%3A3.10-4?arch=amd64&distro=debian-13		constate	
+construction	deb	dpkg	1.22.22	GPL-2+	pkg:deb/debian/dpkg@1.22.22?arch=amd64&distro=debian-13		constate	
+construction	deb	findutils	4.10.0-3	GFDL-NIV-1.3+ OR GFDL-NIV-1.3+	pkg:deb/debian/findutils@4.10.0-3?arch=amd64&distro=debian-13		constate	
+construction	deb	gcc	4:14.2.0-1	non relevée	pkg:deb/debian/gcc@4%3A14.2.0-1?arch=amd64&distro=debian-13		constate	
+construction	deb	gcc-14	14.2.0-19	non relevée	pkg:deb/debian/gcc-14@14.2.0-19?arch=amd64&distro=debian-13		constate	
+construction	deb	gcc-14-base	14.2.0-19	GPL-3+ avec exception GCC Runtime Library	pkg:deb/debian/gcc-14-base@14.2.0-19?arch=amd64&distro=debian-13		constate	
+construction	deb	gcc-14-x86-64-linux-gnu	14.2.0-19	non relevée	pkg:deb/debian/gcc-14-x86-64-linux-gnu@14.2.0-19?arch=amd64&distro=debian-13		constate	
+construction	deb	gcc-x86-64-linux-gnu	4:14.2.0-1	non relevée	pkg:deb/debian/gcc-x86-64-linux-gnu@4%3A14.2.0-1?arch=amd64&distro=debian-13		constate	
+construction	deb	grep	3.11-4	GPL-3+	pkg:deb/debian/grep@3.11-4?arch=amd64&distro=debian-13		constate	
+construction	deb	gzip	1.13-1+deb13u1	GPL-3+	pkg:deb/debian/gzip@1.13-1%2Bdeb13u1?arch=amd64&distro=debian-13		constate	
+construction	deb	hostname	3.25	GPL-2	pkg:deb/debian/hostname@3.25?arch=amd64&distro=debian-13		constate	
+construction	deb	init-system-helpers	1.69~deb13u1	BSD-3-clause	pkg:deb/debian/init-system-helpers@1.69~deb13u1?arch=all&distro=debian-13		constate	
+construction	deb	java-common	0.76	non relevée	pkg:deb/debian/java-common@0.76?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	libacl1	2.3.2-2+b1	GPL-2+	pkg:deb/debian/libacl1@2.3.2-2%2Bb1?arch=amd64&distro=debian-13		constate	
+construction	deb	libapt-pkg7.0	3.0.4	GPL-2+	pkg:deb/debian/libapt-pkg7.0@3.0.4?arch=amd64&distro=debian-13		constate	
+construction	deb	libasan8	14.2.0-19	non relevée	pkg:deb/debian/libasan8@14.2.0-19?arch=amd64&distro=debian-13		constate	
+construction	deb	libatomic1	14.2.0-19	non relevée	pkg:deb/debian/libatomic1@14.2.0-19?arch=amd64&distro=debian-13		constate	
+construction	deb	libattr1	1:2.5.2-3	GPL-2+	pkg:deb/debian/libattr1@1%3A2.5.2-3?arch=amd64&distro=debian-13		constate	
+construction	deb	libaudit-common	1:4.0.2-2+deb13u1	GPL-2	pkg:deb/debian/libaudit-common@1%3A4.0.2-2%2Bdeb13u1?arch=all&distro=debian-13		constate	
+construction	deb	libaudit1	1:4.0.2-2+deb13u1	GPL-2	pkg:deb/debian/libaudit1@1%3A4.0.2-2%2Bdeb13u1?arch=amd64&distro=debian-13		constate	
+construction	deb	libbinutils	2.44-3	non relevée	pkg:deb/debian/libbinutils@2.44-3?arch=amd64&distro=debian-13		constate	
+construction	deb	libblkid1	2.41.5-0+deb13u1	GPL-2+	pkg:deb/debian/libblkid1@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13		constate	
+construction	deb	libbrotli1	1.1.0-2+deb13u1	non relevée	pkg:deb/debian/libbrotli1@1.1.0-2%2Bdeb13u1?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	libbsd0	0.12.2-2	BSD-3-clause	pkg:deb/debian/libbsd0@0.12.2-2?arch=amd64&distro=debian-13		constate	
+construction	deb	libbz2-1.0	1.0.8-6	BSD-variant	pkg:deb/debian/libbz2-1.0@1.0.8-6?arch=amd64&distro=debian-13		constate	
+construction	deb	libc-bin	2.41-12+deb13u4	LGPL-2.1+	pkg:deb/debian/libc-bin@2.41-12%2Bdeb13u4?arch=amd64&distro=debian-13		constate	
+construction	deb	libc-dev-bin	2.41-12+deb13u4	LGPL-2.1+	pkg:deb/debian/libc-dev-bin@2.41-12%2Bdeb13u4?arch=amd64&distro=debian-13		constate	
+construction	deb	libc6	2.41-12+deb13u4	LGPL-2.1+	pkg:deb/debian/libc6@2.41-12%2Bdeb13u4?arch=amd64&distro=debian-13		constate	
+construction	deb	libc6-dev	2.41-12+deb13u4	LGPL-2.1+	pkg:deb/debian/libc6-dev@2.41-12%2Bdeb13u4?arch=amd64&distro=debian-13		constate	
+construction	deb	libcap-ng0	0.8.5-4+b1	LGPL-2.1+	pkg:deb/debian/libcap-ng0@0.8.5-4%2Bb1?arch=amd64&distro=debian-13		constate	
+construction	deb	libcap2	1:2.75-10+deb13u1+b3	BSD-3-clause OR GPL-2	pkg:deb/debian/libcap2@1%3A2.75-10%2Bdeb13u1%2Bb3?arch=amd64&distro=debian-13		constate	
+construction	deb	libcc1-0	14.2.0-19	non relevée	pkg:deb/debian/libcc1-0@14.2.0-19?arch=amd64&distro=debian-13		constate	
+construction	deb	libclang-common-19-dev	1:19.1.7-3+b1	non relevée	pkg:deb/debian/libclang-common-19-dev@1%3A19.1.7-3%2Bb1?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	libclang-cpp19	1:19.1.7-3+b1	non relevée	pkg:deb/debian/libclang-cpp19@1%3A19.1.7-3%2Bb1?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	libclang1-19	1:19.1.7-3+b1	non relevée	pkg:deb/debian/libclang1-19@1%3A19.1.7-3%2Bb1?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	libcom-err2	1.47.2-3+b12	non relevée	pkg:deb/debian/libcom-err2@1.47.2-3%2Bb12?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	libcrypt-dev	1:4.4.38-1	non relevée	pkg:deb/debian/libcrypt-dev@1%3A4.4.38-1?arch=amd64&distro=debian-13		constate	
+construction	deb	libcrypt1	1:4.4.38-1	non relevée	pkg:deb/debian/libcrypt1@1%3A4.4.38-1?arch=amd64&distro=debian-13		constate	
+construction	deb	libctf-nobfd0	2.44-3	non relevée	pkg:deb/debian/libctf-nobfd0@2.44-3?arch=amd64&distro=debian-13		constate	
+construction	deb	libctf0	2.44-3	non relevée	pkg:deb/debian/libctf0@2.44-3?arch=amd64&distro=debian-13		constate	
+construction	deb	libcurl4t64	8.14.1-2+deb13u7	non relevée	pkg:deb/debian/libcurl4t64@8.14.1-2%2Bdeb13u7?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	libdb5.3t64	5.3.28+dfsg2-9	Sleepycat AND BSD-3-clause	pkg:deb/debian/libdb5.3t64@5.3.28%2Bdfsg2-9?arch=amd64&distro=debian-13		constate	
+construction	deb	libdebconfclient0	0.280	BSD-2-Clause	pkg:deb/debian/libdebconfclient0@0.280?arch=amd64&distro=debian-13		constate	
+construction	deb	libedit2	3.1-20250104-1	non relevée	pkg:deb/debian/libedit2@3.1-20250104-1?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	libffi8	3.4.8-2	non relevée	pkg:deb/debian/libffi8@3.4.8-2?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	libgc1	1:8.2.8-1	non relevée	pkg:deb/debian/libgc1@1%3A8.2.8-1?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	libgcc-14-dev	14.2.0-19	non relevée	pkg:deb/debian/libgcc-14-dev@14.2.0-19?arch=amd64&distro=debian-13		constate	
+construction	deb	libgcc-s1	14.2.0-19	GPL-3+ avec exception GCC Runtime Library	pkg:deb/debian/libgcc-s1@14.2.0-19?arch=amd64&distro=debian-13		constate	
+construction	deb	libgmp10	2:6.3.0+dfsg-3	GPL-2+ OR LGPL-3+	pkg:deb/debian/libgmp10@2%3A6.3.0%2Bdfsg-3?arch=amd64&distro=debian-13		constate	
+construction	deb	libgnutls30t64	3.8.9-3+deb13u4	non relevée	pkg:deb/debian/libgnutls30t64@3.8.9-3%2Bdeb13u4?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	libgomp1	14.2.0-19	GPL-3+ avec exception GCC Runtime Library	pkg:deb/debian/libgomp1@14.2.0-19?arch=amd64&distro=debian-13		constate	
+construction	deb	libgprofng0	2.44-3	non relevée	pkg:deb/debian/libgprofng0@2.44-3?arch=amd64&distro=debian-13		constate	
+construction	deb	libgssapi-krb5-2	1.21.3-5+deb13u2	non relevée	pkg:deb/debian/libgssapi-krb5-2@1.21.3-5%2Bdeb13u2?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	libhogweed6t64	3.10.1-1	LGPL-3+ OR GPL-2+	pkg:deb/debian/libhogweed6t64@3.10.1-1?arch=amd64&distro=debian-13		constate	
+construction	deb	libhwasan0	14.2.0-19	non relevée	pkg:deb/debian/libhwasan0@14.2.0-19?arch=amd64&distro=debian-13		constate	
+construction	deb	libidn2-0	2.3.8-2	GPL-3+	pkg:deb/debian/libidn2-0@2.3.8-2?arch=amd64&distro=debian-13		constate	
+construction	deb	libisl23	0.27-1	MIT	pkg:deb/debian/libisl23@0.27-1?arch=amd64&distro=debian-13		constate	
+construction	deb	libitm1	14.2.0-19	non relevée	pkg:deb/debian/libitm1@14.2.0-19?arch=amd64&distro=debian-13		constate	
+construction	deb	libjansson4	2.14-2+b3	Expat	pkg:deb/debian/libjansson4@2.14-2%2Bb3?arch=amd64&distro=debian-13		constate	
+construction	deb	libjpeg62-turbo	1:2.1.5-4	non relevée	pkg:deb/debian/libjpeg62-turbo@1%3A2.1.5-4?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	libk5crypto3	1.21.3-5+deb13u2	non relevée	pkg:deb/debian/libk5crypto3@1.21.3-5%2Bdeb13u2?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	libkeyutils1	1.6.3-6	non relevée	pkg:deb/debian/libkeyutils1@1.6.3-6?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	libkrb5-3	1.21.3-5+deb13u2	non relevée	pkg:deb/debian/libkrb5-3@1.21.3-5%2Bdeb13u2?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	libkrb5support0	1.21.3-5+deb13u2	non relevée	pkg:deb/debian/libkrb5support0@1.21.3-5%2Bdeb13u2?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	liblastlog2-2	2.41.5-0+deb13u1	GPL-2+	pkg:deb/debian/liblastlog2-2@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13		constate	
+construction	deb	liblcms2-2	2.16-2+deb13u2	non relevée	pkg:deb/debian/liblcms2-2@2.16-2%2Bdeb13u2?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	libldap2	2.6.10+dfsg-1	non relevée	pkg:deb/debian/libldap2@2.6.10%2Bdfsg-1?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	libllvm19	1:19.1.7-3+b1	non relevée	pkg:deb/debian/libllvm19@1%3A19.1.7-3%2Bb1?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	liblsan0	14.2.0-19	non relevée	pkg:deb/debian/liblsan0@14.2.0-19?arch=amd64&distro=debian-13		constate	
+construction	deb	liblz4-1	1.10.0-4	GPL-2+	pkg:deb/debian/liblz4-1@1.10.0-4?arch=amd64&distro=debian-13		constate	
+construction	deb	liblzma5	5.8.1-1+deb13u2	0BSD	pkg:deb/debian/liblzma5@5.8.1-1%2Bdeb13u2?arch=amd64&distro=debian-13		constate	
+construction	deb	libmd0	1.1.0-2+b1	BSD-3-clause	pkg:deb/debian/libmd0@1.1.0-2%2Bb1?arch=amd64&distro=debian-13		constate	
+construction	deb	libmount1	2.41.5-0+deb13u1	GPL-2+	pkg:deb/debian/libmount1@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13		constate	
+construction	deb	libmpc3	1.3.1-1+b3	non relevée	pkg:deb/debian/libmpc3@1.3.1-1%2Bb3?arch=amd64&distro=debian-13		constate	
+construction	deb	libmpfr6	4.2.2-1	non relevée	pkg:deb/debian/libmpfr6@4.2.2-1?arch=amd64&distro=debian-13		constate	
+construction	deb	libnettle8t64	3.10.1-1	LGPL-3+ OR GPL-2+	pkg:deb/debian/libnettle8t64@3.10.1-1?arch=amd64&distro=debian-13		constate	
+construction	deb	libnghttp2-14	1.64.0-1.1+deb13u2	non relevée	pkg:deb/debian/libnghttp2-14@1.64.0-1.1%2Bdeb13u2?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	libnghttp3-9	1.8.0-1	non relevée	pkg:deb/debian/libnghttp3-9@1.8.0-1?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	libnspr4	2:4.36-1	non relevée	pkg:deb/debian/libnspr4@2%3A4.36-1?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	libnss3	2:3.110-1+deb13u5	non relevée	pkg:deb/debian/libnss3@2%3A3.110-1%2Bdeb13u5?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	libobjc-14-dev	14.2.0-19	non relevée	pkg:deb/debian/libobjc-14-dev@14.2.0-19?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	libobjc4	14.2.0-19	non relevée	pkg:deb/debian/libobjc4@14.2.0-19?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	libp11-kit0	0.25.5-3	non relevée	pkg:deb/debian/libp11-kit0@0.25.5-3?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	libpam-modules	1.7.0-5	BSD-3-clause OR GPL	pkg:deb/debian/libpam-modules@1.7.0-5?arch=amd64&distro=debian-13		constate	
+construction	deb	libpam-modules-bin	1.7.0-5	BSD-3-clause OR GPL	pkg:deb/debian/libpam-modules-bin@1.7.0-5?arch=amd64&distro=debian-13		constate	
+construction	deb	libpam-runtime	1.7.0-5	BSD-3-clause OR GPL	pkg:deb/debian/libpam-runtime@1.7.0-5?arch=all&distro=debian-13		constate	
+construction	deb	libpam0g	1.7.0-5	BSD-3-clause OR GPL	pkg:deb/debian/libpam0g@1.7.0-5?arch=amd64&distro=debian-13		constate	
+construction	deb	libpcre2-8-0	10.46-1~deb13u3	BSD-3-clause-Cambridge with BINARY LIBRARY-LIKE PACKAGES exception	pkg:deb/debian/libpcre2-8-0@10.46-1~deb13u3?arch=amd64&distro=debian-13		constate	
+construction	deb	libpcsclite1	2.3.3-1	non relevée	pkg:deb/debian/libpcsclite1@2.3.3-1?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	libpfm4	4.13.0+git99-gc5587f9-1	non relevée	pkg:deb/debian/libpfm4@4.13.0%2Bgit99-gc5587f9-1?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	libpsl5t64	0.21.2-1.1+b1	non relevée	pkg:deb/debian/libpsl5t64@0.21.2-1.1%2Bb1?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	libquadmath0	14.2.0-19	non relevée	pkg:deb/debian/libquadmath0@14.2.0-19?arch=amd64&distro=debian-13		constate	
+construction	deb	librtmp1	2.4+20151223.gitfa8646d.1-2+b5	non relevée	pkg:deb/debian/librtmp1@2.4%2B20151223.gitfa8646d.1-2%2Bb5?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	libsasl2-2	2.1.28+dfsg1-9	non relevée	pkg:deb/debian/libsasl2-2@2.1.28%2Bdfsg1-9?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	libsasl2-modules-db	2.1.28+dfsg1-9	non relevée	pkg:deb/debian/libsasl2-modules-db@2.1.28%2Bdfsg1-9?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	libseccomp2	2.6.0-2	LGPL-2.1	pkg:deb/debian/libseccomp2@2.6.0-2?arch=amd64&distro=debian-13		constate	
+construction	deb	libselinux1	3.8.1-1	public-domain	pkg:deb/debian/libselinux1@3.8.1-1?arch=amd64&distro=debian-13		constate	
+construction	deb	libsemanage-common	3.8.1-1	LGPL-2.1+	pkg:deb/debian/libsemanage-common@3.8.1-1?arch=all&distro=debian-13		constate	
+construction	deb	libsemanage2	3.8.1-1	LGPL-2.1+	pkg:deb/debian/libsemanage2@3.8.1-1?arch=amd64&distro=debian-13		constate	
+construction	deb	libsepol2	3.8.1-1	LGPL-2.1+	pkg:deb/debian/libsepol2@3.8.1-1?arch=amd64&distro=debian-13		constate	
+construction	deb	libsframe1	2.44-3	non relevée	pkg:deb/debian/libsframe1@2.44-3?arch=amd64&distro=debian-13		constate	
+construction	deb	libsmartcols1	2.41.5-0+deb13u1	GPL-2+	pkg:deb/debian/libsmartcols1@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13		constate	
+construction	deb	libsqlite3-0	3.46.1-7+deb13u2	public-domain	pkg:deb/debian/libsqlite3-0@3.46.1-7%2Bdeb13u2?arch=amd64&distro=debian-13		constate	
+construction	deb	libssh2-1t64	1.11.1-1+deb13u2	non relevée	pkg:deb/debian/libssh2-1t64@1.11.1-1%2Bdeb13u2?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	libssl3t64	3.5.10-1~deb13u1	non relevée	pkg:deb/debian/libssl3t64@3.5.10-1~deb13u1?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	libssl3t64	3.5.7-1~deb13u3	Apache-2.0	pkg:deb/debian/libssl3t64@3.5.7-1~deb13u3?arch=amd64&distro=debian-13		constate	
+construction	deb	libstdc++-14-dev	14.2.0-19	non relevée	pkg:deb/debian/libstdc%2B%2B-14-dev@14.2.0-19?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	libstdc++6	14.2.0-19	GPL-3+ avec exception GCC Runtime Library	pkg:deb/debian/libstdc%2B%2B6@14.2.0-19?arch=amd64&distro=debian-13		constate	
+construction	deb	libsystemd0	257.13-1~deb13u1	LGPL-2.1+	pkg:deb/debian/libsystemd0@257.13-1~deb13u1?arch=amd64&distro=debian-13		constate	
+construction	deb	libtasn1-6	4.20.0-2+deb13u1	non relevée	pkg:deb/debian/libtasn1-6@4.20.0-2%2Bdeb13u1?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	libtinfo6	6.5+20250216-2	MIT/X11	pkg:deb/debian/libtinfo6@6.5%2B20250216-2?arch=amd64&distro=debian-13		constate	
+construction	deb	libtsan2	14.2.0-19	non relevée	pkg:deb/debian/libtsan2@14.2.0-19?arch=amd64&distro=debian-13		constate	
+construction	deb	libubsan1	14.2.0-19	non relevée	pkg:deb/debian/libubsan1@14.2.0-19?arch=amd64&distro=debian-13		constate	
+construction	deb	libudev1	257.13-1~deb13u1	LGPL-2.1+	pkg:deb/debian/libudev1@257.13-1~deb13u1?arch=amd64&distro=debian-13		constate	
+construction	deb	libunistring5	1.3-2	GPL-3+	pkg:deb/debian/libunistring5@1.3-2?arch=amd64&distro=debian-13		constate	
+construction	deb	libuuid1	2.41.5-0+deb13u1	GPL-2+	pkg:deb/debian/libuuid1@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13		constate	
+construction	deb	libxml2	2.12.7+dfsg+really2.9.14-2.1+deb13u3	non relevée	pkg:deb/debian/libxml2@2.12.7%2Bdfsg%2Breally2.9.14-2.1%2Bdeb13u3?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	libxxhash0	0.8.3-2	BSD-2-clause	pkg:deb/debian/libxxhash0@0.8.3-2?arch=amd64&distro=debian-13		constate	
+construction	deb	libz3-4	4.13.3-1	non relevée	pkg:deb/debian/libz3-4@4.13.3-1?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	libzstd1	1.5.7+dfsg-1	BSD-3-clause OR GPL-2	pkg:deb/debian/libzstd1@1.5.7%2Bdfsg-1?arch=amd64&distro=debian-13		constate	
+construction	deb	linux-libc-dev	6.12.115-2	GPL-2	pkg:deb/debian/linux-libc-dev@6.12.115-2?arch=all&distro=debian-13		constate	
+construction	deb	lld-19	1:19.1.7-3+b1	non relevée	pkg:deb/debian/lld-19@1%3A19.1.7-3%2Bb1?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	llvm-19	1:19.1.7-3+b1	non relevée	pkg:deb/debian/llvm-19@1%3A19.1.7-3%2Bb1?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	llvm-19-linker-tools	1:19.1.7-3+b1	non relevée	pkg:deb/debian/llvm-19-linker-tools@1%3A19.1.7-3%2Bb1?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	llvm-19-runtime	1:19.1.7-3+b1	non relevée	pkg:deb/debian/llvm-19-runtime@1%3A19.1.7-3%2Bb1?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	login	1:4.16.0-2+really2.41.5-0+deb13u1	GPL-2+	pkg:deb/debian/login@1%3A4.16.0-2%2Breally2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13		constate	
+construction	deb	login.defs	1:4.17.4-2	BSD-3-clause	pkg:deb/debian/login.defs@1%3A4.17.4-2?arch=all&distro=debian-13		constate	
+construction	deb	mawk	1.3.4.20250131-1	GPL-2.0-only	pkg:deb/debian/mawk@1.3.4.20250131-1?arch=amd64&distro=debian-13		constate	
+construction	deb	mount	2.41.5-0+deb13u1	GPL-2+	pkg:deb/debian/mount@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13		constate	
+construction	deb	ncurses-base	6.5+20250216-2	MIT/X11	pkg:deb/debian/ncurses-base@6.5%2B20250216-2?arch=all&distro=debian-13		constate	
+construction	deb	ncurses-bin	6.5+20250216-2	MIT/X11	pkg:deb/debian/ncurses-bin@6.5%2B20250216-2?arch=amd64&distro=debian-13		constate	
+construction	deb	openjdk-21-jre-headless	21.0.13.1+2-1~deb13u1	non relevée	pkg:deb/debian/openjdk-21-jre-headless@21.0.13.1%2B2-1~deb13u1?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	openssl	3.5.10-1~deb13u1	non relevée	pkg:deb/debian/openssl@3.5.10-1~deb13u1?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	openssl	3.5.7-1~deb13u3	Apache-2.0	pkg:deb/debian/openssl@3.5.7-1~deb13u3?arch=amd64&distro=debian-13		constate	
+construction	deb	openssl-provider-legacy	3.5.10-1~deb13u1	non relevée	pkg:deb/debian/openssl-provider-legacy@3.5.10-1~deb13u1?arch=amd64&distro=debian-13		compile	installé par apt pendant la construction
+construction	deb	openssl-provider-legacy	3.5.7-1~deb13u3	Apache-2.0	pkg:deb/debian/openssl-provider-legacy@3.5.7-1~deb13u3?arch=amd64&distro=debian-13		constate	
+construction	deb	passwd	1:4.17.4-2	BSD-3-clause	pkg:deb/debian/passwd@1%3A4.17.4-2?arch=amd64&distro=debian-13		constate	
+construction	deb	perl-base	5.40.1-6+deb13u1	GPL-1+ OR Artistic	pkg:deb/debian/perl-base@5.40.1-6%2Bdeb13u1?arch=amd64&distro=debian-13		constate	
+construction	deb	rpcsvc-proto	1.4.3-1	non relevée	pkg:deb/debian/rpcsvc-proto@1.4.3-1?arch=amd64&distro=debian-13		constate	
+construction	deb	sed	4.9-2+deb13u1	GPL-3+	pkg:deb/debian/sed@4.9-2%2Bdeb13u1?arch=amd64&distro=debian-13		constate	
+construction	deb	sqv	1.3.0-3+b2	LGPL-2.0-or-later	pkg:deb/debian/sqv@1.3.0-3%2Bb2?arch=amd64&distro=debian-13		constate	
+construction	deb	sysvinit-utils	3.14-4	GPL-2.0+	pkg:deb/debian/sysvinit-utils@3.14-4?arch=amd64&distro=debian-13		constate	
+construction	deb	tar	1.35+dfsg-3.1	GPL-3+	pkg:deb/debian/tar@1.35%2Bdfsg-3.1?arch=amd64&distro=debian-13		constate	
+construction	deb	tzdata	2026f-0+deb13u1	public-domain	pkg:deb/debian/tzdata@2026f-0%2Bdeb13u1?arch=all&distro=debian-13		constate	
+construction	deb	util-linux	2.41.5-0+deb13u1	GPL-2+	pkg:deb/debian/util-linux@2.41.5-0%2Bdeb13u1?arch=amd64&distro=debian-13		constate	
+construction	deb	zlib1g	1:1.3.dfsg+really1.3.1-1+b1	Zlib	pkg:deb/debian/zlib1g@1%3A1.3.dfsg%2Breally1.3.1-1%2Bb1?arch=amd64&distro=debian-13		constate	
+construction	deb-statique	rust-aho-corasick	1.1.3-1	non relevée	pkg:deb/debian/rust-aho-corasick@1.1.3-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-anstream	0.6.15-1	non relevée	pkg:deb/debian/rust-anstream@0.6.15-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-anstyle	1.0.8-1	non relevée	pkg:deb/debian/rust-anstyle@1.0.8-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-anstyle-parse	0.2.1-1	non relevée	pkg:deb/debian/rust-anstyle-parse@0.2.1-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-anstyle-query	1.0.0-1	non relevée	pkg:deb/debian/rust-anstyle-query@1.0.0-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-anyhow	1.0.95-1	non relevée	pkg:deb/debian/rust-anyhow@1.0.95-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-argon2	0.5.3-1	non relevée	pkg:deb/debian/rust-argon2@0.5.3-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-base64	0.22.1-1	non relevée	pkg:deb/debian/rust-base64@0.22.1-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-base64ct	1.6.0-1	non relevée	pkg:deb/debian/rust-base64ct@1.6.0-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-bitflags	2.8.0-1	non relevée	pkg:deb/debian/rust-bitflags@2.8.0-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-blake2	0.10.6-3	non relevée	pkg:deb/debian/rust-blake2@0.10.6-3?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-block-buffer	0.10.4-1	non relevée	pkg:deb/debian/rust-block-buffer@0.10.4-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-buffered-reader	1.3.1-2	non relevée	pkg:deb/debian/rust-buffered-reader@1.3.1-2?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-cfg-if	1.0.0-1	non relevée	pkg:deb/debian/rust-cfg-if@1.0.0-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-chrono	0.4.39-2	non relevée	pkg:deb/debian/rust-chrono@0.4.39-2?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-clap	4.5.23-1	non relevée	pkg:deb/debian/rust-clap@4.5.23-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-clap-builder	4.5.23-1	non relevée	pkg:deb/debian/rust-clap-builder@4.5.23-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-clap-lex	0.7.4-1	non relevée	pkg:deb/debian/rust-clap-lex@0.7.4-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-colorchoice	1.0.0-1	non relevée	pkg:deb/debian/rust-colorchoice@1.0.0-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-cpufeatures	0.2.16-1	non relevée	pkg:deb/debian/rust-cpufeatures@0.2.16-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-crypto-common	0.1.6-1	non relevée	pkg:deb/debian/rust-crypto-common@0.1.6-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-digest	0.10.7-2	non relevée	pkg:deb/debian/rust-digest@0.10.7-2?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-dyn-clone	1.0.16-1	non relevée	pkg:deb/debian/rust-dyn-clone@1.0.16-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-generic-array	0.14.7-1	non relevée	pkg:deb/debian/rust-generic-array@0.14.7-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-getrandom	0.2.15-1	non relevée	pkg:deb/debian/rust-getrandom@0.2.15-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-iana-time-zone	0.1.63-1	non relevée	pkg:deb/debian/rust-iana-time-zone@0.1.63-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-idna	1.0.3-2	non relevée	pkg:deb/debian/rust-idna@1.0.3-2?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-idna-adapter	1.1.0-1	non relevée	pkg:deb/debian/rust-idna-adapter@1.1.0-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-idna-mapping	1.0.0-1	non relevée	pkg:deb/debian/rust-idna-mapping@1.0.0-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-lalrpop-util	0.20.0-1	non relevée	pkg:deb/debian/rust-lalrpop-util@0.20.0-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-lazy-static	1.5.0-1	non relevée	pkg:deb/debian/rust-lazy-static@1.5.0-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-libc	0.2.169-1	non relevée	pkg:deb/debian/rust-libc@0.2.169-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-linux-raw-sys	0.4.14-1	non relevée	pkg:deb/debian/rust-linux-raw-sys@0.4.14-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-memchr	2.7.4-1	non relevée	pkg:deb/debian/rust-memchr@2.7.4-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-memsec	0.7.0-1	non relevée	pkg:deb/debian/rust-memsec@0.7.0-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-nettle	7.3.0-1	non relevée	pkg:deb/debian/rust-nettle@7.3.0-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-nettle-sys	2.3.1-1	non relevée	pkg:deb/debian/rust-nettle-sys@2.3.1-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-num-traits	0.2.19-2	non relevée	pkg:deb/debian/rust-num-traits@0.2.19-2?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-password-hash	0.5.0-1	non relevée	pkg:deb/debian/rust-password-hash@0.5.0-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-rand-core	0.6.4-2	non relevée	pkg:deb/debian/rust-rand-core@0.6.4-2?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-regex	1.11.1-2	non relevée	pkg:deb/debian/rust-regex@1.11.1-2?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-regex-automata	0.4.9-2	non relevée	pkg:deb/debian/rust-regex-automata@0.4.9-2?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-regex-syntax	0.8.5-1	non relevée	pkg:deb/debian/rust-regex-syntax@0.8.5-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-rustix	0.38.37-4	non relevée	pkg:deb/debian/rust-rustix@0.38.37-4?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-sequoia-openpgp	2.0.0-2+deb13u1	non relevée	pkg:deb/debian/rust-sequoia-openpgp@2.0.0-2%2Bdeb13u1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-sequoia-policy-config	0.8.0-1	non relevée	pkg:deb/debian/rust-sequoia-policy-config@0.8.0-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-serde	1.0.217-1	non relevée	pkg:deb/debian/rust-serde@1.0.217-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-sha1collisiondetection	0.3.2-1	non relevée	pkg:deb/debian/rust-sha1collisiondetection@0.3.2-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-smallvec	1.13.2-1	non relevée	pkg:deb/debian/rust-smallvec@1.13.2-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-strsim-0.10	0.10.0-4	non relevée	pkg:deb/debian/rust-strsim-0.10@0.10.0-4?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-subtle	2.6.1-1	non relevée	pkg:deb/debian/rust-subtle@2.6.1-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-terminal-size	0.4.1-2	non relevée	pkg:deb/debian/rust-terminal-size@0.4.1-2?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-thiserror	2.0.11-1	non relevée	pkg:deb/debian/rust-thiserror@2.0.11-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-thiserror-1	1.0.69-1	non relevée	pkg:deb/debian/rust-thiserror-1@1.0.69-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-tinyvec	1.6.0-2	non relevée	pkg:deb/debian/rust-tinyvec@1.6.0-2?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-tinyvec-macros	0.1.0-1	non relevée	pkg:deb/debian/rust-tinyvec-macros@0.1.0-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-toml-0.5	0.5.11-4	non relevée	pkg:deb/debian/rust-toml-0.5@0.5.11-4?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-typenum	1.17.0-3	non relevée	pkg:deb/debian/rust-typenum@1.17.0-3?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-unicode-bidi	0.3.17-1	non relevée	pkg:deb/debian/rust-unicode-bidi@0.3.17-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-unicode-joining-type	1.0.0-1	non relevée	pkg:deb/debian/rust-unicode-joining-type@1.0.0-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-unicode-normalization	0.1.24-1	non relevée	pkg:deb/debian/rust-unicode-normalization@0.1.24-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-utf8-iter	1.0.4-1	non relevée	pkg:deb/debian/rust-utf8-iter@1.0.4-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-utf8parse	0.2.1-1	non relevée	pkg:deb/debian/rust-utf8parse@0.2.1-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rust-xxhash-rust	0.8.15-1	non relevée	pkg:deb/debian/rust-xxhash-rust@0.8.15-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	deb-statique	rustc	1.85.0+dfsg3-1	non relevée	pkg:deb/debian/rustc@1.85.0%2Bdfsg3-1?arch=source&distro=debian-13		constate	lié statiquement dans sqv (Static-Built-Using)
+construction	outil	cargo-xwin	0.23.1	MIT	pkg:cargo/cargo-xwin@0.23.1		compile	installé par cargo install --locked ; ses propres crates ne sont pas détaillés
+construction	outil	frontal BuildKit docker/dockerfile	1.7	Apache-2.0	https://hub.docker.com/r/docker/dockerfile	sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e	lu	épinglé par empreinte
+construction	outil	image rust	1.99.1-slim-trixie	non relevée	https://hub.docker.com/_/rust	sha256:f6c4a35d21dbb3c89d7a8d056c193e94fc09037f2b58dd858b09c39a47dd02d7	constate	rustc et cargo 1.99.1 ; image épinglée par empreinte
+construction	outil	jsign	7.6	Apache-2.0	https://github.com/ebourg/jsign/releases/tag/7.6	sha256:6cf58aa080e7ff82656f320cff8d4a3bff30408df8766806dcba3740dd839fa5	compile	signature Authenticode
+construction	outil	osslsigncode	2.16	GPL-3.0-or-later	https://github.com/mtrojnar/osslsigncode/releases/tag/2.16	sha256:109c711ac07fc2ce1e3756d6247d92bbf23e55c4aa809a4b34cca3c4f2913fc6	compile	vérification de la signature
+tests	cargo	bumpalo	3.20.4	MIT OR Apache-2.0	pkg:cargo/bumpalo@3.20.4	sha256:87a0cf66fd1eb2fb7b822cb78370d82303750809bc6ba855f3f58e517d3238db	resolu	dépendance de test des crates rmm-* de cet artefact
+tests	cargo	errno	0.3.15	MIT OR Apache-2.0	pkg:cargo/errno@0.3.15	sha256:e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776	resolu	dépendance de test des crates rmm-* de cet artefact
+tests	cargo	fastrand	2.5.0	Apache-2.0 OR MIT	pkg:cargo/fastrand@2.5.0	sha256:da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223	resolu	dépendance de test des crates rmm-* de cet artefact
+tests	cargo	futures-channel	0.3.34	MIT OR Apache-2.0	pkg:cargo/futures-channel@0.3.34	sha256:b1f9e3d69d39e4862ffed03ed071a76f9a13ba1d9109d355b0f0aa6b15e393c4	resolu	dépendance de test des crates rmm-* de cet artefact
+tests	cargo	futures-io	0.3.34	MIT OR Apache-2.0	pkg:cargo/futures-io@0.3.34	sha256:53c0fa8157de1303bfffdaa1cc2a673bfffb60102f76b0ef4441659124373fed	resolu	dépendance de test des crates rmm-* de cet artefact
+tests	cargo	jobserver	0.1.35	MIT OR Apache-2.0	pkg:cargo/jobserver@0.1.35	sha256:1c00acbd29eabad4a2392fa0e921c874934dbbf4194312ad20f04a0ed67a3cb3	resolu	dépendance de test des crates rmm-* de cet artefact
+tests	cargo	js-sys	0.3.107	MIT OR Apache-2.0	pkg:cargo/js-sys@0.3.107	sha256:8dc09d2154098bbf4ef54eab6b117a3c24cbbffe94046b16ee6d6d4510584d3a	resolu	dépendance de test des crates rmm-* de cet artefact
+tests	cargo	libc	0.2.191	MIT OR Apache-2.0	pkg:cargo/libc@0.2.191	sha256:65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a	resolu	dépendance de test des crates rmm-* de cet artefact
+tests	cargo	linux-raw-sys	0.12.1	Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT	pkg:cargo/linux-raw-sys@0.12.1	sha256:32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53	resolu	dépendance de test des crates rmm-* de cet artefact
+tests	cargo	pem	3.0.6	MIT	pkg:cargo/pem@3.0.6	sha256:1d30c53c26bc5b31a98cd02d20f25a7c8567146caf63ed593a9d87b2775291be	resolu	dépendance de test des crates rmm-* de cet artefact
+tests	cargo	r-efi	6.0.0	MIT OR Apache-2.0 OR LGPL-2.1-or-later	pkg:cargo/r-efi@6.0.0	sha256:f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf	resolu	dépendance de test des crates rmm-* de cet artefact
+tests	cargo	rcgen	0.13.2	MIT OR Apache-2.0	pkg:cargo/rcgen@0.13.2	sha256:75e669e5202259b5314d1ea5397316ad400819437857b90861765f24c4cf80a2	resolu	dépendance de test des crates rmm-* de cet artefact
+tests	cargo	rustix	1.1.6	Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT	pkg:cargo/rustix@1.1.6	sha256:e5e76742e5294153d4dde1207dbec5bdd81eef6fabdc0d2118babadabfd858aa	resolu	dépendance de test des crates rmm-* de cet artefact
+tests	cargo	rustversion	1.0.23	MIT OR Apache-2.0	pkg:cargo/rustversion@1.0.23	sha256:cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f	resolu	dépendance de test des crates rmm-* de cet artefact
+tests	cargo	signal-hook-registry	1.4.8	MIT OR Apache-2.0	pkg:cargo/signal-hook-registry@1.4.8	sha256:c4db69cba1110affc0e9f7bcd48bbf87b3f4fc7c61fc9155afd4c469eb3d6c1b	resolu	dépendance de test des crates rmm-* de cet artefact
+tests	cargo	tempfile	3.27.0	MIT OR Apache-2.0	pkg:cargo/tempfile@3.27.0	sha256:32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd	resolu	dépendance de test des crates rmm-* de cet artefact
+tests	cargo	wasi	0.11.1+wasi-snapshot-preview1	Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT	pkg:cargo/wasi@0.11.1+wasi-snapshot-preview1	sha256:ccf3ec651a847eb01de73ccad15eb7d99f80485de043efb2f370cd654f4ea44b	resolu	dépendance de test des crates rmm-* de cet artefact
+tests	cargo	wasm-bindgen	0.2.130	MIT OR Apache-2.0	pkg:cargo/wasm-bindgen@0.2.130	sha256:a0181c14ddd6c7b8b0b0132a5f1ea2f32be0d893cd3ea97b6e3b28886b8a3d1c	resolu	dépendance de test des crates rmm-* de cet artefact
+tests	cargo	wasm-bindgen-macro	0.2.130	MIT OR Apache-2.0	pkg:cargo/wasm-bindgen-macro@0.2.130	sha256:6e931a02a39abdbf66966fc35902b5ed58344750a70885bed4ebb3d8eaf28ed9	resolu	dépendance de test des crates rmm-* de cet artefact
+tests	cargo	wasm-bindgen-macro-support	0.2.130	MIT OR Apache-2.0	pkg:cargo/wasm-bindgen-macro-support@0.2.130	sha256:2ca4b54280e455bd831e33a6b8e734baf432fe63fbc35c42ac14ce67a043a53a	resolu	dépendance de test des crates rmm-* de cet artefact
+tests	cargo	wasm-bindgen-shared	0.2.130	MIT OR Apache-2.0	pkg:cargo/wasm-bindgen-shared@0.2.130	sha256:3b1f9c3798725016c6ee5f2f57869ec0831e8bbc0ab0310a86e787e97f41389e	resolu	dépendance de test des crates rmm-* de cet artefact
+tests	cargo	windows-sys	0.52.0	MIT OR Apache-2.0	pkg:cargo/windows-sys@0.52.0	sha256:282be5f36a8ce781fad8c8ae18fa3f9beff57ec1b52cb3de0789201425d9a33d	resolu	dépendance de test des crates rmm-* de cet artefact
+tests	cargo	windows-targets	0.52.6	MIT OR Apache-2.0	pkg:cargo/windows-targets@0.52.6	sha256:9b724f72796e036ab90c1021d4780d4d3d648aca59e491e6b98e725b84e99973	resolu	dépendance de test des crates rmm-* de cet artefact
+tests	cargo	windows_aarch64_gnullvm	0.52.6	MIT OR Apache-2.0	pkg:cargo/windows_aarch64_gnullvm@0.52.6	sha256:32a4622180e7a0ec044bb555404c800bc9fd9ec262ec147edd5989ccd0c02cd3	resolu	dépendance de test des crates rmm-* de cet artefact
+tests	cargo	windows_aarch64_msvc	0.52.6	MIT OR Apache-2.0	pkg:cargo/windows_aarch64_msvc@0.52.6	sha256:09ec2a7bb152e2252b53fa7803150007879548bc709c039df7627cabbd05d469	resolu	dépendance de test des crates rmm-* de cet artefact
+tests	cargo	windows_i686_gnu	0.52.6	MIT OR Apache-2.0	pkg:cargo/windows_i686_gnu@0.52.6	sha256:8e9b5ad5ab802e97eb8e295ac6720e509ee4c243f69d781394014ebfe8bbfa0b	resolu	dépendance de test des crates rmm-* de cet artefact
+tests	cargo	windows_i686_gnullvm	0.52.6	MIT OR Apache-2.0	pkg:cargo/windows_i686_gnullvm@0.52.6	sha256:0eee52d38c090b3caa76c563b86c3a4bd71ef1a819287c19d586d7334ae8ed66	resolu	dépendance de test des crates rmm-* de cet artefact
+tests	cargo	windows_i686_msvc	0.52.6	MIT OR Apache-2.0	pkg:cargo/windows_i686_msvc@0.52.6	sha256:240948bc05c5e7c6dabba28bf89d89ffce3e303022809e73deaefe4f6ec56c66	resolu	dépendance de test des crates rmm-* de cet artefact
+tests	cargo	windows_x86_64_gnu	0.52.6	MIT OR Apache-2.0	pkg:cargo/windows_x86_64_gnu@0.52.6	sha256:147a5c80aabfbf0c7d901cb5895d1de30ef2907eb21fbbab29ca94c5b08b1a78	resolu	dépendance de test des crates rmm-* de cet artefact
+tests	cargo	windows_x86_64_gnullvm	0.52.6	MIT OR Apache-2.0	pkg:cargo/windows_x86_64_gnullvm@0.52.6	sha256:24d5b23dc417412679681396f2b49f3de8c1473deb516bd34410872eff51ed0d	resolu	dépendance de test des crates rmm-* de cet artefact
+tests	cargo	windows_x86_64_msvc	0.52.6	MIT OR Apache-2.0	pkg:cargo/windows_x86_64_msvc@0.52.6	sha256:589f6da84c646204747d1270a2a5661ea66ed1cced2631d546fdfb155959f9ec	resolu	dépendance de test des crates rmm-* de cet artefact
+tests	cargo	yasna	0.5.2	MIT OR Apache-2.0	pkg:cargo/yasna@0.5.2	sha256:e17bb3549cc1321ae1296b9cdc2698e2b6cb1992adfa19a8c72e5b7a738f44cd	resolu	dépendance de test des crates rmm-* de cet artefact
+non-embarque	cargo	adler2	2.0.1	0BSD OR MIT OR Apache-2.0	pkg:cargo/adler2@2.0.1	sha256:320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa	compile	compilé pour rmm-server seulement
+non-embarque	cargo	aho-corasick	1.1.5	Unlicense OR MIT	pkg:cargo/aho-corasick@1.1.5	sha256:c982642fa9e8606056828ee9a8505737230110bb1099153c79efe865c59d12ba	compile	compilé pour rmm-server seulement
+non-embarque	cargo	allocator-api2	0.2.22	MIT OR Apache-2.0	pkg:cargo/allocator-api2@0.2.22	sha256:57b212daf2e827b1ccdd778b7eb48ba433e58cb0e4f27b43cd6b7a608425a014	compile	compilé pour rmm-server seulement
+non-embarque	cargo	arc-swap	1.9.5	MIT OR Apache-2.0	pkg:cargo/arc-swap@1.9.5	sha256:84a22b5d51209f6de83d37a0b33d320acb8da88823e42a94c075140708f032a5	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	async-broadcast	0.7.2	MIT OR Apache-2.0	pkg:cargo/async-broadcast@0.7.2	sha256:435a87a52755b8f27fcf321ac4f04b2802e337c8c4872923137471ec39c37532	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	async-recursion	1.2.0	MIT OR Apache-2.0	pkg:cargo/async-recursion@1.2.0	sha256:4f8abc12baad266b1c8cec146854c195b5864b4221d4b2ca7296a7ae82d9e451	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	atoi	2.0.0	MIT	pkg:cargo/atoi@2.0.0	sha256:f28d99ec8bfea296261ca1af174f24225171fea9664ba9003cbebee704810528	compile	compilé pour rmm-server seulement
+non-embarque	cargo	axum	0.8.9	MIT	pkg:cargo/axum@0.8.9	sha256:31b698c5f9a010f6573133b09e0de5408834d0c82f8d7475a89fc1867a71cd90	compile	compilé pour rmm-server seulement
+non-embarque	cargo	axum-core	0.5.6	MIT	pkg:cargo/axum-core@0.5.6	sha256:08c78f31d7b1291f7ee735c1c6780ccde7785daae9a9206026862dab7d8792d1	compile	compilé pour rmm-server seulement
+non-embarque	cargo	base64	0.23.1	MIT OR Apache-2.0	pkg:cargo/base64@0.23.1	sha256:ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5	compile	compilé pour rmm-server seulement
+non-embarque	cargo	base64ct	1.8.3	Apache-2.0 OR MIT	pkg:cargo/base64ct@1.8.3	sha256:2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06	resolu	dépendance facultative inscrite au verrou, jamais activée
+non-embarque	cargo	bytemuck	1.25.2	Zlib OR Apache-2.0 OR MIT	pkg:cargo/bytemuck@1.25.2	sha256:95832e849adfb21180ccb6826a99da14e5d266ae5c2e668e1602cf234f153797	compile	compilé pour rmm-server seulement
+non-embarque	cargo	byteorder	1.5.0	Unlicense OR MIT	pkg:cargo/byteorder@1.5.0	sha256:1fd0f2584146f6f2ef48085050886acf353beff7305ebd1ae69500e27c67f64b	compile	compilé pour rmm-server seulement
+non-embarque	cargo	byteorder-lite	0.1.0	Unlicense OR MIT	pkg:cargo/byteorder-lite@0.1.0	sha256:8f1fe948ff07f4bd06c30984e69f5b4899c516a3ef74f34df92a2df2ab535495	compile	compilé pour rmm-server seulement
+non-embarque	cargo	cesu8	1.1.0	Apache-2.0/MIT	pkg:cargo/cesu8@1.1.0	sha256:6d43a04d8753f35258c91f8ec639f792891f748a1edbd759cf1dcea3382ad83c	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	cfg_aliases	0.2.2	MIT	pkg:cargo/cfg_aliases@0.2.2	sha256:f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	cipher	0.4.4	MIT OR Apache-2.0	pkg:cargo/cipher@0.4.4	sha256:773f3b9af64447d2ce9850330c473515014aa235e6a783b02db81ff39e4a3dad	compile	compilé pour rmm-server seulement
+non-embarque	cargo	combine	4.6.9	MIT	pkg:cargo/combine@4.6.9	sha256:4356eba6976435498d05a311ee9fc486da3bc81c200d3f0d7dd9703b41913f92	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	const-oid	0.9.6	Apache-2.0 OR MIT	pkg:cargo/const-oid@0.9.6	sha256:c2459377285ad874054d797f3ccebf984978aa39129f6eafde5cdc8315b612f8	resolu	dépendance facultative inscrite au verrou, jamais activée
+non-embarque	cargo	crc	3.4.0	MIT OR Apache-2.0	pkg:cargo/crc@3.4.0	sha256:5eb8a2a1cd12ab0d987a5d5e825195d372001a4094a0376319d5a0ad71c1ba0d	compile	compilé pour rmm-server seulement
+non-embarque	cargo	crc-catalog	2.5.0	MIT OR Apache-2.0	pkg:cargo/crc-catalog@2.5.0	sha256:217698eaf96b4a3f0bc4f3662aaa55bdf913cd54d7204591faa790070c6d0853	compile	compilé pour rmm-server seulement
+non-embarque	cargo	crc32fast	1.5.6	MIT OR Apache-2.0	pkg:cargo/crc32fast@1.5.6	sha256:fd9ae8fcb3ea71b0b26338b4ffb13006bb175de8fd07921089a906ce7e5e6945	compile	compilé pour rmm-server seulement
+non-embarque	cargo	crossbeam-queue	0.3.14	MIT OR Apache-2.0	pkg:cargo/crossbeam-queue@0.3.14	sha256:03e8bd762f7479489c70ed6c768ddca99d7296857de437a68dcb2a94365b3fae	compile	compilé pour rmm-server seulement
+non-embarque	cargo	crossbeam-utils	0.8.23	MIT OR Apache-2.0	pkg:cargo/crossbeam-utils@0.8.23	sha256:a31eee39dddec8330830986fcd7625edb5a24ec90ea038215273bbc3adb08ac6	compile	compilé pour rmm-server seulement
+non-embarque	cargo	der	0.7.10	Apache-2.0 OR MIT	pkg:cargo/der@0.7.10	sha256:e7c1832837b905bbfb5101e07cc24c8deddf52f93225eee6ead5f4d63d53ddcb	resolu	dépendance facultative inscrite au verrou, jamais activée
+non-embarque	cargo	displaydoc	0.2.7	MIT OR Apache-2.0	pkg:cargo/displaydoc@0.2.7	sha256:c6232dd377dcc64799954cbd3a9bb882e9cdc1308ccd87b1c098f1fb2eaf82a8	compile	compilé pour rmm-server seulement
+non-embarque	cargo	dotenvy	0.15.7	MIT	pkg:cargo/dotenvy@0.15.7	sha256:1aaf95b3e5c8f23aa320147307562d361db0ae0d51242340f558153b4eb2439b	compile	compilé pour rmm-server seulement
+non-embarque	cargo	downcast-rs	1.2.1	MIT/Apache-2.0	pkg:cargo/downcast-rs@1.2.1	sha256:75b325c5dbd37f80359721ad39aca5a29fb04c89279657cffdda8736d0c0b9d2	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	dyn-clone	1.0.20	MIT OR Apache-2.0	pkg:cargo/dyn-clone@1.0.20	sha256:d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555	compile	compilé pour rmm-server seulement
+non-embarque	cargo	either	1.19.0	MIT OR Apache-2.0	pkg:cargo/either@1.19.0	sha256:0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be	compile	compilé pour rmm-server seulement
+non-embarque	cargo	endi	1.1.1	MIT	pkg:cargo/endi@1.1.1	sha256:66b7e2430c6dff6a955451e2cfc438f09cea1965a9d6f87f7e3b90decc014099	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	enumflags2	0.7.12	MIT OR Apache-2.0	pkg:cargo/enumflags2@0.7.12	sha256:1027f7680c853e056ebcec683615fb6fbbc07dbaa13b4d5d9442b146ded4ecef	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	enumflags2_derive	0.7.12	MIT OR Apache-2.0	pkg:cargo/enumflags2_derive@0.7.12	sha256:67c78a4d8fdf9953a5c9d458f9efe940fd97a0cab0941c075a813ac594733827	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	etcetera	0.8.0	MIT OR Apache-2.0	pkg:cargo/etcetera@0.8.0	sha256:136d1b5283a1ab77bd9257427ffd09d8667ced0570b6f938942bc7568ed5b943	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	event-listener	5.4.2	Apache-2.0 OR MIT	pkg:cargo/event-listener@5.4.2	sha256:5a23add41df1562121a9393cb065eab5146a1242410f23a644851e90cfd669d2	compile	compilé pour rmm-server seulement
+non-embarque	cargo	event-listener-strategy	0.5.4	Apache-2.0 OR MIT	pkg:cargo/event-listener-strategy@0.5.4	sha256:8be9f3dfaaffdae2972880079a491a1a8bb7cbed0b8dd7a347f668b4150a3b93	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	fdeflate	0.3.7	MIT OR Apache-2.0	pkg:cargo/fdeflate@0.3.7	sha256:1e6853b52649d4ac5c0bd02320cddc5ba956bdb407c4b75a2c6b75bf51500f8c	compile	compilé pour rmm-server seulement
+non-embarque	cargo	fiat-crypto	0.3.0	MIT OR Apache-2.0 OR BSD-1-Clause	pkg:cargo/fiat-crypto@0.3.0	sha256:64cd1e32ddd350061ae6edb1b082d7c54915b5c672c389143b9a63403a109f24	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	flate2	1.1.11	MIT OR Apache-2.0	pkg:cargo/flate2@1.1.11	sha256:626d4928326b646e70f65ed36fc7cf9f206bdb68a0019ee7c6b4709da4e084c4	compile	compilé pour rmm-server seulement
+non-embarque	cargo	flume	0.11.1	Apache-2.0/MIT	pkg:cargo/flume@0.11.1	sha256:da0e4dd2a88388a1f4ccc7c9ce104604dab68d9f408dc34cd45823d5a9069095	resolu	dépendance facultative inscrite au verrou, jamais activée
+non-embarque	cargo	foldhash	0.1.5	Zlib	pkg:cargo/foldhash@0.1.5	sha256:d9c4f5dac5e15c24eb999c26181a6ca40b39fe946cbe4c263c7209467bc83af2	compile	compilé pour rmm-server seulement
+non-embarque	cargo	foldhash	0.2.0	Zlib	pkg:cargo/foldhash@0.2.0	sha256:77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	form_urlencoded	1.2.3	MIT OR Apache-2.0	pkg:cargo/form_urlencoded@1.2.3	sha256:afa489199eaffb1211795df1c6236ce1ad0d41a6fa45250add73e3b02420f06e	compile	compilé pour rmm-server seulement
+non-embarque	cargo	futures	0.3.34	MIT OR Apache-2.0	pkg:cargo/futures@0.3.34	sha256:9a31d2a3fbaaeb2af2368bbdd904aa8e812d3c04a1ee10d3171f52d556e5d0a3	compile	compilé pour rmm-server seulement
+non-embarque	cargo	futures-executor	0.3.34	MIT OR Apache-2.0	pkg:cargo/futures-executor@0.3.34	sha256:031b47cf1a3c6cc8bc2fc76cd437f521619387907d469316e7c0bc278f1f5432	compile	compilé pour rmm-server seulement
+non-embarque	cargo	futures-intrusive	0.5.0	MIT OR Apache-2.0	pkg:cargo/futures-intrusive@0.5.0	sha256:1d930c203dd0b6ff06e0201a4a2fe9149b43c684fd4420555b26d21b1a02956f	compile	compilé pour rmm-server seulement
+non-embarque	cargo	futures-lite	2.6.1	Apache-2.0 OR MIT	pkg:cargo/futures-lite@2.6.1	sha256:f78e10609fe0e0b3f4157ffab1876319b5b0db102a2c60dc4626306dc46b44ad	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	g2gen	1.2.2	MIT/Apache-2.0	pkg:cargo/g2gen@1.2.2	sha256:c5a7e0eb46f83a20260b850117d204366674e85d3a908d90865c78df9a6b1dfc	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	g2p	1.2.2	MIT/Apache-2.0	pkg:cargo/g2p@1.2.2	sha256:539e2644c030d3bf4cd208cb842d2ce2f80e82e6e8472390bcef83ceba0d80ad	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	g2poly	1.2.2	MIT/Apache-2.0	pkg:cargo/g2poly@1.2.2	sha256:312d2295c7302019c395cfb90dacd00a82a2eabd700429bba9c7a3f38dbbe11b	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	gethostname	1.1.0	Apache-2.0	pkg:cargo/gethostname@1.1.0	sha256:1bd49230192a3797a9a4d6abe9b3eed6f7fa4c8a8a4947977c6f80025f92cbd8	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	hashbrown	0.15.5	MIT OR Apache-2.0	pkg:cargo/hashbrown@0.15.5	sha256:9229cfe53dfd69f0609a49f65461bd93001ea1ef889cd5529dd176593f5338a1	compile	compilé pour rmm-server seulement
+non-embarque	cargo	hashlink	0.10.0	MIT OR Apache-2.0	pkg:cargo/hashlink@0.10.0	sha256:7382cf6263419f2d8df38c55d7da83da5c18aef87fc7a7fc1fb1e344edfe14c1	compile	compilé pour rmm-server seulement
+non-embarque	cargo	heck	0.5.0	MIT OR Apache-2.0	pkg:cargo/heck@0.5.0	sha256:2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea	compile	compilé pour rmm-server seulement
+non-embarque	cargo	hkdf	0.12.4	MIT OR Apache-2.0	pkg:cargo/hkdf@0.12.4	sha256:7b5f8eb2ad728638ea2c7d47a21db23b7b58a72ed6a38256b8a1849f15fbbdf7	compile	compilé pour rmm-server seulement
+non-embarque	cargo	hmac	0.12.1	MIT OR Apache-2.0	pkg:cargo/hmac@0.12.1	sha256:6c49c37c09c17a53d937dfbb742eb3a961d65a994e6bcdcf37e7399d0cc8ab5e	compile	compilé pour rmm-server seulement
+non-embarque	cargo	home	0.5.12	MIT OR Apache-2.0	pkg:cargo/home@0.5.12	sha256:cc627f471c528ff0c4a49e1d5e60450c8f6461dd6d10ba9dcd3a61d3dff7728d	compile	compilé pour rmm-server seulement
+non-embarque	cargo	httpdate	1.0.3	MIT OR Apache-2.0	pkg:cargo/httpdate@1.0.3	sha256:df3b46402a9d5adb4c86a0cf463f42e19994e3ee891101b1841f30a545cb49a9	compile	compilé pour rmm-server seulement
+non-embarque	cargo	hyper-rustls	0.27.10	Apache-2.0 OR ISC OR MIT	pkg:cargo/hyper-rustls@0.27.10	sha256:dfa8e654703247911e29c23fbeaa261834bd9bb74efba2f9acddc37bfb127f53	compile	compilé pour rmm-server seulement
+non-embarque	cargo	icu_collections	2.4.0	Unicode-3.0	pkg:cargo/icu_collections@2.4.0	sha256:fe090a42a0d3140fed8c63263ed1fecc02422cb2f4bfe55cd8de2de1b8e105dd	compile	compilé pour rmm-server seulement
+non-embarque	cargo	icu_locale_core	2.4.0	Unicode-3.0	pkg:cargo/icu_locale_core@2.4.0	sha256:25d29b57c17c6528d0dc4c2141cfa2d08200465acb537a3909c8b9b8a4a984c0	compile	compilé pour rmm-server seulement
+non-embarque	cargo	icu_normalizer	2.4.0	Unicode-3.0	pkg:cargo/icu_normalizer@2.4.0	sha256:404a3b8c486f205c87fe7f23ab6894d84a4ad76d6e4671ae1981ba7def87c599	compile	compilé pour rmm-server seulement
+non-embarque	cargo	icu_normalizer_data	2.4.0	Unicode-3.0	pkg:cargo/icu_normalizer_data@2.4.0	sha256:20f0088bfb7441f7a37fa0c9e20cb1e9cba1cac6b9ce8cd2a6dc44294f8e8cbc	compile	compilé pour rmm-server seulement
+non-embarque	cargo	icu_properties	2.4.0	Unicode-3.0	pkg:cargo/icu_properties@2.4.0	sha256:2ea83d991c56158f7cf898bf86436c1dfe7c07ee82fe88951f2695c9f37a379f	compile	compilé pour rmm-server seulement
+non-embarque	cargo	icu_properties_data	2.4.0	Unicode-3.0	pkg:cargo/icu_properties_data@2.4.0	sha256:b98f29af82d02b163fe50161388350e743bb3107cc8e8c2f7314cb505faddfcf	compile	compilé pour rmm-server seulement
+non-embarque	cargo	icu_provider	2.4.0	Unicode-3.0	pkg:cargo/icu_provider@2.4.0	sha256:413099315636c588ee8f011190b329b971a09a8fae9d157e01dcae8379468514	compile	compilé pour rmm-server seulement
+non-embarque	cargo	idna	1.1.0	MIT OR Apache-2.0	pkg:cargo/idna@1.1.0	sha256:3b0875f23caa03898994f6ddc501886a45c7d3d62d04d2d90788d47be1b1e4de	compile	compilé pour rmm-server seulement
+non-embarque	cargo	idna_adapter	1.2.2	Apache-2.0 OR MIT	pkg:cargo/idna_adapter@1.2.2	sha256:cb68373c0d6620ef8105e855e7745e18b0d00d3bdb07fb532e434244cdb9a714	compile	compilé pour rmm-server seulement
+non-embarque	cargo	image	0.25.10	MIT OR Apache-2.0	pkg:cargo/image@0.25.10	sha256:85ab80394333c02fe689eaf900ab500fbd0c2213da414687ebf995a65d5a6104	compile	compilé pour rmm-server seulement
+non-embarque	cargo	inout	0.1.4	MIT OR Apache-2.0	pkg:cargo/inout@0.1.4	sha256:879f10e63c20629ecabbb64a8010319738c66a5cd0c29b02d63d272b03751d01	compile	compilé pour rmm-server seulement
+non-embarque	cargo	ipnet	2.12.2	MIT OR Apache-2.0	pkg:cargo/ipnet@2.12.2	sha256:791930b43c0d5973160d90a8f3894509f2b273430f5c5c73b668636d0287c5c0	compile	compilé pour rmm-server seulement
+non-embarque	cargo	jiff	0.2.46	Unlicense OR MIT	pkg:cargo/jiff@0.2.46	sha256:175dc66334db3b9ab9985bf8b61cfed50dc16d20964bb47f9e479adcae984a7f	compile	compilé pour rmm-server seulement
+non-embarque	cargo	jiff	1.0.3	Unlicense OR MIT	pkg:cargo/jiff@1.0.3	sha256:107f2e89536b6818514025f6787b0d94d819e54fe3b40365275fc753de485b3f	compile	compilé pour rmm-server seulement
+non-embarque	cargo	jiff-core	0.1.8	Unlicense OR MIT	pkg:cargo/jiff-core@0.1.8	sha256:e599b80292e597019b8b3e392de3f4bea2959ddfb8c7dff60e035e9e311a2c1b	compile	compilé pour rmm-server seulement
+non-embarque	cargo	jiff-core	1.0.2	Unlicense OR MIT	pkg:cargo/jiff-core@1.0.2	sha256:d44c923edf2bf456a982253f1a9ee1f6e89e421dffd0065d9b9a581da0def58f	compile	compilé pour rmm-server seulement
+non-embarque	cargo	jiff-static	0.2.46	Unlicense OR MIT	pkg:cargo/jiff-static@0.2.46	sha256:c7b1af7547d47354bc438d797e3854601bde8f8d185780c5ba4ab27afa54f1ba	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	jiff-static	1.0.3	Unlicense OR MIT	pkg:cargo/jiff-static@1.0.3	sha256:4996f71e569e3a3e32b925c28ef8f0027dc30bb1d594b33eeda409eea185f5c8	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	jiff-tzdb	0.1.10	Unlicense OR MIT	pkg:cargo/jiff-tzdb@0.1.10	sha256:0980fca2cc272465bd60e82397607ba9f33add9e48defd77923301bbd03808f2	compile	compilé pour rmm-server seulement
+non-embarque	cargo	jni	0.21.1	MIT/Apache-2.0	pkg:cargo/jni@0.21.1	sha256:1a87aa2bb7d2af34197c04845522473242e1aa17c12f4935d5856491a7fb8c97	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	jni-sys	0.3.1	MIT OR Apache-2.0	pkg:cargo/jni-sys@0.3.1	sha256:41a652e1f9b6e0275df1f15b32661cf0d4b78d4d87ddec5e0c3c20f097433258	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	jni-sys	0.4.1	MIT OR Apache-2.0	pkg:cargo/jni-sys@0.4.1	sha256:c6377a88cb3910bee9b0fa88d4f42e1d2da8e79915598f65fb0c7ee14c878af2	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	jni-sys-macros	0.4.1	MIT OR Apache-2.0	pkg:cargo/jni-sys-macros@0.4.1	sha256:38c0b942f458fe50cdac086d2f946512305e5631e720728f2a61aabcd47a6264	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	ksni	0.3.8	Unlicense	pkg:cargo/ksni@0.3.8	sha256:d49a7ac89853917f01d75f6bac3e7c8e282ae621dd63fbbfc50fe331304fa580	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	libloading	0.8.9	ISC	pkg:cargo/libloading@0.8.9	sha256:d7c4b02199fee7c5d21a5ae7d8cfa79a6ef5bb2fc834d6e9058e89c825efdc55	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	libm	0.2.16	MIT	pkg:cargo/libm@0.2.16	sha256:b6d2cec3eae94f9f509c767b45932f1ada8350c4bdb85af2fcab4a3c14807981	resolu	dépendance facultative inscrite au verrou, jamais activée
+non-embarque	cargo	libredox	0.1.25	MIT	pkg:cargo/libredox@0.1.25	sha256:61ff90caf6077a803a240f62fdbe88645a890bbca49ef8174c3cb0404362171d	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	libsqlite3-sys	0.30.1	MIT	pkg:cargo/libsqlite3-sys@0.30.1	sha256:2e99fb7a497b1e3339bc746195567ed8d3e24945ecd636e3619d20b9de9e9149	resolu	dépendance facultative inscrite au verrou, jamais activée
+non-embarque	cargo	litemap	0.8.3	Unicode-3.0	pkg:cargo/litemap@0.8.3	sha256:47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae	compile	compilé pour rmm-server seulement
+non-embarque	cargo	lock_api	0.4.14	MIT OR Apache-2.0	pkg:cargo/lock_api@0.4.14	sha256:224399e74b87b5f3557511d98dff8b14089b3dadafcab6bb93eab67d3aace965	compile	compilé pour rmm-server seulement
+non-embarque	cargo	lru	0.18.5	MIT	pkg:cargo/lru@0.18.5	sha256:ef9ac18847474e638e3702b76c65d4eb93428471a74778ef0f1be711717f89b5	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	lru-slab	0.1.3	MIT OR Apache-2.0 OR Zlib	pkg:cargo/lru-slab@0.1.3	sha256:4050469837a6ff301cd14c1f8f24f88549e6d548f24f64e2148eb0f72cebc51f	resolu	dépendance facultative inscrite au verrou, jamais activée
+non-embarque	cargo	matchit	0.8.4	MIT AND BSD-3-Clause	pkg:cargo/matchit@0.8.4	sha256:47e1ffaa40ddd1f3ed91f717a33c8c0ee23fff369e3aa8772b9605cc1d22f4c3	compile	compilé pour rmm-server seulement
+non-embarque	cargo	md-5	0.10.6	MIT OR Apache-2.0	pkg:cargo/md-5@0.10.6	sha256:d89e7ee0cfbedfc4da3340218492196241d89eefb6dab27de5df917a6d2e78cf	compile	compilé pour rmm-server seulement
+non-embarque	cargo	memoffset	0.9.1	MIT	pkg:cargo/memoffset@0.9.1	sha256:488016bfae457b036d996092f6cb448677611ce4449e970ceaf42695203f218a	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	mime	0.3.18	MIT OR Apache-2.0	pkg:cargo/mime@0.3.18	sha256:d5848f5a9e8117cf94f2f90faac24a87ff81600ff8628c1e3deaab572e76bfa1	compile	compilé pour rmm-server seulement
+non-embarque	cargo	miniz_oxide	0.8.9	MIT OR Zlib OR Apache-2.0	pkg:cargo/miniz_oxide@0.8.9	sha256:1fa76a2c86f704bdb222d66965fb3d63269ce38518b83cb0575fca855ebb6316	compile	compilé pour rmm-server seulement
+non-embarque	cargo	miniz_oxide	0.9.1	MIT OR Zlib OR Apache-2.0	pkg:cargo/miniz_oxide@0.9.1	sha256:b63fbc4a50860e98e7b2aa7804ded1db5cbc3aff9193adaff57a6931bf7c4b4c	compile	compilé pour rmm-server seulement
+non-embarque	cargo	moxcms	0.8.1	BSD-3-Clause OR Apache-2.0	pkg:cargo/moxcms@0.8.1	sha256:bb85c154ba489f01b25c0d36ae69a87e4a1c73a72631fc6c0eb6dde34a73e44b	compile	compilé pour rmm-server seulement
+non-embarque	cargo	nasm-rs	0.3.2	MIT OR Apache-2.0	pkg:cargo/nasm-rs@0.3.2	sha256:706bf8a5e8c8ddb99128c3291d31bd21f4bcde17f0f4c20ec678d85c74faa149	compile	compilé pour rmm-server seulement
+non-embarque	cargo	nix	0.30.1	MIT	pkg:cargo/nix@0.30.1	sha256:74523f3a35e05aba87a1d978330aef40f67b0304ac79c1c00b294c9830543db6	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	num-bigint-dig	0.8.6	MIT/Apache-2.0	pkg:cargo/num-bigint-dig@0.8.6	sha256:e661dda6640fad38e827a6d4a310ff4763082116fe217f279885c97f511bb0b7	resolu	dépendance facultative inscrite au verrou, jamais activée
+non-embarque	cargo	num-integer	0.1.47	MIT OR Apache-2.0	pkg:cargo/num-integer@0.1.47	sha256:7ce2d95d4b3734dc35aa2f45e1aa22cd416814592a4f9d9205e11affd5b8e10b	resolu	dépendance facultative inscrite au verrou, jamais activée
+non-embarque	cargo	num-iter	0.1.46	MIT OR Apache-2.0	pkg:cargo/num-iter@0.1.46	sha256:c92800bd69a1eac91786bcfe9da64a897eb72911b8dc3095decbd07429e8048b	resolu	dépendance facultative inscrite au verrou, jamais activée
+non-embarque	cargo	openh264	0.9.10	BSD-2-Clause	pkg:cargo/openh264@0.9.10	sha256:5a30840cd2b2cd6ae39af2544f66adf55357f68e0e4938a096fe0e9f8f412b59	compile	compilé pour rmm-server seulement
+non-embarque	cargo	openh264-sys2	0.9.10	BSD-2-Clause	pkg:cargo/openh264-sys2@0.9.10	sha256:b8de206369120cab1be98e587adad1389e2ec00b63c62cdb3c13238000c1290a	compile	compilé pour rmm-server seulement
+non-embarque	cargo	ordered-stream	0.2.0	MIT OR Apache-2.0	pkg:cargo/ordered-stream@0.2.0	sha256:9aa2b01e1d916879f73a53d01d1d6cee68adbb31d6d9177a8cfce093cced1d50	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	parking	2.2.1	Apache-2.0 OR MIT	pkg:cargo/parking@2.2.1	sha256:f38d5652c16fde515bb1ecef450ab0f6a219d619a7274976324d5e377f7dceba	compile	compilé pour rmm-server seulement
+non-embarque	cargo	parking_lot	0.12.5	MIT OR Apache-2.0	pkg:cargo/parking_lot@0.12.5	sha256:93857453250e3077bd71ff98b6a65ea6621a19bb0f559a85248955ac12c45a1a	compile	compilé pour rmm-server seulement
+non-embarque	cargo	parking_lot_core	0.9.12	MIT OR Apache-2.0	pkg:cargo/parking_lot_core@0.9.12	sha256:2621685985a2ebf1c516881c026032ac7deafcda1a2c9b7850dc81e3dfcb64c1	compile	compilé pour rmm-server seulement
+non-embarque	cargo	paste	1.0.15	MIT OR Apache-2.0	pkg:cargo/paste@1.0.15	sha256:57c0d7b74b563b49d38dae00a0c37d4d6de9b432382b2892f0574ddcae73fd0a	compile	compilé pour rmm-server seulement
+non-embarque	cargo	pastey	0.2.3	MIT OR Apache-2.0	pkg:cargo/pastey@0.2.3	sha256:2ee67f1008b1ba2321834326597b8e186293b049a023cdef258527550b9935b4	compile	compilé pour rmm-server seulement
+non-embarque	cargo	pbkdf2	0.12.2	MIT OR Apache-2.0	pkg:cargo/pbkdf2@0.12.2	sha256:f8ed6a7761f76e3b9f92dfb0a60a6a6477c61024b775147ff0973a02653abaf2	compile	compilé pour rmm-server seulement
+non-embarque	cargo	pem-rfc7468	0.7.0	Apache-2.0 OR MIT	pkg:cargo/pem-rfc7468@0.7.0	sha256:88b39c9bfcfc231068454382784bb460aae594343fb030d46e9f50a645418412	resolu	dépendance facultative inscrite au verrou, jamais activée
+non-embarque	cargo	percent-encoding	2.3.2	MIT OR Apache-2.0	pkg:cargo/percent-encoding@2.3.2	sha256:9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220	compile	compilé pour rmm-server seulement
+non-embarque	cargo	pkcs1	0.7.5	Apache-2.0 OR MIT	pkg:cargo/pkcs1@0.7.5	sha256:c8ffb9f10fa047879315e6625af03c164b16962a5368d724ed16323b68ace47f	resolu	dépendance facultative inscrite au verrou, jamais activée
+non-embarque	cargo	pkcs8	0.10.2	Apache-2.0 OR MIT	pkg:cargo/pkcs8@0.10.2	sha256:f950b2377845cebe5cf8b5165cb3cc1a5e0fa5cfa3e1f7f55707d8fd82e0a7b7	resolu	dépendance facultative inscrite au verrou, jamais activée
+non-embarque	cargo	pkg-config	0.3.34	MIT OR Apache-2.0	pkg:cargo/pkg-config@0.3.34	sha256:f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	plain	0.2.3	MIT/Apache-2.0	pkg:cargo/plain@0.2.3	sha256:b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	plist	1.10.4	MIT	pkg:cargo/plist@1.10.4	sha256:d86a77b7d9cdebd9643c180c158748db7d894b24a3935ed4b5843e698ae086eb	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	png	0.18.1	MIT OR Apache-2.0	pkg:cargo/png@0.18.1	sha256:60769b8b31b2a9f263dae2776c37b1b28ae246943cf719eb6946a1db05128a61	compile	compilé pour rmm-server seulement
+non-embarque	cargo	portable-atomic	1.15.0	Apache-2.0 OR MIT	pkg:cargo/portable-atomic@1.15.0	sha256:05c8b63e8d9609db387f0324918f81d68fe27748f084ef092fb35954d0539a85	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	portable-atomic-util	0.2.8	Apache-2.0 OR MIT	pkg:cargo/portable-atomic-util@0.2.8	sha256:10ab3eb7f3becc3a1cbc4f2c6f20267996cfc1a6467a873763411b136a122715	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	potential_utf	0.1.6	Unicode-3.0	pkg:cargo/potential_utf@0.1.6	sha256:d83eb9bc6d8e5cf568e7a1101d60ee05e81ed50ea106026f3d18deeb046d7661	compile	compilé pour rmm-server seulement
+non-embarque	cargo	ppv-lite86	0.2.21	MIT OR Apache-2.0	pkg:cargo/ppv-lite86@0.2.21	sha256:85eae3c4ed2f50dcfe72643da4befc30deadb458a9b590d720cde2f2b1e97da9	compile	compilé pour rmm-server seulement
+non-embarque	cargo	proc-macro-crate	3.5.0	MIT OR Apache-2.0	pkg:cargo/proc-macro-crate@3.5.0	sha256:e67ba7e9b2b56446f1d419b1d807906278ffa1a658a8a5d8a39dcb1f5a78614f	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	pxfm	0.1.30	BSD-3-Clause OR Apache-2.0	pkg:cargo/pxfm@0.1.30	sha256:d55d956fa96f5ec02be2e13af0e20391a5aa83d6a074e3ad368959d0fab299ea	compile	compilé pour rmm-server seulement
+non-embarque	cargo	qrcode	0.14.1	MIT OR Apache-2.0	pkg:cargo/qrcode@0.14.1	sha256:d68782463e408eb1e668cf6152704bd856c78c5b6417adaee3203d8f4c1fc9ec	resolu	tests de l'agent Android
+non-embarque	cargo	quick-xml	0.41.0	MIT	pkg:cargo/quick-xml@0.41.0	sha256:e660451e55124f798a69a5af3f49ccfbefbd41910eefd25caf2393e1f3473ec1	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	quick-xml	0.42.0	MIT	pkg:cargo/quick-xml@0.42.0	sha256:41b1177fdf999d2321d3fb46ff47159d9c1fb9ad66a4879f8c50a0b504615e9b	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	quinn	0.11.12	MIT OR Apache-2.0	pkg:cargo/quinn@0.11.12	sha256:4051e23e9185c255a7e33ef59cdbca87a22d359052eecd22fc6b901fb37d9d11	resolu	dépendance facultative inscrite au verrou, jamais activée
+non-embarque	cargo	quinn-proto	0.11.19	MIT OR Apache-2.0	pkg:cargo/quinn-proto@0.11.19	sha256:0e750cca55fe4f0439a15d0bb529da9651e79993e8e72c61a899a36d462befbe	resolu	dépendance facultative inscrite au verrou, jamais activée
+non-embarque	cargo	quinn-udp	0.5.16	MIT OR Apache-2.0	pkg:cargo/quinn-udp@0.5.16	sha256:af66907df18639dcf4db56ca65490cabc4b27a97dbadd96f2926cca73298f016	resolu	dépendance facultative inscrite au verrou, jamais activée
+non-embarque	cargo	r-efi	5.3.0	MIT OR Apache-2.0 OR LGPL-2.1-or-later	pkg:cargo/r-efi@5.3.0	sha256:69cdb34c158ceb288df11e18b4bd39de994f6657d83847bdffdbd7f346754b0f	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	rand	0.8.8	MIT OR Apache-2.0	pkg:cargo/rand@0.8.8	sha256:e058c7de0b26af77780c769414d6257830bb240f3c38477dbc2c16e5f54d6d4c	compile	compilé pour rmm-server seulement
+non-embarque	cargo	rand	0.9.5	MIT OR Apache-2.0	pkg:cargo/rand@0.9.5	sha256:b9ef1d0d795eb7d84685bca4f72f3649f064e6641543d3a8c415898726a57b41	compile	compilé pour rmm-server seulement
+non-embarque	cargo	rand_chacha	0.3.1	MIT OR Apache-2.0	pkg:cargo/rand_chacha@0.3.1	sha256:e6c10a63a0fa32252be49d21e7709d4d4baf8d231c2dbce1eaa8141b9b127d88	compile	compilé pour rmm-server seulement
+non-embarque	cargo	rand_chacha	0.9.0	MIT OR Apache-2.0	pkg:cargo/rand_chacha@0.9.0	sha256:d3022b5f1df60f26e1ffddd6c66e8aa15de382ae63b3a0c1bfc0e4d3e3f325cb	compile	compilé pour rmm-server seulement
+non-embarque	cargo	rand_core	0.6.4	MIT OR Apache-2.0	pkg:cargo/rand_core@0.6.4	sha256:ec0be4795e2f6a28069bec0b5ff3e2ac9bafc99e6a9a7dc3547996c5c816922c	compile	compilé pour rmm-server seulement
+non-embarque	cargo	rand_core	0.9.5	MIT OR Apache-2.0	pkg:cargo/rand_core@0.9.5	sha256:76afc826de14238e6e8c374ddcc1fa19e374fd8dd986b0d2af0d02377261d83c	compile	compilé pour rmm-server seulement
+non-embarque	cargo	rand_pcg	0.10.3	MIT OR Apache-2.0	pkg:cargo/rand_pcg@0.10.3	sha256:eb95882a1e14462c69aea9984bb261293ccfe6022ef8de0eda18bd5afb0052df	resolu	dépendance facultative inscrite au verrou, jamais activée
+non-embarque	cargo	redox_syscall	0.5.18	MIT	pkg:cargo/redox_syscall@0.5.18	sha256:ed2bf2547551a7053d6fdfafda3f938979645c44812fbfcda098faae3f1a362d	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	redox_syscall	0.9.5	MIT	pkg:cargo/redox_syscall@0.9.5	sha256:580c875845b41ecb1564ad1ae4703044cef774145e3d7a94dc2b3fa7c97868fd	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	ref-cast	1.0.27	MIT OR Apache-2.0	pkg:cargo/ref-cast@1.0.27	sha256:7e440fb4e4b4147295338efb76001ab9e4efc0e5839df2c47fc5ac2381d365c3	compile	compilé pour rmm-server seulement
+non-embarque	cargo	ref-cast-impl	1.0.27	MIT OR Apache-2.0	pkg:cargo/ref-cast-impl@1.0.27	sha256:92ecd8964f8453721699a1ed72037b0db49ce2f5a5138486ee89bed6f67cdf3a	compile	compilé pour rmm-server seulement
+non-embarque	cargo	regex	1.13.2	MIT OR Apache-2.0	pkg:cargo/regex@1.13.2	sha256:9807af0e638c12e753aa1b4e601791bf2a8f71274023c8bbeec12fc149950857	compile	compilé pour rmm-server seulement
+non-embarque	cargo	reqwest	0.12.28	MIT OR Apache-2.0	pkg:cargo/reqwest@0.12.28	sha256:eddd3ca559203180a307f12d114c268abf583f59b03cb906fd0b3ff8646c1147	compile	compilé pour rmm-server seulement
+non-embarque	cargo	rmcp	3.12.0	Apache-2.0	pkg:cargo/rmcp@3.12.0	sha256:fc4fa9a7558c480e1817c0f02e9a73782001ac1f47fb9d26cc073915963282ea	compile	compilé pour rmm-server seulement
+non-embarque	cargo	rmm-agent-android	0.17.20	AGPL-3.0-only	https://github.com/pulsemyit/Palmi		resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	rmm-agent-linux	0.17.20	AGPL-3.0-only	https://github.com/pulsemyit/Palmi		resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	rmm-agent-macos	0.17.20	AGPL-3.0-only	https://github.com/pulsemyit/Palmi		resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	rmm-server	0.17.20	AGPL-3.0-only	https://github.com/pulsemyit/Palmi		compile	compilé pour rmm-server seulement
+non-embarque	cargo	rmm-server-api	0.17.20	AGPL-3.0-only	https://github.com/pulsemyit/Palmi		compile	compilé pour rmm-server seulement
+non-embarque	cargo	rmm-server-auth	0.17.20	AGPL-3.0-only	https://github.com/pulsemyit/Palmi		compile	compilé pour rmm-server seulement
+non-embarque	cargo	rmm-server-core	0.17.20	AGPL-3.0-only	https://github.com/pulsemyit/Palmi		compile	compilé pour rmm-server seulement
+non-embarque	cargo	rmm-server-gateway	0.17.20	AGPL-3.0-only	https://github.com/pulsemyit/Palmi		compile	compilé pour rmm-server seulement
+non-embarque	cargo	rmm-server-relay	0.17.20	AGPL-3.0-only	https://github.com/pulsemyit/Palmi		compile	compilé pour rmm-server seulement
+non-embarque	cargo	rmm-server-tasks	0.17.20	AGPL-3.0-only	https://github.com/pulsemyit/Palmi		compile	compilé pour rmm-server seulement
+non-embarque	cargo	rqrr	0.11.0	(MIT OR Apache-2.0) AND ISC	pkg:cargo/rqrr@0.11.0	sha256:8d084c50c5cfa397a081850da329566c8667b0b6c4e81da16abff1fef27de93b	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	rsa	0.9.10	MIT OR Apache-2.0	pkg:cargo/rsa@0.9.10	sha256:b8573f03f5883dcaebdfcf4725caa1ecb9c15b2ef50c43a07b816e06799bb12d	resolu	dépendance facultative inscrite au verrou, jamais activée
+non-embarque	cargo	rustc-hash	2.1.3	Apache-2.0 OR MIT	pkg:cargo/rustc-hash@2.1.3	sha256:6b1e7f9a428571be2dc5bc0505c13fb6bf936822b894ec87abf8a08a4e51742d	resolu	dépendance facultative inscrite au verrou, jamais activée
+non-embarque	cargo	ryu	1.0.23	Apache-2.0 OR BSL-1.0	pkg:cargo/ryu@1.0.23	sha256:9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f	compile	compilé pour rmm-server seulement
+non-embarque	cargo	safe_arch	1.2.0	Zlib OR Apache-2.0 OR MIT	pkg:cargo/safe_arch@1.2.0	sha256:42c6efa15875e6ecb39ca61fb0b0c1a40b84fac5a5ffe71eef7d1000c8eb3f5f	compile	compilé pour rmm-server seulement
+non-embarque	cargo	salsa20	0.10.2	MIT OR Apache-2.0	pkg:cargo/salsa20@0.10.2	sha256:97a22f5af31f73a954c10289c93e8a50cc23d971e80ee446f1f6f7137a088213	compile	compilé pour rmm-server seulement
+non-embarque	cargo	same-file	1.0.6	Unlicense/MIT	pkg:cargo/same-file@1.0.6	sha256:93fc1dc3aaa9bfed95e02e6eadabb4baf7e3078b0bd1b4d7b6b0b68378900502	compile	compilé pour rmm-server seulement
+non-embarque	cargo	schemars	1.2.3	MIT	pkg:cargo/schemars@1.2.3	sha256:ab508826f74a77ca9d5aba6ff19b522583ee3eaf28a19384ff3d0e5835fadf6e	compile	compilé pour rmm-server seulement
+non-embarque	cargo	schemars_derive	1.2.3	MIT	pkg:cargo/schemars_derive@1.2.3	sha256:e1c3a92094fa7d61aa124645844facb6b554dfc797136d0f5fd1f890e2bffc69	compile	compilé pour rmm-server seulement
+non-embarque	cargo	scopeguard	1.2.0	MIT OR Apache-2.0	pkg:cargo/scopeguard@1.2.0	sha256:94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49	compile	compilé pour rmm-server seulement
+non-embarque	cargo	scrypt	0.11.0	MIT OR Apache-2.0	pkg:cargo/scrypt@0.11.0	sha256:0516a385866c09368f0b5bcd1caff3366aace790fcd46e2bb032697bb172fd1f	compile	compilé pour rmm-server seulement
+non-embarque	cargo	serde_derive_internals	0.30.0	MIT OR Apache-2.0	pkg:cargo/serde_derive_internals@0.30.0	sha256:f852137cce035d6a4df67ccce505ff6b3e9fd3a10e3e52b24dc71e650bb1a9bd	compile	compilé pour rmm-server seulement
+non-embarque	cargo	serde_path_to_error	0.1.20	MIT OR Apache-2.0	pkg:cargo/serde_path_to_error@0.1.20	sha256:10a9ff822e371bb5403e391ecd83e182e0e77ba7f6fe0160b795797109d1b457	compile	compilé pour rmm-server seulement
+non-embarque	cargo	serde_repr	0.1.21	MIT OR Apache-2.0	pkg:cargo/serde_repr@0.1.21	sha256:8d3b1629de253c70a0508c3899572da79ca359fdab27c7920ff00406df418906	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	serde_urlencoded	0.7.1	MIT/Apache-2.0	pkg:cargo/serde_urlencoded@0.7.1	sha256:d3491c14715ca2294c4d6a88f15e84739788c1d030eed8c110436aafdaa2f3fd	compile	compilé pour rmm-server seulement
+non-embarque	cargo	sha1	0.10.7	MIT OR Apache-2.0	pkg:cargo/sha1@0.10.7	sha256:a978451301f4db1d02937a4ab3ccce137717b81826e79b7d49ffe3244a13c3b8	compile	compilé pour rmm-server seulement
+non-embarque	cargo	signature	2.2.0	Apache-2.0 OR MIT	pkg:cargo/signature@2.2.0	sha256:77549399552de45a898a580c1b41d445bf730df867cc44e6c0233bbc4b8329de	resolu	dépendance facultative inscrite au verrou, jamais activée
+non-embarque	cargo	simd-adler32	0.3.10	MIT	pkg:cargo/simd-adler32@0.3.10	sha256:3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea	compile	compilé pour rmm-server seulement
+non-embarque	cargo	spin	0.9.9	MIT	pkg:cargo/spin@0.9.9	sha256:3763264f6b73151db08c50ff20d7d8a0b8796e021cdea7ceedad07b80155fa0e	resolu	dépendance facultative inscrite au verrou, jamais activée
+non-embarque	cargo	spki	0.7.3	Apache-2.0 OR MIT	pkg:cargo/spki@0.7.3	sha256:d91ed6c858b01f942cd56b37a94b3e0a1798290327d1236e4d9cf4eaca44d29d	resolu	dépendance facultative inscrite au verrou, jamais activée
+non-embarque	cargo	sqlx	0.8.6	MIT OR Apache-2.0	pkg:cargo/sqlx@0.8.6	sha256:1fefb893899429669dcdd979aff487bd78f4064e5e7907e4269081e0ef7d97dc	compile	compilé pour rmm-server seulement
+non-embarque	cargo	sqlx-core	0.8.6	MIT OR Apache-2.0	pkg:cargo/sqlx-core@0.8.6	sha256:ee6798b1838b6a0f69c007c133b8df5866302197e404e8b6ee8ed3e3a5e68dc6	compile	compilé pour rmm-server seulement
+non-embarque	cargo	sqlx-macros	0.8.6	MIT OR Apache-2.0	pkg:cargo/sqlx-macros@0.8.6	sha256:a2d452988ccaacfbf5e0bdbc348fb91d7c8af5bee192173ac3636b5fb6e6715d	compile	compilé pour rmm-server seulement
+non-embarque	cargo	sqlx-macros-core	0.8.6	MIT OR Apache-2.0	pkg:cargo/sqlx-macros-core@0.8.6	sha256:19a9c1841124ac5a61741f96e1d9e2ec77424bf323962dd894bdb93f37d5219b	compile	compilé pour rmm-server seulement
+non-embarque	cargo	sqlx-mysql	0.8.6	MIT OR Apache-2.0	pkg:cargo/sqlx-mysql@0.8.6	sha256:aa003f0038df784eb8fecbbac13affe3da23b45194bd57dba231c8f48199c526	resolu	dépendance facultative inscrite au verrou, jamais activée
+non-embarque	cargo	sqlx-postgres	0.8.6	MIT OR Apache-2.0	pkg:cargo/sqlx-postgres@0.8.6	sha256:db58fcd5a53cf07c184b154801ff91347e4c30d17a3562a635ff028ad5deda46	compile	compilé pour rmm-server seulement
+non-embarque	cargo	sqlx-sqlite	0.8.6	MIT OR Apache-2.0	pkg:cargo/sqlx-sqlite@0.8.6	sha256:c2d12fe70b2c1b4401038055f90f151b78208de1f9f89a7dbfd41587a10c3eea	resolu	dépendance facultative inscrite au verrou, jamais activée
+non-embarque	cargo	sse-stream	0.2.6	MIT OR Apache-2.0	pkg:cargo/sse-stream@0.2.6	sha256:c25ac7aff0abd1dbc474536e40416e1102c7dd9bfba0b9861c6d357f835dcfb4	compile	compilé pour rmm-server seulement
+non-embarque	cargo	stable_deref_trait	1.2.1	MIT OR Apache-2.0	pkg:cargo/stable_deref_trait@1.2.1	sha256:6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596	compile	compilé pour rmm-server seulement
+non-embarque	cargo	stringprep	0.1.5	MIT/Apache-2.0	pkg:cargo/stringprep@0.1.5	sha256:7b4df3d392d81bd458a8a621b8bffbd2302a12ffe288a9d931670948749463b1	compile	compilé pour rmm-server seulement
+non-embarque	cargo	sync_wrapper	1.0.2	Apache-2.0	pkg:cargo/sync_wrapper@1.0.2	sha256:0bf256ce5efdfa370213c1dabab5935a12e49f2c58d15e9eac2870d3b4f27263	compile	compilé pour rmm-server seulement
+non-embarque	cargo	synstructure	0.14.0	MIT	pkg:cargo/synstructure@0.14.0	sha256:901704edd0dfe137f1987838ee4f259e4e063c31371bdb423f7ae38ec6f77f02	compile	compilé pour rmm-server seulement
+non-embarque	cargo	thiserror	1.0.69	MIT OR Apache-2.0	pkg:cargo/thiserror@1.0.69	sha256:b6aaf5339b578ea85b50e080feb250a3e8ae8cfcdff9a461c9ec2904bc923f52	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	thiserror-impl	1.0.69	MIT OR Apache-2.0	pkg:cargo/thiserror-impl@1.0.69	sha256:4fee6c4efc90059e10f81e6d42c60a18f76588c3d74cb83a0b242a2b6c7504c1	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	tinystr	0.8.5	Unicode-3.0	pkg:cargo/tinystr@0.8.5	sha256:abc840c238154d58f9e86b2792261edfde565a17696e1cda1a449de27979801a	compile	compilé pour rmm-server seulement
+non-embarque	cargo	tinyvec	1.13.3	Zlib OR Apache-2.0 OR MIT	pkg:cargo/tinyvec@1.13.3	sha256:fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee	compile	compilé pour rmm-server seulement
+non-embarque	cargo	tokio-stream	0.1.19	MIT	pkg:cargo/tokio-stream@0.1.19	sha256:a3d06f0b082ba57c26b79407372e57cf2a1e28124f78e9479fe80322cf53420b	compile	compilé pour rmm-server seulement
+non-embarque	cargo	tokio-tungstenite	0.29.0	MIT	pkg:cargo/tokio-tungstenite@0.29.0	sha256:8f72a05e828585856dacd553fba484c242c46e391fb0e58917c942ee9202915c	compile	compilé pour rmm-server seulement
+non-embarque	cargo	toml_datetime	1.1.3+spec-1.1.0	MIT OR Apache-2.0	pkg:cargo/toml_datetime@1.1.3+spec-1.1.0	sha256:173f25c883cd2176a2d8212155638c0a60d484a9d84546d270866f40f56b6e49	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	toml_edit	0.25.21+spec-1.1.0	MIT OR Apache-2.0	pkg:cargo/toml_edit@0.25.21+spec-1.1.0	sha256:88497dab46de5bf343ec66b05c251e48c6213f3e9170c70a70a823f7abe886a4	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	toml_parser	1.1.7+spec-1.1.0	MIT OR Apache-2.0	pkg:cargo/toml_parser@1.1.7+spec-1.1.0	sha256:0bb28d6e049a9766c3bd91a8326e6179f5b132dec87906bb97018ef7a2f3431a	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	tower	0.5.3	MIT	pkg:cargo/tower@0.5.3	sha256:ebe5ef63511595f1344e2d5cfa636d973292adc0eec1f0ad45fae9f0851ab1d4	compile	compilé pour rmm-server seulement
+non-embarque	cargo	tower-http	0.6.11	MIT	pkg:cargo/tower-http@0.6.11	sha256:4cfcf7e2740e6fc6d4d688b4ef00650406bb94adf4731e43c096c3a19fe40840	compile	compilé pour rmm-server seulement
+non-embarque	cargo	tower-layer	0.3.3	MIT	pkg:cargo/tower-layer@0.3.3	sha256:121c2a6cda46980bb0fcd1647ffaf6cd3fc79a013de288782836f6df9c48780e	compile	compilé pour rmm-server seulement
+non-embarque	cargo	tower-service	0.3.3	MIT	pkg:cargo/tower-service@0.3.3	sha256:8df9b6e13f2d32c91b9bd719c00d1958837bc7dec474d94952798cc8e69eeec3	compile	compilé pour rmm-server seulement
+non-embarque	cargo	tracing-serde	0.2.0	MIT	pkg:cargo/tracing-serde@0.2.0	sha256:704b1aeb7be0d0a84fc9828cae51dab5970fee5088f83d1dd7ee6f6246fc6ff1	compile	compilé pour rmm-server seulement
+non-embarque	cargo	tungstenite	0.29.0	MIT OR Apache-2.0	pkg:cargo/tungstenite@0.29.0	sha256:6c01152af293afb9c7c2a57e4b559c5620b421f6d133261c60dd2d0cdb38e6b8	compile	compilé pour rmm-server seulement
+non-embarque	cargo	uds_windows	1.2.1	MIT	pkg:cargo/uds_windows@1.2.1	sha256:f2f6fb2847f6742cd76af783a2a2c49e9375d0a111c7bef6f71cd9e738c72d6e	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	unicode-bidi	0.3.18	MIT OR Apache-2.0	pkg:cargo/unicode-bidi@0.3.18	sha256:5c1cb5db39152898a79168971543b1cb5020dff7fe43c8dc468b0885f5e29df5	compile	compilé pour rmm-server seulement
+non-embarque	cargo	unicode-general-category	1.1.0	Apache-2.0	pkg:cargo/unicode-general-category@1.1.0	sha256:0b993bddc193ae5bd0d623b49ec06ac3e9312875fdae725a975c51db1cc1677f	compile	compilé pour rmm-server seulement
+non-embarque	cargo	unicode-normalization	0.1.26	(MIT OR Apache-2.0) AND Unicode-3.0	pkg:cargo/unicode-normalization@0.1.26	sha256:75cd3fb03d5288b3ba9a1ee103ac7e9cbb59f0b03d64f8ddfcc04dd42758a85d	compile	compilé pour rmm-server seulement
+non-embarque	cargo	unicode-properties	0.1.5	(MIT OR Apache-2.0) AND Unicode-3.0	pkg:cargo/unicode-properties@0.1.5	sha256:993ad287eb20e8ba755312801cfe1413e0f25d604075863acaddca10b04c1833	compile	compilé pour rmm-server seulement
+non-embarque	cargo	url	2.5.9	MIT OR Apache-2.0	pkg:cargo/url@2.5.9	sha256:f00cd2407bb42c0ef17be88d4cf020f5cceffd121665bac9b8b9493a369b3b1a	compile	compilé pour rmm-server seulement
+non-embarque	cargo	utf8_iter	1.1.0	Apache-2.0 OR MIT	pkg:cargo/utf8_iter@1.1.0	sha256:af3bd9d3e571c26fcce9d033b87ea5ab061b8d2ffe9b7a5675d810d68f03edf0	compile	compilé pour rmm-server seulement
+non-embarque	cargo	utf_types	1.0.0	Apache-2.0 OR MIT	pkg:cargo/utf_types@1.0.0	sha256:3a3b425286980a367278453f3b6d28cdcb134b574e5a35824a6ff5eebad50bb6	compile	compilé pour rmm-server seulement
+non-embarque	cargo	utoipa	5.5.0	MIT OR Apache-2.0	pkg:cargo/utoipa@5.5.0	sha256:8bde15df68e80b16c7d16b9616e80770ad158988daa56a27dccd1e55558b0160	compile	compilé pour rmm-server seulement
+non-embarque	cargo	utoipa-axum	0.2.0	MIT OR Apache-2.0	pkg:cargo/utoipa-axum@0.2.0	sha256:7c25bae5bccc842449ec0c5ddc5cbb6a3a1eaeac4503895dc105a1138f8234a0	compile	compilé pour rmm-server seulement
+non-embarque	cargo	utoipa-gen	5.5.0	MIT OR Apache-2.0	pkg:cargo/utoipa-gen@5.5.0	sha256:6ba0b99ee52df3028635d93840c797102da61f8a7bb3cf751032455895b52ef8	compile	compilé pour rmm-server seulement
+non-embarque	cargo	valuable	0.1.1	MIT	pkg:cargo/valuable@0.1.1	sha256:ba73ea9cf16a25df0c8caa16c51acb937d5712a8429db78a3ee29d5dcacd3a65	resolu	dépendance facultative inscrite au verrou, jamais activée
+non-embarque	cargo	vcpkg	0.2.15	MIT/Apache-2.0	pkg:cargo/vcpkg@0.2.15	sha256:accd4ea62f7bb7a82fe23066fb0957d48ef677f6eeb8215f372f52e48bb32426	resolu	dépendance facultative inscrite au verrou, jamais activée
+non-embarque	cargo	walkdir	2.5.1	Unlicense/MIT	pkg:cargo/walkdir@2.5.1	sha256:b42e295b7452c4604982280d8586001fcad9b8b201cac67bca9771e7a7475403	compile	compilé pour rmm-server seulement
+non-embarque	cargo	wasip2	1.0.4+wasi-0.2.12	Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT	pkg:cargo/wasip2@1.0.4+wasi-0.2.12	sha256:b67efb37e106e55ce722a510d6b5f9c17f083e5fc79afc2badeb12cc313d9487	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	wasite	0.1.0	Apache-2.0 OR BSL-1.0 OR MIT	pkg:cargo/wasite@0.1.0	sha256:b8dad83b4f25e74f184f64c43b150b91efe7647395b42289f38e50566d82855b	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	wasm-bindgen-futures	0.4.80	MIT OR Apache-2.0	pkg:cargo/wasm-bindgen-futures@0.4.80	sha256:5e14e0327cb5368ad60ccb22d04a9827a693c95a926d8d125e9fa39e0baec501	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	wayland-backend	0.3.17	MIT	pkg:cargo/wayland-backend@0.3.17	sha256:38a91b4eaddff87b1cd1074985e3713da4af2c49742d1b356b2c01670a67a078	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	wayland-client	0.31.15	MIT	pkg:cargo/wayland-client@0.31.15	sha256:e3c36a0f861ad76d0901f2800b46321410d9f73f2ea88aac0650d86c32688073	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	wayland-protocols	0.32.13	MIT	pkg:cargo/wayland-protocols@0.32.13	sha256:23d0c813de3daa2ed6520af85a3bd49b0e722a3078506899aa9686fea58dc4b6	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	wayland-protocols-plasma	0.3.12	MIT	pkg:cargo/wayland-protocols-plasma@0.3.12	sha256:2b6d8cf1eb2c1c31ed1f5643c88a6e53538129d4af80030c8cabd1f9fa884d91	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	wayland-scanner	0.31.11	MIT	pkg:cargo/wayland-scanner@0.31.11	sha256:338e30461b3a2b67d70eb30a6d89f8e0c93a833e07d2ae89085cd070c4a00ac0	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	wayland-sys	0.31.11	MIT	pkg:cargo/wayland-sys@0.31.11	sha256:d8eab23fefc9e41f8e841df4a9c707e8a8c4ed26e944ef69297184de2785e3be	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	web-sys	0.3.107	MIT OR Apache-2.0	pkg:cargo/web-sys@0.3.107	sha256:d7d179596ff5ec0f6de4db64d54011bde6289cc49603d3a6e4ce3f329207ab88	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	web-time	1.1.0	MIT OR Apache-2.0	pkg:cargo/web-time@1.1.0	sha256:5a6580f308b1fad9207618087a65c04e7a10bc77e02c8e84e9b00dd4b12fa0bb	resolu	dépendance facultative inscrite au verrou, jamais activée
+non-embarque	cargo	webpki-roots	0.26.11	CDLA-Permissive-2.0	pkg:cargo/webpki-roots@0.26.11	sha256:521bc38abb08001b01866da9f51eb7c5d647a19260e00054a8c7fd5f9e57f7a9	compile	compilé pour rmm-server seulement
+non-embarque	cargo	webpki-roots	1.0.12	CDLA-Permissive-2.0	pkg:cargo/webpki-roots@1.0.12	sha256:7265c9301c16a8711c992c2d8da90ee77ef54b1ed51482d6dfeb00dc756b1297	compile	compilé pour rmm-server seulement
+non-embarque	cargo	whoami	1.6.1	Apache-2.0 OR BSL-1.0 OR MIT	pkg:cargo/whoami@1.6.1	sha256:5d4a4db5077702ca3015d3d02d74974948aba2ad9e12ab7df718ee64ccd7e97d	compile	compilé pour rmm-server seulement
+non-embarque	cargo	wide	1.7.1	Zlib OR Apache-2.0 OR MIT	pkg:cargo/wide@1.7.1	sha256:d920ac99c3c8edce110cb8d07dbb324d6d026011dce85b1e9355b70f0adacc4f	compile	compilé pour rmm-server seulement
+non-embarque	cargo	winapi-util	0.1.11	Unlicense OR MIT	pkg:cargo/winapi-util@0.1.11	sha256:c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	windows-sys	0.45.0	MIT OR Apache-2.0	pkg:cargo/windows-sys@0.45.0	sha256:75283be5efb2831d37ea142365f009c02ec203cd29a3ebecbc093d52315b66d0	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	windows-sys	0.48.0	MIT OR Apache-2.0	pkg:cargo/windows-sys@0.48.0	sha256:677d2418bec65e3338edb076e806bc1ec15693c5d0104683f2efe857f61056a9	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	windows-targets	0.42.2	MIT OR Apache-2.0	pkg:cargo/windows-targets@0.42.2	sha256:8e5180c00cd44c9b1c88adb3693291f1cd93605ded80c250a75d472756b4d071	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	windows-targets	0.48.5	MIT OR Apache-2.0	pkg:cargo/windows-targets@0.48.5	sha256:9a2fa6e2155d7247be68c096456083145c183cbbbc2764150dda45a87197940c	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	windows_aarch64_gnullvm	0.42.2	MIT OR Apache-2.0	pkg:cargo/windows_aarch64_gnullvm@0.42.2	sha256:597a5118570b68bc08d8d59125332c54f1ba9d9adeedeef5b99b02ba2b0698f8	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	windows_aarch64_gnullvm	0.48.5	MIT OR Apache-2.0	pkg:cargo/windows_aarch64_gnullvm@0.48.5	sha256:2b38e32f0abccf9987a4e3079dfb67dcd799fb61361e53e2882c3cbaf0d905d8	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	windows_aarch64_msvc	0.42.2	MIT OR Apache-2.0	pkg:cargo/windows_aarch64_msvc@0.42.2	sha256:e08e8864a60f06ef0d0ff4ba04124db8b0fb3be5776a5cd47641e942e58c4d43	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	windows_aarch64_msvc	0.48.5	MIT OR Apache-2.0	pkg:cargo/windows_aarch64_msvc@0.48.5	sha256:dc35310971f3b2dbbf3f0690a219f40e2d9afcf64f9ab7cc1be722937c26b4bc	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	windows_i686_gnu	0.42.2	MIT OR Apache-2.0	pkg:cargo/windows_i686_gnu@0.42.2	sha256:c61d927d8da41da96a81f029489353e68739737d3beca43145c8afec9a31a84f	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	windows_i686_gnu	0.48.5	MIT OR Apache-2.0	pkg:cargo/windows_i686_gnu@0.48.5	sha256:a75915e7def60c94dcef72200b9a8e58e5091744960da64ec734a6c6e9b3743e	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	windows_i686_msvc	0.42.2	MIT OR Apache-2.0	pkg:cargo/windows_i686_msvc@0.42.2	sha256:44d840b6ec649f480a41c8d80f9c65108b92d89345dd94027bfe06ac444d1060	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	windows_i686_msvc	0.48.5	MIT OR Apache-2.0	pkg:cargo/windows_i686_msvc@0.48.5	sha256:8f55c233f70c4b27f66c523580f78f1004e8b5a8b659e05a4eb49d4166cca406	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	windows_x86_64_gnu	0.42.2	MIT OR Apache-2.0	pkg:cargo/windows_x86_64_gnu@0.42.2	sha256:8de912b8b8feb55c064867cf047dda097f92d51efad5b491dfb98f6bbb70cb36	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	windows_x86_64_gnu	0.48.5	MIT OR Apache-2.0	pkg:cargo/windows_x86_64_gnu@0.48.5	sha256:53d40abd2583d23e4718fddf1ebec84dbff8381c07cae67ff7768bbf19c6718e	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	windows_x86_64_gnullvm	0.42.2	MIT OR Apache-2.0	pkg:cargo/windows_x86_64_gnullvm@0.42.2	sha256:26d41b46a36d453748aedef1486d5c7a85db22e56aff34643984ea85514e94a3	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	windows_x86_64_gnullvm	0.48.5	MIT OR Apache-2.0	pkg:cargo/windows_x86_64_gnullvm@0.48.5	sha256:0b7b52767868a23d5bab768e390dc5f5c55825b6d30b86c844ff2dc7414044cc	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	windows_x86_64_msvc	0.42.2	MIT OR Apache-2.0	pkg:cargo/windows_x86_64_msvc@0.42.2	sha256:9aec5da331524158c6d1a4ac0ab1541149c0b9505fde06423b02f5ef0106b9f0	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	windows_x86_64_msvc	0.48.5	MIT OR Apache-2.0	pkg:cargo/windows_x86_64_msvc@0.48.5	sha256:ed94fce61571a4006852b7389a063ab983c02eb1bb37b47f8272ce92d06d9538	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	winnow	1.0.5	MIT	pkg:cargo/winnow@1.0.5	sha256:8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	wit-bindgen	0.57.1	Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT	pkg:cargo/wit-bindgen@0.57.1	sha256:1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	writeable	0.6.4	Unicode-3.0	pkg:cargo/writeable@0.6.4	sha256:3ad82d2a33cdc9674dc7465672f271e096168fcdbe0f799d9e6db8c5892679dc	compile	compilé pour rmm-server seulement
+non-embarque	cargo	x11rb	0.13.2	MIT OR Apache-2.0	pkg:cargo/x11rb@0.13.2	sha256:9993aa5be5a26815fe2c3eacfc1fde061fc1a1f094bf1ad2a18bf9c495dd7414	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	x11rb-protocol	0.13.2	MIT OR Apache-2.0	pkg:cargo/x11rb-protocol@0.13.2	sha256:ea6fc2961e4ef194dcbfe56bb845534d0dc8098940c7e5c012a258bfec6701bd	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	yoke	0.8.4	Unicode-3.0	pkg:cargo/yoke@0.8.4	sha256:417ef3fcf6c300b7dbd25c85531a746931c02ad536f3cf4786ed1e88223340b3	compile	compilé pour rmm-server seulement
+non-embarque	cargo	yoke-derive	0.8.4	Unicode-3.0	pkg:cargo/yoke-derive@0.8.4	sha256:ec8ebde2db3681e8c9980cc27822030e68752690ddfa9473e739aeb4dbde6d71	compile	compilé pour rmm-server seulement
+non-embarque	cargo	zbus	5.19.0	MIT	pkg:cargo/zbus@5.19.0	sha256:5db4be7c075cb421e4b7ee645541604239bd243ba7c357511f4ff3a74b555907	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	zbus_macros	5.19.0	MIT	pkg:cargo/zbus_macros@5.19.0	sha256:2990635d09ade6df1868f72f8cac69a876a90981e8bd3c40b1be413f8dc88f40	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	zbus_names	4.3.5	MIT	pkg:cargo/zbus_names@4.3.5	sha256:812a12be4ead7a59e18ea8f047d08add0066b73bc62fc1467066a2472ae088dd	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	zcheapstr	1.4.0	MIT	pkg:cargo/zcheapstr@1.4.0	sha256:2da34e7164b75d803c3197b86e6cf61b874106fbd472c5082575a8bc5fbd0907	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	zerocopy	0.8.66	BSD-2-Clause OR Apache-2.0 OR MIT	pkg:cargo/zerocopy@0.8.66	sha256:cba8a86aee14fc8cc6c208af60854b3d4ab7185a9a369a12c648faa2716ff42a	compile	compilé pour rmm-server seulement
+non-embarque	cargo	zerocopy-derive	0.8.66	BSD-2-Clause OR Apache-2.0 OR MIT	pkg:cargo/zerocopy-derive@0.8.66	sha256:f89bca3b96ceb3cfcb4572790402f977442270d252b9a8504ebc258760c55f94	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	zerofrom	0.1.8	Unicode-3.0	pkg:cargo/zerofrom@0.1.8	sha256:0ec05a11813ea801ff6d75110ad09cd0824ddba17dfe17128ea0d5f68e6c5272	compile	compilé pour rmm-server seulement
+non-embarque	cargo	zerofrom-derive	0.1.8	Unicode-3.0	pkg:cargo/zerofrom-derive@0.1.8	sha256:f75b4683f6c7f45248d4d64056a24298c6281e0993356d7d1b4a1a962ef10d4a	compile	compilé pour rmm-server seulement
+non-embarque	cargo	zerotrie	0.2.5	Unicode-3.0	pkg:cargo/zerotrie@0.2.5	sha256:4ea269c3bd32f0a32c321907a2ae912ba6f4649bb0fc764a15627e99a7095a3f	compile	compilé pour rmm-server seulement
+non-embarque	cargo	zerovec	0.11.9	Unicode-3.0	pkg:cargo/zerovec@0.11.9	sha256:f58a2799cfe9a1670c7ea8edbd52ef8edb93cb37a7f83bf31ba9e35d9dae6a40	compile	compilé pour rmm-server seulement
+non-embarque	cargo	zerovec-derive	0.11.7	Unicode-3.0	pkg:cargo/zerovec-derive@0.11.7	sha256:c3743ddbf47738d929cd1ae2e199d40d0162979dfe31aef8ae646d2bf00bf97a	compile	compilé pour rmm-server seulement
+non-embarque	cargo	zlib-rs	0.6.9	Zlib	pkg:cargo/zlib-rs@0.6.9	sha256:aa76918995d776d9dd34d371030be228d021137449771493d56e29f77e4148ac	resolu	dépendance facultative inscrite au verrou, jamais activée
+non-embarque	cargo	zune-core	0.5.4	MIT OR Apache-2.0 OR Zlib	pkg:cargo/zune-core@0.5.4	sha256:c1a65ee146f41cb456b005bc898af3ab1495ded4ee61ac3637103f40ccacac18	compile	compilé pour rmm-server seulement
+non-embarque	cargo	zune-jpeg	0.5.15	MIT OR Apache-2.0 OR Zlib	pkg:cargo/zune-jpeg@0.5.15	sha256:27bc9d5b815bc103f142aa054f561d9187d191692ec7c2d1e2b4737f8dbd7296	compile	compilé pour rmm-server seulement
+non-embarque	cargo	zvariant	5.15.1	MIT	pkg:cargo/zvariant@5.15.1	sha256:80bf6d6cd6a4b601acb64cfb8284cdc643fcfa75ef26ae3c46ec8aa4e8a1fbb7	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	zvariant_derive	5.15.1	MIT	pkg:cargo/zvariant_derive@5.15.1	sha256:ef2672456ba1cb54b5eaec136e63135b3c7495fb938e53b28a62e633496d486d	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)
+non-embarque	cargo	zvariant_utils	4.2.0	MIT	pkg:cargo/zvariant_utils@4.2.0	sha256:bad0294361a320b694a328460dc73add56c306150f5cb6bfafc44446120008a3	resolu	autre agent ou autre cible (Linux, macOS, Android, arm64)

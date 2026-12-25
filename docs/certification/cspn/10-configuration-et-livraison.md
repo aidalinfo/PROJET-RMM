@@ -25,7 +25,7 @@ réelle : elles viennent du manifeste de la livraison.
 | Élément | Observé | Limite de preuve |
 | --- | --- | --- |
 | Verrous | Cargo.lock et pnpm-lock.yaml engagés | Certaines entrées peuvent ne pas être compilées sur une cible |
-| Toolchain | rust-toolchain.toml et packageManager | Outils auxiliaires et paquets système du build à inventorier |
+| Toolchain | rust-toolchain.toml et packageManager | Outils auxiliaires et paquets système du build inventoriés pour 0.17.20 ([document 19](19-inventaire-et-sbom.md)), à refaire au gel |
 | Images | Plusieurs images de base épinglées par digest ; runtime nonroot pour serveur/console | Ne vaut pas provenance attestée de l'image finale |
 | Gate | Sève, checks partagés, tests DB/C3, lints et audit dépendances non caché | Rapports exacts et empreintes de cache à conserver |
 | Dépendances | cargo-audit et pnpm audit production high | Pas de veille quotidienne autonome démontrée ; #41 |
@@ -64,7 +64,11 @@ L'étape de signature doit être réservée aux sources approuvées et à un con
 
 L'inventaire doit distinguer composants du produit, composants de construction, composants de test et dépendances optionnelles absentes d'un artefact. Pour chaque artefact : nom/version, source, licence, relation, architecture, options et empreinte quand disponible.
 
-Produire une SBOM exploitable (format à choisir avec l'équipe et le laboratoire) depuis la construction effective. Ne pas renommer un export intégral de lockfile « SBOM exacte du produit ». Relier les avis à l'artefact concerné, analyser l'atteignabilité et conserver la justification des exceptions avec responsable et date de réexamen.
+Un premier inventaire de ce type existe pour la version 0.17.20 : [document 19](19-inventaire-et-sbom.md). Il porte sur
+l'agent Windows x86_64 et les quatre images de l'installation auto-hébergée, fixe le format et la méthode de
+génération des SBOM, et décrit le relevé à rejouer sur la version gelée. Il n'est pas branché sur la chaîne de livraison.
+
+Produire une SBOM exploitable, au format CycloneDX retenu par l'éditeur et à présenter au laboratoire, depuis la construction effective. Ne pas renommer un export intégral de lockfile « SBOM exacte du produit ». Relier les avis à l'artefact concerné, analyser l'atteignabilité et conserver la justification des exceptions avec responsable et date de réexamen.
 
 Les exceptions Rust existantes concernent des dépendances optionnelles et possèdent une garde de fonctionnalités ; cela constitue une mesure utile, pas une échéance de réévaluation. Les paquets de construction et les scripts d'installation doivent aussi être surveillés car ils influencent la livraison.
 
@@ -80,7 +84,7 @@ Les exceptions Rust existantes concernent des dépendances optionnelles et poss�
 | Documentation | Révisions approuvées des guides et de la cible |
 | Remise | Identité du destinataire, date, canal, empreintes et accusé de réception |
 
-La durée et le lieu de conservation seront approuvés en cohérence avec la maintenance et les engagements pris. Les preuves peuvent contenir des informations sensibles ; leur index public ne doit pas exposer secrets, données de clients ou détails d'une vulnérabilité non corrigée.
+Les versions construites, leurs SBOM et les rapports de recherche d'avis restent dans la CI (choix de l'éditeur, [document 19](19-inventaire-et-sbom.md), § 8). Pour les autres pièces, la durée et le lieu de conservation seront approuvés en cohérence avec la maintenance et les engagements pris. Les preuves peuvent contenir des informations sensibles ; leur index public ne doit pas exposer secrets, données de clients ou détails d'une vulnérabilité non corrigée.
 
 ## 7. Changements et continuité
 
