@@ -868,7 +868,7 @@ Oui, par un serveur MCP désactivé par défaut. L’assistant lit le parc et pe
 # Installer PALMI sur votre serveur, pas à pas.
 URL: {{SITE_URL}}/documentation/
 
-Cette documentation mène d’un serveur Linux vierge à un parc enrôlé : prérequis, installation avec Docker Compose, premier administrateur, agents, déploiement en masse, mises à jour et sauvegardes. Elle décrit la version 0.17.23, sans compte tiers.
+Cette documentation mène d’un serveur Linux vierge à un parc enrôlé : prérequis, installation avec Docker Compose, premier administrateur, agents, déploiement en masse, mises à jour et sauvegardes. Elle décrit la version 0.17.24, sans compte tiers.
 
 ## Quelles sont les étapes pour auto-héberger PALMI ?
 
@@ -906,7 +906,7 @@ Cette documentation mène d’un serveur Linux vierge à un parc enrôlé : pr�
 
 - Android : APK universel : Release 0.17.17
 
-Chaque release contient un fichier SHA256SUMS : vérifiez l’empreinte de ce que vous téléchargez. Un agent fonctionne avec un serveur de version égale ou plus récente. Les images rmm-server, rmm-console et rmm-caddy se tirent du registre public, au tag v0.17.23 (voir Installation).
+Chaque release contient un fichier SHA256SUMS : vérifiez l’empreinte de ce que vous téléchargez. Un agent fonctionne avec un serveur de version égale ou plus récente. Les images rmm-server, rmm-console et rmm-caddy se tirent du registre public, au tag v0.17.24 (voir Installation).
 
 ## Et pour aller plus loin ?
 
@@ -976,7 +976,7 @@ Sur un hôte où le réseau en double pile ne se crée pas (IPv6 désactivé dan
 # Installer PALMI en une commande.
 URL: {{SITE_URL}}/documentation/installation/
 
-Le script install.sh tire les images publiques v0.17.23 de PALMI, démarre PostgreSQL, le serveur, la console et le proxy Caddy, puis crée le premier administrateur. Quatre étapes en ligne de commande, sans interface graphique et sans secret en argument.
+Le script install.sh tire les images publiques v0.17.24 de PALMI, démarre PostgreSQL, le serveur, la console et le proxy Caddy, puis crée le premier administrateur. Quatre étapes en ligne de commande, sans interface graphique et sans secret en argument.
 
 ## Avant de déployer
 
@@ -1043,7 +1043,7 @@ Oui : le script automatise ces commandes, qui restent la référence pour un ca
 sudo install -d -o "$(id -u)" -g "$(id -g)" /opt/rmm
 git clone https://github.com/pulsemyit/Palmi.git /opt/rmm
 cd /opt/rmm
-git checkout v0.17.23
+git checkout v0.17.24
 cd deploy/compose
 ```
 
@@ -1055,9 +1055,9 @@ $EDITOR .env
 
 ```
 RMM_DOMAIN=example.com
-RMM_SERVER_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-server:v0.17.23
-RMM_CONSOLE_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-console:v0.17.23
-RMM_CADDY_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-caddy:v0.17.23
+RMM_SERVER_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-server:v0.17.24
+RMM_CONSOLE_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-console:v0.17.24
+RMM_CADDY_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-caddy:v0.17.24
 ```
 
 ```
@@ -1090,7 +1090,7 @@ La première commande doit répondre 200 (ou 403 hors liste d’IP), la deuxièm
 
 - console-admin : CLI d’amorçage et d’administration, lancée à la demande avec docker compose run
 
-Cette page suit la procédure de la version 0.17.23. Le détail exhaustif (variables, cas particuliers, reprise après incident) est dans le guide d’installation du dépôt.
+Cette page suit la procédure de la version 0.17.24. Le détail exhaustif (variables, cas particuliers, reprise après incident) est dans le guide d’installation du dépôt.
 
 ## Pour continuer
 
@@ -1688,7 +1688,7 @@ Avant tout déploiement, évaluez les risques liés aux privilèges d’administ
 ## Comment mettre à jour l’instance ?
 
 Mettre à jour avec le script
-Faites une sauvegarde complète (page dédiée) avant toute montée. Le script install.sh (voir installation) refuse de mettre à jour sans sauvegarde de moins de 24 heures dans RMM_BACKUP_DIR, refuse une version antérieure, bascule les fichiers de déploiement au nouveau tag, met à jour les trois images, relance la pile, vérifie que l’empreinte du certificat des agents n’a pas changé puis lance check. Remplacez X.Y.Z par la version visée (par exemple 0.17.23).
+Faites une sauvegarde complète (page dédiée) avant toute montée. Le script install.sh (voir installation) refuse de mettre à jour sans sauvegarde de moins de 24 heures dans RMM_BACKUP_DIR, refuse une version antérieure, bascule les fichiers de déploiement au nouveau tag, met à jour les trois images, relance la pile, vérifie que l’empreinte du certificat des agents n’a pas changé puis lance check. Remplacez X.Y.Z par la version visée (par exemple 0.17.24).
 
 ```
 sudo RMM_BACKUP_DIR=/srv/sauvegardes-rmm sh install.sh update --version X.Y.Z
@@ -4281,7 +4281,7 @@ Yes, through an MCP server that is off by default. The assistant reads the fleet
 # Install PALMI on your server, step by step.
 URL: {{SITE_URL}}/en/docs/
 
-This documentation goes from a blank Linux server to an enrolled fleet: requirements, Docker Compose installation, first administrator, agents, bulk deployment, updates and backups. It describes version 0.17.23, with no third-party account.
+This documentation goes from a blank Linux server to an enrolled fleet: requirements, Docker Compose installation, first administrator, agents, bulk deployment, updates and backups. It describes version 0.17.24, with no third-party account.
 
 ## What are the steps to self-host PALMI?
 
@@ -4319,7 +4319,7 @@ This documentation goes from a blank Linux server to an enrolled fleet: requirem
 
 - Android : Universal APK : Release 0.17.17
 
-Every release contains a SHA256SUMS file: check the fingerprint of what you download. An agent works with a server of the same or a newer version. The rmm-server, rmm-console and rmm-caddy images are pulled from the public registry at tag v0.17.23 (see Installation).
+Every release contains a SHA256SUMS file: check the fingerprint of what you download. An agent works with a server of the same or a newer version. The rmm-server, rmm-console and rmm-caddy images are pulled from the public registry at tag v0.17.24 (see Installation).
 
 ## Where to go from here?
 
@@ -4389,7 +4389,7 @@ On a host where the dual-stack network cannot be created (IPv6 disabled in the k
 # Install PALMI with one command.
 URL: {{SITE_URL}}/en/docs/installation/
 
-The install.sh script pulls the public v0.17.23 images of PALMI, starts PostgreSQL, the server, the console and the Caddy proxy, then creates the first administrator. Four command-line steps, no graphical interface and no secret passed as an argument.
+The install.sh script pulls the public v0.17.24 images of PALMI, starts PostgreSQL, the server, the console and the Caddy proxy, then creates the first administrator. Four command-line steps, no graphical interface and no secret passed as an argument.
 
 ## Before you deploy
 
@@ -4456,7 +4456,7 @@ Yes: the script automates these commands, which remain the reference for a speci
 sudo install -d -o "$(id -u)" -g "$(id -g)" /opt/rmm
 git clone https://github.com/pulsemyit/Palmi.git /opt/rmm
 cd /opt/rmm
-git checkout v0.17.23
+git checkout v0.17.24
 cd deploy/compose
 ```
 
@@ -4468,9 +4468,9 @@ $EDITOR .env
 
 ```
 RMM_DOMAIN=example.com
-RMM_SERVER_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-server:v0.17.23
-RMM_CONSOLE_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-console:v0.17.23
-RMM_CADDY_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-caddy:v0.17.23
+RMM_SERVER_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-server:v0.17.24
+RMM_CONSOLE_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-console:v0.17.24
+RMM_CADDY_IMAGE=rg.fr-par.scw.cloud/pulsemyit-public/rmm-caddy:v0.17.24
 ```
 
 ```
@@ -4503,7 +4503,7 @@ The first command should answer 200 (or 403 outside the IP list), the second 200
 
 - console-admin : bootstrap and administration CLI, run on demand with docker compose run
 
-This page follows the procedure for version 0.17.23. The exhaustive reference (variables, edge cases, incident recovery) is in the installation guide of the repository (in French).
+This page follows the procedure for version 0.17.24. The exhaustive reference (variables, edge cases, incident recovery) is in the installation guide of the repository (in French).
 
 ## Keep going
 
@@ -5101,7 +5101,7 @@ Before any deployment, assess the risks associated with PALMI’s administration
 ## How do I update the instance?
 
 Update with the script
-Make a full backup (dedicated page) before any upgrade. The install.sh script (see installation) refuses to update without a backup under 24 hours old in RMM_BACKUP_DIR, refuses an older version, switches the deployment files to the new tag, updates the three images, restarts the stack, checks that the agents certificate fingerprint has not changed, then runs check. Replace X.Y.Z with the target version (for example 0.17.23).
+Make a full backup (dedicated page) before any upgrade. The install.sh script (see installation) refuses to update without a backup under 24 hours old in RMM_BACKUP_DIR, refuses an older version, switches the deployment files to the new tag, updates the three images, restarts the stack, checks that the agents certificate fingerprint has not changed, then runs check. Replace X.Y.Z with the target version (for example 0.17.24).
 
 ```
 sudo RMM_BACKUP_DIR=/srv/sauvegardes-rmm sh install.sh update --version X.Y.Z
