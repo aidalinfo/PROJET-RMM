@@ -181,7 +181,8 @@ Résultats : à reporter ici (date, build de Windows, version de l'agent).
 ### Écran noir sur Server Core sans GPU (issue #334) : diagnostic
 
 **Cause non établie.** Sur Server 2022 Core (20348.587) en VM sans GPU, la visionneuse reste noire. L'agent
-journalise désormais de quoi la trouver ; cette recette ne valide pas une correction de l'image.
+journalise désormais de quoi la trouver ; cette recette ne valide pas une correction de l'image. Sources d'image
+envisagées et essai suivant : [note d'étude](../reference/windows-server-core-capture.md).
 
 VM Server 2022 Core (build 20348), affichage VGA standard, **sans GPU ni `Server-Media-Foundation`**. Le serveur
 RMM doit être au moins à la version de l'agent installé : la passerelle refuse un agent plus récent.
