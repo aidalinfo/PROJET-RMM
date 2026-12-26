@@ -199,8 +199,9 @@ jobs:
         run: pnpm --filter @rmm/user-docs test
       # Les tests de l'image lisent build/landing/ : Dockerfile (fichiers copiés), Dockerfile.dockerignore
       # (contexte de construction) et smoke.mjs (source d'un COPY).
+      # Les preuves des comparatifs sont lues par comparatifs.test.mjs et preuves.test.mjs.
       - name: Tests · landing
-        inputs: { add: ['build/landing/**'] }
+        inputs: { add: ['build/landing/**', 'docs/preuves/comparatifs/**'] }
         run: pnpm --filter @rmm/landing test
 
   # Console : Better Auth réel sur PostgreSQL (connexion, organisations, droits, jeton, audit, C3 de la
