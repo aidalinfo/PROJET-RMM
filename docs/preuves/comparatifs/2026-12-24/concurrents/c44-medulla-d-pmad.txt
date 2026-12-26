@@ -1,0 +1,8 @@
+Source : https://docs.medulla-tech.io/books/medulla-guide-dutilisation-pas-a-pas/page/prise-en-main-a-distance
+Relevé : 24/12/2026
+SHA-256 de l'original : 98b93fdbd08187bd19756ff1832a2dd1c33ae0f8bbe7de2e8d48278a1de0dd24
+Passages cités (original complet conservé hors du dépôt) :
+
+CMD VNC RDP
+
+par défaut une demande d'autorisation est envoyé a l'utilisateur

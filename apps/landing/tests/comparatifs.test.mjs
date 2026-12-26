@@ -3,7 +3,7 @@
 // liens de sources en nofollow noopener, mots interdits dans les cellules et phrases PALMI. node:test.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { SITE_URL, renderPage } from '../serve.mjs'
@@ -14,6 +14,8 @@ import { texte } from '../site/gabarit.mjs'
 import { typographieTexte } from '../site/typographie.mjs'
 import { VS_EN, VS_EN_REPORTES } from '../site/vs-en.mjs'
 import { VS_FR, VS_FR_REPORTES } from '../site/vs-fr.mjs'
+import { LIBRES_EN, COMMUN_EN } from '../site/vs-libres-en.mjs'
+import { LIBRES_FR, COMMUN_FR } from '../site/vs-libres-fr.mjs'
 import { TARIFS, mensuelCloud } from '../site/tarifs.mjs'
 import { cibles, MAJ_VS } from '../site/vs.mjs'
 import { esc } from '../site/composants.mjs'
@@ -27,12 +29,15 @@ const SLUGS = ['tactical-rmm', 'teamviewer', 'meshcentral', 'rustdesk', 'ninjaon
 const BASE = { fr: '/comparatifs/', en: '/en/compare/' }
 const DATA = { fr: VS_FR, en: VS_EN }
 const vsPages = () => pages().filter((p) => p.parent === 'comparatifs')
+const SLUGS_LIBRES = ['medulla', 'netlock-rmm', 'breeze']
+const LIBRES = { fr: LIBRES_FR, en: LIBRES_EN }
+const COMMUN = { fr: COMMUN_FR, en: COMMUN_EN }
 
-test('cinq pages par langue sous /comparatifs/palmi-vs-<x>/ et /en/compare/palmi-vs-<x>/, plus un index par langue', () => {
-  assert.equal(vsPages().length, 5)
+test('huit pages par langue sous /comparatifs/palmi-vs-<x>/ et /en/compare/palmi-vs-<x>/, plus un index par langue', () => {
+  assert.equal(vsPages().length, 8)
   for (const l of ['fr', 'en']) {
     assert.equal(page('comparatifs')[l].path, BASE[l])
-    for (const slug of SLUGS) {
+    for (const slug of [...SLUGS, ...SLUGS_LIBRES]) {
       const p = page(`palmi-vs-${slug}`)
       assert.equal(p[l].path, `${BASE[l]}palmi-vs-${slug}/`)
       assert.ok(read(fileOf(p.key, l)).length > 5000, `${p.key}/${l}`)
@@ -69,10 +74,11 @@ test('hreflang croisés, canonique absolue et JSON-LD WebPage + FAQPage aux rép
       const web = JSON.parse(block)['@graph'].find((n) => [].concat(n['@type']).includes('WebPage'))
       assert.deepEqual([].concat(web['@type']).sort(), ['FAQPage', 'WebPage'])
       assert.equal(web.dateModified, MAJ_VS)
-      // la question d'ouverture (GEO, #267) ouvre la FAQPage : visible en tête de page, réponse identique
+      // la question d'ouverture (GEO, #267) ouvre la FAQPage : visible en tête de page, réponse identique (pas sur les trois pages sans verdict, #387)
+      const libre = LIBRES[l].some((d) => d.key === p.key)
       const geo = html.match(/<h2 class="bref-q">([\s\S]*?)<\/h2><p class="lede">([\s\S]*?)<\/p>/)
-      assert.ok(geo, `${p.key}/${l} : question d'ouverture`)
-      const visible = [[texte(geo[1]), texte(geo[2])], ...[...html.matchAll(/<details><summary><h3>([\s\S]*?)<\/h3><\/summary><div>([\s\S]*?)<\/div><\/details>/g)].map((m) => [texte(m[1]), texte(m[2])])]
+      assert.equal(Boolean(geo), !libre, `${p.key}/${l} : question d'ouverture`)
+      const visible = [...(geo ? [[texte(geo[1]), texte(geo[2])]] : []), ...[...html.matchAll(/<details><summary><h3>([\s\S]*?)<\/h3><\/summary><div>([\s\S]*?)<\/div><\/details>/g)].map((m) => [texte(m[1]), texte(m[2])])]
       assert.equal(visible.length, web.mainEntity.length)
       visible.forEach(([q, a], i) => {
         assert.equal(sansInsecable(web.mainEntity[i].name), sansInsecable(q))
@@ -82,7 +88,7 @@ test('hreflang croisés, canonique absolue et JSON-LD WebPage + FAQPage aux rép
   }
 })
 
-test('sitemap.xml (avec lastmod), llms.txt et llms-full.txt listent les dix pages et les deux index', () => {
+test('sitemap.xml (avec lastmod), llms.txt et llms-full.txt listent les seize pages et les deux index', () => {
   const sitemap = read('sitemap.xml')
   const llms = read('llms.txt')
   const full = read('llms-full.txt')
@@ -135,7 +141,7 @@ test('tableaux lisibles au téléphone : chaque cellule porte l’étiquette de 
   assert.match(css, /\.tbl-scroll\{overflow-x:auto/)
   for (const p of vsPages()) for (const l of ['fr', 'en']) {
     const html = read(fileOf(p.key, l))
-    assert.match(html, /<div class="tbl-scroll"><table class="tbl vs">/)
+    assert.match(html, /<div class="tbl-scroll"><table class="tbl vs( libre)?">/)
     const tds = [...html.matchAll(/<td( data-label="[^"]+")?>/g)]
     assert.ok(tds.length > 20 && tds.every((m) => m[1]), `${p.key}/${l} : cellule sans étiquette`)
   }
@@ -443,3 +449,71 @@ test('ouverture (GEO) : chaque réponse est prouvée par des extraits retrouvés
     assert.ok(md.includes(`| geo | ${extraitMd(g.a)} |`), `${k}/${l} : ligne de preuve`)
   }
 })
+
+// ---------- Comparatifs sans verdict : Medulla, NetLock RMM, Breeze (#387) ----------
+
+const PREUVES_LIBRES = join(ROOT, '../../docs/preuves/comparatifs/2026-12-24')
+const normalise = (s) => espaces(s.replace(/’/g, "'").replace(/\*\*/g, '').replace(/&amp;/g, '&'))
+
+test('#387 : mention en tête, ni verdict, ni « Choisir X si », ni logo, ni tarif PALMI Cloud', () => {
+  for (const l of ['fr', 'en']) for (const d of LIBRES[l]) {
+    const html = sansInsecable(read(fileOf(d.key, l)))
+    const main = html.slice(html.indexOf('<main'), html.indexOf('</main>'))
+    const mention = main.indexOf(sansInsecable(ty(l, esc(d.mention))))
+    assert.ok(mention > 0 && mention < main.indexOf('class="bref"'), `${d.key}/${l} : mention en tête`)
+    assert.ok(html.includes(`<title>${sansInsecable(ty(l, d.title))}</title>`), `${d.key}/${l} : title`)
+    assert.ok(!/id="verdict"|class="choix|class="grille"|<img/.test(main), `${d.key}/${l} : verdict ou logo`)
+    assert.ok(!/Choisir [^<]{1,20} si|Choose [^<]{1,20} if/.test(main), `${d.key}/${l} : « Choisir X si »`)
+    // toute la page, JSON-LD compris ; montant entier seulement, pour ne pas confondre avec ceux du concurrent
+    const { mensuel, annuel, palier } = TARIFS.cloud
+    for (const c of [mensuel, annuel, palier.mensuel, palier.annuel]) {
+      const montant = new RegExp(`(?<![\\d.,])${(c / 100).toFixed(2).replace('.', '[.,]')}(?!\\d)`)
+      assert.ok(!montant.test(html), `${d.key}/${l} : tarif PALMI Cloud ${montant}`)
+    }
+    const graphe = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1])['@graph']
+    const offres = graphe.flatMap((n) => n.offers ?? [])
+    assert.deepEqual(offres.map((o) => o.price), ['0.00'], `${d.key}/${l} : seule l'offre libre`)
+    assert.ok(d.description.length <= 200, `${d.key}/${l} : meta`)
+    const essai = /\b(essai|essais|trial|trials)\b|à confirmer|to be confirmed/i
+    for (const r of [...d.grille, ...d.conditions]) assert.ok(!essai.test(r[1]), `${d.key}/${l} : essai côté PALMI : ${r[1]}`)
+    assert.ok(!essai.test([d.enBref, ...d.choix[1].items].join(' ')), `${d.key}/${l} : essai dans un texte PALMI`)
+    for (const t of [COMMUN[l].sourcesPalmi.titre, COMMUN[l].conditions]) assert.ok(main.includes(sansInsecable(ty(l, esc(t)))), `${d.key}/${l} : ${t}`)
+  }
+  for (const l of ['fr', 'en']) for (const d of LIBRES[l]) assert.ok(read(fileOf('comparatifs', l)).includes(`href="${BASE[l]}${d.key}/"`), `${d.key}/${l} : carte de l'index`)
+})
+
+test('#387 : mêmes lignes en français et en anglais, mêmes adresses de source', () => {
+  const liens = (s) => [...s.matchAll(/\]\((https?:[^)\s]+|@[a-z-]+)\)/g)].map((m) => m[1]).sort()
+  LIBRES_FR.forEach((fr, i) => {
+    const en = LIBRES_EN[i]
+    assert.equal(en.key, fr.key)
+    for (const k of ['grille', 'conditions']) {
+      assert.equal(en[k].length, fr[k].length, `${fr.key} : ${k}`)
+      fr[k].forEach((r, j) => assert.deepEqual(liens(en[k][j].join(' ')), liens(r.join(' ')), `${fr.key} : ${r[0]}`))
+    }
+    assert.deepEqual(en.sourcesConditions.map((x) => x[1]), fr.sourcesConditions.map((x) => x[1]))
+  })
+})
+
+test('#387 : chaque passage cité se retrouve mot pour mot dans une capture, chaque adresse citée a sa capture', () => {
+  const captures = ['concurrents', 'palmi'].flatMap((dossier) => readdirSync(join(PREUVES_LIBRES, dossier)).filter((f) => f.endsWith('.txt')).map((f) => normalise(readFileSync(join(PREUVES_LIBRES, dossier, f), 'utf8'))))
+  const readme = readFileSync(join(PREUVES_LIBRES, 'README.md'), 'utf8')
+  // libellés de la page elle-même, pas des passages
+  const libelles = ['Bureau à distance', 'Remote desktop']
+  const passages = []
+  for (const l of ['fr', 'en']) {
+    for (const d of LIBRES[l]) {
+      const cellules = [...d.grille.map((r) => r[3]), ...d.conditions.map((r) => r[2])].join('\n')
+      for (const m of cellules.matchAll(/«\s*([^»]+?)\s*»|“([^”]+)”|\{fr\}([\s\S]*?)\{\/fr\}/g)) passages.push([`${d.key}/${l}`, m[1] ?? m[2] ?? m[3]])
+      for (const [, url] of cellules.matchAll(/\]\((https?:[^)\s]+)\)/g)) assert.ok(readme.includes(`| ${url} |`), `${d.key}/${l} : ${url} sans capture`)
+      for (const [, url] of d.sourcesConditions) assert.ok(readme.includes(`| ${url} |`), `${d.key}/${l} : ${url} sans capture`)
+    }
+  }
+  for (const r of COMMUN_FR.sourcesPalmi.rows) for (const m of r[2].matchAll(/«\s*([^»]+?)\s*»/g)) passages.push(['sources PALMI', m[1]])
+  assert.ok(passages.length > 80, `${passages.length} passages`)
+  for (const [lieu, q] of passages) {
+    if (libelles.includes(q)) continue
+    assert.ok(captures.some((c) => c.includes(normalise(q))), `${lieu} : passage absent des captures : « ${q} »`)
+  }
+})
+

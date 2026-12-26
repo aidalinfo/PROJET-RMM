@@ -1,0 +1,6 @@
+Source : https://medulla-tech.io/solution-rmm/gestion-mises-a-jour/
+Relevé : 24/12/2026
+SHA-256 de l'original : 2f90c79ce395cebce1a26e41a6af57002d45e54eb7af0d0d97c81bce966cc4ef
+Passages cités (original complet conservé hors du dépôt) :
+
+détecte les KB applicables par poste

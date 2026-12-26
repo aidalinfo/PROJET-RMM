@@ -1,0 +1,6 @@
+Source : https://github.com/medulla-tech/medulla/releases/tag/5.6.6
+Relevé : 24/12/2026
+SHA-256 de l'original : c26914af04a7d940ad9571d6e485a392df77fe0a505948cd2f1fbaa300176e00
+Passages cités (original complet conservé hors du dépôt) :
+
+Review updates module for Linux updates

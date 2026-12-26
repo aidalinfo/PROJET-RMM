@@ -1,0 +1,8 @@
+Source : https://medulla-tech.io/solution-rmm/deploiement-logiciel/
+Relevé : 24/12/2026
+SHA-256 de l'original : f65ac56f132cb6f443feb4fa0f373e6964022b07178cb48447d1f9f34cb56546
+Passages cités (original complet conservé hors du dépôt) :
+
+distribuer, installer ou désinstaller des applications
+
+des fenêtres de maintenance ou des déclencheurs d’événement

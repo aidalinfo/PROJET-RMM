@@ -1,0 +1,8 @@
+Source : https://medulla-tech.io/solution-rmm/inventaire/
+Relevé : 24/12/2026
+SHA-256 de l'original : 7725c5c73d5b89eaac3fe5fb792cd8ad56dc898d50fd6e312a0cd025003325bc
+Passages cités (original complet conservé hors du dépôt) :
+
+recense automatiquement le matériel, les logiciels installés avec leur version et la configuration réseau
+
+plus de 100 000 postes

@@ -207,6 +207,15 @@ code{font-family:var(--mono);font-size:.9em}
 .vsnote{max-width:72ch;margin:16px 0 0;font-size:14px;line-height:1.55;color:var(--t3)}
 .bref+.vsnote{margin-top:12px}
 @media (min-width:641px){.tbl.vs{min-width:46rem}.tbl.vs tbody th{width:16%}}
+/* Comparatifs sans verdict (#387) : sur grand écran, largeurs fixes (fonction, PALMI, concurrent, source). */
+@media (min-width:1000px){
+  .tbl.vs.libre{table-layout:fixed;width:100%}
+  .tbl.vs.libre thead th:nth-child(1){width:18%}
+  .tbl.vs.libre thead th:nth-child(2){width:22%}
+  .tbl.vs.libre thead th:nth-child(3){width:25%}
+  .tbl.vs.libre thead th:nth-child(4){width:35%}
+  .tbl.vs.libre tbody th{width:auto}
+}
 
 /* Comparatifs (#267) : question d'ouverture, grille de fonctionnalités (en-tête collant sous la barre de 72 px,
    quatre groupes, colonne PALMI sur lavande), conditions en texte, verdict en deux cartes, détails des sources.

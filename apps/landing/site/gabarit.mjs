@@ -134,7 +134,7 @@ export function crumbs (key, lang) {
 // ---------- Données structurées (JSON-LD) ----------
 
 /** Nœuds communs : éditeur, site, logiciel. Faits tirés du dépôt (LICENSE, mentions légales, CDC). */
-export function graphBase (lang) {
+export function graphBase (lang, { sansPrix = false } = {}) {
   const t = TEXTES[lang]
   return [
     {
@@ -169,7 +169,8 @@ export function graphBase (lang) {
       // version du produit : jeton remplacé par serve.mjs (apps/landing/package.json, suivi par version.mjs)
       softwareVersion: VERSION_TOKEN,
       // offres tirées de tarifs.mjs (seule source des prix) : le libre gratuit, le cloud par appareil et par mois
-      offers: offres(lang),
+      // page sans tarif PALMI Cloud (#387) : seule reste l'offre libre, à 0
+      offers: sansPrix ? offres(lang).slice(0, 1) : offres(lang),
       featureList: pages().filter((p) => p.parent === 'fonctionnalites').map((p) => p[lang].crumb),
       publisher: { '@id': `${TOKEN}/#editeur` },
       sameAs: [LIENS.code]
@@ -217,7 +218,7 @@ export function offres (lang) {
 export function jsonLd (key, lang) {
   const p = page(key)
   const c = p[lang]
-  const graph = graphBase(lang)
+  const graph = graphBase(lang, { sansPrix: c.sansPrix })
   const isFaq = Boolean(c.faq)
   const node = {
     '@type': isFaq ? ['WebPage', 'FAQPage'] : 'WebPage',
@@ -450,7 +451,9 @@ export function renderPage (key, lang) {
   const geo = c.geo ? `<h2 class="bref-q">${c.geo.q}</h2><p class="lede">${c.geo.a}</p><p class="bref-liens">${c.geo.liens}</p><p class="bref-suite">${c.lede}</p>` : `<p class="lede">${c.lede}</p>`
   // « Mis à jour le » (#270) : sur les pages du site (le comparatif porte sa propre date de vérification, le plan du site aucune)
   const maj = p.noindex || p.vs || p.key === 'plan' ? '' : `<p class="maj">${t.majLe} <time datetime="${datesPage(p).modifiee}">${dateLongue(datesPage(p).modifiee, lang)}</time></p>`
-  const bref = p.noindex ? '' : `<div class="wrap"><div class="bref${c.geo ? ' geo' : ''}"><span class="kick">${t.enBref}</span>${geo}${maj}</div>${c.ledeNote ? `<p class="vsnote">${c.ledeNote}</p>` : ''}</div>\n`
+  // comparatifs sans verdict (#387) : la mention (éditeur, date des sources, produit non testé) précède tout le reste
+  const tete = c.tete ? `<p class="vsnote">${c.tete}</p>` : ''
+  const bref = p.noindex ? '' : `<div class="wrap">${tete}<div class="bref${c.geo ? ' geo' : ''}"><span class="kick">${t.enBref}</span>${geo}${maj}</div>${c.ledeNote ? `<p class="vsnote">${c.ledeNote}</p>` : ''}</div>\n`
   return `<!doctype html>
 <html lang="${lang}">
 <head>

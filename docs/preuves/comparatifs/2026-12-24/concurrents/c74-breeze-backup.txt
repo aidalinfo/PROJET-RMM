@@ -1,0 +1,10 @@
+Source : https://docs.breezermm.com/backup/overview/
+Relevé : 24/12/2026
+SHA-256 de l'original : 9e0771a3973f21469b065ecbbf805d69fffc07ad2e11d4e9c884a2987f48a771
+Passages cités (original complet conservé hors du dépôt) :
+
+Back up selected directories
+
+Full system state capture
+
+Bare Metal Recovery Beta

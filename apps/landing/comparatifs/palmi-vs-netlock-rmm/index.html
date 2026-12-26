@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PALMI et NetLock RMM : fonctions, licences et hébergement</title>
+<meta name="description" content="Supervision, correctifs, prise en main, code publié, hébergement : ce que documentent PALMI et NetLock RMM, avec sources datées et limites des deux.">
+<meta name="theme-color" content="#2b0e34">
+<!-- Page générée par site/generer.mjs (issue #178) : se modifie dans site/, jamais ici. -->
+<link rel="canonical" href="{{SITE_URL}}/comparatifs/palmi-vs-netlock-rmm/">
+<link rel="alternate" hreflang="fr" href="{{SITE_URL}}/comparatifs/palmi-vs-netlock-rmm/">
+<link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/compare/palmi-vs-netlock-rmm/">
+<link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/comparatifs/palmi-vs-netlock-rmm/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PALMI">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:url" content="{{SITE_URL}}/comparatifs/palmi-vs-netlock-rmm/">
+<meta property="og:title" content="PALMI et NetLock RMM : fonctions, licences et hébergement">
+<meta property="og:description" content="Supervision, correctifs, prise en main, code publié, hébergement : ce que documentent PALMI et NetLock RMM, avec sources datées et limites des deux.">
+<meta property="og:image" content="{{SITE_URL}}/partage/palmi-fr.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="PALMI, Vos infrastructures, en main. Logiciel libre sous AGPL-3.0.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="PALMI et NetLock RMM : fonctions, licences et hébergement">
+<meta name="twitter:description" content="Supervision, correctifs, prise en main, code publié, hébergement : ce que documentent PALMI et NetLock RMM, avec sources datées et limites des deux.">
+<meta name="twitter:image" content="{{SITE_URL}}/partage/palmi-fr.png">
+<meta name="twitter:image:alt" content="PALMI, Vos infrastructures, en main. Logiciel libre sous AGPL-3.0.">
+<link rel="icon" href="/palmi-tuile.svg" type="image/svg+xml">
+<link rel="preload" href="/vendor/fonts/geist/fonts/geist-sans/Geist-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/vendor/fonts/geist/fonts/geist-sans/Geist-Medium.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/palmi.css">
+<link rel="stylesheet" href="/site.css">
+<script src="/site.js" defer></script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"{{SITE_URL}}/#editeur","name":"Pulse myIT","legalName":"PULSE MYIT","url":"https://www.pulsemyit.fr","email":"hello@pulsemyit.fr","sameAs":["https://github.com/pulsemyit","https://github.com/pulsemyit/Palmi"],"address":{"@type":"PostalAddress","streetAddress":"38 route de Saint-Hilaire","postalCode":"44190","addressLocality":"Clisson","addressCountry":"FR"}},{"@type":"WebSite","@id":"{{SITE_URL}}/#site","url":"{{SITE_URL}}/","name":"PALMI","inLanguage":["fr","en"],"publisher":{"@id":"{{SITE_URL}}/#editeur"}},{"@type":"SoftwareApplication","@id":"{{SITE_URL}}/#palmi","name":"PALMI","url":"{{SITE_URL}}/","description":"Console libre (AGPL-3.0) d’administration et de prise en main à distance du parc : bureau distant, terminal, scripts, déploiements, correctifs et journaux Windows, journal d’audit, organisation par organisation.","applicationCategory":"BusinessApplication","applicationSubCategory":"Administration et prise en main à distance du parc","operatingSystem":"Windows, Linux, macOS, Android","license":"https://www.gnu.org/licenses/agpl-3.0.html","isAccessibleForFree":true,"softwareVersion":"{{VERSION}}","offers":[{"@type":"Offer","name":"Libre (auto-hébergé)","price":"0.00","priceCurrency":"EUR","url":"{{SITE_URL}}/tarifs/","availability":"https://schema.org/InStock"}],"featureList":["Inventaire du parc","Agent et enrôlement","Bureau à distance","Terminal à distance","Transfert de fichiers","Scripts","Tâches planifiées","Déploiement de logiciels","Correctifs Windows","Fenêtres de maintenance","Journaux Windows","Journal d’audit","Agents IA"],"publisher":{"@id":"{{SITE_URL}}/#editeur"},"sameAs":["https://github.com/pulsemyit/Palmi"]},{"@type":"SoftwareSourceCode","@id":"{{SITE_URL}}/#code","name":"PALMI","codeRepository":"https://github.com/pulsemyit/Palmi","license":"https://www.gnu.org/licenses/agpl-3.0.html","targetProduct":{"@id":"{{SITE_URL}}/#palmi"},"publisher":{"@id":"{{SITE_URL}}/#editeur"}},{"@type":["WebPage","FAQPage"],"@id":"{{SITE_URL}}/comparatifs/palmi-vs-netlock-rmm/","url":"{{SITE_URL}}/comparatifs/palmi-vs-netlock-rmm/","name":"PALMI et NetLock RMM : fonctions, licences et hébergement","description":"Supervision, correctifs, prise en main, code publié, hébergement : ce que documentent PALMI et NetLock RMM, avec sources datées et limites des deux.","inLanguage":"fr","isPartOf":{"@id":"{{SITE_URL}}/#site"},"about":{"@id":"{{SITE_URL}}/#palmi"},"dateModified":"2026-12-24","breadcrumb":{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Accueil","item":"{{SITE_URL}}/"},{"@type":"ListItem","position":2,"name":"Comparatifs","item":"{{SITE_URL}}/comparatifs/"},{"@type":"ListItem","position":3,"name":"PALMI vs NetLock RMM","item":"{{SITE_URL}}/comparatifs/palmi-vs-netlock-rmm/"}]},"mainEntity":[{"@type":"Question","name":"NetLock RMM est-il libre ?","acceptedAnswer":{"@type":"Answer","text":"NetLock indique que le cœur reste sous AGPL, que le code de certaines fonctions n'est pas publié et que d'autres parties sont accessibles sur demande."}},{"@type":"Question","name":"Combien coûte l'offre hébergée ?","acceptedAnswer":{"@type":"Answer","text":"PALMI Cloud n'est pas encore commercialisé. Nous ne comparons donc pas les coûts hébergés."}},{"@type":"Question","name":"PALMI remplace-t-il NetLock RMM ?","acceptedAnswer":{"@type":"Answer","text":"Pas si vous utilisez la supervision ou les tickets : PALMI n'en propose pas."}}]}]}</script>
+</head>
+<body class="inner">
+<a class="skip" href="#contenu">Aller au contenu</a>
+<header class="nav on-dark solid" id="nav">
+  <div class="wrap">
+    <a class="logo" href="/" aria-label="PALMI, accueil"><svg viewBox="0 0 284.75 144.25" aria-hidden="true"><use href="/palmi-logos.svg#k-logo_inverse"/></svg></a>
+    <ul>
+      <li class="deroule"><button type="button" class="ouvre" aria-expanded="false" aria-controls="sous-menu">Fonctionnalités<span class="chev" aria-hidden="true"></span></button>
+        <div class="panneau" id="sous-menu" hidden><ul><li><a href="/fonctionnalites/inventaire/"><span class="n">Inventaire du parc</span><span class="d">Matériel, système et logiciels de chaque appareil, recherche par version.</span></a></li><li><a href="/fonctionnalites/agent/"><span class="n">Agent et enrôlement</span><span class="d">Systèmes pris en charge, enrôlement par jeton, mises à jour par campagne.</span></a></li><li><a href="/fonctionnalites/bureau-a-distance/"><span class="n">Bureau à distance</span><span class="d">Prendre la main sur l’écran depuis le navigateur, consentement par groupe.</span></a></li><li><a href="/fonctionnalites/terminal-a-distance/"><span class="n">Terminal à distance</span><span class="d">PowerShell, cmd, sh ou Bash dans la console, session enregistrée.</span></a></li><li><a href="/fonctionnalites/transfert-de-fichiers/"><span class="n">Transfert de fichiers</span><span class="d">Parcourir, envoyer et récupérer des fichiers, empreinte vérifiée.</span></a></li><li><a href="/fonctionnalites/scripts/"><span class="n">Scripts</span><span class="d">Bibliothèque de scripts, sortie et code de retour par appareil.</span></a></li><li><a href="/fonctionnalites/taches-planifiees/"><span class="n">Tâches planifiées</span><span class="d">Scripts relancés selon une récurrence cron, rattrapage des appareils hors ligne.</span></a></li><li><a href="/fonctionnalites/deploiement-logiciels/"><span class="n">Déploiement de logiciels</span><span class="d">MSI, EXE, winget, .deb et .rpm, suivis appareil par appareil.</span></a></li><li><a href="/fonctionnalites/correctifs-windows/"><span class="n">Correctifs Windows</span><span class="d">Correctifs en attente par poste, installés tout de suite ou planifiés.</span></a></li><li><a href="/fonctionnalites/fenetres-de-maintenance/"><span class="n">Fenêtres de maintenance</span><span class="d">Plages horaires dans lesquelles déploiements et tâches démarrent.</span></a></li><li><a href="/fonctionnalites/journaux-windows/"><span class="n">Journaux Windows</span><span class="d">L’Observateur d’événements des postes, lu depuis la console.</span></a></li><li><a href="/fonctionnalites/journal-d-audit/"><span class="n">Journal d’audit</span><span class="d">Chaque action, réussite ou échec, avec auteur, cible et date.</span></a></li><li><a href="/fonctionnalites/agents-ia/"><span class="n">Agents IA</span><span class="d">Un assistant IA lit le parc et propose ; un humain valide.</span></a></li></ul><a class="tout" href="/fonctionnalites/">Toutes les fonctionnalités<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></a></div></li>
+      <li><a href="/msp/">MSP</a></li>
+      <li><a href="/securite/">Sécurité</a></li>
+      <li><a href="/open-source/">Open source</a></li>
+      <li><a href="/hebergement/">Hébergement</a></li>
+      <li><a href="/tarifs/">Tarifs</a></li>
+      <li><a href="/comparatifs/" class="courant">Comparatifs</a></li>
+      <li><a href="/faq/">FAQ</a></li>
+    </ul>
+    <a class="lang" href="/en/compare/palmi-vs-netlock-rmm/" hreflang="en" lang="en" aria-label="EN, English version">EN</a>
+    <div class="act"><a class="btn btn-s btn-sm" href="https://github.com/pulsemyit/Palmi" rel="noopener"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-github"/></svg>GitHub</a><a class="btn btn-p btn-sm" href="/documentation/installation/">Installer PALMI</a></div>
+    <button class="burger" id="burger" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="drawer" data-open="Ouvrir le menu" data-close="Fermer le menu"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-menu"/></svg></button>
+  </div>
+</header>
+<nav class="drawer" id="drawer" aria-label="Menu">
+  <button type="button" class="ouvre" aria-expanded="false" aria-controls="tiroir-fonctions">Fonctionnalités<span class="chev" aria-hidden="true"></span></button>
+  <div class="sous" id="tiroir-fonctions" hidden><a href="/fonctionnalites/">Toutes les fonctionnalités</a><a href="/fonctionnalites/inventaire/">Inventaire du parc</a><a href="/fonctionnalites/agent/">Agent et enrôlement</a><a href="/fonctionnalites/bureau-a-distance/">Bureau à distance</a><a href="/fonctionnalites/terminal-a-distance/">Terminal à distance</a><a href="/fonctionnalites/transfert-de-fichiers/">Transfert de fichiers</a><a href="/fonctionnalites/scripts/">Scripts</a><a href="/fonctionnalites/taches-planifiees/">Tâches planifiées</a><a href="/fonctionnalites/deploiement-logiciels/">Déploiement de logiciels</a><a href="/fonctionnalites/correctifs-windows/">Correctifs Windows</a><a href="/fonctionnalites/fenetres-de-maintenance/">Fenêtres de maintenance</a><a href="/fonctionnalites/journaux-windows/">Journaux Windows</a><a href="/fonctionnalites/journal-d-audit/">Journal d’audit</a><a href="/fonctionnalites/agents-ia/">Agents IA</a></div>
+  <a href="/msp/">MSP</a>
+  <a href="/securite/">Sécurité</a>
+  <a href="/open-source/">Open source</a>
+  <a href="/hebergement/">Hébergement</a>
+  <a href="/tarifs/">Tarifs</a>
+  <a href="/comparatifs/">Comparatifs</a>
+  <a href="/faq/">FAQ</a>
+  <a href="/en/compare/palmi-vs-netlock-rmm/" hreflang="en" lang="en">English</a>
+  <a class="gh" href="https://github.com/pulsemyit/Palmi" rel="noopener"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-github"/></svg>GitHub</a>
+  <a class="btn btn-p" href="/documentation/installation/">Installer PALMI</a>
+</nav>
+
+<main id="contenu">
+<section class="phead on-dark">
+  <div class="wrap">
+    <nav class="crumbs" aria-label="Fil d’Ariane"><ol><li><a href="/">Accueil</a><span class="sep" aria-hidden="true">›</span></li><li><a href="/comparatifs/">Comparatifs</a><span class="sep" aria-hidden="true">›</span></li><li><span aria-current="page">PALMI vs NetLock RMM</span></li></ol><a class="retour" href="/comparatifs/"><span aria-hidden="true">‹</span><span class="sr">Retour à </span>Comparatifs</a></nav>
+    <span class="kick">Comparatif</span>
+    <h1>PALMI et NetLock RMM : fonctions, licences et hébergement</h1>
+    <div class="ctas"><a class="btn btn-p btn-sm" href="/tarifs/#liste-attente">Demander à rejoindre la liste d'attente SaaS</a><a class="btn btn-s btn-sm" href="/documentation/installation/">Installer PALMI chez soi</a></div>
+  </div>
+</section>
+<div class="wrap"><p class="vsnote">Comparatif réalisé par Pulse myIT, éditeur de PALMI, en bêta. Sources consultées le 24/12/2026. Nous n'avons pas testé NetLock RMM. Sa mention n'implique aucun partenariat.</p><div class="bref"><span class="kick">En bref</span><p class="lede">NetLock RMM est édité en Allemagne, PALMI en France. Les deux s'installent sur votre serveur. <strong>NetLock propose la supervision avec alertes, les correctifs Linux et macOS et les tickets.</strong> Son service hébergé est ouvert. PALMI est en bêta, sans supervision, ni alertes, ni tickets. Son serveur, sa console et son agent sont publiés sous AGPL-3.0. NetLock indique que son cœur reste sous AGPL et que le code de certaines fonctions n'est pas publié. Chez vous, PALMI est gratuit sans limite d'appareils.</p></div></div>
+
+<section class="s" id="grille">
+  <div class="wrap">
+<div class="head"><div><h2>PALMI et NetLock RMM</h2></div></div>
+<div class="tbl-scroll"><table class="tbl vs libre"><caption class="sr">PALMI, NetLock RMM</caption>
+<thead><tr><th scope="col">Fonction</th><th scope="col">PALMI</th><th scope="col">NetLock RMM</th><th scope="col">Source NetLock RMM (passage)</th></tr></thead>
+<tbody>
+<tr><th scope="row">Inventaire du parc</th><td data-label="PALMI">Oui</td><td data-label="NetLock RMM">Oui</td><td data-label="Source NetLock RMM (passage)"><a href="https://github.com/0x101-Cyber-Security/NetLock-RMM" rel="nofollow noopener">Dépôt</a> : « Software &amp; hardware inventory »</td></tr>
+<tr><th scope="row">Supervision et alertes</th><td data-label="PALMI"><strong>Non</strong></td><td data-label="NetLock RMM">Oui</td><td data-label="Source NetLock RMM (passage)"><a href="https://netlockrmm.com/features/monitoring" rel="nofollow noopener">Supervision</a> : « 350+ Sensors »</td></tr>
+<tr><th scope="row">Bureau à distance</th><td data-label="PALMI">Oui (Windows, Linux, macOS ; Android accompagné)</td><td data-label="NetLock RMM">Oui (Windows, Linux, macOS, Android)</td><td data-label="Source NetLock RMM (passage)"><a href="https://github.com/0x101-Cyber-Security/NetLock-RMM" rel="nofollow noopener">Dépôt</a> : « remote control for Windows &amp; Linux » ; <a href="https://netlockrmm.com/changelog" rel="nofollow noopener">Notes de version</a> 3.3.0.11 (09/11/2026) : « Remote Screen Control for macOS and Android is now officially released » ; la <a href="https://netlockrmm.com/features/mdm" rel="nofollow noopener">page Mobiles</a> indique encore pour Android : « Viewing only, with no remote control of the device »</td></tr>
+<tr><th scope="row">Accord de l'utilisateur</th><td data-label="PALMI">Oui, réglable par groupe</td><td data-label="NetLock RMM">Oui, en mode accompagné</td><td data-label="Source NetLock RMM (passage)"><a href="https://netlockrmm.com/features/remote-access" rel="nofollow noopener">Accès à distance</a> : « either deny or allow »</td></tr>
+<tr><th scope="row">Terminal à distance</th><td data-label="PALMI">Oui (PowerShell, cmd, sh, Bash)</td><td data-label="NetLock RMM">Oui</td><td data-label="Source NetLock RMM (passage)"><a href="https://netlockrmm.com/changelog" rel="nofollow noopener">Notes de version</a>, 3.0.0.0 : « Real-Time Remote Shell »</td></tr>
+<tr><th scope="row">Transfert de fichiers</th><td data-label="PALMI">Oui (Windows, Linux, macOS)</td><td data-label="NetLock RMM">Oui</td><td data-label="Source NetLock RMM (passage)">Accès à distance : « Download files Upload files »</td></tr>
+<tr><th scope="row">Scripts et tâches planifiées</th><td data-label="PALMI">Oui</td><td data-label="NetLock RMM">Oui</td><td data-label="Source NetLock RMM (passage)"><a href="https://netlockrmm.com/features/automation" rel="nofollow noopener">Automatisation</a> : « Schedule and run scripts with PowerShell, Bash, Zsh, and Python »</td></tr>
+<tr><th scope="row">Déploiement de logiciels</th><td data-label="PALMI">Oui</td><td data-label="NetLock RMM">Oui</td><td data-label="Source NetLock RMM (passage)"><a href="https://netlockrmm.com/features/software-deployment" rel="nofollow noopener">Déploiement</a> : « install, uninstall, or update »</td></tr>
+<tr><th scope="row">Fenêtres de maintenance</th><td data-label="PALMI">Oui</td><td data-label="NetLock RMM">Oui</td><td data-label="Source NetLock RMM (passage)">Dépôt : « smart maintenance windows »</td></tr>
+<tr><th scope="row">Correctifs Windows</th><td data-label="PALMI">Oui</td><td data-label="NetLock RMM">Oui</td><td data-label="Source NetLock RMM (passage)"><a href="https://netlockrmm.com/features/patch-management" rel="nofollow noopener">Correctifs</a> : « managed in the same approval queue »</td></tr>
+<tr><th scope="row">Mises à jour Linux</th><td data-label="PALMI">Partiel (par paquets ou scripts)</td><td data-label="NetLock RMM">Oui</td><td data-label="Source NetLock RMM (passage)">Dépôt : « Patch Windows, Linux, macOS &amp; Docker »</td></tr>
+<tr><th scope="row">Vulnérabilités (CVE)</th><td data-label="PALMI">Non</td><td data-label="NetLock RMM">Non, annoncé</td><td data-label="Source NetLock RMM (passage)">Correctifs : « Coming soon CVE cross-reference, on the roadmap »</td></tr>
+<tr><th scope="row">Sauvegarde des postes</th><td data-label="PALMI"><strong>Non</strong></td><td data-label="NetLock RMM">Non vérifié</td><td data-label="Source NetLock RMM (passage)">Rien trouvé</td></tr>
+<tr><th scope="row">Images système</th><td data-label="PALMI">Non</td><td data-label="NetLock RMM">Non vérifié</td><td data-label="Source NetLock RMM (passage)">Rien trouvé</td></tr>
+<tr><th scope="row">Tickets</th><td data-label="PALMI">Non</td><td data-label="NetLock RMM">Oui</td><td data-label="Source NetLock RMM (passage)"><a href="https://netlockrmm.com/features/ticketing" rel="nofollow noopener">Tickets</a> : « A ticket moves through five statuses »</td></tr>
+<tr><th scope="row">Android</th><td data-label="PALMI">Oui (agent, prise en main accompagnée)</td><td data-label="NetLock RMM">Oui (gestion et prise en main)</td><td data-label="Source NetLock RMM (passage)"><a href="https://netlockrmm.com/features/mdm" rel="nofollow noopener">Mobiles</a> : enrôlement par QR code ; prise en main, voir la ligne « Bureau à distance »</td></tr>
+<tr><th scope="row">Séparation par client</th><td data-label="PALMI">Oui (organisations)</td><td data-label="NetLock RMM">Oui</td><td data-label="Source NetLock RMM (passage)"><a href="https://netlockrmm.com/features/multi-tenancy" rel="nofollow noopener">Multi-clients</a> : « Keep client systems separate and secure »</td></tr>
+<tr><th scope="row">Journal d'audit</th><td data-label="PALMI">Oui</td><td data-label="NetLock RMM">Oui</td><td data-label="Source NetLock RMM (passage)"><a href="https://netlockrmm.com/features/auditing" rel="nofollow noopener">Audit</a> : « append-only record of everything operators do in the console »</td></tr>
+<tr><th scope="row">Journaux Windows dans la console</th><td data-label="PALMI">Oui</td><td data-label="NetLock RMM">Oui</td><td data-label="Source NetLock RMM (passage)">Dépôt : « Windows Event Log viewer »</td></tr>
+<tr><th scope="row">Assistant IA dans la console</th><td data-label="PALMI">Non</td><td data-label="NetLock RMM">Oui</td><td data-label="Source NetLock RMM (passage)">Notes de version 3.0.0.0 : « A pluggable LLM connector now sits inside the web console »</td></tr>
+<tr><th scope="row">Brancher son propre assistant (MCP)</th><td data-label="PALMI">Oui, un humain valide</td><td data-label="NetLock RMM">Non vérifié. La version 3.0.0.0 (05/05/2026) décrit un assistant intégré sans prise en charge du protocole MCP ; situation actuelle non vérifiée</td><td data-label="Source NetLock RMM (passage)">Même note : « There is no separate Model Context Protocol server process »</td></tr>
+</tbody></table></div>
+<p class="vsnote">« Non vérifié » signifie que les sources consultées ne permettent pas de conclure à la présence ou à l'absence de cette fonction.</p>
+  </div>
+</section>
+
+<section class="s alt" id="conditions">
+  <div class="wrap">
+<div class="head"><div><h2>Conditions</h2></div></div>
+<div class="tbl-scroll"><table class="tbl vs cond"><caption class="sr">Conditions</caption>
+<thead><tr><th scope="col">Critère</th><th scope="col">PALMI</th><th scope="col">NetLock RMM</th></tr></thead>
+<tbody>
+<tr><th scope="row">Licence</th><td data-label="PALMI">AGPL-3.0, agent compris</td><td data-label="NetLock RMM">NetLock indique que le cœur reste sous AGPL, que le code de certaines fonctions n'est pas publié et que d'autres parties sont accessibles sur demande</td></tr>
+<tr><th scope="row">Chez vous</th><td data-label="PALMI">Gratuit, sans limite d'appareils</td><td data-label="NetLock RMM">Gratuit jusqu'à 25 appareils ; ensuite 55 € par mois, appareils illimités</td></tr>
+<tr><th scope="row">Hébergé par l'éditeur</th><td data-label="PALMI">Prévu en France, pas encore ouvert</td><td data-label="NetLock RMM"><strong>Ouvert</strong> : Allemagne, Amérique du Nord, Australie ; essai de 14 jours</td></tr>
+<tr><th scope="row">Tarifs hébergés</th><td data-label="PALMI">PALMI Cloud n'est pas encore commercialisé</td><td data-label="NetLock RMM">Cloud dès 55 €/mois ; offre Professional pour 1 000 appareils ; offre Enterprise de 1 001 à 25 000 appareils, 55 € plus 0,06 € par appareil au-delà de 1 000, par mois</td></tr>
+<tr><th scope="row">Taxes</th><td data-label="PALMI">Sans objet avant l'ouverture</td><td data-label="NetLock RMM">Prix TTC affichés, même montant sans TVA facturée aux entreprises des autres pays de l'UE ayant un numéro de TVA valide</td></tr>
+<tr><th scope="row">Maturité</th><td data-label="PALMI">Bêta, v1.0 prévue</td><td data-label="NetLock RMM">Version 3.3.0.12 (novembre 2026)</td></tr>
+</tbody></table></div>
+<p class="vsnote">Sources des conditions, consultées le 24/12/2026 : <a href="https://netlockrmm.com/pricing/" rel="nofollow noopener">NetLock RMM, tarifs</a> ; <a href="https://github.com/0x101-Cyber-Security/NetLock-RMM" rel="nofollow noopener">NetLock RMM, dépôt (licence)</a> ; <a href="https://netlockrmm.com/changelog" rel="nofollow noopener">NetLock RMM, notes de version</a>.</p>
+  </div>
+</section>
+
+<section class="s">
+  <div class="wrap">
+<div class="head"><div><h2>Fonctions documentées de NetLock RMM selon vos besoins</h2></div></div>
+<div class="prose">
+<ul><li>Vous voulez la supervision, les alertes ou les tickets dans le même outil.</li><li>Vous gérez aussi les mises à jour de postes Linux et macOS.</li><li>Vous voulez une console en français ou dans l'une des huit autres langues proposées.</li><li>Vous voulez dès maintenant un service hébergé.</li></ul>
+</div>
+  </div>
+</section>
+
+<section class="s alt">
+  <div class="wrap">
+<div class="head"><div><h2>Fonctions documentées de PALMI selon vos besoins</h2></div></div>
+<div class="prose">
+<ul><li>Vous voulez lire, vérifier et modifier le code du serveur, de la console et de l'agent que vous utilisez.</li><li>Vous l'installez chez vous pour plus de 25 appareils sans payer d'abonnement.</li><li>Vous voulez brancher votre propre assistant IA, avec validation humaine de chaque script.</li></ul>
+</div>
+  </div>
+</section>
+
+<section class="s" id="sources-palmi">
+  <div class="wrap">
+<div class="head"><div><h2>Sources de la colonne PALMI</h2></div></div>
+<p class="sub">Pages du site PALMI copiées le 24/12/2026. Elles disent ce que PALMI documente ; ce ne sont pas des essais.</p>
+<div class="tbl-scroll"><table class="tbl vs cond"><caption class="sr">Sources de la colonne PALMI</caption>
+<thead><tr><th scope="col">Fonction</th><th scope="col">Page PALMI</th><th scope="col">Passage</th></tr></thead>
+<tbody>
+<tr><th scope="row">Inventaire du parc</th><td data-label="Page PALMI"><a href="/fonctionnalites/inventaire/">inventaire</a></td><td data-label="Passage">« système, matériel, disques, réseau et logiciels installés, remontés par l'agent »</td></tr>
+<tr><th scope="row">Supervision et alertes</th><td data-label="Page PALMI"><a href="/open-source/">open source</a></td><td data-label="Passage">« Pas de supervision ni d'alertes »</td></tr>
+<tr><th scope="row">Bureau à distance</th><td data-label="Page PALMI"><a href="/fonctionnalites/bureau-a-distance/">bureau à distance</a></td><td data-label="Passage">« un appareil Windows, Linux, macOS ou Android depuis le navigateur »</td></tr>
+<tr><th scope="row">Accord de l'utilisateur</th><td data-label="Page PALMI"><a href="/fonctionnalites/bureau-a-distance/">bureau à distance</a></td><td data-label="Passage">« Le consentement de l'utilisateur se règle par groupe d'appareils »</td></tr>
+<tr><th scope="row">Terminal à distance</th><td data-label="Page PALMI"><a href="/fonctionnalites/terminal-a-distance/">terminal</a></td><td data-label="Passage">« un terminal PowerShell, cmd, sh ou Bash sur un appareil Windows, Linux ou macOS »</td></tr>
+<tr><th scope="row">Transfert de fichiers</th><td data-label="Page PALMI"><a href="/fonctionnalites/transfert-de-fichiers/">transfert</a></td><td data-label="Passage">« parcourt ses dossiers, envoie et récupère des fichiers »</td></tr>
+<tr><th scope="row">Scripts</th><td data-label="Page PALMI"><a href="/fonctionnalites/scripts/">scripts</a></td><td data-label="Passage">« lance un script PowerShell, cmd, sh ou Bash sur un appareil, une sélection ou un groupe »</td></tr>
+<tr><th scope="row">Tâches planifiées</th><td data-label="Page PALMI"><a href="/fonctionnalites/taches-planifiees/">tâches</a></td><td data-label="Passage">« selon une récurrence cron »</td></tr>
+<tr><th scope="row">Déploiement de logiciels</th><td data-label="Page PALMI"><a href="/fonctionnalites/deploiement-logiciels/">déploiement</a></td><td data-label="Passage">« Les paquets MSI, EXE silencieux, winget, .deb et .rpm sont pris en charge »</td></tr>
+<tr><th scope="row">Fenêtres de maintenance</th><td data-label="Page PALMI"><a href="/fonctionnalites/fenetres-de-maintenance/">fenêtres</a></td><td data-label="Passage">« une plage horaire récurrente »</td></tr>
+<tr><th scope="row">Correctifs Windows</th><td data-label="Page PALMI"><a href="/fonctionnalites/correctifs-windows/">correctifs</a></td><td data-label="Passage">« liste les correctifs Windows en attente sur chaque poste »</td></tr>
+<tr><th scope="row">Mises à jour Linux</th><td data-label="Page PALMI"><a href="/fonctionnalites/deploiement-logiciels/">déploiement</a> et <a href="/fonctionnalites/scripts/">scripts</a></td><td data-label="Passage">Pas de liste de mises à jour Linux ; paquets .deb et .rpm, ou scripts</td></tr>
+<tr><th scope="row">Vulnérabilités (CVE), images système</th><td data-label="Page PALMI">aucune page</td><td data-label="Passage">Recherche dans le code du dépôt le 24/12, sans résultat</td></tr>
+<tr><th scope="row">Sauvegarde des postes, tickets</th><td data-label="Page PALMI"><a href="/open-source/">open source</a></td><td data-label="Passage">« Ni ticketing ni CMDB non plus, ni sauvegarde ou antivirus managés »</td></tr>
+<tr><th scope="row">Android</th><td data-label="Page PALMI"><a href="/fonctionnalites/bureau-a-distance/">bureau à distance</a></td><td data-label="Passage">Voir « Bureau à distance »</td></tr>
+<tr><th scope="row">Séparation par client</th><td data-label="Page PALMI"><a href="/msp/">MSP</a></td><td data-label="Passage">« une organisation par client, cloisonnée »</td></tr>
+<tr><th scope="row">Journal d'audit</th><td data-label="Page PALMI"><a href="/fonctionnalites/journal-d-audit/">audit</a></td><td data-label="Passage">« le journal est en ajout seul »</td></tr>
+<tr><th scope="row">Journaux Windows</th><td data-label="Page PALMI"><a href="/fonctionnalites/journaux-windows/">journaux</a></td><td data-label="Passage">« lit les journaux d'événements Windows d'un poste depuis la console »</td></tr>
+<tr><th scope="row">Assistant IA dans la console</th><td data-label="Page PALMI"><a href="/fonctionnalites/agents-ia/">agents IA</a></td><td data-label="Passage">PALMI expose un serveur MCP ; l'assistant est celui du client</td></tr>
+<tr><th scope="row">Brancher son assistant (MCP)</th><td data-label="Page PALMI"><a href="/fonctionnalites/agents-ia/">agents IA</a></td><td data-label="Passage">« rien ne s'exécute sans la validation d'un humain dans la console »</td></tr>
+<tr><th scope="row">Gratuit chez soi</th><td data-label="Page PALMI"><a href="/tarifs/">tarifs</a></td><td data-label="Passage">« gratuit, illimité, toutes les fonctions incluses »</td></tr>
+<tr><th scope="row">Offre hébergée</th><td data-label="Page PALMI"><a href="/tarifs/">tarifs</a></td><td data-label="Passage">« n'est pas encore ouvert »</td></tr>
+<tr><th scope="row">Licence</th><td data-label="Page PALMI"><a href="https://github.com/pulsemyit/Palmi" rel="nofollow noopener">dépôt</a></td><td data-label="Passage">« GNU AFFERO GENERAL PUBLIC LICENSE »</td></tr>
+</tbody></table></div>
+  </div>
+</section>
+
+<section class="s alt" id="telecharger-agents">
+  <div class="wrap">
+<div class="head"><div><h2>Télécharger les agents PALMI</h2></div></div>
+<div class="prose">
+<p>Les agents PALMI 0.17.17 sont téléchargeables publiquement, sans compte, avec l'empreinte SHA-256 de chaque fichier. L'agent macOS n'est pas notarisé par Apple.</p>
+<ul><li>Windows x64 : <a href="https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.17" rel="noopener">https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.17</a></li><li>Windows arm64 : <a href="https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.17" rel="noopener">https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.17</a></li><li>Linux, paquets .deb et .rpm : <a href="https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.17" rel="noopener">https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.17</a></li><li>Linux x86_64, binaire : <a href="https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.17" rel="noopener">https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.17</a></li><li>Linux aarch64, binaire : <a href="https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.17" rel="noopener">https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.17</a></li><li>macOS (non notarisé) : <a href="https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.17" rel="noopener">https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.17</a></li><li>Android (APK) : <a href="https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.17" rel="noopener">https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.17</a></li></ul>
+</div>
+  </div>
+</section>
+
+<section class="s">
+  <div class="wrap">
+<div class="head"><div><h2>Questions fréquentes</h2></div></div>
+<div class="qa">
+<details><summary><h3>NetLock RMM est-il libre ?</h3></summary><div><p>NetLock indique que le cœur reste sous AGPL, que le code de certaines fonctions n'est pas publié et que d'autres parties sont accessibles sur demande.</p></div></details>
+<details><summary><h3>Combien coûte l'offre hébergée ?</h3></summary><div><p>PALMI Cloud n'est pas encore commercialisé. Nous ne comparons donc pas les coûts hébergés.</p></div></details>
+<details><summary><h3>PALMI remplace-t-il NetLock RMM ?</h3></summary><div><p>Pas si vous utilisez la supervision ou les tickets : PALMI n'en propose pas.</p></div></details>
+</div>
+  </div>
+</section>
+
+<section class="s alt">
+  <div class="wrap">
+<p class="voir">À lire aussi : <a href="/tarifs/">Tarifs</a>, <a href="/hebergement/">Hébergement</a>, <a href="/fonctionnalites/">Fonctionnalités</a></p>
+  </div>
+</section>
+<section class="final">
+  <div class="wrap">
+    <div class="cadre bleu"><h2>Lisez le code avant de l’installer.</h2></div>
+    <p class="sub">Documentation, guide de contribution et code de conduite sont publics. Les vulnérabilités se signalent en privé.</p>
+    <div class="ctas"><a class="btn btn-p" href="/tarifs/#liste-attente">Demander à rejoindre la liste d'attente SaaS</a><a class="btn btn-s" href="/documentation/installation/">Installer PALMI chez soi</a></div>
+  </div>
+</section>
+</main>
+
+<footer id="contact">
+  <div class="wrap">
+    <div class="fgrid">
+      <div><svg class="logo" viewBox="0 0 284.75 179.989" role="img" aria-label="PALMI, Vos infrastructures, en main."><use href="/palmi-logos.svg#k-logo-signature_inverse"/></svg><p>Console libre d’administration et de prise en main à distance du parc, sous licence AGPL-3.0.</p></div>
+      <nav aria-label="Produit"><h4>Produit</h4><ul><li><a href="/fonctionnalites/">Fonctionnalités</a></li><li><a href="/msp/">Prestataires et MSP</a></li><li><a href="/securite/">Sécurité</a></li><li><a href="/hebergement/">Hébergement</a></li><li><a href="/tarifs/">Tarifs</a></li><li><a href="/comparatifs/">Comparatifs</a></li><li><a href="/faq/">Questions fréquentes</a></li></ul></nav>
+      <nav aria-label="Fonctions"><h4>Fonctions</h4><ul><li><a href="/fonctionnalites/inventaire/">Inventaire du parc</a></li><li><a href="/fonctionnalites/agent/">Agent et enrôlement</a></li><li><a href="/fonctionnalites/bureau-a-distance/">Bureau à distance</a></li><li><a href="/fonctionnalites/terminal-a-distance/">Terminal à distance</a></li><li><a href="/fonctionnalites/transfert-de-fichiers/">Transfert de fichiers</a></li><li><a href="/fonctionnalites/scripts/">Scripts</a></li><li><a href="/fonctionnalites/taches-planifiees/">Tâches planifiées</a></li><li><a href="/fonctionnalites/deploiement-logiciels/">Déploiement de logiciels</a></li><li><a href="/fonctionnalites/correctifs-windows/">Correctifs Windows</a></li><li><a href="/fonctionnalites/fenetres-de-maintenance/">Fenêtres de maintenance</a></li><li><a href="/fonctionnalites/journaux-windows/">Journaux Windows</a></li><li><a href="/fonctionnalites/journal-d-audit/">Journal d’audit</a></li><li><a href="/fonctionnalites/agents-ia/">Agents IA</a></li></ul></nav>
+      <nav aria-label="Communauté"><h4>Communauté</h4><ul><li><a href="/open-source/">Code ouvert</a></li><li><a class="gh" href="https://github.com/pulsemyit/Palmi" rel="noopener"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-github"/></svg>GitHub</a></li><li><a href="/documentation/">Documentation</a></li><li><a href="https://github.com/pulsemyit/Palmi/blob/main/CONTRIBUTING.md" rel="noopener">Contribuer</a></li></ul></nav>
+      <nav aria-label="Informations légales"><h4>Informations légales</h4><ul><li><a href="/juridique/mentions-legales.html">Mentions légales</a></li><li><a href="/juridique/confidentialite.html">Confidentialité</a></li><li><a href="/juridique/cgu.html">CGU</a></li><li><a href="/juridique/cgv.html">CGV</a></li><li><a href="/juridique/annexe-rgpd.html">Annexe RGPD</a></li><li><a href="/juridique/conditions.html">Conditions du site</a></li></ul></nav>
+    </div>
+    <div class="fnews"><form class="lead" data-lead="newsletter" data-ok="Merci, c’est bien enregistré." data-error="L’envoi a échoué, réessayez dans un instant." data-invalid="Vérifiez l’adresse e-mail et les champs du formulaire." data-consent="Cochez la case pour accepter." data-limit="Trop d’envois depuis votre adresse, réessayez plus tard." data-unavailable="Ce formulaire n’est pas disponible pour le moment." data-wait="Envoi en cours…" data-captcha="Cochez « Je ne suis pas un robot » avant d’envoyer." novalidate aria-labelledby="lead-newsletter-t">
+<h4 id="lead-newsletter-t">Recevoir les nouvelles de PALMI</h4>
+<div class="lead-f"><label for="lead-newsletter-email">Adresse e-mail</label><input id="lead-newsletter-email" name="email" type="email" required autocomplete="email" maxlength="254"></div>
+
+<div class="lead-pot" aria-hidden="true"><label>Ne pas remplir<input name="website" type="text" tabindex="-1" autocomplete="off"></label></div>
+<altcha-widget class="lead-altcha" name="altcha" language="fr-fr" hidefooter></altcha-widget>
+<label class="lead-c"><input type="checkbox" name="consent" required> <span>J’accepte que mon adresse e-mail soit utilisée pour me répondre. <a href="/juridique/confidentialite.html">Politique de confidentialité</a>.</span></label>
+<button class="btn btn-p" type="submit">S’inscrire</button>
+<p class="lead-s" role="status" aria-live="polite"></p>
+</form></div>
+    <div class="fbot"><span>Un projet porté par Pulse myIT</span><a href="/plan-du-site/">Plan du site</a><a href="/en/compare/palmi-vs-netlock-rmm/" hreflang="en" lang="en">English</a><span class="mono">Code source · AGPL-3.0</span></div>
+  </div>
+</footer>
+</body>
+</html>

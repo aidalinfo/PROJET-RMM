@@ -1,4 +1,5 @@
-// Comparatifs « PALMI vs X » (issue #212) : cinq pages en français et en anglais, plus un index par langue.
+// Comparatifs « PALMI vs X » (issues #212 et #387) : huit pages en français et en anglais, plus un index par langue.
+// Cinq ont une grille et un verdict (vs-fr.mjs, vs-en.mjs) ; trois (vs-libres-*.mjs) n'ont ni prix PALMI ni verdict.
 // Le texte (vs-fr.mjs, vs-en.mjs) est validé après relecture juridique et repris tel quel ; ce module ne
 // fait que le mettre en forme (tableaux, listes, FAQ), ajouter le bloc commun des agents et les appels à
 // l'action. Adresses : chemins du site seulement (le jeton {{SITE_URL}} est posé par le gabarit).
@@ -10,6 +11,8 @@ import { DOCS_EN } from './docs-en.mjs'
 import { DOCS_FR } from './docs-fr.mjs'
 import { VS_EN } from './vs-en.mjs'
 import { VS_FR } from './vs-fr.mjs'
+import { COMMUN_EN, LIBRES_EN } from './vs-libres-en.mjs'
+import { COMMUN_FR, LIBRES_FR } from './vs-libres-fr.mjs'
 import { readFileSync } from 'node:fs'
 import { BESOINS, LIENS_GEO } from './vs-geo.mjs'
 import { details, sectionGrille, TEXTES_GRILLE } from './vs-grille.mjs'
@@ -25,12 +28,14 @@ export const MAJ_VS = '2026-12-24'
 const META = metaFichiers(readFileSync(new URL('../../../docs/preuves/comparatifs/2026-12-18/PREUVES-LIGNE-A-LIGNE.md', import.meta.url), 'utf8'))
 
 /** Clés des pages comparatives, dans l'ordre de l'index. */
-export const VS_KEYS = VS_FR.map((p) => p.key)
+export const VS_KEYS = [...VS_FR, ...LIBRES_FR].map((p) => p.key)
 
 const BASE = { fr: '/comparatifs/', en: '/en/compare/' }
 const SOURCES = { fr: FR, en: EN }
 const DOCS = { fr: DOCS_FR, en: DOCS_EN }
 const DATA = { fr: VS_FR, en: VS_EN }
+const LIBRES = { fr: LIBRES_FR, en: LIBRES_EN }
+const COMMUN = { fr: COMMUN_FR, en: COMMUN_EN }
 
 const TEXTES_VS = {
   fr: {
@@ -41,10 +46,10 @@ const TEXTES_VS = {
       crumb: 'Comparatifs',
       pied: 'Comparatifs',
       menu: 'Comparatifs',
-      title: 'Comparatifs PALMI : face à Tactical RMM, TeamViewer, MeshCentral, RustDesk, et NinjaOne',
-      description: 'Cinq comparatifs de PALMI (AGPL-3.0) avec d\'autres outils de gestion de parc et de prise en main à distance, sources et date de vérification à l\'appui.',
+      title: 'Comparatifs PALMI : huit outils de gestion de parc et de prise en main',
+      description: 'Huit comparatifs de PALMI (AGPL-3.0) avec d\'autres outils de gestion de parc et de prise en main à distance, sources et date de vérification à l\'appui.',
       h1: 'PALMI face aux autres outils.',
-      lede: 'Cinq comparatifs entre PALMI et Tactical RMM, TeamViewer, MeshCentral, RustDesk, et NinjaOne. Chaque page cite ses sources et la date de leur vérification.',
+      lede: 'Huit comparatifs entre PALMI et Tactical RMM, TeamViewer, MeshCentral, RustDesk, NinjaOne, Medulla, NetLock RMM et Breeze. Chaque page cite ses sources et la date de leur vérification.',
       sectionTitre: 'Quel comparatif lire ?',
       besoinsTitre: 'Quel est votre besoin ?'
     }
@@ -57,10 +62,10 @@ const TEXTES_VS = {
       crumb: 'Comparisons',
       pied: 'Compare',
       menu: 'Compare',
-      title: 'PALMI comparisons: Tactical RMM, TeamViewer, MeshCentral, RustDesk, and NinjaOne',
-      description: 'Five comparisons of PALMI (AGPL-3.0) with other fleet management and remote control tools, with sources and verification dates.',
+      title: 'PALMI comparisons: eight fleet management and remote control tools',
+      description: 'Eight comparisons of PALMI (AGPL-3.0) with other fleet management and remote control tools, with sources and verification dates.',
       h1: 'PALMI next to other tools.',
-      lede: 'Five comparisons between PALMI and Tactical RMM, TeamViewer, MeshCentral, RustDesk, and NinjaOne. Each page cites its sources and the date they were checked.',
+      lede: 'Eight comparisons between PALMI and Tactical RMM, TeamViewer, MeshCentral, RustDesk, NinjaOne, Medulla, NetLock RMM and Breeze. Each page cites its sources and the date they were checked.',
       sectionTitre: 'Which comparison to read?',
       besoinsTitre: 'What do you need?'
     }
@@ -98,13 +103,34 @@ export function inline (text) {
     })
 }
 
+/**
+ * Balisage des comparatifs de vs-libres-*.mjs, en plus de celui d'`inline` : `[libellé](adresse)`, `@clé` (page du
+ * site), `code` et `{fr}citation{/fr}`. Les morceaux mis en forme sont mis de côté avant `inline`, qui
+ * transformerait sinon les adresses des liens.
+ */
+export function riche (text, lang) {
+  const pages = { ...SOURCES[lang], ...DOCS[lang] }
+  const mis = []
+  const garder = (html) => `\u0000${mis.push(html) - 1}\u0000`
+  const brut = text
+    .replace(/\{fr\}([\s\S]*?)\{\/fr\}/g, (_, q) => garder(`<q lang="fr">${esc(q)}</q>`))
+    .replace(/`([^`]+)`/g, (_, c) => garder(`<code>${esc(c)}</code>`))
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, libelle, cible) => {
+      if (!cible.startsWith('@')) return garder(`<a href="${esc(cible)}" rel="nofollow noopener">${esc(libelle)}</a>`)
+      const page = pages[cible.slice(1)]
+      if (!page) throw new Error(`comparatifs : page ${cible} inconnue`)
+      return garder(`<a href="${page.path}">${esc(libelle)}</a>`)
+    })
+  return inline(brut).replace(/\u0000(\d+)\u0000/g, (_, i) => mis[Number(i)])
+}
+
 /** Tableau : étiquette de colonne sur chaque cellule (lue par le CSS quand le tableau s'empile au téléphone). */
-function table (head, rows, caption) {
-  const cell = (c, i) => `<td data-label="${esc(head[i])}">${inline(c)}</td>`
-  return `<div class="tbl-scroll"><table class="tbl vs"><caption class="sr">${esc(caption)}</caption>
+function table (head, rows, caption, { texte = inline, classe = '' } = {}) {
+  const cell = (c, i) => `<td data-label="${esc(head[i])}">${texte(c)}</td>`
+  return `<div class="tbl-scroll"><table class="tbl vs${classe}"><caption class="sr">${esc(caption)}</caption>
 <thead><tr>${head.map((h) => `<th scope="col">${inline(h)}</th>`).join('')}</tr></thead>
 <tbody>
-${rows.map(([first, ...rest]) => `<tr><th scope="row">${inline(first)}</th>${rest.map((c, i) => cell(c, i + 1)).join('')}</tr>`).join('\n')}
+${rows.map(([first, ...rest]) => `<tr><th scope="row">${texte(first)}</th>${rest.map((c, i) => cell(c, i + 1)).join('')}</tr>`).join('\n')}
 </tbody></table></div>`
 }
 
@@ -186,12 +212,47 @@ function contenu (p, lang) {
 }
 
 /**
+ * Comparatif sans verdict ni tarif PALMI (#387) : mention en tête, grille sourcée, conditions, listes « selon vos
+ * besoins », sources des deux colonnes, agents et FAQ. Aucun « Choisir X si… », aucun logo.
+ */
+function contenuLibre (p, lang) {
+  const t = COMMUN[lang]
+  const texte = (s) => riche(s, lang)
+  const nom = esc(p.nom)
+  const liste = (c) => ({ title: c.titre, body: `<div class="prose">\n<ul>${c.items.map((i) => `<li>${texte(i)}</li>`).join('')}</ul>\n</div>` })
+  const sources = p.sourcesConditions.map(([libelle, url]) => `<a href="${url}" rel="nofollow noopener">${nom}, ${esc(libelle)}</a>`).join(lang === 'fr' ? ' ; ' : '; ')
+  const s = t.sourcesPalmi
+  return {
+    path: `${BASE[lang]}${p.key}/`,
+    crumb: `PALMI vs ${p.nom}`,
+    title: p.title,
+    description: p.description,
+    kick: TEXTES_VS[lang].kick,
+    h1: p.title,
+    tete: esc(p.mention),
+    sansPrix: true,
+    lede: texte(p.enBref),
+    resume: p.description,
+    sansSous: true,
+    ctas: ctas(lang),
+    body: [
+      { title: `PALMI ${lang === 'fr' ? 'et' : 'and'} ${nom}`, id: 'grille', body: `${table([t.fonction, 'PALMI', p.nom, t.sourceDe(p.nom)], p.grille, `PALMI, ${p.nom}`, { texte, classe: ' libre' })}\n<p class="vsnote">${esc(t.nonVerifie)}</p>` },
+      { title: t.conditions, id: 'conditions', body: `${table([t.critere, 'PALMI', p.nom], p.conditions, t.conditions, { texte, classe: ' cond' })}\n<p class="vsnote">${t.sourcesConditions} ${sources}.</p>` },
+      ...p.choix.map(liste),
+      { title: s.titre, id: 'sources-palmi', body: `<p class="sub">${s.intro}</p>\n${table(s.head, s.rows, s.titre, { texte, classe: ' cond' })}` },
+      agents(lang)
+    ],
+    faq: [{ titre: t.faqTitre, questions: p.faq.map((q) => ({ q: q.q, a: `<p>${texte(q.a)}</p>` })) }]
+  }
+}
+
+/**
  * Index : une entrée par besoin (la question d'ouverture de la page qui y répond), puis une carte par comparatif
  * (titre « PALMI vs X », texte = meta description validée). Pas de page quasi identique par besoin.
  */
 function index (lang) {
   const t = TEXTES_VS[lang].index
-  const items = DATA[lang].map((p) => ({ title: `PALMI vs ${esc(p.nom)}`, text: esc(p.description), href: `${BASE[lang]}${p.slug}/` }))
+  const items = [...DATA[lang], ...LIBRES[lang]].map((p) => ({ title: `PALMI vs ${esc(p.nom)}`, text: esc(p.description), href: `${BASE[lang]}${p.slug ?? p.key}/` }))
   const besoins = BESOINS.map((k) => DATA[lang].find((p) => p.key === k))
   const liste = `<ul class="besoins">${besoins.map((p) => `<li><a href="${BASE[lang]}${p.slug}/">${esc(p.geo.q)}</a><span>PALMI vs ${esc(p.nom)}</span></li>`).join('')}</ul>`
   return {
@@ -214,7 +275,11 @@ function index (lang) {
 
 /** Contenus par langue : l'index sous la clé `comparatifs`, chaque page sous sa clé. */
 export function contenuVs (lang) {
-  return { comparatifs: index(lang), ...Object.fromEntries(DATA[lang].map((p) => [p.key, contenu(p, lang)])) }
+  return {
+    comparatifs: index(lang),
+    ...Object.fromEntries(DATA[lang].map((p) => [p.key, contenu(p, lang)])),
+    ...Object.fromEntries(LIBRES[lang].map((p) => [p.key, contenuLibre(p, lang)]))
+  }
 }
 
 export const VS = { fr: contenuVs('fr'), en: contenuVs('en') }

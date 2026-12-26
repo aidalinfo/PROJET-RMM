@@ -1,0 +1,6 @@
+Source : https://docs.medulla-tech.io/books/medulla-guide-dutilisation-pas-a-pas/page/action-rapide-personnalisee
+Relevé : 24/12/2026
+SHA-256 de l'original : 2b5c76f72e4b2e9517926369152b16d184b703e1981669ee56ff8859d09dc93b
+Passages cités (original complet conservé hors du dépôt) :
+
+des scripts ou des commandes spécifiques

@@ -181,16 +181,22 @@ test('JSON-LD valide : éditeur, site, logiciel sur chaque page ; fil d’Ariane
       // aucun prix ni note inventés : seule offre, l'auto-hébergement gratuit (#201) ; la version vient de package.json
       assert.ok(!('aggregateRating' in app) && !('review' in app), `${name} : note`)
       // offres = tarifs.mjs : libre à 0, cloud au prix mensuel par appareil, en euros hors taxes
-      assert.equal(app.offers.length, 2, `${name} : offres`)
-      assert.deepEqual(app.offers.map((o) => [o.price, o.priceCurrency, o.url]), [
-        [(TARIFS.libre / 100).toFixed(2), 'EUR', `${SITE_URL}${page('tarifs')[l].path}`],
-        [(TARIFS.cloud.mensuel / 100).toFixed(2), 'EUR', `${SITE_URL}${page('tarifs')[l].path}`]
-      ], `${name} : offres`)
-      assert.equal(app.offers[1].priceSpecification.valueAddedTaxIncluded, false, `${name} : prix HT`)
-      // SaaS pas encore ouvert : l'offre cloud n'est pas disponible aujourd'hui ; le libre l'est
-      assert.equal(app.offers[0].availability, 'https://schema.org/InStock')
-      assert.equal(app.offers[1].availability, TARIFS.saasOuvert ? 'https://schema.org/InStock' : undefined, `${name} : SaaS disponible`)
-      assert.equal(app.offers[1].priceSpecification.price, app.offers[1].price)
+      // comparatifs sans tarif PALMI Cloud (#387) : leur JSON-LD ne porte que l'offre libre
+      if (p[l].sansPrix) {
+        assert.deepEqual(app.offers.map((o) => [o.price, o.priceCurrency, o.url]), [[(TARIFS.libre / 100).toFixed(2), 'EUR', `${SITE_URL}${page('tarifs')[l].path}`]], `${name} : offres`)
+        assert.equal(app.offers[0].availability, 'https://schema.org/InStock')
+      } else {
+        assert.equal(app.offers.length, 2, `${name} : offres`)
+        assert.deepEqual(app.offers.map((o) => [o.price, o.priceCurrency, o.url]), [
+          [(TARIFS.libre / 100).toFixed(2), 'EUR', `${SITE_URL}${page('tarifs')[l].path}`],
+          [(TARIFS.cloud.mensuel / 100).toFixed(2), 'EUR', `${SITE_URL}${page('tarifs')[l].path}`]
+        ], `${name} : offres`)
+        assert.equal(app.offers[1].priceSpecification.valueAddedTaxIncluded, false, `${name} : prix HT`)
+        // SaaS pas encore ouvert : l'offre cloud n'est pas disponible aujourd'hui ; le libre l'est
+        assert.equal(app.offers[0].availability, 'https://schema.org/InStock')
+        assert.equal(app.offers[1].availability, TARIFS.saasOuvert ? 'https://schema.org/InStock' : undefined, `${name} : SaaS disponible`)
+        assert.equal(app.offers[1].priceSpecification.price, app.offers[1].price)
+      }
       assert.equal(app.softwareVersion, VERSION, `${name} : softwareVersion`)
       assert.match(VERSION, /^\d+\.\d+\.\d+$/)
       const org = byType('Organization')[0]
@@ -359,7 +365,7 @@ test('tarifs : une seule source, exemples justes, boutons configurables (#201)',
   assert.throws(() => mensuelCloud(501), /devis/)
   assert.equal(eur(TARIFS.cloud.mensuel, 'en'), '€2.29')
   // aucun montant écrit ailleurs que dans tarifs.mjs, sauf le texte validé des comparatifs (prix des concurrents ; ceux de PALMI sont comparés à tarifs.mjs par comparatifs.test.mjs) et juridique.mjs (capital social des mentions légales, pas un prix)
-  for (const f of readdirSync(join(ROOT, 'site')).filter((x) => x.endsWith('.mjs') && x !== 'tarifs.mjs' && !['vs-fr.mjs', 'vs-en.mjs', 'juridique.mjs'].includes(x))) {
+  for (const f of readdirSync(join(ROOT, 'site')).filter((x) => x.endsWith('.mjs') && x !== 'tarifs.mjs' && !['vs-fr.mjs', 'vs-en.mjs', 'vs-libres-fr.mjs', 'vs-libres-en.mjs', 'juridique.mjs'].includes(x))) {
     assert.ok(!/\d\s*€|€\s*\d|\bEUR\b/.test(read(`site/${f}`)), `site/${f} écrit un prix`)
   }
   for (const l of LANGS) {
@@ -481,10 +487,12 @@ test('SaaS pas encore ouvert : aucun essai promis comme disponible (#201)', () =
     }
   }
   for (const f of [...htmlFiles(), 'llms.txt', 'llms-full.txt']) {
+    if (/^(?:comparatifs|en\/compare)\/palmi-vs-(?:medulla|netlock-rmm|breeze)\//.test(f)) continue // #387 : essai du concurrent ; côté PALMI, voir comparatifs.test.mjs
     // comparatifs (#212) : l'essai d'un concurrent reste cité dans son tableau (lignes de source de llms-full.txt comprises) ;
     // l'absence d'essai dans les cellules et phrases PALMI est vérifiée par comparatifs.test.mjs
     if (/^(?:comparatifs|en\/compare)\//.test(f)) continue
-    const text = f === 'llms-full.txt' ? read(f).split('\n').filter((l) => !/ : https?:\/\//.test(l)).join('\n') : read(f)
+    // #387 : les pages Medulla et consorts citent l'essai du concurrent hors d'une ligne de source ; dans llms-full.txt, leur section entière est donc écartée
+    const text = f === 'llms-full.txt' ? read(f).split(/^(?=URL: )/m).filter((s) => !/^URL: \S+\/(comparatifs|compare)\/palmi-vs-(medulla|netlock-rmm|breeze)\//.test(s)).join('').split('\n').filter((l) => !/ : https?:\/\//.test(l)).join('\n') : read(f)
     assert.ok(!/Démarrer l’essai|Démarrer l'essai|Start the trial|essai gratuit de|after a free \d+-day trial|après un essai/i.test(text), `${f} : essai promis`)
   }
 })

@@ -1974,7 +1974,7 @@ Android bloque les services d’accessibilité des applications installées depu
 # PALMI face aux autres outils.
 URL: {{SITE_URL}}/comparatifs/
 
-Cinq comparatifs entre PALMI et Tactical RMM, TeamViewer, MeshCentral, RustDesk, et NinjaOne. Chaque page cite ses sources et la date de leur vérification.
+Huit comparatifs entre PALMI et Tactical RMM, TeamViewer, MeshCentral, RustDesk, NinjaOne, Medulla, NetLock RMM et Breeze. Chaque page cite ses sources et la date de leur vérification.
 
 ## Quel est votre besoin ?
 
@@ -1997,6 +1997,12 @@ Cinq comparatifs entre PALMI et Tactical RMM, TeamViewer, MeshCentral, RustDesk,
 - PALMI vs RustDesk : RustDesk (client et serveur libre) et PALMI sont sous AGPL-3.0. L'un est un logiciel de bureau à distance, l'autre un RMM multi-clients. Sources datées.
 
 - PALMI vs NinjaOne : Prix par appareil, code ouvert, hébergement : ce qui distingue PALMI (AGPL-3.0) de NinjaOne, et ce que NinjaOne fait de plus. Sources datées.
+
+- PALMI vs Medulla : Supervision, sauvegarde, multi-clients, licences AGPL-3.0 et GPLv3 : ce que documentent PALMI et Medulla, avec sources datées et limites des deux.
+
+- PALMI vs NetLock RMM : Supervision, correctifs, prise en main, code publié, hébergement : ce que documentent PALMI et NetLock RMM, avec sources datées et limites des deux.
+
+- PALMI vs Breeze : Supervision, sauvegarde, tickets, assistant IA, hébergement : ce que documentent PALMI et Breeze, avec sources datées et limites des deux.
 
 ---
 
@@ -3448,6 +3454,479 @@ Aux tarifs prévus à l'ouverture de l'offre hébergée (pas encore ouvert, list
 En auto-hébergement, disponible dès maintenant, sur le serveur de votre choix. L'offre hébergée par Pulse myIT, pas encore ouverte (liste d'attente SaaS), est prévue en France.
 
 Comparaison réalisée par Pulse myIT. Versions, offres, périmètres et sources indiqués ci-dessus ; dernière vérification d’ensemble des sources : 19/12/2026 ; seules les lignes datées du 24/12/2026 ont été relues à cette date. Les caractéristiques et tarifs peuvent évoluer. Les noms de produits cités servent à les identifier ; Pulse myIT n'est affilié à aucun des éditeurs cités. Signaler une erreur : hello@pulsemyit.fr.
+
+---
+
+# PALMI et Medulla : fonctions, licences et hébergement
+URL: {{SITE_URL}}/comparatifs/palmi-vs-medulla/
+
+Comparatif réalisé par Pulse myIT, éditeur de PALMI, en bêta. Sources consultées le 24/12/2026. Nous n'avons pas testé Medulla. Sa mention n'implique aucun partenariat.
+
+PALMI et Medulla sont deux logiciels libres de gestion de parc, édités en France et installables sur votre serveur. Medulla propose la supervision et les alertes, ainsi que le suivi des vulnérabilités. Dans l'offre mutualisée, la sauvegarde est exclue et les images système sont annoncées à venir. Son offre hébergée en France est déjà ouverte. PALMI est en bêta et ne propose ni supervision, ni alertes, ni sauvegarde. Il s'adresse à ceux qui veulent un terminal interactif et un bureau à distance dans le navigateur, des journaux Windows lus depuis la console et un assistant IA dont chaque script est validé par un humain.
+
+## PALMI et Medulla
+
+- Inventaire du parc : Oui : Oui : Inventaire : « recense automatiquement le matériel, les logiciels installés avec leur version et la configuration réseau »
+
+- Supervision et alertes : Non : Oui : Supervision : « 24 sondes prêtes à l'emploi » ; « Les alertes partent par courriel »
+
+- Bureau à distance : Oui : Oui (VNC, RDP) : Documentation : « CMD VNC RDP »
+
+- Accord de l'utilisateur : Oui, réglable par groupe : Oui en VNC, par défaut : Même page : « par défaut une demande d'autorisation est envoyé a l'utilisateur »
+
+- Terminal à distance : Oui (PowerShell, cmd, sh, Bash) : Oui (CMD sous Windows) : Même page. La console XMPP sert à des « commandes non interactives »
+
+- Scripts : Oui : Oui : Actions rapides : « des scripts ou des commandes spécifiques »
+
+- Déploiement de logiciels : Oui : Oui : Déploiement : « distribuer, installer ou désinstaller des applications »
+
+- Fenêtres de maintenance : Oui : Oui : Même page : « des fenêtres de maintenance ou des déclencheurs d'événement »
+
+- Correctifs Windows : Oui : Oui : Mises à jour : « détecte les KB applicables par poste »
+
+- Mises à jour Linux : Partiel (par paquets ou scripts, page correctifs) : Mentionnées, portée non précisée : Notes de version 5.6.6 : « Review updates module for Linux updates »
+
+- Vulnérabilités (CVE) : Non : Oui : Offre SaaS : « scoring CVSS, priorisation »
+
+- Sauvegarde des postes : Non : Oui, sauf SaaS mutualisé : Offre SaaS : mutualisé « Non disponible », dédié « Inclus (limite de 100 Go) »
+
+- Images système : Non : Oui, « À venir » en SaaS mutualisé : Offre SaaS
+
+- Android : Oui (agent) : Oui (MDM) : MDM : enrôlement, mode kiosque, prise en main de l'écran
+
+- Séparation par client : Oui (organisations) : Oui (entités) : Page MSP : « multi-entités avec cloisonnement logique »
+
+- Journal d'audit : Oui : Oui ; historique global « À venir » en mutualisé : Audits : « Chaque opération réalisée sur une machine est journalisée »
+
+- Journaux Windows dans la console : Oui : Non vérifié : Rien trouvé
+
+- Assistant IA (MCP) : Oui, un humain valide : Non vérifié : Rien trouvé sur les pages lues
+
+« Non vérifié » signifie que les sources consultées ne permettent pas de conclure à la présence ou à l'absence de cette fonction.
+
+## Conditions
+
+- Licence : AGPL-3.0, agent compris : Natsu indique dans ses CGV (22/09/2026) que Medulla est distribué sous GPLv3
+
+- Chez vous : Gratuit, sans limite d'appareils, Docker Compose : « Open source et sans abonnement » (script d'installation), script pour Debian 12 ; installation et support en complément
+
+- Hébergé en France : Prévu, pas encore ouvert : Ouvert, essai gratuit de 30 jours
+
+- Tarifs hébergés : PALMI Cloud n'est pas encore commercialisé : Par mois HT, 29 € pour 10 nœuds en mutualisé ou 169 € pour 100 en dédié, puis 1 € par nœud supplémentaire. L'équivalence entre nœud et appareil n'est pas établie
+
+- Maturité : Bêta, v1.0 prévue : Version 5.6.6 ; « plus de 100 000 postes » selon l'éditeur
+
+Sources des conditions, consultées le 24/12/2026 : Medulla, CGV (PDF) ; Medulla, offre SaaS ; Medulla, script d'installation ; Medulla, notes de version 5.6.6 ; Medulla, audits et reporting.
+
+## Fonctions documentées de Medulla selon vos besoins
+
+- Vous voulez la supervision et les alertes dans le même outil, ou la sauvegarde avec l'offre dédiée.
+- Vous préparez des postes à partir d'images système.
+- Vous voulez dès maintenant un service hébergé en France.
+- Vous utilisez déjà GLPI : Medulla y stocke son inventaire.
+
+## Fonctions documentées de PALMI selon vos besoins
+
+- Vous voulez un terminal interactif sur Windows, Linux et macOS depuis le navigateur.
+- Vous voulez brancher votre propre assistant IA, avec validation humaine de chaque script.
+- Vous lisez souvent les journaux d'événements Windows à distance.
+- Vous privilégiez la licence AGPL-3.0.
+
+## Sources de la colonne PALMI
+
+Pages du site PALMI copiées le 24/12/2026. Elles disent ce que PALMI documente ; ce ne sont pas des essais.
+
+- Inventaire du parc : inventaire : « système, matériel, disques, réseau et logiciels installés, remontés par l'agent »
+
+- Supervision et alertes : open source : « Pas de supervision ni d'alertes »
+
+- Bureau à distance : bureau à distance : « un appareil Windows, Linux, macOS ou Android depuis le navigateur »
+
+- Accord de l'utilisateur : bureau à distance : « Le consentement de l'utilisateur se règle par groupe d'appareils »
+
+- Terminal à distance : terminal : « un terminal PowerShell, cmd, sh ou Bash sur un appareil Windows, Linux ou macOS »
+
+- Transfert de fichiers : transfert : « parcourt ses dossiers, envoie et récupère des fichiers »
+
+- Scripts : scripts : « lance un script PowerShell, cmd, sh ou Bash sur un appareil, une sélection ou un groupe »
+
+- Tâches planifiées : tâches : « selon une récurrence cron »
+
+- Déploiement de logiciels : déploiement : « Les paquets MSI, EXE silencieux, winget, .deb et .rpm sont pris en charge »
+
+- Fenêtres de maintenance : fenêtres : « une plage horaire récurrente »
+
+- Correctifs Windows : correctifs : « liste les correctifs Windows en attente sur chaque poste »
+
+- Mises à jour Linux : déploiement et scripts : Pas de liste de mises à jour Linux ; paquets .deb et .rpm, ou scripts
+
+- Vulnérabilités (CVE), images système : aucune page : Recherche dans le code du dépôt le 24/12, sans résultat
+
+- Sauvegarde des postes, tickets : open source : « Ni ticketing ni CMDB non plus, ni sauvegarde ou antivirus managés »
+
+- Android : bureau à distance : Voir « Bureau à distance »
+
+- Séparation par client : MSP : « une organisation par client, cloisonnée »
+
+- Journal d'audit : audit : « le journal est en ajout seul »
+
+- Journaux Windows : journaux : « lit les journaux d'événements Windows d'un poste depuis la console »
+
+- Assistant IA dans la console : agents IA : PALMI expose un serveur MCP ; l'assistant est celui du client
+
+- Brancher son assistant (MCP) : agents IA : « rien ne s'exécute sans la validation d'un humain dans la console »
+
+- Gratuit chez soi : tarifs : « gratuit, illimité, toutes les fonctions incluses »
+
+- Offre hébergée : tarifs : « n'est pas encore ouvert »
+
+- Licence : dépôt : « GNU AFFERO GENERAL PUBLIC LICENSE »
+
+## Télécharger les agents PALMI
+
+Les agents PALMI 0.17.17 sont téléchargeables publiquement, sans compte, avec l'empreinte SHA-256 de chaque fichier. L'agent macOS n'est pas notarisé par Apple.
+
+- Windows x64 : https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.17
+- Windows arm64 : https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.17
+- Linux, paquets .deb et .rpm : https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.17
+- Linux x86_64, binaire : https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.17
+- Linux aarch64, binaire : https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.17
+- macOS (non notarisé) : https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.17
+- Android (APK) : https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.17
+
+## Questions fréquentes
+
+### PALMI remplace-t-il Medulla ?
+
+Pas si vous utilisez la supervision, la sauvegarde ou les images système : PALMI n'en propose aucune.
+
+### Combien coûte l'offre hébergée ?
+
+PALMI Cloud n'est pas encore commercialisé. Nous ne comparons donc pas les coûts hébergés.
+
+### Peut-on essayer les deux ?
+
+Oui, sur un poste de test. N'installez pas les deux agents sur un parc en production sans essai préalable.
+
+---
+
+# PALMI et NetLock RMM : fonctions, licences et hébergement
+URL: {{SITE_URL}}/comparatifs/palmi-vs-netlock-rmm/
+
+Comparatif réalisé par Pulse myIT, éditeur de PALMI, en bêta. Sources consultées le 24/12/2026. Nous n'avons pas testé NetLock RMM. Sa mention n'implique aucun partenariat.
+
+NetLock RMM est édité en Allemagne, PALMI en France. Les deux s'installent sur votre serveur. NetLock propose la supervision avec alertes, les correctifs Linux et macOS et les tickets. Son service hébergé est ouvert. PALMI est en bêta, sans supervision, ni alertes, ni tickets. Son serveur, sa console et son agent sont publiés sous AGPL-3.0. NetLock indique que son cœur reste sous AGPL et que le code de certaines fonctions n'est pas publié. Chez vous, PALMI est gratuit sans limite d'appareils.
+
+## PALMI et NetLock RMM
+
+- Inventaire du parc : Oui : Oui : Dépôt : « Software & hardware inventory »
+
+- Supervision et alertes : Non : Oui : Supervision : « 350+ Sensors »
+
+- Bureau à distance : Oui (Windows, Linux, macOS ; Android accompagné) : Oui (Windows, Linux, macOS, Android) : Dépôt : « remote control for Windows & Linux » ; Notes de version 3.3.0.11 (09/11/2026) : « Remote Screen Control for macOS and Android is now officially released » ; la page Mobiles indique encore pour Android : « Viewing only, with no remote control of the device »
+
+- Accord de l'utilisateur : Oui, réglable par groupe : Oui, en mode accompagné : Accès à distance : « either deny or allow »
+
+- Terminal à distance : Oui (PowerShell, cmd, sh, Bash) : Oui : Notes de version, 3.0.0.0 : « Real-Time Remote Shell »
+
+- Transfert de fichiers : Oui (Windows, Linux, macOS) : Oui : Accès à distance : « Download files Upload files »
+
+- Scripts et tâches planifiées : Oui : Oui : Automatisation : « Schedule and run scripts with PowerShell, Bash, Zsh, and Python »
+
+- Déploiement de logiciels : Oui : Oui : Déploiement : « install, uninstall, or update »
+
+- Fenêtres de maintenance : Oui : Oui : Dépôt : « smart maintenance windows »
+
+- Correctifs Windows : Oui : Oui : Correctifs : « managed in the same approval queue »
+
+- Mises à jour Linux : Partiel (par paquets ou scripts) : Oui : Dépôt : « Patch Windows, Linux, macOS & Docker »
+
+- Vulnérabilités (CVE) : Non : Non, annoncé : Correctifs : « Coming soon CVE cross-reference, on the roadmap »
+
+- Sauvegarde des postes : Non : Non vérifié : Rien trouvé
+
+- Images système : Non : Non vérifié : Rien trouvé
+
+- Tickets : Non : Oui : Tickets : « A ticket moves through five statuses »
+
+- Android : Oui (agent, prise en main accompagnée) : Oui (gestion et prise en main) : Mobiles : enrôlement par QR code ; prise en main, voir la ligne « Bureau à distance »
+
+- Séparation par client : Oui (organisations) : Oui : Multi-clients : « Keep client systems separate and secure »
+
+- Journal d'audit : Oui : Oui : Audit : « append-only record of everything operators do in the console »
+
+- Journaux Windows dans la console : Oui : Oui : Dépôt : « Windows Event Log viewer »
+
+- Assistant IA dans la console : Non : Oui : Notes de version 3.0.0.0 : « A pluggable LLM connector now sits inside the web console »
+
+- Brancher son propre assistant (MCP) : Oui, un humain valide : Non vérifié. La version 3.0.0.0 (05/05/2026) décrit un assistant intégré sans prise en charge du protocole MCP ; situation actuelle non vérifiée : Même note : « There is no separate Model Context Protocol server process »
+
+« Non vérifié » signifie que les sources consultées ne permettent pas de conclure à la présence ou à l'absence de cette fonction.
+
+## Conditions
+
+- Licence : AGPL-3.0, agent compris : NetLock indique que le cœur reste sous AGPL, que le code de certaines fonctions n'est pas publié et que d'autres parties sont accessibles sur demande
+
+- Chez vous : Gratuit, sans limite d'appareils : Gratuit jusqu'à 25 appareils ; ensuite 55 € par mois, appareils illimités
+
+- Hébergé par l'éditeur : Prévu en France, pas encore ouvert : Ouvert : Allemagne, Amérique du Nord, Australie ; essai de 14 jours
+
+- Tarifs hébergés : PALMI Cloud n'est pas encore commercialisé : Cloud dès 55 €/mois ; offre Professional pour 1 000 appareils ; offre Enterprise de 1 001 à 25 000 appareils, 55 € plus 0,06 € par appareil au-delà de 1 000, par mois
+
+- Taxes : Sans objet avant l'ouverture : Prix TTC affichés, même montant sans TVA facturée aux entreprises des autres pays de l'UE ayant un numéro de TVA valide
+
+- Maturité : Bêta, v1.0 prévue : Version 3.3.0.12 (novembre 2026)
+
+Sources des conditions, consultées le 24/12/2026 : NetLock RMM, tarifs ; NetLock RMM, dépôt (licence) ; NetLock RMM, notes de version.
+
+## Fonctions documentées de NetLock RMM selon vos besoins
+
+- Vous voulez la supervision, les alertes ou les tickets dans le même outil.
+- Vous gérez aussi les mises à jour de postes Linux et macOS.
+- Vous voulez une console en français ou dans l'une des huit autres langues proposées.
+- Vous voulez dès maintenant un service hébergé.
+
+## Fonctions documentées de PALMI selon vos besoins
+
+- Vous voulez lire, vérifier et modifier le code du serveur, de la console et de l'agent que vous utilisez.
+- Vous l'installez chez vous pour plus de 25 appareils sans payer d'abonnement.
+- Vous voulez brancher votre propre assistant IA, avec validation humaine de chaque script.
+
+## Sources de la colonne PALMI
+
+Pages du site PALMI copiées le 24/12/2026. Elles disent ce que PALMI documente ; ce ne sont pas des essais.
+
+- Inventaire du parc : inventaire : « système, matériel, disques, réseau et logiciels installés, remontés par l'agent »
+
+- Supervision et alertes : open source : « Pas de supervision ni d'alertes »
+
+- Bureau à distance : bureau à distance : « un appareil Windows, Linux, macOS ou Android depuis le navigateur »
+
+- Accord de l'utilisateur : bureau à distance : « Le consentement de l'utilisateur se règle par groupe d'appareils »
+
+- Terminal à distance : terminal : « un terminal PowerShell, cmd, sh ou Bash sur un appareil Windows, Linux ou macOS »
+
+- Transfert de fichiers : transfert : « parcourt ses dossiers, envoie et récupère des fichiers »
+
+- Scripts : scripts : « lance un script PowerShell, cmd, sh ou Bash sur un appareil, une sélection ou un groupe »
+
+- Tâches planifiées : tâches : « selon une récurrence cron »
+
+- Déploiement de logiciels : déploiement : « Les paquets MSI, EXE silencieux, winget, .deb et .rpm sont pris en charge »
+
+- Fenêtres de maintenance : fenêtres : « une plage horaire récurrente »
+
+- Correctifs Windows : correctifs : « liste les correctifs Windows en attente sur chaque poste »
+
+- Mises à jour Linux : déploiement et scripts : Pas de liste de mises à jour Linux ; paquets .deb et .rpm, ou scripts
+
+- Vulnérabilités (CVE), images système : aucune page : Recherche dans le code du dépôt le 24/12, sans résultat
+
+- Sauvegarde des postes, tickets : open source : « Ni ticketing ni CMDB non plus, ni sauvegarde ou antivirus managés »
+
+- Android : bureau à distance : Voir « Bureau à distance »
+
+- Séparation par client : MSP : « une organisation par client, cloisonnée »
+
+- Journal d'audit : audit : « le journal est en ajout seul »
+
+- Journaux Windows : journaux : « lit les journaux d'événements Windows d'un poste depuis la console »
+
+- Assistant IA dans la console : agents IA : PALMI expose un serveur MCP ; l'assistant est celui du client
+
+- Brancher son assistant (MCP) : agents IA : « rien ne s'exécute sans la validation d'un humain dans la console »
+
+- Gratuit chez soi : tarifs : « gratuit, illimité, toutes les fonctions incluses »
+
+- Offre hébergée : tarifs : « n'est pas encore ouvert »
+
+- Licence : dépôt : « GNU AFFERO GENERAL PUBLIC LICENSE »
+
+## Télécharger les agents PALMI
+
+Les agents PALMI 0.17.17 sont téléchargeables publiquement, sans compte, avec l'empreinte SHA-256 de chaque fichier. L'agent macOS n'est pas notarisé par Apple.
+
+- Windows x64 : https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.17
+- Windows arm64 : https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.17
+- Linux, paquets .deb et .rpm : https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.17
+- Linux x86_64, binaire : https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.17
+- Linux aarch64, binaire : https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.17
+- macOS (non notarisé) : https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.17
+- Android (APK) : https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.17
+
+## Questions fréquentes
+
+### NetLock RMM est-il libre ?
+
+NetLock indique que le cœur reste sous AGPL, que le code de certaines fonctions n'est pas publié et que d'autres parties sont accessibles sur demande.
+
+### Combien coûte l'offre hébergée ?
+
+PALMI Cloud n'est pas encore commercialisé. Nous ne comparons donc pas les coûts hébergés.
+
+### PALMI remplace-t-il NetLock RMM ?
+
+Pas si vous utilisez la supervision ou les tickets : PALMI n'en propose pas.
+
+---
+
+# PALMI et Breeze RMM : fonctions, licences et hébergement
+URL: {{SITE_URL}}/comparatifs/palmi-vs-breeze/
+
+Comparatif réalisé par Pulse myIT, éditeur de PALMI, en bêta. Sources consultées le 24/12/2026. Nous n'avons pas testé Breeze. Sa mention n'implique aucun partenariat.
+
+PALMI et le cœur communautaire de Breeze sont sous AGPL-3.0 et gratuits en auto-hébergement ; les deux acceptent un assistant IA externe par MCP. Breeze propose la supervision et les alertes, la sauvegarde, le suivi des vulnérabilités, les correctifs Linux, les tickets et la facturation. PALMI ne propose ni supervision, ni sauvegarde, ni tickets. Il est édité en France, prévoit un hébergement en France et propose un agent Android. La console de Breeze existe aussi en français, dans une traduction automatique en attente de relecture selon sa documentation. Le service hébergé de Breeze, édité aux États-Unis, est ouvert en bêta publique, avec une région dans l'UE.
+
+## PALMI et Breeze
+
+- Inventaire du parc : Oui : Oui : Logiciels
+
+- Supervision et alertes : Non : Oui : Moniteurs : « CPU above 90% for 15 minutes »
+
+- Bureau à distance : Oui, dans le navigateur : Oui, avec l'application Breeze Viewer : Accès à distance : « Remote desktop sessions use WebRTC »
+
+- Accord de l'utilisateur : Oui, réglable par groupe : Oui, réglable : Même page : « Off / Notify / Consent »
+
+- Terminal à distance : Oui (PowerShell, cmd, sh, Bash) : Oui : Même page : « It is a PTY session on the device »
+
+- Transfert de fichiers : Oui (Windows, Linux, macOS) : Oui : Même page : « handled by the device Files tab »
+
+- Scripts et tâches planifiées : Oui : Oui : Scripts : « on a schedule via Automations »
+
+- Déploiement de logiciels : Oui : Oui : Logiciels : « MSI, EXE, DMG, DEB, PKG »
+
+- Fenêtres de maintenance : Oui : Oui, logique différente : Maintenance : alertes, correctifs et scripts sont « selectively suppressed » pendant la plage
+
+- Correctifs Windows : Oui : Oui : Correctifs
+
+- Mises à jour Linux : Partiel (par paquets ou scripts) : Oui : Même page : « apt (Debian, Ubuntu) or dnf/yum »
+
+- Vulnérabilités (CVE) : Non : Oui : Vulnérabilités : « finds the known security flaws (CVEs) »
+
+- Sauvegarde des postes : Non : Oui : Sauvegarde : « Back up selected directories »
+
+- Images système : Non : Oui ; restauration complète en bêta : Même page : « Full system state capture » ; « Bare Metal Recovery Beta »
+
+- Tickets : Non : Oui : Dépôt : « one ticket queue »
+
+- Android : Oui (agent) : Non vérifié : Rien trouvé sur un agent pour appareils Android ; l'application mobile sert aux techniciens
+
+- Séparation par client : Oui (organisations) : Oui : Partenaires : partenaire, organisation, site
+
+- Journal d'audit : Oui : Oui : Journaux : « record every significant action »
+
+- Journaux Windows dans la console : Oui : Oui : Même page : « Collect OS-level event logs from managed devices »
+
+- Assistant IA dans la console : Non : Oui : IA
+
+- Brancher son propre assistant (MCP) : Oui, un humain valide : Oui. Les actions de niveau 3 sont bloquées par défaut. Une option permet de demander une validation humaine, avec des exceptions configurables pour certains comptes : MCP : « 100+ callable operations » ; « By default a Tier 3 tools/call is refused »
+
+« Non vérifié » signifie que les sources consultées ne permettent pas de conclure à la présence ou à l'absence de cette fonction.
+
+## Conditions
+
+- Licence : AGPL-3.0, agent compris : Le code hors dossier ee/ relève de l'AGPL-3.0. Le dossier ee/ relève de la licence commerciale Breeze
+
+- Chez vous : Gratuit, sans limite d'appareils : « $0 forever », appareils et techniciens illimités ; support en option. Seul le cœur communautaire est présenté ici comme gratuit en auto-hébergement
+
+- Hébergé par l'éditeur : Prévu en France, pas encore ouvert : Ouvert en bêta publique, régions États-Unis et UE
+
+- Tarifs hébergés : PALMI Cloud n'est pas encore commercialisé : Breeze Cloud, en bêta publique, facture en USD HT par mois : 199 USD sous 50 appareils, puis 4 USD par appareil, 3 dès 1 000 et 2,50 dès 2 500 pour tout le parc
+
+- Compris dans l'offre hébergée : À préciser à l'ouverture : Tickets, facturation et support ; stockage des sauvegardes et consommation IA en supplément
+
+- Maturité : Bêta, v1.0 prévue : Version 0.133.0 (décembre 2026)
+
+Sources des conditions, consultées le 24/12/2026 : Breeze, tarifs ; Breeze, dépôt ; Breeze, versions publiées ; Breeze, réglages régionaux.
+
+## Fonctions documentées de Breeze selon vos besoins
+
+- Vous voulez supervision, sauvegarde, tickets et facturation dans un seul outil.
+- Vous suivez les vulnérabilités de vos postes.
+- Vous voulez un assistant IA déjà intégré à la console.
+
+## Fonctions documentées de PALMI selon vos besoins
+
+- Vous voulez un éditeur français et, à terme, un hébergement en France.
+- Vous gérez aussi des appareils Android.
+- Vous voulez prendre la main depuis le navigateur, sans application à installer côté technicien.
+- Vous cherchez l'inventaire, la prise en main, les scripts et les correctifs Windows.
+
+## Sources de la colonne PALMI
+
+Pages du site PALMI copiées le 24/12/2026. Elles disent ce que PALMI documente ; ce ne sont pas des essais.
+
+- Inventaire du parc : inventaire : « système, matériel, disques, réseau et logiciels installés, remontés par l'agent »
+
+- Supervision et alertes : open source : « Pas de supervision ni d'alertes »
+
+- Bureau à distance : bureau à distance : « un appareil Windows, Linux, macOS ou Android depuis le navigateur »
+
+- Accord de l'utilisateur : bureau à distance : « Le consentement de l'utilisateur se règle par groupe d'appareils »
+
+- Terminal à distance : terminal : « un terminal PowerShell, cmd, sh ou Bash sur un appareil Windows, Linux ou macOS »
+
+- Transfert de fichiers : transfert : « parcourt ses dossiers, envoie et récupère des fichiers »
+
+- Scripts : scripts : « lance un script PowerShell, cmd, sh ou Bash sur un appareil, une sélection ou un groupe »
+
+- Tâches planifiées : tâches : « selon une récurrence cron »
+
+- Déploiement de logiciels : déploiement : « Les paquets MSI, EXE silencieux, winget, .deb et .rpm sont pris en charge »
+
+- Fenêtres de maintenance : fenêtres : « une plage horaire récurrente »
+
+- Correctifs Windows : correctifs : « liste les correctifs Windows en attente sur chaque poste »
+
+- Mises à jour Linux : déploiement et scripts : Pas de liste de mises à jour Linux ; paquets .deb et .rpm, ou scripts
+
+- Vulnérabilités (CVE), images système : aucune page : Recherche dans le code du dépôt le 24/12, sans résultat
+
+- Sauvegarde des postes, tickets : open source : « Ni ticketing ni CMDB non plus, ni sauvegarde ou antivirus managés »
+
+- Android : bureau à distance : Voir « Bureau à distance »
+
+- Séparation par client : MSP : « une organisation par client, cloisonnée »
+
+- Journal d'audit : audit : « le journal est en ajout seul »
+
+- Journaux Windows : journaux : « lit les journaux d'événements Windows d'un poste depuis la console »
+
+- Assistant IA dans la console : agents IA : PALMI expose un serveur MCP ; l'assistant est celui du client
+
+- Brancher son assistant (MCP) : agents IA : « rien ne s'exécute sans la validation d'un humain dans la console »
+
+- Gratuit chez soi : tarifs : « gratuit, illimité, toutes les fonctions incluses »
+
+- Offre hébergée : tarifs : « n'est pas encore ouvert »
+
+- Licence : dépôt : « GNU AFFERO GENERAL PUBLIC LICENSE »
+
+## Télécharger les agents PALMI
+
+Les agents PALMI 0.17.17 sont téléchargeables publiquement, sans compte, avec l'empreinte SHA-256 de chaque fichier. L'agent macOS n'est pas notarisé par Apple.
+
+- Windows x64 : https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.17
+- Windows arm64 : https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.17
+- Linux, paquets .deb et .rpm : https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.17
+- Linux x86_64, binaire : https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.17
+- Linux aarch64, binaire : https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.17
+- macOS (non notarisé) : https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.17
+- Android (APK) : https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.17
+
+## Questions fréquentes
+
+### Les deux sont-ils libres ?
+
+PALMI est sous AGPL-3.0. Chez Breeze, le code hors dossier ee/ relève de l'AGPL-3.0 et le dossier ee/ d'une licence commerciale.
+
+### Combien coûte l'offre hébergée ?
+
+PALMI Cloud n'est pas encore commercialisé. Nous ne comparons donc pas les coûts hébergés.
+
+### PALMI remplace-t-il Breeze ?
+
+Pas si vous utilisez la supervision, la sauvegarde ou les tickets : PALMI n'en propose pas.
 
 ---
 
@@ -5423,7 +5902,7 @@ Android blocks accessibility services for apps installed from a file: allow rest
 # PALMI next to other tools.
 URL: {{SITE_URL}}/en/compare/
 
-Five comparisons between PALMI and Tactical RMM, TeamViewer, MeshCentral, RustDesk, and NinjaOne. Each page cites its sources and the date they were checked.
+Eight comparisons between PALMI and Tactical RMM, TeamViewer, MeshCentral, RustDesk, NinjaOne, Medulla, NetLock RMM and Breeze. Each page cites its sources and the date they were checked.
 
 ## What do you need?
 
@@ -5446,6 +5925,12 @@ Five comparisons between PALMI and Tactical RMM, TeamViewer, MeshCentral, RustDe
 - PALMI vs RustDesk : RustDesk (client and OSS server) and PALMI are AGPL-3.0. One is remote desktop software, the other a multi-tenant RMM. Dated sources inside.
 
 - PALMI vs NinjaOne : Per-device pricing, open code, hosting: how PALMI (AGPL-3.0) differs from NinjaOne, and what NinjaOne does that PALMI does not. Dated sources.
+
+- PALMI vs Medulla : Monitoring, backup, multi-tenancy, AGPL-3.0 and GPLv3 licenses: what PALMI and Medulla document, with dated sources and the limits of both.
+
+- PALMI vs NetLock RMM : Monitoring, patching, remote control, published code, hosting: what PALMI and NetLock RMM document, with dated sources and the limits of both.
+
+- PALMI vs Breeze : Monitoring, backup, tickets, AI assistant, hosting: what PALMI and Breeze document, with dated sources and the limits of both.
 
 ---
 
@@ -6912,3 +7397,452 @@ At the prices planned for the launch of the hosted offer (not yet open, SaaS wai
 When self-hosted, available now, on the server of your choice. The service hosted by Pulse myIT, not yet open (SaaS waiting list), is planned in France.
 
 Comparison prepared by Pulse myIT. Versions, plans, scope and sources are identified above; all sources last checked together on 19 December 2026; only the lines dated 24/12/2026 were rechecked on that date. Features and prices may change. Product names are used for identification; Pulse myIT is not affiliated with any of the vendors named. Report an error: hello@pulsemyit.fr.
+
+---
+
+# PALMI and Medulla: features, licenses and hosting
+URL: {{SITE_URL}}/en/compare/palmi-vs-medulla/
+
+Comparison written by Pulse myIT, the publisher of PALMI, which is in beta. Sources checked on 24 December 2026. We have not tested Medulla. Mentioning it does not imply any partnership.
+
+PALMI and Medulla are two open-source fleet management tools, published in France and installable on your own server. Medulla offers monitoring and alerts, as well as vulnerability tracking. In its shared hosted plan, backup is not included and system images are announced as coming. Its hosted offer in France is already open. PALMI is in beta and offers no monitoring, alerts or backup. It suits people who want an interactive terminal and a remote desktop in the browser, Windows event logs read from the console, and an AI assistant whose every script is approved by a person.
+
+## PALMI and Medulla
+
+- Fleet inventory : Yes : Yes : Inventory: recense automatiquement le matériel, les logiciels installés avec leur version et la configuration réseau
+
+- Monitoring and alerts : No : Yes : Monitoring: 24 sondes prêtes à l'emploi; Les alertes partent par courriel
+
+- Remote desktop : Yes : Yes (VNC, RDP) : Documentation: “CMD VNC RDP”
+
+- User consent : Yes, set per group : Yes with VNC, by default : Same page: par défaut une demande d'autorisation est envoyé a l'utilisateur
+
+- Remote terminal : Yes (PowerShell, cmd, sh, Bash) : Yes (CMD on Windows) : Same page. The XMPP console is used for commandes non interactives
+
+- Scripts : Yes : Yes : Quick actions: des scripts ou des commandes spécifiques
+
+- Software deployment : Yes : Yes : Deployment: distribuer, installer ou désinstaller des applications
+
+- Maintenance windows : Yes : Yes : Same page: des fenêtres de maintenance ou des déclencheurs d'événement
+
+- Windows updates : Yes : Yes : Updates: détecte les KB applicables par poste
+
+- Linux updates : Partial (through packages or scripts, updates page) : Mentioned, scope not specified : Release notes 5.6.6: “Review updates module for Linux updates”
+
+- Vulnerabilities (CVE) : No : Yes : SaaS offer: scoring CVSS, priorisation
+
+- Device backup : No : Yes, except in the shared hosted plan : SaaS offer: shared Non disponible, dedicated Inclus (limite de 100 Go)
+
+- System images : No : Yes, announced as coming in the shared hosted plan : SaaS offer
+
+- Android : Yes (agent) : Yes (MDM) : MDM: enrollment, kiosk mode, screen control
+
+- Separation per customer : Yes (organizations) : Yes (entities) : MSP page: multi-entités avec cloisonnement logique
+
+- Audit log : Yes : Yes; global history announced as coming in the shared hosted plan : Audits: Chaque opération réalisée sur une machine est journalisée
+
+- Windows event logs in the console : Yes : Not verified : Nothing found
+
+- AI assistant (MCP) : Yes, approved by a person : Not verified : Nothing found on the pages read
+
+"Not verified" means that the sources we checked do not allow us to conclude whether the feature exists or not.
+
+## Terms
+
+- License : AGPL-3.0, agent included : Natsu states in its terms of sale (22 September 2026) that Medulla is distributed under GPLv3
+
+- On your server : Free, no device limit, Docker Compose : Usable without a subscription (install script), script for Debian 12; installation and support as extras
+
+- Hosted in France : Planned, not open yet : Open, 30-day free trial
+
+- Hosted prices : PALMI Cloud is not on sale yet : Per month excl. VAT: €29 for 10 nodes (shared) or €169 for 100 (dedicated), then €1 per extra node. Whether a node equals a device is not established
+
+- Maturity : Beta, v1.0 planned : Version 5.6.6; more than 100,000 workstations according to the publisher
+
+Sources for the terms, checked on 24 December 2026: Medulla, terms of sale (PDF); Medulla, SaaS offer; Medulla, install script; Medulla, release notes 5.6.6; Medulla, audits and reporting.
+
+## Documented Medulla features, by need
+
+- You want monitoring and alerts in the same tool, or backup with the dedicated plan.
+- You prepare workstations from system images.
+- You want a service hosted in France now.
+- You already use GLPI: Medulla stores its inventory there.
+
+## Documented PALMI features, by need
+
+- You want an interactive terminal on Windows, Linux and macOS from the browser.
+- You want to connect your own AI assistant, with a person approving each script.
+- You often read Windows event logs remotely.
+- You prefer the AGPL-3.0 license.
+
+## Sources for the PALMI column
+
+Pages of the PALMI site copied on 24 December 2026. They state what PALMI documents; they are not tests.
+
+- Fleet inventory : inventory : See the page
+
+- Monitoring and alerts : open source : Not provided
+
+- Remote desktop and user consent : remote desktop : See the page
+
+- Remote terminal : remote terminal : See the page
+
+- File transfer : file transfer : See the page
+
+- Scripts : scripts : See the page
+
+- Scheduled tasks : scheduled tasks : See the page
+
+- Software deployment : software deployment : Windows and Linux
+
+- Maintenance windows : maintenance windows : See the page
+
+- Windows updates : Windows updates : See the page
+
+- Linux updates : software deployment and scripts : No list of pending Linux updates; .deb and .rpm packages, or scripts
+
+- Vulnerabilities (CVE), system images : no page : Search of the repository code on 24 December, nothing found
+
+- Device backup, tickets : open source : Not provided
+
+- Separation per customer : MSP : See the page
+
+- Audit log : audit log : See the page
+
+- Windows event logs : event logs : See the page
+
+- AI assistant : AI agents : PALMI exposes an MCP server; the assistant is the customer’s
+
+- Free on your server, hosted offer : pricing : See the page
+
+- License : repository : AGPL-3.0
+
+## Download the PALMI agents
+
+PALMI 0.17.17 agents are publicly downloadable, with no account, with the SHA-256 fingerprint of each file. The macOS agent is not notarized by Apple.
+
+- Windows x64: https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.17
+- Windows arm64: https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.17
+- Linux .deb and .rpm packages: https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.17
+- Linux x86_64 binary: https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.17
+- Linux aarch64 binary: https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.17
+- macOS (not notarized): https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.17
+- Android (APK): https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.17
+
+## FAQ
+
+### Does PALMI replace Medulla?
+
+Not if you use monitoring, backup or system images: PALMI offers none of them.
+
+### How much does the hosted offer cost?
+
+PALMI Cloud is not on sale yet, so we do not compare hosted costs.
+
+### Can I try both?
+
+Yes, on a test machine. Do not install both agents on a production fleet without testing first.
+
+---
+
+# PALMI and NetLock RMM: features, licenses and hosting
+URL: {{SITE_URL}}/en/compare/palmi-vs-netlock-rmm/
+
+Comparison written by Pulse myIT, the publisher of PALMI, which is in beta. Sources checked on 24 December 2026. We have not tested NetLock RMM. Mentioning it does not imply any partnership.
+
+NetLock RMM is published in Germany, PALMI in France. Both install on your own server. NetLock offers monitoring with alerts, Linux and macOS patching, and tickets. Its hosted service is open. PALMI is in beta, with no monitoring, alerts or tickets. Its server, console and agent are published under AGPL-3.0. NetLock states that its core stays under the AGPL and that the source of some features is not published. On your own server, PALMI is free with no device limit.
+
+## PALMI and NetLock RMM
+
+- Fleet inventory : Yes : Yes : Repository: “Software & hardware inventory”
+
+- Monitoring and alerts : No : Yes : Monitoring: “350+ Sensors”
+
+- Remote desktop : Yes (Windows, Linux, macOS; attended on Android) : Yes (Windows, Linux, macOS, Android) : Repository: “remote control for Windows & Linux”; release notes 3.3.0.11 (9 November 2026): “Remote Screen Control for macOS and Android is now officially released”; the mobile devices page still states for Android: “Viewing only, with no remote control of the device”
+
+- User consent : Yes, set per group : Yes, in attended mode : Remote access: “either deny or allow”
+
+- Remote terminal : Yes (PowerShell, cmd, sh, Bash) : Yes : Release notes, 3.0.0.0: “Real-Time Remote Shell”
+
+- File transfer : Yes (Windows, Linux, macOS) : Yes : Remote access: “Download files Upload files”
+
+- Scripts and scheduled tasks : Yes : Yes : Automation: “Schedule and run scripts with PowerShell, Bash, Zsh, and Python”
+
+- Software deployment : Yes : Yes : Deployment: “install, uninstall, or update”
+
+- Maintenance windows : Yes : Yes : Repository: “smart maintenance windows”
+
+- Windows updates : Yes : Yes : Patching: “managed in the same approval queue”
+
+- Linux updates : Partial (through packages or scripts) : Yes : Repository: “Patch Windows, Linux, macOS & Docker”
+
+- Vulnerabilities (CVE) : No : No, announced : Patching: “Coming soon CVE cross-reference, on the roadmap”
+
+- Device backup : No : Not verified : Nothing found
+
+- System images : No : Not verified : Nothing found
+
+- Tickets : No : Yes : Tickets: “A ticket moves through five statuses”
+
+- Android : Yes (agent, attended remote control) : Yes (management and remote control) : Mobile devices: QR code enrollment; for remote control, see the “Remote desktop” line
+
+- Separation per customer : Yes (organizations) : Yes : Multi-tenancy: “Keep client systems separate and secure”
+
+- Audit log : Yes : Yes : Auditing: “append-only record of everything operators do in the console”
+
+- Windows event logs in the console : Yes : Yes : Repository: “Windows Event Log viewer”
+
+- AI assistant in the console : No : Yes : Release notes 3.0.0.0: “A pluggable LLM connector now sits inside the web console”
+
+- Connect your own assistant (MCP) : Yes, approved by a person : Not verified. Version 3.0.0.0 (5 May 2026) describes a built-in assistant without support for the MCP protocol; current status not verified : Same note: “There is no separate Model Context Protocol server process”
+
+"Not verified" means that the sources we checked do not allow us to conclude whether the feature exists or not.
+
+## Terms
+
+- License : AGPL-3.0, agent included : NetLock states that the core stays under the AGPL, that the source of some features is not published and that other parts are available on request
+
+- On your server : Free, no device limit : Free up to 25 devices; then €55 per month, unlimited devices
+
+- Hosted by the publisher : Planned in France, not open yet : Open: Germany, North America, Australia; 14-day trial
+
+- Hosted prices : PALMI Cloud is not on sale yet : Cloud from €55 per month; Professional plan for 1,000 devices; Enterprise plan from 1,001 to 25,000 devices, €55 plus €0.06 per device above 1,000 per month
+
+- Taxes : Not applicable before launch : Prices shown include VAT; businesses in other EU countries with a valid VAT number pay the same amount without VAT
+
+- Maturity : Beta, v1.0 planned : Version 3.3.0.12 (November 2026)
+
+Sources for the terms, checked on 24 December 2026: NetLock RMM, pricing; NetLock RMM, repository (license); NetLock RMM, release notes.
+
+## Documented NetLock RMM features, by need
+
+- You want monitoring, alerts or tickets in the same tool.
+- You also manage updates on Linux and macOS computers.
+- You want a console available in nine languages.
+- You want a hosted service now.
+
+## Documented PALMI features, by need
+
+- You want to read, check and modify the code of the server, console and agent you use.
+- You install it on your own server for more than 25 devices without paying a subscription.
+- You want to connect your own AI assistant, with a person approving each script.
+
+## Sources for the PALMI column
+
+Pages of the PALMI site copied on 24 December 2026. They state what PALMI documents; they are not tests.
+
+- Fleet inventory : inventory : See the page
+
+- Monitoring and alerts : open source : Not provided
+
+- Remote desktop and user consent : remote desktop : See the page
+
+- Remote terminal : remote terminal : See the page
+
+- File transfer : file transfer : See the page
+
+- Scripts : scripts : See the page
+
+- Scheduled tasks : scheduled tasks : See the page
+
+- Software deployment : software deployment : Windows and Linux
+
+- Maintenance windows : maintenance windows : See the page
+
+- Windows updates : Windows updates : See the page
+
+- Linux updates : software deployment and scripts : No list of pending Linux updates; .deb and .rpm packages, or scripts
+
+- Vulnerabilities (CVE), system images : no page : Search of the repository code on 24 December, nothing found
+
+- Device backup, tickets : open source : Not provided
+
+- Separation per customer : MSP : See the page
+
+- Audit log : audit log : See the page
+
+- Windows event logs : event logs : See the page
+
+- AI assistant : AI agents : PALMI exposes an MCP server; the assistant is the customer’s
+
+- Free on your server, hosted offer : pricing : See the page
+
+- License : repository : AGPL-3.0
+
+## Download the PALMI agents
+
+PALMI 0.17.17 agents are publicly downloadable, with no account, with the SHA-256 fingerprint of each file. The macOS agent is not notarized by Apple.
+
+- Windows x64: https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.17
+- Windows arm64: https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.17
+- Linux .deb and .rpm packages: https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.17
+- Linux x86_64 binary: https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.17
+- Linux aarch64 binary: https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.17
+- macOS (not notarized): https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.17
+- Android (APK): https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.17
+
+## FAQ
+
+### Is NetLock RMM open source?
+
+NetLock states that the core stays under the AGPL, that the source of some features is not published and that other parts are available on request.
+
+### How much does the hosted offer cost?
+
+PALMI Cloud is not on sale yet, so we do not compare hosted costs.
+
+### Does PALMI replace NetLock RMM?
+
+Not if you use monitoring or tickets: PALMI offers neither.
+
+---
+
+# PALMI and Breeze RMM: features, licenses and hosting
+URL: {{SITE_URL}}/en/compare/palmi-vs-breeze/
+
+Comparison written by Pulse myIT, the publisher of PALMI, which is in beta. Sources checked on 24 December 2026. We have not tested Breeze. Mentioning it does not imply any partnership.
+
+PALMI and the community core of Breeze are both under AGPL-3.0 and free to self-host; both accept an external AI assistant through MCP. Breeze offers monitoring and alerts, backup, vulnerability tracking, Linux patching, tickets and billing. PALMI offers no monitoring, backup or tickets. It is published in France, plans hosting in France and offers an Android agent. The Breeze console also exists in French, in a machine translation awaiting review according to its documentation. The hosted service of Breeze, published in the United States, is open in public beta, with a region in the EU.
+
+## PALMI and Breeze
+
+- Fleet inventory : Yes : Yes : Software
+
+- Monitoring and alerts : No : Yes : Monitors: “CPU above 90% for 15 minutes”
+
+- Remote desktop : Yes, in the browser : Yes, with the Breeze Viewer application : Remote access: “Remote desktop sessions use WebRTC”
+
+- User consent : Yes, set per group : Yes, configurable : Same page: “Off / Notify / Consent”
+
+- Remote terminal : Yes (PowerShell, cmd, sh, Bash) : Yes : Same page: “It is a PTY session on the device”
+
+- File transfer : Yes (Windows, Linux, macOS) : Yes : Same page: “handled by the device Files tab”
+
+- Scripts and scheduled tasks : Yes : Yes : Scripts: “on a schedule via Automations”
+
+- Software deployment : Yes : Yes : Software: “MSI, EXE, DMG, DEB, PKG”
+
+- Maintenance windows : Yes : Yes, different logic: alerts, patching and scripts are suppressed during the window : Maintenance: “selectively suppressed”
+
+- Windows updates : Yes : Yes : Patching
+
+- Linux updates : Partial (through packages or scripts) : Yes : Same page: “apt (Debian, Ubuntu) or dnf/yum”
+
+- Vulnerabilities (CVE) : No : Yes : Vulnerabilities: “finds the known security flaws (CVEs)”
+
+- Device backup : No : Yes : Backup: “Back up selected directories”
+
+- System images : No : Yes; bare metal recovery in beta : Same page: “Full system state capture”; “Bare Metal Recovery Beta”
+
+- Tickets : No : Yes : Repository: “one ticket queue”
+
+- Android : Yes (agent) : Not verified (the mobile app is for technicians) : Nothing found about an agent for Android devices; the mobile app is for technicians
+
+- Separation per customer : Yes (organizations) : Yes : Partners: partner, organization, site
+
+- Audit log : Yes : Yes : Audit logs: “record every significant action”
+
+- Windows event logs in the console : Yes : Yes : Same page: “Collect OS-level event logs from managed devices”
+
+- AI assistant in the console : No : Yes : AI
+
+- Connect your own assistant (MCP) : Yes, approved by a person : Yes. Tier 3 actions are blocked by default. An option lets a person approve them, with configurable exceptions for some accounts : MCP: “100+ callable operations”; “By default a Tier 3 tools/call is refused”
+
+"Not verified" means that the sources we checked do not allow us to conclude whether the feature exists or not.
+
+## Terms
+
+- License : AGPL-3.0, agent included : Code outside the ee/ folder is under AGPL-3.0. The ee/ folder is under the Breeze Commercial License
+
+- On your server : Free, no device limit : “$0 forever”, unlimited devices and technicians; optional support. Only the community core is described here as free to self-host
+
+- Hosted by the publisher : Planned in France, not open yet : Open in public beta, US and EU regions
+
+- Hosted prices : PALMI Cloud is not on sale yet : Breeze Cloud, in public beta, bills in USD excl. tax per month: $199 under 50 devices, then $4 per device, $3 from 1,000 and $2.50 from 2,500 for the whole fleet
+
+- Included in the hosted offer : To be specified at launch : Tickets, billing and support; backup storage and AI usage are extra
+
+- Maturity : Beta, v1.0 planned : Version 0.133.0 (December 2026)
+
+Sources for the terms, checked on 24 December 2026: Breeze, pricing; Breeze, repository; Breeze, published releases; Breeze, regional settings.
+
+## Documented Breeze features, by need
+
+- You want monitoring, backup, tickets and billing in a single tool.
+- You track vulnerabilities on your computers.
+- You want an AI assistant already built into the console.
+
+## Documented PALMI features, by need
+
+- You want a French publisher and, in time, hosting in France.
+- You also manage Android devices.
+- You want to take control from the browser, with no application to install on the technician’s side.
+- You need inventory, remote control, scripts and Windows updates.
+
+## Sources for the PALMI column
+
+Pages of the PALMI site copied on 24 December 2026. They state what PALMI documents; they are not tests.
+
+- Fleet inventory : inventory : See the page
+
+- Monitoring and alerts : open source : Not provided
+
+- Remote desktop and user consent : remote desktop : See the page
+
+- Remote terminal : remote terminal : See the page
+
+- File transfer : file transfer : See the page
+
+- Scripts : scripts : See the page
+
+- Scheduled tasks : scheduled tasks : See the page
+
+- Software deployment : software deployment : Windows and Linux
+
+- Maintenance windows : maintenance windows : See the page
+
+- Windows updates : Windows updates : See the page
+
+- Linux updates : software deployment and scripts : No list of pending Linux updates; .deb and .rpm packages, or scripts
+
+- Vulnerabilities (CVE), system images : no page : Search of the repository code on 24 December, nothing found
+
+- Device backup, tickets : open source : Not provided
+
+- Separation per customer : MSP : See the page
+
+- Audit log : audit log : See the page
+
+- Windows event logs : event logs : See the page
+
+- AI assistant : AI agents : PALMI exposes an MCP server; the assistant is the customer’s
+
+- Free on your server, hosted offer : pricing : See the page
+
+- License : repository : AGPL-3.0
+
+## Download the PALMI agents
+
+PALMI 0.17.17 agents are publicly downloadable, with no account, with the SHA-256 fingerprint of each file. The macOS agent is not notarized by Apple.
+
+- Windows x64: https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.17
+- Windows arm64: https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.17
+- Linux .deb and .rpm packages: https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.17
+- Linux x86_64 binary: https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.17
+- Linux aarch64 binary: https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.17
+- macOS (not notarized): https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.17
+- Android (APK): https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.17
+
+## FAQ
+
+### Are both open source?
+
+PALMI is under AGPL-3.0. In Breeze, code outside the ee/ folder is under AGPL-3.0 and the ee/ folder is under a commercial license.
+
+### How much does the hosted offer cost?
+
+PALMI Cloud is not on sale yet, so we do not compare hosted costs.
+
+### Does PALMI replace Breeze?
+
+Not if you use monitoring, backup or tickets: PALMI offers none of them.

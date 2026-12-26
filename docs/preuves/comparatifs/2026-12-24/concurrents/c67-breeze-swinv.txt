@@ -1,0 +1,6 @@
+Source : https://docs.breezermm.com/features/software-inventory/
+Relevé : 24/12/2026
+SHA-256 de l'original : 6c41f7aa555c0cc6d5a6bae411074ceb47f9d0fb58df023e5443e6a821456732
+Passages cités (original complet conservé hors du dépôt) :
+
+MSI, EXE, DMG, DEB, PKG

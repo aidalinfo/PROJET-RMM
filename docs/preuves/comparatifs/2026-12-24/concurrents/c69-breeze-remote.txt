@@ -1,0 +1,12 @@
+Source : https://docs.breezermm.com/features/remote-access/
+Relevé : 24/12/2026
+SHA-256 de l'original : 5e04d7f1ee8915d44055366c511d58fdb50188f4401ee8d1409120178116f78c
+Passages cités (original complet conservé hors du dépôt) :
+
+Remote desktop sessions use WebRTC
+
+Off / Notify / Consent
+
+It is a PTY session on the device
+
+handled by the device Files tab

@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PALMI and Medulla: features, licenses and hosting</title>
+<meta name="description" content="Monitoring, backup, multi-tenancy, AGPL-3.0 and GPLv3 licenses: what PALMI and Medulla document, with dated sources and the limits of both.">
+<meta name="theme-color" content="#2b0e34">
+<!-- Page générée par site/generer.mjs (issue #178) : se modifie dans site/, jamais ici. -->
+<link rel="canonical" href="{{SITE_URL}}/en/compare/palmi-vs-medulla/">
+<link rel="alternate" hreflang="fr" href="{{SITE_URL}}/comparatifs/palmi-vs-medulla/">
+<link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/compare/palmi-vs-medulla/">
+<link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/comparatifs/palmi-vs-medulla/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PALMI">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta property="og:url" content="{{SITE_URL}}/en/compare/palmi-vs-medulla/">
+<meta property="og:title" content="PALMI and Medulla: features, licenses and hosting">
+<meta property="og:description" content="Monitoring, backup, multi-tenancy, AGPL-3.0 and GPLv3 licenses: what PALMI and Medulla document, with dated sources and the limits of both.">
+<meta property="og:image" content="{{SITE_URL}}/partage/palmi-en.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="PALMI, Your infrastructure, in hand. Open-source software under AGPL-3.0.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="PALMI and Medulla: features, licenses and hosting">
+<meta name="twitter:description" content="Monitoring, backup, multi-tenancy, AGPL-3.0 and GPLv3 licenses: what PALMI and Medulla document, with dated sources and the limits of both.">
+<meta name="twitter:image" content="{{SITE_URL}}/partage/palmi-en.png">
+<meta name="twitter:image:alt" content="PALMI, Your infrastructure, in hand. Open-source software under AGPL-3.0.">
+<link rel="icon" href="/palmi-tuile.svg" type="image/svg+xml">
+<link rel="preload" href="/vendor/fonts/geist/fonts/geist-sans/Geist-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/vendor/fonts/geist/fonts/geist-sans/Geist-Medium.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/palmi.css">
+<link rel="stylesheet" href="/site.css">
+<script src="/site.js" defer></script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"{{SITE_URL}}/#editeur","name":"Pulse myIT","legalName":"PULSE MYIT","url":"https://www.pulsemyit.fr","email":"hello@pulsemyit.fr","sameAs":["https://github.com/pulsemyit","https://github.com/pulsemyit/Palmi"],"address":{"@type":"PostalAddress","streetAddress":"38 route de Saint-Hilaire","postalCode":"44190","addressLocality":"Clisson","addressCountry":"FR"}},{"@type":"WebSite","@id":"{{SITE_URL}}/#site","url":"{{SITE_URL}}/","name":"PALMI","inLanguage":["fr","en"],"publisher":{"@id":"{{SITE_URL}}/#editeur"}},{"@type":"SoftwareApplication","@id":"{{SITE_URL}}/#palmi","name":"PALMI","url":"{{SITE_URL}}/","description":"Open-source (AGPL-3.0) console to manage and remotely control your fleet: remote desktop, terminal, scripts, deployments, Windows updates and event logs, audit log, one organization at a time.","applicationCategory":"BusinessApplication","applicationSubCategory":"Remote management and remote control of computers","operatingSystem":"Windows, Linux, macOS, Android","license":"https://www.gnu.org/licenses/agpl-3.0.html","isAccessibleForFree":true,"softwareVersion":"{{VERSION}}","offers":[{"@type":"Offer","name":"Open source (self-hosted)","price":"0.00","priceCurrency":"EUR","url":"{{SITE_URL}}/en/pricing/","availability":"https://schema.org/InStock"}],"featureList":["Fleet inventory","Agent and enrollment","Remote desktop","Remote terminal","File transfer","Scripts","Scheduled tasks","Software deployment","Windows updates","Maintenance windows","Windows event logs","Audit log","AI agents"],"publisher":{"@id":"{{SITE_URL}}/#editeur"},"sameAs":["https://github.com/pulsemyit/Palmi"]},{"@type":"SoftwareSourceCode","@id":"{{SITE_URL}}/#code","name":"PALMI","codeRepository":"https://github.com/pulsemyit/Palmi","license":"https://www.gnu.org/licenses/agpl-3.0.html","targetProduct":{"@id":"{{SITE_URL}}/#palmi"},"publisher":{"@id":"{{SITE_URL}}/#editeur"}},{"@type":["WebPage","FAQPage"],"@id":"{{SITE_URL}}/en/compare/palmi-vs-medulla/","url":"{{SITE_URL}}/en/compare/palmi-vs-medulla/","name":"PALMI and Medulla: features, licenses and hosting","description":"Monitoring, backup, multi-tenancy, AGPL-3.0 and GPLv3 licenses: what PALMI and Medulla document, with dated sources and the limits of both.","inLanguage":"en","isPartOf":{"@id":"{{SITE_URL}}/#site"},"about":{"@id":"{{SITE_URL}}/#palmi"},"dateModified":"2026-12-24","breadcrumb":{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"{{SITE_URL}}/en/"},{"@type":"ListItem","position":2,"name":"Comparisons","item":"{{SITE_URL}}/en/compare/"},{"@type":"ListItem","position":3,"name":"PALMI vs Medulla","item":"{{SITE_URL}}/en/compare/palmi-vs-medulla/"}]},"mainEntity":[{"@type":"Question","name":"Does PALMI replace Medulla?","acceptedAnswer":{"@type":"Answer","text":"Not if you use monitoring, backup or system images: PALMI offers none of them."}},{"@type":"Question","name":"How much does the hosted offer cost?","acceptedAnswer":{"@type":"Answer","text":"PALMI Cloud is not on sale yet, so we do not compare hosted costs."}},{"@type":"Question","name":"Can I try both?","acceptedAnswer":{"@type":"Answer","text":"Yes, on a test machine. Do not install both agents on a production fleet without testing first."}}]}]}</script>
+</head>
+<body class="inner">
+<a class="skip" href="#contenu">Skip to content</a>
+<header class="nav on-dark solid" id="nav">
+  <div class="wrap">
+    <a class="logo" href="/en/" aria-label="PALMI, home"><svg viewBox="0 0 284.75 144.25" aria-hidden="true"><use href="/palmi-logos.svg#k-logo_inverse"/></svg></a>
+    <ul>
+      <li class="deroule"><button type="button" class="ouvre" aria-expanded="false" aria-controls="sous-menu">Features<span class="chev" aria-hidden="true"></span></button>
+        <div class="panneau" id="sous-menu" hidden><ul><li><a href="/en/features/inventory/"><span class="n">Fleet inventory</span><span class="d">Hardware, system and software of each device, search by version.</span></a></li><li><a href="/en/features/agent/"><span class="n">Agent and enrollment</span><span class="d">Supported systems, token enrollment, staged updates.</span></a></li><li><a href="/en/features/remote-desktop/"><span class="n">Remote desktop</span><span class="d">Take control of the screen from the browser, consent per group.</span></a></li><li><a href="/en/features/remote-terminal/"><span class="n">Remote terminal</span><span class="d">PowerShell, cmd, sh or Bash in the console, session recorded.</span></a></li><li><a href="/en/features/file-transfer/"><span class="n">File transfer</span><span class="d">Browse, upload and download files, hash checked.</span></a></li><li><a href="/en/features/scripts/"><span class="n">Scripts</span><span class="d">Script library, output and exit code per device.</span></a></li><li><a href="/en/features/scheduled-tasks/"><span class="n">Scheduled tasks</span><span class="d">Scripts run on a cron schedule, catch-up for offline devices.</span></a></li><li><a href="/en/features/software-deployment/"><span class="n">Software deployment</span><span class="d">MSI, EXE, winget, .deb and .rpm, tracked device by device.</span></a></li><li><a href="/en/features/windows-updates/"><span class="n">Windows updates</span><span class="d">Pending updates per computer, installed now or scheduled.</span></a></li><li><a href="/en/features/maintenance-windows/"><span class="n">Maintenance windows</span><span class="d">Time slots in which deployments and tasks start.</span></a></li><li><a href="/en/features/windows-event-logs/"><span class="n">Windows event logs</span><span class="d">The Event Viewer of your computers, read from the console.</span></a></li><li><a href="/en/features/audit-log/"><span class="n">Audit log</span><span class="d">Each action, success or failure, with author, target and date.</span></a></li><li><a href="/en/features/ai-agents/"><span class="n">AI agents</span><span class="d">An AI assistant reads the fleet and proposes; a person approves.</span></a></li></ul><a class="tout" href="/en/features/">All features<svg class="ic" aria-hidden="true"><use href="/icones.svg#i-arrow-forward"/></svg></a></div></li>
+      <li><a href="/en/msp/">MSPs</a></li>
+      <li><a href="/en/security/">Security</a></li>
+      <li><a href="/en/open-source/">Open source</a></li>
+      <li><a href="/en/hosting/">Hosting</a></li>
+      <li><a href="/en/pricing/">Pricing</a></li>
+      <li><a href="/en/compare/" class="courant">Compare</a></li>
+      <li><a href="/en/faq/">FAQ</a></li>
+    </ul>
+    <a class="lang" href="/comparatifs/palmi-vs-medulla/" hreflang="fr" lang="fr" aria-label="FR, version française">FR</a>
+    <div class="act"><a class="btn btn-s btn-sm" href="https://github.com/pulsemyit/Palmi" rel="noopener"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-github"/></svg>GitHub</a><a class="btn btn-p btn-sm" href="/en/docs/installation/">Install PALMI</a></div>
+    <button class="burger" id="burger" aria-label="Open the menu" aria-expanded="false" aria-controls="drawer" data-open="Open the menu" data-close="Close the menu"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-menu"/></svg></button>
+  </div>
+</header>
+<nav class="drawer" id="drawer" aria-label="Menu">
+  <button type="button" class="ouvre" aria-expanded="false" aria-controls="tiroir-fonctions">Features<span class="chev" aria-hidden="true"></span></button>
+  <div class="sous" id="tiroir-fonctions" hidden><a href="/en/features/">All features</a><a href="/en/features/inventory/">Fleet inventory</a><a href="/en/features/agent/">Agent and enrollment</a><a href="/en/features/remote-desktop/">Remote desktop</a><a href="/en/features/remote-terminal/">Remote terminal</a><a href="/en/features/file-transfer/">File transfer</a><a href="/en/features/scripts/">Scripts</a><a href="/en/features/scheduled-tasks/">Scheduled tasks</a><a href="/en/features/software-deployment/">Software deployment</a><a href="/en/features/windows-updates/">Windows updates</a><a href="/en/features/maintenance-windows/">Maintenance windows</a><a href="/en/features/windows-event-logs/">Windows event logs</a><a href="/en/features/audit-log/">Audit log</a><a href="/en/features/ai-agents/">AI agents</a></div>
+  <a href="/en/msp/">MSPs</a>
+  <a href="/en/security/">Security</a>
+  <a href="/en/open-source/">Open source</a>
+  <a href="/en/hosting/">Hosting</a>
+  <a href="/en/pricing/">Pricing</a>
+  <a href="/en/compare/">Compare</a>
+  <a href="/en/faq/">FAQ</a>
+  <a href="/comparatifs/palmi-vs-medulla/" hreflang="fr" lang="fr">Français</a>
+  <a class="gh" href="https://github.com/pulsemyit/Palmi" rel="noopener"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-github"/></svg>GitHub</a>
+  <a class="btn btn-p" href="/en/docs/installation/">Install PALMI</a>
+</nav>
+
+<main id="contenu">
+<section class="phead on-dark">
+  <div class="wrap">
+    <nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/en/">Home</a><span class="sep" aria-hidden="true">›</span></li><li><a href="/en/compare/">Comparisons</a><span class="sep" aria-hidden="true">›</span></li><li><span aria-current="page">PALMI vs Medulla</span></li></ol><a class="retour" href="/en/compare/"><span aria-hidden="true">‹</span><span class="sr">Back to </span>Comparisons</a></nav>
+    <span class="kick">Comparison</span>
+    <h1>PALMI and Medulla: features, licenses and hosting</h1>
+    <div class="ctas"><a class="btn btn-p btn-sm" href="/en/pricing/#liste-attente">Request to join the SaaS waiting list</a><a class="btn btn-s btn-sm" href="/en/docs/installation/">Self-host PALMI</a></div>
+  </div>
+</section>
+<div class="wrap"><p class="vsnote">Comparison written by Pulse myIT, the publisher of PALMI, which is in beta. Sources checked on 24 December 2026. We have not tested Medulla. Mentioning it does not imply any partnership.</p><div class="bref"><span class="kick">In brief</span><p class="lede">PALMI and Medulla are two open-source fleet management tools, published in France and installable on your own server. <strong>Medulla offers monitoring and alerts</strong>, as well as vulnerability tracking. In its shared hosted plan, backup is not included and system images are announced as coming. Its hosted offer in France is already open. PALMI is in beta and offers no monitoring, alerts or backup. It suits people who want an interactive terminal and a remote desktop in the browser, Windows event logs read from the console, and an AI assistant whose every script is approved by a person.</p></div></div>
+
+<section class="s" id="grille">
+  <div class="wrap">
+<div class="head"><div><h2>PALMI and Medulla</h2></div></div>
+<div class="tbl-scroll"><table class="tbl vs libre"><caption class="sr">PALMI, Medulla</caption>
+<thead><tr><th scope="col">Feature</th><th scope="col">PALMI</th><th scope="col">Medulla</th><th scope="col">Medulla source (passage)</th></tr></thead>
+<tbody>
+<tr><th scope="row">Fleet inventory</th><td data-label="PALMI">Yes</td><td data-label="Medulla">Yes</td><td data-label="Medulla source (passage)"><a href="https://medulla-tech.io/solution-rmm/inventaire/" rel="nofollow noopener">Inventory</a>: <q lang="fr">recense automatiquement le matériel, les logiciels installés avec leur version et la configuration réseau</q></td></tr>
+<tr><th scope="row">Monitoring and alerts</th><td data-label="PALMI"><strong>No</strong></td><td data-label="Medulla">Yes</td><td data-label="Medulla source (passage)"><a href="https://medulla-tech.io/solution-rmm/supervision-informatique/" rel="nofollow noopener">Monitoring</a>: <q lang="fr">24 sondes prêtes à l'emploi</q>; <q lang="fr">Les alertes partent par courriel</q></td></tr>
+<tr><th scope="row">Remote desktop</th><td data-label="PALMI">Yes</td><td data-label="Medulla">Yes (VNC, RDP)</td><td data-label="Medulla source (passage)"><a href="https://docs.medulla-tech.io/books/medulla-guide-dutilisation-pas-a-pas/page/prise-en-main-a-distance" rel="nofollow noopener">Documentation</a>: “CMD VNC RDP”</td></tr>
+<tr><th scope="row">User consent</th><td data-label="PALMI">Yes, set per group</td><td data-label="Medulla">Yes with VNC, by default</td><td data-label="Medulla source (passage)">Same page: <q lang="fr">par défaut une demande d'autorisation est envoyé a l'utilisateur</q></td></tr>
+<tr><th scope="row">Remote terminal</th><td data-label="PALMI">Yes (PowerShell, cmd, sh, Bash)</td><td data-label="Medulla">Yes (CMD on Windows)</td><td data-label="Medulla source (passage)">Same page. The <a href="https://docs.medulla-tech.io/books/medulla-guide-dutilisation-pas-a-pas/page/console-xmpp" rel="nofollow noopener">XMPP console</a> is used for <q lang="fr">commandes non interactives</q></td></tr>
+<tr><th scope="row">Scripts</th><td data-label="PALMI">Yes</td><td data-label="Medulla">Yes</td><td data-label="Medulla source (passage)"><a href="https://docs.medulla-tech.io/books/medulla-guide-dutilisation-pas-a-pas/page/action-rapide-personnalisee" rel="nofollow noopener">Quick actions</a>: <q lang="fr">des scripts ou des commandes spécifiques</q></td></tr>
+<tr><th scope="row">Software deployment</th><td data-label="PALMI">Yes</td><td data-label="Medulla">Yes</td><td data-label="Medulla source (passage)"><a href="https://medulla-tech.io/solution-rmm/deploiement-logiciel/" rel="nofollow noopener">Deployment</a>: <q lang="fr">distribuer, installer ou désinstaller des applications</q></td></tr>
+<tr><th scope="row">Maintenance windows</th><td data-label="PALMI">Yes</td><td data-label="Medulla">Yes</td><td data-label="Medulla source (passage)">Same page: <q lang="fr">des fenêtres de maintenance ou des déclencheurs d'événement</q></td></tr>
+<tr><th scope="row">Windows updates</th><td data-label="PALMI">Yes</td><td data-label="Medulla">Yes</td><td data-label="Medulla source (passage)"><a href="https://medulla-tech.io/solution-rmm/gestion-mises-a-jour/" rel="nofollow noopener">Updates</a>: <q lang="fr">détecte les KB applicables par poste</q></td></tr>
+<tr><th scope="row">Linux updates</th><td data-label="PALMI">Partial (through packages or scripts, <a href="/en/features/windows-updates/">updates page</a>)</td><td data-label="Medulla">Mentioned, scope not specified</td><td data-label="Medulla source (passage)"><a href="https://github.com/medulla-tech/medulla/releases/tag/5.6.6" rel="nofollow noopener">Release notes 5.6.6</a>: “Review updates module for Linux updates”</td></tr>
+<tr><th scope="row">Vulnerabilities (CVE)</th><td data-label="PALMI">No</td><td data-label="Medulla">Yes</td><td data-label="Medulla source (passage)"><a href="https://medulla-tech.io/saas/" rel="nofollow noopener">SaaS offer</a>: <q lang="fr">scoring CVSS, priorisation</q></td></tr>
+<tr><th scope="row">Device backup</th><td data-label="PALMI"><strong>No</strong></td><td data-label="Medulla">Yes, except in the shared hosted plan</td><td data-label="Medulla source (passage)"><a href="https://medulla-tech.io/saas/" rel="nofollow noopener">SaaS offer</a>: shared <q lang="fr">Non disponible</q>, dedicated <q lang="fr">Inclus (limite de 100 Go)</q></td></tr>
+<tr><th scope="row">System images</th><td data-label="PALMI">No</td><td data-label="Medulla">Yes, announced as coming in the shared hosted plan</td><td data-label="Medulla source (passage)"><a href="https://medulla-tech.io/saas/" rel="nofollow noopener">SaaS offer</a></td></tr>
+<tr><th scope="row">Android</th><td data-label="PALMI">Yes (agent)</td><td data-label="Medulla">Yes (MDM)</td><td data-label="Medulla source (passage)"><a href="https://medulla-tech.io/solution-rmm/module-mdm/" rel="nofollow noopener">MDM</a>: enrollment, kiosk mode, screen control</td></tr>
+<tr><th scope="row">Separation per customer</th><td data-label="PALMI">Yes (organizations)</td><td data-label="Medulla">Yes (entities)</td><td data-label="Medulla source (passage)"><a href="https://medulla-tech.io/industrie/services-it-esn-msp/" rel="nofollow noopener">MSP page</a>: <q lang="fr">multi-entités avec cloisonnement logique</q></td></tr>
+<tr><th scope="row">Audit log</th><td data-label="PALMI">Yes</td><td data-label="Medulla">Yes; global history announced as coming in the shared hosted plan</td><td data-label="Medulla source (passage)"><a href="https://medulla-tech.io/solution-rmm/audits-et-reporting/" rel="nofollow noopener">Audits</a>: <q lang="fr">Chaque opération réalisée sur une machine est journalisée</q></td></tr>
+<tr><th scope="row">Windows event logs in the console</th><td data-label="PALMI">Yes</td><td data-label="Medulla">Not verified</td><td data-label="Medulla source (passage)">Nothing found</td></tr>
+<tr><th scope="row">AI assistant (MCP)</th><td data-label="PALMI">Yes, approved by a person</td><td data-label="Medulla">Not verified</td><td data-label="Medulla source (passage)">Nothing found on the pages read</td></tr>
+</tbody></table></div>
+<p class="vsnote">&quot;Not verified&quot; means that the sources we checked do not allow us to conclude whether the feature exists or not.</p>
+  </div>
+</section>
+
+<section class="s alt" id="conditions">
+  <div class="wrap">
+<div class="head"><div><h2>Terms</h2></div></div>
+<div class="tbl-scroll"><table class="tbl vs cond"><caption class="sr">Terms</caption>
+<thead><tr><th scope="col">Item</th><th scope="col">PALMI</th><th scope="col">Medulla</th></tr></thead>
+<tbody>
+<tr><th scope="row">License</th><td data-label="PALMI">AGPL-3.0, agent included</td><td data-label="Medulla">Natsu states in its terms of sale (22 September 2026) that Medulla is distributed under GPLv3</td></tr>
+<tr><th scope="row">On your server</th><td data-label="PALMI">Free, no device limit, Docker Compose</td><td data-label="Medulla">Usable without a subscription (<a href="https://medulla-tech.io/script-medulla/" rel="nofollow noopener">install script</a>), script for Debian 12; installation and support as extras</td></tr>
+<tr><th scope="row">Hosted in France</th><td data-label="PALMI">Planned, not open yet</td><td data-label="Medulla"><strong>Open</strong>, 30-day free trial</td></tr>
+<tr><th scope="row">Hosted prices</th><td data-label="PALMI">PALMI Cloud is not on sale yet</td><td data-label="Medulla">Per month excl. VAT: €29 for 10 nodes (shared) or €169 for 100 (dedicated), then €1 per extra node. Whether a node equals a device is not established</td></tr>
+<tr><th scope="row">Maturity</th><td data-label="PALMI">Beta, v1.0 planned</td><td data-label="Medulla">Version 5.6.6; more than 100,000 workstations according to the publisher</td></tr>
+</tbody></table></div>
+<p class="vsnote">Sources for the terms, checked on 24 December 2026: <a href="https://medulla-tech.io/CGV.pdf" rel="nofollow noopener">Medulla, terms of sale (PDF)</a>; <a href="https://medulla-tech.io/saas/" rel="nofollow noopener">Medulla, SaaS offer</a>; <a href="https://medulla-tech.io/script-medulla/" rel="nofollow noopener">Medulla, install script</a>; <a href="https://github.com/medulla-tech/medulla/releases/tag/5.6.6" rel="nofollow noopener">Medulla, release notes 5.6.6</a>; <a href="https://medulla-tech.io/solution-rmm/audits-et-reporting/" rel="nofollow noopener">Medulla, audits and reporting</a>.</p>
+  </div>
+</section>
+
+<section class="s">
+  <div class="wrap">
+<div class="head"><div><h2>Documented Medulla features, by need</h2></div></div>
+<div class="prose">
+<ul><li>You want monitoring and alerts in the same tool, or backup with the dedicated plan.</li><li>You prepare workstations from system images.</li><li>You want a service hosted in France now.</li><li>You already use GLPI: Medulla stores its inventory there.</li></ul>
+</div>
+  </div>
+</section>
+
+<section class="s alt">
+  <div class="wrap">
+<div class="head"><div><h2>Documented PALMI features, by need</h2></div></div>
+<div class="prose">
+<ul><li>You want an interactive terminal on Windows, Linux and macOS from the browser.</li><li>You want to connect your own AI assistant, with a person approving each script.</li><li>You often read Windows event logs remotely.</li><li>You prefer the AGPL-3.0 license.</li></ul>
+</div>
+  </div>
+</section>
+
+<section class="s" id="sources-palmi">
+  <div class="wrap">
+<div class="head"><div><h2>Sources for the PALMI column</h2></div></div>
+<p class="sub">Pages of the PALMI site copied on 24 December 2026. They state what PALMI documents; they are not tests.</p>
+<div class="tbl-scroll"><table class="tbl vs cond"><caption class="sr">Sources for the PALMI column</caption>
+<thead><tr><th scope="col">Feature</th><th scope="col">PALMI page</th><th scope="col">Note</th></tr></thead>
+<tbody>
+<tr><th scope="row">Fleet inventory</th><td data-label="PALMI page"><a href="/en/features/inventory/">inventory</a></td><td data-label="Note">See the page</td></tr>
+<tr><th scope="row">Monitoring and alerts</th><td data-label="PALMI page"><a href="/en/open-source/">open source</a></td><td data-label="Note">Not provided</td></tr>
+<tr><th scope="row">Remote desktop and user consent</th><td data-label="PALMI page"><a href="/en/features/remote-desktop/">remote desktop</a></td><td data-label="Note">See the page</td></tr>
+<tr><th scope="row">Remote terminal</th><td data-label="PALMI page"><a href="/en/features/remote-terminal/">remote terminal</a></td><td data-label="Note">See the page</td></tr>
+<tr><th scope="row">File transfer</th><td data-label="PALMI page"><a href="/en/features/file-transfer/">file transfer</a></td><td data-label="Note">See the page</td></tr>
+<tr><th scope="row">Scripts</th><td data-label="PALMI page"><a href="/en/features/scripts/">scripts</a></td><td data-label="Note">See the page</td></tr>
+<tr><th scope="row">Scheduled tasks</th><td data-label="PALMI page"><a href="/en/features/scheduled-tasks/">scheduled tasks</a></td><td data-label="Note">See the page</td></tr>
+<tr><th scope="row">Software deployment</th><td data-label="PALMI page"><a href="/en/features/software-deployment/">software deployment</a></td><td data-label="Note">Windows and Linux</td></tr>
+<tr><th scope="row">Maintenance windows</th><td data-label="PALMI page"><a href="/en/features/maintenance-windows/">maintenance windows</a></td><td data-label="Note">See the page</td></tr>
+<tr><th scope="row">Windows updates</th><td data-label="PALMI page"><a href="/en/features/windows-updates/">Windows updates</a></td><td data-label="Note">See the page</td></tr>
+<tr><th scope="row">Linux updates</th><td data-label="PALMI page"><a href="/en/features/software-deployment/">software deployment</a> and <a href="/en/features/scripts/">scripts</a></td><td data-label="Note">No list of pending Linux updates; .deb and .rpm packages, or scripts</td></tr>
+<tr><th scope="row">Vulnerabilities (CVE), system images</th><td data-label="PALMI page">no page</td><td data-label="Note">Search of the repository code on 24 December, nothing found</td></tr>
+<tr><th scope="row">Device backup, tickets</th><td data-label="PALMI page"><a href="/en/open-source/">open source</a></td><td data-label="Note">Not provided</td></tr>
+<tr><th scope="row">Separation per customer</th><td data-label="PALMI page"><a href="/en/msp/">MSP</a></td><td data-label="Note">See the page</td></tr>
+<tr><th scope="row">Audit log</th><td data-label="PALMI page"><a href="/en/features/audit-log/">audit log</a></td><td data-label="Note">See the page</td></tr>
+<tr><th scope="row">Windows event logs</th><td data-label="PALMI page"><a href="/en/features/windows-event-logs/">event logs</a></td><td data-label="Note">See the page</td></tr>
+<tr><th scope="row">AI assistant</th><td data-label="PALMI page"><a href="/en/features/ai-agents/">AI agents</a></td><td data-label="Note">PALMI exposes an MCP server; the assistant is the customer’s</td></tr>
+<tr><th scope="row">Free on your server, hosted offer</th><td data-label="PALMI page"><a href="/en/pricing/">pricing</a></td><td data-label="Note">See the page</td></tr>
+<tr><th scope="row">License</th><td data-label="PALMI page"><a href="https://github.com/pulsemyit/Palmi" rel="nofollow noopener">repository</a></td><td data-label="Note">AGPL-3.0</td></tr>
+</tbody></table></div>
+  </div>
+</section>
+
+<section class="s alt" id="telecharger-agents">
+  <div class="wrap">
+<div class="head"><div><h2>Download the PALMI agents</h2></div></div>
+<div class="prose">
+<p>PALMI 0.17.17 agents are publicly downloadable, with no account, with the SHA-256 fingerprint of each file. The macOS agent is not notarized by Apple.</p>
+<ul><li>Windows x64: <a href="https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.17" rel="noopener">https://seve.pulsemyit.fr/public/r/e7147b16a3c9e9ff9d6fbaf500433c43/releases/0.17.17</a></li><li>Windows arm64: <a href="https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.17" rel="noopener">https://seve.pulsemyit.fr/public/r/5294878da5693d7d048864d4e31c031d/releases/0.17.17</a></li><li>Linux .deb and .rpm packages: <a href="https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.17" rel="noopener">https://seve.pulsemyit.fr/public/r/2750f8a24f11a5d4c14e327dfc5809e8/releases/0.17.17</a></li><li>Linux x86_64 binary: <a href="https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.17" rel="noopener">https://seve.pulsemyit.fr/public/r/7d5f62f4e4d63c9ce02f6876be298088/releases/0.17.17</a></li><li>Linux aarch64 binary: <a href="https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.17" rel="noopener">https://seve.pulsemyit.fr/public/r/63f16642ae2f2dd9748527b418f5fc38/releases/0.17.17</a></li><li>macOS (not notarized): <a href="https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.17" rel="noopener">https://seve.pulsemyit.fr/public/r/104722416135d7777054672aeb89b17e/releases/0.17.17</a></li><li>Android (APK): <a href="https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.17" rel="noopener">https://seve.pulsemyit.fr/public/r/808c058d99ae9b1fced7d000fd3cccb4/releases/0.17.17</a></li></ul>
+</div>
+  </div>
+</section>
+
+<section class="s">
+  <div class="wrap">
+<div class="head"><div><h2>FAQ</h2></div></div>
+<div class="qa">
+<details><summary><h3>Does PALMI replace Medulla?</h3></summary><div><p>Not if you use monitoring, backup or system images: PALMI offers none of them.</p></div></details>
+<details><summary><h3>How much does the hosted offer cost?</h3></summary><div><p>PALMI Cloud is not on sale yet, so we do not compare hosted costs.</p></div></details>
+<details><summary><h3>Can I try both?</h3></summary><div><p>Yes, on a test machine. Do not install both agents on a production fleet without testing first.</p></div></details>
+</div>
+  </div>
+</section>
+
+<section class="s alt">
+  <div class="wrap">
+<p class="voir">See also: <a href="/en/pricing/">Pricing</a>, <a href="/en/hosting/">Hosting</a>, <a href="/en/features/">Features</a></p>
+  </div>
+</section>
+<section class="final">
+  <div class="wrap">
+    <div class="cadre bleu"><h2>Read the code before you install it.</h2></div>
+    <p class="sub">Documentation, contribution guide and code of conduct are public. Vulnerabilities are reported privately.</p>
+    <div class="ctas"><a class="btn btn-p" href="/en/pricing/#liste-attente">Request to join the SaaS waiting list</a><a class="btn btn-s" href="/en/docs/installation/">Self-host PALMI</a></div>
+  </div>
+</section>
+</main>
+
+<footer id="contact">
+  <div class="wrap">
+    <div class="fgrid">
+      <div><svg class="logo" viewBox="0 0 284.75 144.25" role="img" aria-label="PALMI"><use href="/palmi-logos.svg#k-logo_inverse"/></svg><p>Open-source console to manage and remotely control your fleet, under the AGPL-3.0 license.</p></div>
+      <nav aria-label="Product"><h4>Product</h4><ul><li><a href="/en/features/">Features</a></li><li><a href="/en/msp/">IT providers and MSPs</a></li><li><a href="/en/security/">Security</a></li><li><a href="/en/hosting/">Hosting</a></li><li><a href="/en/pricing/">Pricing</a></li><li><a href="/en/compare/">Compare</a></li><li><a href="/en/faq/">FAQ</a></li></ul></nav>
+      <nav aria-label="Features"><h4>Features</h4><ul><li><a href="/en/features/inventory/">Fleet inventory</a></li><li><a href="/en/features/agent/">Agent and enrollment</a></li><li><a href="/en/features/remote-desktop/">Remote desktop</a></li><li><a href="/en/features/remote-terminal/">Remote terminal</a></li><li><a href="/en/features/file-transfer/">File transfer</a></li><li><a href="/en/features/scripts/">Scripts</a></li><li><a href="/en/features/scheduled-tasks/">Scheduled tasks</a></li><li><a href="/en/features/software-deployment/">Software deployment</a></li><li><a href="/en/features/windows-updates/">Windows updates</a></li><li><a href="/en/features/maintenance-windows/">Maintenance windows</a></li><li><a href="/en/features/windows-event-logs/">Windows event logs</a></li><li><a href="/en/features/audit-log/">Audit log</a></li><li><a href="/en/features/ai-agents/">AI agents</a></li></ul></nav>
+      <nav aria-label="Community"><h4>Community</h4><ul><li><a href="/en/open-source/">Open source</a></li><li><a class="gh" href="https://github.com/pulsemyit/Palmi" rel="noopener"><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-github"/></svg>GitHub</a></li><li><a href="/en/docs/">Documentation</a></li><li><a href="https://github.com/pulsemyit/Palmi/blob/main/CONTRIBUTING.md" rel="noopener">Contribute</a></li></ul></nav>
+      <nav aria-label="Legal (in French)"><h4>Legal (in French)</h4><ul><li><a href="/juridique/mentions-legales.html" hreflang="fr">Legal notice</a></li><li><a href="/juridique/confidentialite.html" hreflang="fr">Privacy</a></li><li><a href="/juridique/cgu.html" hreflang="fr">Terms of use</a></li><li><a href="/juridique/cgv.html" hreflang="fr">Terms of sale</a></li><li><a href="/juridique/annexe-rgpd.html" hreflang="fr">GDPR appendix</a></li><li><a href="/juridique/conditions.html" hreflang="fr">Site terms</a></li></ul></nav>
+    </div>
+    <div class="fnews"><form class="lead" data-lead="newsletter" data-ok="Thank you, you are on the list." data-error="Sending failed, please try again in a moment." data-invalid="Check the email address and the form fields." data-consent="Tick the box to agree." data-limit="Too many submissions from your address, try again later." data-unavailable="This form is not available right now." data-wait="Sending…" data-captcha="Tick “I’m not a robot” before sending." novalidate aria-labelledby="lead-newsletter-t">
+<h4 id="lead-newsletter-t">Get PALMI news</h4>
+<div class="lead-f"><label for="lead-newsletter-email">Email address</label><input id="lead-newsletter-email" name="email" type="email" required autocomplete="email" maxlength="254"></div>
+
+<div class="lead-pot" aria-hidden="true"><label>Leave empty<input name="website" type="text" tabindex="-1" autocomplete="off"></label></div>
+<altcha-widget class="lead-altcha" name="altcha" hidefooter></altcha-widget>
+<label class="lead-c"><input type="checkbox" name="consent" required> <span>I agree that my email address may be used to reply to me. <a href="/juridique/confidentialite.html" hreflang="fr">Privacy policy (in French)</a>.</span></label>
+<button class="btn btn-p" type="submit">Subscribe</button>
+<p class="lead-s" role="status" aria-live="polite"></p>
+</form></div>
+    <div class="fbot"><span>A project backed by Pulse myIT</span><a href="/en/sitemap/">Site map</a><a href="/comparatifs/palmi-vs-medulla/" hreflang="fr" lang="fr">Français</a><span class="mono">Source code · AGPL-3.0</span></div>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,6 @@
+Source : https://netlockrmm.com/features/ticketing
+Relevé : 24/12/2026
+SHA-256 de l'original : 62cecc114015176d18307ab3131b4dae7dcf64b6d9fd7a9d839135f404b2a57f
+Passages cités (original complet conservé hors du dépôt) :
+
+A ticket moves through five statuses
