@@ -1969,6 +1969,11 @@
     "stats": "{fps} img/s · {kbps} kbit/s · CPU de la capture {cpu} %",
     "latency": "Latence {ms} ms",
     "rtt": "Aller-retour {ms} ms",
+    "blackScreen": {
+      "message": "L’appareil n’envoie qu’une image noire.",
+      "serverCore": "Sur Windows Server Core sans carte graphique, ce cas est connu.",
+      "inputSent": "Le clavier et la souris restent transmis."
+    },
     "secureDesktop": "Bureau sécurisé de Windows affiché (invite UAC, verrouillage ou connexion).",
     "consent": {
       "asking": "L’utilisateur qui vient d’ouvrir sa session sur l’appareil est consulté : l’image et le contrôle sont suspendus jusqu’à sa réponse.",

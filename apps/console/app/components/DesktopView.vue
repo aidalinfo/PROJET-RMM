@@ -30,6 +30,8 @@
 //   inséré dans le champ actif (`type_text`) et un message affiché à l'utilisateur
 //   (`operator_message`). L'utilisateur accepte toujours la session, et peut mettre le contrôle en
 //   pause depuis la bulle de l'agent (`control_paused`) : un bandeau le dit.
+// - Image entièrement noire (utils/desktop-black.ts, #409) : après 2 s, un bandeau le dit, sans masquer
+//   les commandes, jusqu'à la première image visible. Détection dans la visionneuse seule.
 // - « Voir seulement » (`?view_only=true`) : aucune entrée ne part ; le relais les écarte aussi. Une
 //   session rejointe garde le mode choisi par celui qui l'a ouverte.
 // - La console Windows passe à une autre session (`consoleChanged`, ADR 0006 point 7, #357) : l'agent a
@@ -68,6 +70,7 @@ import {
   type VideoFrameHeader,
   wheelDelta,
 } from '~/utils/desktop-frames'
+import { BlackScreenWatch, browserProbe, isBlackImage, type ProbeFactory } from '~/utils/desktop-black'
 import {
   type Combo,
   comboLabel,
@@ -114,10 +117,12 @@ const props = withDefaults(
     createDecoder?: DecoderFactory | null
     createChunk?: ChunkFactory
     createBitmap?: BitmapFactory
+    /** Canevas de lecture des pixels (image noire). */
+    createProbe?: ProbeFactory
     /** Rejoint la session dès le montage (session déjà ouverte par un agent IA, par exemple). */
     autoJoin?: boolean
   }>(),
-  { createSocket: undefined, createDecoder: undefined, createChunk: undefined, createBitmap: undefined, autoJoin: false },
+  { createSocket: undefined, createDecoder: undefined, createChunk: undefined, createBitmap: undefined, createProbe: undefined, autoJoin: false },
 )
 
 const { t } = useI18n()
@@ -192,6 +197,21 @@ const rtt = ref<number | null>(null)
 const quality = ref<QualityPreset>('balanced')
 
 const canvas = ref<HTMLCanvasElement | null>(null)
+/** L'appareil n'envoie qu'une image noire depuis `BLACK_DELAY_MS`. */
+const blackScreen = ref(false)
+const blackWatch = new BlackScreenWatch((shown) => {
+  blackScreen.value = shown
+})
+/** Pendant qu'un utilisateur est consulté, l'image est suspendue : son bandeau l'explique déjà. */
+const showBlackScreen = computed(() => blackScreen.value && phase.value === 'live' && consent.value !== 'asking')
+/** Le cas connu est propre à Windows ; les entrées ne sont annoncées que si elles partent vraiment. */
+const blackScreenText = computed(() =>
+  [
+    t('desktop.blackScreen.message'),
+    ...(props.machine.os_family === 'windows' ? [t('desktop.blackScreen.serverCore')] : []),
+    ...(!android.value && !inputSuspended.value ? [t('desktop.blackScreen.inputSent')] : []),
+  ].join(' '),
+)
 let viewer: DesktopViewer | null = null
 let renderer: DesktopRenderer | null = null
 let frameSize = { width: 0, height: 0 }
@@ -272,6 +292,9 @@ function clearConsentTimer() {
 function onConsent(state: ConsentState) {
   clearConsentTimer()
   consent.value = state
+  // Images coupées pendant la consultation : le noir d'avant ne vaut plus, la détection repart sur
+  // l'image clé de la reprise.
+  if (state === 'asking') blackWatch.reset()
   if (state === 'granted') {
     consentTimer = setTimeout(() => {
       consentTimer = null
@@ -312,6 +335,7 @@ function now(): number {
 }
 
 function resetLive() {
+  blackWatch.reset()
   end.value = null
   notice.value = null
   firstImage.value = false
@@ -379,6 +403,7 @@ function onVideo(header: VideoFrameHeader, body: Uint8Array) {
 
 function onShown(header: VideoFrameHeader) {
   firstImage.value = true
+  blackWatch.image(header, () => (canvas.value ? isBlackImage(canvas.value, props.createProbe ?? browserProbe) : null))
   const measured = tracker.shown(header.inputSeq, now())
   if (measured !== null) latency.value = Math.round(tracker.median ?? measured)
 }
@@ -391,6 +416,7 @@ function stopTimers() {
 
 function closeLive() {
   stopTimers()
+  blackWatch.reset()
   clearConsentTimer()
   // Session finie : les bandeaux du consentement n'ont plus d'objet (la fin s'explique seule).
   consent.value = null
@@ -677,6 +703,8 @@ function secureAttention() {
 function selectScreen(value: string) {
   const screen = value === 'all' ? null : Number(value)
   selectedScreen.value = screen
+  // Le message portait sur l'écran quitté : le délai repart avec la première image du nouveau.
+  blackWatch.reset()
   viewer?.send({ type: 'select_screen', screen })
 }
 
@@ -959,6 +987,14 @@ defineExpose({ open, terminate, leave })
           <button type="button" class="h-11 min-[960px]:h-7 px-2.5 inline-flex items-center gap-1.5 whitespace-nowrap border-none rounded-(--radius-sm) bg-(--term-warn)/25 text-(--term-warn) text-small font-medium cursor-pointer hover:bg-(--term-warn)/35" data-test="request-accessibility" @click="requestAccessibility">{{ t('desktop.android.accessibility.request') }}</button>
         </div>
         <div v-if="unsupported" role="alert" class="px-4 py-2 text-small bg-(--err-soft)" data-test="desktop-unsupported">{{ t('desktop.unsupported') }}</div>
+        <!-- Région toujours présente : un lecteur d'écran annonce ce qui y est ajouté. Au-dessus de l'image,
+             sans la recouvrir ni masquer les commandes. -->
+        <div role="status">
+          <div v-if="showBlackScreen" class="flex items-start gap-2.5 px-4 py-2 text-small bg-(--term-warn)/15 text-(--term-warn)" data-test="black-screen">
+            <RmmIcon name="info" :size="16" class="flex-none mt-0.5" />
+            <span class="min-w-0">{{ blackScreenText }}</span>
+          </div>
+        </div>
         <canvas
           ref="canvas"
           tabindex="0"
