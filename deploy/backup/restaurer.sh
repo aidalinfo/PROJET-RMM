@@ -525,16 +525,26 @@ log "  $served : identique au manifeste, les agents reconnaîtront ce serveur"
 cat <<EOF
 
 Restauration terminée. Reste à faire, dans cet ordre :
-  1. AVANT le DNS : l'instance est revenue à la date de la sauvegarde. Refaire ce qui a été retiré ou
-     révoqué depuis (membres, machines désactivées, jetons d'enrôlement, clés de jetons), d'après votre
-     registre d'exploitation, puis vérifier que l'ancien serveur est arrêté et le restera.
-  2. DNS : console.<domaine> et agents.<domaine> vers CE serveur (ports 80 et 443 ouverts).
-  3. Suivre le retour du parc (reconnexion seule, repli plafonné à 30 s ; P6 : moins de 5 min) :
+  1. AVANT le DNS des agents : vérifier que l'ancien serveur est arrêté et le restera. L'instance est
+     revenue à la date de la sauvegarde : ce qui a été retiré ou révoqué depuis est à refaire.
+     Si agents.<domaine> ne mène pas encore à ce serveur (deux enregistrements DNS distincts) :
+       - dans .env, noter RMM_CONSOLE_ALLOWED_CIDRS et RMM_MCP_RESOURCE, mettre dans la première la
+         seule adresse du poste d'administration, vider la seconde, puis : docker compose up -d
+       - faire pointer console.<domaine> seul vers CE serveur (ports 80 et 443 ouverts).
+     S'il y mène déjà, les machines se reconnectent dès maintenant. Sur un retour arrière, filtrer les
+     ports 80 et 443 sur le pare-feu placé devant le serveur ; sur un serveur neuf, voir le guide.
+     Guide : docs/exploitation/sauvegarde.md, § 5 étape 4 et § 8 « Retour arrière ».
+  2. Se connecter à la console avec un compte existant (comptes, organisations et jetons restaurés ; une
+     page de connexion restée ouverte peut demander de se connecter deux fois), puis refaire, d'après votre
+     registre d'exploitation : membres, machines désactivées, jetons d'enrôlement, accès des agents d'IA,
+     clés de jetons (docs/exploitation/cles-de-jetons.md).
+  3. Ensuite seulement, ouvrir le service : remettre les valeurs notées dans .env (docker compose up -d),
+     lever le filtrage, faire pointer agents.<domaine> vers CE serveur.
+  4. Suivre le retour du parc (reconnexion seule, repli plafonné à 30 s ; P6 : moins de 5 min) :
        docker compose exec -e PGOPTIONS="-c search_path=pg_catalog" db psql -U rmm_server -d rmm -Atc \\
          "select status, count(*) from rmm.machines group by status"
-  4. Se connecter à la console avec un compte existant (comptes, organisations et jetons restaurés).
-     Une page de connexion restée ouverte peut demander de se connecter deux fois.
-  5. Le dossier amorcage/ est vide : son contenu (fichier d'amorçage, jetons) n'est pas sauvegardé.
+  5. Vérifier le contenu de amorcage/ : il n'est pas sauvegardé. Le script le crée vide s'il est absent
+     et le laisse tel quel s'il existe déjà (fichier d'amorçage ou jetons antérieurs possibles).
   6. Retirer la clé privée age de ce serveur (elle ne doit pas y rester), puis reprendre les
      sauvegardes planifiées (sauvegarder.sh) sur ce serveur.
 EOF
