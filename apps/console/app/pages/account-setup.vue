@@ -154,6 +154,7 @@ async function signOut() {
   refreshFailed.value = false
   try {
     await authClient.signOut()
+    resetRmmApiToken()
     await navigateTo('/login')
   } catch (e) {
     sessionError.value = t(authExceptionKey(e))

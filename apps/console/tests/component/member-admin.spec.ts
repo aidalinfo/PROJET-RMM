@@ -4,6 +4,7 @@ import { mockNuxtImport, registerEndpoint } from '@nuxt/test-utils/runtime'
 import { createError } from 'h3'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
+import { getRmmApiToken, resetRmmApiToken } from '~/composables/useRmmApi'
 import AccountSetupPage from '~/pages/account-setup.vue'
 import UsersPage from '~/pages/users.vue'
 
@@ -81,6 +82,13 @@ registerEndpoint('/api/console/members/m2/actions', {
   },
 })
 
+// Jeton d'API valable 5 min, donc gardé en mémoire : un nouveau n'est demandé qu'après remise à zéro.
+let issuedTokens = 0
+registerEndpoint('/api/auth/token', () => {
+  const iat = Math.floor(Date.now() / 1000)
+  return { token: `e30.${btoa(JSON.stringify({ iat, exp: iat + 300, n: ++issuedTokens }))}.x` }
+})
+
 const PAUL = { memberId: 'm2', userId: 'u2', name: 'Paul Martin', email: 'paul@exemple.fr', role: 'technician', twoFactorEnabled: false, joinedAt: '2026-12-01T09:00:00Z', lastSignInAt: null, disabled: false, membershipDisabled: false, twoFactorRequired: false, passwordChangeRequired: false }
 
 const inBody = (name: string) => document.body.querySelector<HTMLElement>(`[data-test="${name}"]`)
@@ -153,6 +161,36 @@ describe('fiche d’un membre', () => {
     await openPaul()
     expect(inBody('member-action-enable')).toBeNull()
     expect(inBody('member-action-disable')).not.toBeNull()
+  })
+})
+
+describe('jeton d’API en mémoire à la déconnexion', () => {
+  async function cachedToken() {
+    resetRmmApiToken()
+    const token = await getRmmApiToken()
+    expect(await getRmmApiToken()).toBe(token)
+    return token
+  }
+
+  it('« Me reconnecter » remet à zéro le jeton', async () => {
+    h.respond = () => {
+      throw createError({ statusCode: 403, data: { code: 'REAUTH_REQUIRED' } })
+    }
+    await openPaul()
+    await confirmAction('disable', 'Désactiver l’accès de Paul Martin ?', 'Désactiver l’accès')
+    await waitFor(() => !!inBody('member-reauth-button'))
+    const token = await cachedToken()
+    inBody('member-reauth-button')!.click()
+    await waitFor(() => h.navigations.length > 0)
+    expect(await getRmmApiToken()).not.toBe(token)
+  })
+
+  it('« Se déconnecter » de « Sécuriser mon compte » remet à zéro le jeton', async () => {
+    const w = await mount(AccountSetupPage)
+    const token = await cachedToken()
+    await w.get('[data-test="setup-sign-out"]').trigger('click')
+    await waitFor(() => h.navigations.includes('/login'))
+    expect(await getRmmApiToken()).not.toBe(token)
   })
 })
 

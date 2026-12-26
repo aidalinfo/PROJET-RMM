@@ -372,6 +372,7 @@ async function confirmStepUp() {
 
 async function reconnect() {
   await authClient.signOut()
+  resetRmmApiToken()
   await navigateTo({ path: '/login', query: { redirect: '/users' } })
 }
 </script>
