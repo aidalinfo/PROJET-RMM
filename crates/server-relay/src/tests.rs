@@ -1228,6 +1228,7 @@ async fn en_vue_seule_le_relais_ne_transmet_aucune_entree() {
             code: "KeyA".into(),
             down: true,
             input_seq: 3,
+            num_lock: None,
         },
         DesktopControl::Wheel {
             dx: 0,

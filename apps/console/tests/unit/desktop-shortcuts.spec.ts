@@ -3,11 +3,25 @@
 import { describe, expect, it } from 'vitest'
 
 import { validKeyCode } from '../../app/utils/desktop-frames'
-import { allShortcutIds, comboLabel, comboSteps, CUSTOM_KEYS, detectLayout, keyboardOs, keyCode, parseCustomKey, shortcutsFor } from '../../app/utils/desktop-shortcuts'
+import { allShortcutIds, comboLabel, comboSteps, CUSTOM_KEYS, detectLayout, keyboardOs, keyCode, numpadNumLock, parseCustomKey, shortcutsFor } from '../../app/utils/desktop-shortcuts'
 
 const echo = (key: string) => key.split('.').pop() as string
 
 describe('desktop-shortcuts', () => {
+  it('joint le Verr. num du technicien aux chiffres du pavé, seulement quand il est connu', () => {
+    const numLock = (code: string, key: string, on: boolean) => numpadNumLock({ code, key, getModifierState: (name: string) => name === 'NumLock' && on })
+    expect(numLock('Numpad7', '7', true)).toBe(true)
+    expect(numLock('NumpadDecimal', ',', true)).toBe(true)
+    expect(numLock('Numpad7', 'Home', false)).toBe(false)
+    expect(numLock('Numpad5', 'Clear', false)).toBe(false)
+    expect(numLock('NumpadDecimal', 'Delete', false)).toBe(false)
+    // Mac ou clavier sans Verr. num : « éteint » annoncé, mais la touche tape un chiffre.
+    expect(numLock('Numpad7', '7', false)).toBeUndefined()
+    expect(numLock('NumpadDecimal', '.', false)).toBeUndefined()
+    // Touches dont le sens ne dépend pas du Verr. num.
+    for (const code of ['NumpadEnter', 'NumpadAdd', 'NumLock', 'Digit7', 'Home']) expect(numLock(code, 'Home', true), code).toBeUndefined()
+  })
+
   it('appuie les modificateurs dans l’ordre et les relâche dans l’ordre inverse', () => {
     expect(comboSteps({ modifiers: ['shift', 'ctrl'], key: { code: 'Escape' } }, 'qwerty')).toEqual([
       { code: 'ControlLeft', down: true },

@@ -432,10 +432,17 @@ pub enum DesktopControl {
     },
     /// Touche enfoncée ou relâchée ; `code` est le `KeyboardEvent.code` du navigateur (position
     /// physique, indépendante de la disposition du clavier).
+    ///
+    /// `num_lock` : état du Verr. num du technicien, joint à l'appui d'un chiffre ou du séparateur
+    /// décimal du pavé numérique ; absent quand le navigateur ne le connaît pas. L'agent Windows
+    /// aligne alors le poste avant la frappe. Champ facultatif : un agent antérieur l'ignore, et
+    /// son absence ne change rien.
     Key {
         code: String,
         down: bool,
         input_seq: u32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        num_lock: Option<bool>,
     },
     PointerMove {
         x: u16,
@@ -927,6 +934,7 @@ mod tests {
             code: "KeyA".into(),
             down: true,
             input_seq: 4,
+            num_lock: None,
         };
         let (kind, seq) = key.seq_mut().expect("numéro");
         assert_eq!(kind, Numbered::Input);
@@ -937,6 +945,7 @@ mod tests {
                 code: "KeyA".into(),
                 down: true,
                 input_seq: 40,
+                num_lock: None,
             }
         );
         let numbered =
@@ -1025,6 +1034,7 @@ mod tests {
                     code: "KeyA".into(),
                     down: true,
                     input_seq: 3,
+                    num_lock: None,
                 },
                 serde_json::json!({"type": "key", "code": "KeyA", "down": true, "input_seq": 3}),
             ),
@@ -1074,6 +1084,48 @@ mod tests {
                 control
             );
         }
+    }
+
+    /// Compatibilité du champ `num_lock` dans les deux sens, sans changement de version.
+    #[test]
+    fn l_etat_du_verr_num_est_facultatif_dans_les_deux_sens() {
+        // Console antérieure, agent à jour : champ absent, et rien n'est ajouté au réencodage.
+        let old = br#"{"type":"key","code":"Numpad7","down":true,"input_seq":3}"#;
+        let parsed = DesktopControl::parse_from(old, LegRole::Viewer).expect("ancien message");
+        assert!(matches!(parsed, DesktopControl::Key { num_lock: None, .. }));
+        assert!(
+            !String::from_utf8(parsed.to_json().expect("encodage"))
+                .expect("utf-8")
+                .contains("num_lock")
+        );
+
+        // Console à jour : le champ survit au réencodage (le relais renumérote les entrées).
+        for state in [true, false] {
+            let json = serde_json::json!({"type": "key", "code": "Numpad7", "down": true, "input_seq": 3, "num_lock": state});
+            let control = serde_json::from_value::<DesktopControl>(json.clone()).expect("lecture");
+            assert!(
+                matches!(control, DesktopControl::Key { num_lock, .. } if num_lock == Some(state))
+            );
+            assert_eq!(serde_json::to_value(&control).expect("json"), json);
+        }
+
+        // Console à jour, agent antérieur : sa forme du message ignore le champ inconnu.
+        #[derive(Deserialize)]
+        #[serde(tag = "type", rename_all = "snake_case")]
+        enum Former {
+            Key {
+                code: String,
+                down: bool,
+                input_seq: u32,
+            },
+        }
+        let new = br#"{"type":"key","code":"Numpad7","down":true,"input_seq":3,"num_lock":true}"#;
+        let Former::Key {
+            code,
+            down,
+            input_seq,
+        } = serde_json::from_slice(new).expect("lecture");
+        assert_eq!((code.as_str(), down, input_seq), ("Numpad7", true, 3));
     }
 
     #[test]
@@ -1129,16 +1181,19 @@ mod tests {
                 code: String::new(),
                 down: true,
                 input_seq: 0,
+                num_lock: None,
             },
             DesktopControl::Key {
                 code: "K".repeat(MAX_KEY_CODE_LEN + 1),
                 down: true,
                 input_seq: 0,
+                num_lock: None,
             },
             DesktopControl::Key {
                 code: "Key A".into(),
                 down: true,
                 input_seq: 0,
+                num_lock: None,
             },
             DesktopControl::Clipboard {
                 text: "x".repeat(MAX_CLIPBOARD_BYTES + 1),
@@ -1163,6 +1218,7 @@ mod tests {
                 code: "ArrowLeft".into(),
                 down: false,
                 input_seq: 1,
+                num_lock: None,
             },
             DesktopControl::Quality {
                 max_kbps: 4000,

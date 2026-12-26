@@ -438,6 +438,7 @@ mod tests {
             code: "KeyA".into(),
             down: true,
             input_seq: 1,
+            num_lock: None,
         });
         let actions = session
             .injected
@@ -479,7 +480,8 @@ mod tests {
             route(&DesktopControl::Key {
                 code: "KeyA".into(),
                 down: true,
-                input_seq: 1
+                input_seq: 1,
+                num_lock: None,
             }),
             Route::Input
         );

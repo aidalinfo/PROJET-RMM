@@ -196,6 +196,7 @@ impl InputState {
                 code,
                 down,
                 input_seq,
+                ..
             } => {
                 self.last_seq = *input_seq;
                 let Some(keycode) = mac_keycode(code) else {
@@ -311,6 +312,7 @@ mod tests {
             code: code.into(),
             down,
             input_seq: 1,
+            num_lock: None,
         }
     }
 

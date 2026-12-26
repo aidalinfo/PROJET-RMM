@@ -511,6 +511,7 @@ mod tests {
                     code: code.into(),
                     down,
                     input_seq: 5,
+                    num_lock: None,
                 },
                 IMAGE,
                 t0,
