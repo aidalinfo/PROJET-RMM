@@ -7,7 +7,7 @@
 //! | processeur, cœurs, mémoire, démarrage | `sysctl` (`machdep.cpu.brand_string`, `hw.*`, `kern.boottime`) |
 //! | disques montés | `mount` (volumes locaux visibles) + `statvfs` |
 //! | interfaces, MAC, adresses | `getifaddrs` |
-//! | utilisateurs connectés | utilisateur de la console (`scutil`), puis `who` |
+//! | utilisateurs connectés | utilisateur de la console (SystemConfiguration), puis `who` |
 //! | applications | `Info.plist` des paquets `.app` de `/Applications` |
 //! | paquets installés | `pkgutil --pkgs`, puis `pkgutil --pkg-info` pour chacun |
 //!
@@ -61,7 +61,7 @@ pub struct Sources<'a> {
     pub network: fn() -> Result<Vec<rmm_protocol::inventory::NetworkInterface>, String>,
     /// Mesure d'un point de montage (`statvfs` sur le poste).
     pub measure: fn(&disks::Mount) -> Option<rmm_protocol::inventory::DiskInfo>,
-    /// Utilisateur de la console (`scutil` sur le poste).
+    /// Utilisateur de la console ([`crate::session::console_user`] sur le poste).
     pub console_user: fn(&dyn Tools) -> Option<String>,
 }
 

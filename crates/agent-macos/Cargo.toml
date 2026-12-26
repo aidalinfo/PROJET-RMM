@@ -12,11 +12,12 @@ publish.workspace = true
 #
 # Contrairement à `rmm-agent-linux`, ce crate n'est PAS réservé à sa cible : tout son code est Unix
 # portable (`#![cfg(unix)]`), pour que l'analyse des sorties de `sw_vers`, `sysctl`,
-# `system_profiler -json`, `pkgutil`, `scutil`, `mount` et `who`, le rendu du plist launchd,
+# `system_profiler -json`, `pkgutil`, `mount` et `who`, le rendu du plist launchd,
 # l'installation et l'installeur de paquets soient testés sous Linux dans `seve test`. Seuls les
 # appels aux programmes de macOS ne servent que sur un Mac. Aucun framework Apple n'est lié : rien
 # d'autre que `libSystem` (contrôlé par la chaîne de construction, `build/agent-macos/`) ; le bureau
-# distant charge ScreenCaptureKit, CoreGraphics… à l'exécution (`dlopen`, ADR 0019).
+# distant charge ScreenCaptureKit, CoreGraphics… et la lecture de la console SystemConfiguration, à
+# l'exécution (`dlopen`, ADR 0019).
 
 [dependencies]
 hex = "0.4.3"

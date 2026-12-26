@@ -4,8 +4,8 @@
 //! (cache partagé de dyld), les classes et messages Objective-C par le runtime (`libobjc`, dans
 //! `/usr/lib`), les blocs sont construits à la main ([`block`]).
 //!
-//! **Tout le code `unsafe` du bureau distant macOS et de l'icône de la barre des menus
-//! ([`statusbar`], ADR 0021) est dans ce module**, chaque bloc avec son commentaire `// SAFETY:`.
+//! **Tout le code `unsafe` du bureau distant macOS, de l'icône de la barre des menus
+//! ([`statusbar`], ADR 0021) et de la lecture de la console ([`console`], [`accounts`]) est dans ce module**, chaque bloc avec son commentaire `// SAFETY:`.
 //! Le reste n'appelle que des fonctions sûres.
 //!
 //! Le chargement passe par le trait [`Loader`] : [`DynamicLoader`] sur un Mac, un chargeur simulé
@@ -15,8 +15,10 @@
 
 #![deny(clippy::undocumented_unsafe_blocks)]
 
+pub mod accounts;
 pub mod api;
 pub mod block;
+pub mod console;
 pub mod events;
 pub mod objc;
 pub mod pasteboard;
@@ -45,6 +47,8 @@ pub enum Library {
     ScreenCaptureKit,
     /// `NSPasteboard`, `NSStatusBar`, `NSMenu`.
     AppKit,
+    /// `SCDynamicStoreCopyConsoleUser`.
+    SystemConfiguration,
 }
 
 impl Library {
@@ -67,6 +71,9 @@ impl Library {
                 "/System/Library/Frameworks/ScreenCaptureKit.framework/ScreenCaptureKit"
             }
             Self::AppKit => "/System/Library/Frameworks/AppKit.framework/AppKit",
+            Self::SystemConfiguration => {
+                "/System/Library/Frameworks/SystemConfiguration.framework/SystemConfiguration"
+            }
         }
     }
 
@@ -82,6 +89,7 @@ impl Library {
             Self::ApplicationServices => "ApplicationServices",
             Self::ScreenCaptureKit => "ScreenCaptureKit",
             Self::AppKit => "AppKit",
+            Self::SystemConfiguration => "SystemConfiguration",
         }
     }
 }

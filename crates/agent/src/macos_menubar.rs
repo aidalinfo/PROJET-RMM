@@ -2,7 +2,7 @@
 //! `docs/adr/0021-icone-barre-des-menus-macos.md`) : ce que macOS fournit à la supervision commune
 //! ([`crate::tray`]).
 //!
-//! - utilisateur de la console : `scutil` (fenêtre de connexion : personne) ;
+//! - utilisateur de la console : [`session::console_user`] (fenêtre de connexion : personne) ;
 //! - assistant `rmm-agent menubar-helper`, lancé comme l'assistant de bureau (`launchctl asuser
 //!   <uid> sudo -n -H -u <nom>`), après vérification que le compte peut exécuter le binaire ;
 //! - poste : nom, adresse IPv4 de `en0` d'abord, version de l'agent.
