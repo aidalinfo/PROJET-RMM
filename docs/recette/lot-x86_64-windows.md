@@ -220,6 +220,12 @@ Lecture des relevés (`non_noirs_*` = nombre de pixels non noirs, jamais leur co
 | `non_noirs_captureblt` > 0 mais identique avant et après l'étape 6 | capture figée ou partielle (fenêtres absentes) |
 | `non_noirs_captureblt` nettement plus grand après l'étape 6, visionneuse noire | la capture fonctionne : chercher après elle (encodeur, relais, visionneuse) |
 
+**À essayer** (message de la visionneuse, #409, jamais joué sur un Server Core) : la console à jour, l'agent
+inchangé. Ouvrir la prise en main sur la VM dont l'image est noire : après environ 2 s, un bandeau au-dessus de
+l'image dit que l'appareil n'envoie qu'une image noire, sans masquer les commandes ; en « voir seulement », il ne
+dit pas que le clavier et la souris sont transmis. Si une fenêtre devient visible, le bandeau disparaît aussitôt.
+Sur un poste Windows ordinaire, il n'apparaît ni à l'ouverture, ni au changement de résolution ou de moniteur.
+
 ## Défauts trouvés
 
 | Défaut | Constat | Suite |

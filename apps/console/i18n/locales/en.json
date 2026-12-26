@@ -1969,6 +1969,11 @@
     "stats": "{fps} fps · {kbps} kbit/s · capture CPU {cpu}%",
     "latency": "Latency {ms} ms",
     "rtt": "Round trip {ms} ms",
+    "blackScreen": {
+      "message": "The device is only sending a black image.",
+      "serverCore": "On Windows Server Core without a graphics card, this is a known case.",
+      "inputSent": "Keyboard and mouse input is still sent."
+    },
     "secureDesktop": "Windows secure desktop shown (UAC prompt, lock or sign-in screen).",
     "consent": {
       "asking": "The user who just signed in on the device is being asked: image and control are paused until they answer.",

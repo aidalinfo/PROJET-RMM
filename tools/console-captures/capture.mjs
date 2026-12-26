@@ -214,6 +214,14 @@ const SCREENS = [
     prepare: async (page) => { await page.click('[data-test=open-desktop]'); await page.waitForSelector('[data-test=desktop-toolbar]') },
     settle: 1500,
   },
+  // Image entièrement noire (#409) : le bandeau apparaît après 2 s sans image visible.
+  {
+    key: 'bureau-noir',
+    path: `/devices/${M.accueil}/desktop`,
+    blackImage: true,
+    prepare: async (page) => { await page.click('[data-test=open-desktop]'); await page.waitForSelector('[data-test=black-screen]') },
+    settle: 500,
+  },
   { key: 'maintenance-menu', path: '/maintenance-windows', waitFor: 'text=Nuit de semaine', prepare: (page) => openRowMenu(page, 'delete-window') },
   { key: 'taches-planifiees-menu', path: '/scheduled-tasks', waitFor: 'text=Vider la file d’impression chaque lundi', prepare: (page) => openRowMenu(page, 'delete-task') },
   {
@@ -370,13 +378,24 @@ const desktop = await (async () => {
     ctx.fillText('10:42', width - 80, height - 22)
     return canvas.toDataURL('image/jpeg', 0.9)
   }, [size.width, size.height])
+  // La même taille, toute noire : ce que rend un poste dont la capture ne voit rien.
+  const blackUrl = await draw.evaluate(() => {
+    const canvas = document.querySelector('canvas')
+    const ctx = canvas.getContext('2d')
+    ctx.fillStyle = '#000000'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    return canvas.toDataURL('image/jpeg', 0.9)
+  })
   await draw.close()
-  return { ...size, jpeg: Buffer.from(dataUrl.split(',')[1], 'base64') }
+  const jpeg = (url) => ({ ...size, jpeg: Buffer.from(url.split(',')[1], 'base64') })
+  return { ...jpeg(dataUrl), black: jpeg(blackUrl) }
 })()
 
-const api = extraRoutes(createApi({ organizationId: org.id, userId: user.id, email: user.email, desktop }))
+const fakeApi = (image) => extraRoutes(createApi({ organizationId: org.id, userId: user.id, email: user.email, desktop: image }))
+const api = fakeApi(desktop)
+const blackApi = fakeApi(desktop.black)
 
-async function newContext ({ viewport, theme, auth }) {
+async function newContext ({ viewport, theme, auth, blackImage }) {
   const context = await browser.newContext({
     viewport,
     deviceScaleFactor: 1,
@@ -401,7 +420,7 @@ async function newContext ({ viewport, theme, auth }) {
     else await route.fulfill({ status: answer.status ?? 200, contentType: 'application/json', body: JSON.stringify(answer.body) })
   })
   await context.routeWebSocket(/\/relay\//, (ws) => {
-    const reply = api.ws(new URL(ws.url()).pathname, (data) => ws.send(data))
+    const reply = (blackImage ? blackApi : api).ws(new URL(ws.url()).pathname, (data) => ws.send(data))
     if (!reply) { missing.add(`WS ${new URL(ws.url()).pathname}`); ws.close(); return }
     let greeted = false
     ws.onMessage(() => { if (!greeted) { greeted = true; reply() } })
@@ -416,7 +435,7 @@ async function newContext ({ viewport, theme, auth }) {
  */
 async function shoot (viewport, theme, screen, last) {
   const name = `${screen.key}-${viewport.width}-${theme.name}`
-  const { context, missing } = await newContext({ viewport, theme, auth: screen.auth !== false })
+  const { context, missing } = await newContext({ viewport, theme, auth: screen.auth !== false, blackImage: screen.blackImage })
   const page = await context.newPage()
   const errors = []
   page.on('console', (msg) => { if (msg.type() === 'error') errors.push(`[console] ${msg.text()}`) })
