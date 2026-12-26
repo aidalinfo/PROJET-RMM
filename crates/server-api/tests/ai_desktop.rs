@@ -30,6 +30,7 @@ use rmm_protocol::relay::{
 };
 use rmm_server_api::relay::{Incoming, Outgoing};
 use rmm_server_core::repo::ai_access::AiAccessSettings;
+use rmm_server_core::repo::ip_allowlist::{IpEntry, NewIpEntry};
 use rmm_server_core::{AgentEvent, OrgId, OrgScope, Outcome};
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
@@ -1423,4 +1424,271 @@ async fn molette_et_touches_hors_bornes_sont_refusees_sans_rien_envoyer() {
     let inputs = audited(&app, &f.org, "desktop.ai_input").await;
     assert_eq!(inputs.len(), 1, "{inputs:?}");
     assert_eq!(inputs[0]["dy"], -50);
+}
+
+// ---------------------------------------------------------------- liste d'IP de l'organisation
+
+/// Adresse d'un client MCP qui n'est ni [`PEER`] ni dans les plages ajoutées par les tests.
+const ELSEWHERE: &str = "192.0.2.50";
+
+async fn allow(app: &TestApp, f: &Fleet, cidr: &str, expired: bool) -> IpEntry {
+    app.db
+        .add_ip_entry(
+            &f.scope,
+            NewIpEntry {
+                cidr: cidr.into(),
+                label: "bureau".into(),
+                expires_at: expired
+                    .then(|| time::OffsetDateTime::now_utc() - time::Duration::hours(1)),
+            },
+        )
+        .await
+        .expect("entrée de la liste d'IP")
+}
+
+/// Les outils qui voient l'écran ou agissent dessus, avec des arguments valides.
+fn control_tools(id: Uuid) -> Vec<(&'static str, Value)> {
+    vec![
+        ("desktop_screenshot", json!({ "id": id })),
+        ("desktop_click", json!({ "id": id, "x": 10, "y": 10 })),
+        ("desktop_move", json!({ "id": id, "x": 10, "y": 10 })),
+        (
+            "desktop_scroll",
+            json!({ "id": id, "x": 10, "y": 10, "dy": 1 }),
+        ),
+        ("desktop_type", json!({ "id": id, "text": "a" })),
+        ("desktop_key", json!({ "id": id, "keys": "enter" })),
+        ("desktop_select_screen", json!({ "id": id, "screen": null })),
+    ]
+}
+
+/// La demande et chaque action exigent une adresse admise par la liste de l'organisation ; les
+/// outils de lecture n'en dépendent pas ; la session se termine depuis toute adresse.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn la_liste_d_ip_de_l_organisation_s_applique_a_chaque_outil_du_bureau() {
+    let app = app().await;
+    let f = fleet(&app, "PC-LISTE-IP").await;
+    enable_desktop(&app, &f.org).await;
+    allow(&app, &f, "203.0.113.0/24", false).await;
+    let user = random_user();
+    // Adresse admise : demande, validation, capture.
+    let (id, mcp, agent, _) = opened_session(&app, &f, &user).await;
+    agent.keyframe(640, 360, [50, 50, 50]);
+    ok(&app
+        .mcp_tool(&mcp, "desktop_screenshot", json!({ "id": id }))
+        .await);
+
+    // Adresse non admise : la demande et chaque action sont refusées, message dans les deux langues.
+    let mut tools = control_tools(id);
+    tools.push((
+        "desktop_session_propose",
+        json!({ "machine_id": f.machine.id, "reason": "voir l'écran" }),
+    ));
+    for (tool, args) in &tools {
+        let result = app
+            .mcp_tool_from(ip(ELSEWHERE), &[], &mcp, tool, args.clone())
+            .await;
+        refused(&result, "ip_not_allowed");
+        let body = structured(&result);
+        assert!(
+            body["message"]
+                .as_str()
+                .is_some_and(|m| m.contains("liste d'IP")),
+            "{tool} : {body}"
+        );
+        assert!(
+            body["message_en"]
+                .as_str()
+                .is_some_and(|m| m.contains("IP allowlist")),
+            "{tool} : {body}"
+        );
+    }
+    assert!(audited(&app, &f.org, "desktop.ai_input").await.is_empty());
+    assert_eq!(
+        audited(&app, &f.org, "desktop.ai_screenshot").await.len(),
+        1,
+        "seule la capture de l'adresse admise"
+    );
+
+    // Chaque refus est au journal de l'organisation : outil, client, adresse.
+    let denials: Vec<_> = app
+        .db
+        .list_audit(
+            &OrgScope::system_for(f.org.clone(), "test"),
+            rmm_server_core::PageRequest::first(200),
+        )
+        .await
+        .expect("audit")
+        .items
+        .into_iter()
+        .filter(|entry| entry.action == "operator_ip.denied")
+        .collect();
+    assert_eq!(denials.len(), tools.len(), "{denials:?}");
+    for (tool, _) in &tools {
+        let entry = denials
+            .iter()
+            .find(|entry| entry.details["tool"] == *tool)
+            .unwrap_or_else(|| panic!("refus de {tool} tracé : {denials:?}"));
+        assert_eq!(entry.outcome, Outcome::Denied);
+        assert_eq!(entry.actor_id, user);
+        assert_eq!(entry.source_ip, Some(ip(ELSEWHERE)));
+        assert_eq!(entry.details["via"], "mcp");
+        assert_eq!(entry.details["client_id"], MCP_CLIENT);
+    }
+
+    // Les autres outils ne changent pas.
+    for (tool, args) in [
+        ("machines_list", json!({})),
+        ("machine_get", json!({ "id": f.machine.id })),
+        ("action_get", json!({ "id": id })),
+    ] {
+        ok(&app
+            .mcp_tool_from(ip(ELSEWHERE), &[], &mcp, tool, args)
+            .await);
+    }
+
+    // La session n'a pas été touchée par les refus, et se termine depuis l'adresse non admise.
+    ok(&app
+        .mcp_tool(&mcp, "desktop_screenshot", json!({ "id": id }))
+        .await);
+    let ended = app
+        .mcp_tool_from(
+            ip(ELSEWHERE),
+            &[],
+            &mcp,
+            "desktop_session_end",
+            json!({ "id": id }),
+        )
+        .await;
+    assert_eq!(ok(&ended)["closed"], true);
+    assert_eq!(
+        audited(&app, &f.org, "desktop.ai_session.close")
+            .await
+            .len(),
+        1
+    );
+}
+
+/// La liste est relue à chaque appel : posée, expirée ou vidée pendant une session, elle vaut dès
+/// l'action suivante. Sans aucune entrée, toute adresse est admise.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn la_liste_d_ip_modifiee_pendant_une_session_vaut_des_l_action_suivante() {
+    let app = app().await;
+    let f = fleet(&app, "PC-LISTE-CHANGE").await;
+    enable_desktop(&app, &f.org).await;
+    let user = random_user();
+    let (id, mcp, agent, _) = opened_session(&app, &f, &user).await;
+    agent.keyframe(640, 360, [50, 50, 50]);
+    let from = |peer: &'static str, tool: &'static str, args: Value| {
+        let (app, mcp) = (&app, &mcp);
+        async move { app.mcp_tool_from(ip(peer), &[], mcp, tool, args).await }
+    };
+    let click = json!({ "id": id, "x": 10, "y": 10 });
+
+    // Aucune entrée : pas de restriction.
+    for peer in [PEER, ELSEWHERE] {
+        ok(&from(peer, "desktop_screenshot", json!({ "id": id })).await);
+    }
+    ok(&from(ELSEWHERE, "desktop_click", click.clone()).await);
+
+    // Liste posée : l'adresse qui agissait ne peut plus, l'adresse admise continue.
+    let entry = allow(&app, &f, "203.0.113.0/24", false).await;
+    refused(
+        &from(ELSEWHERE, "desktop_click", click.clone()).await,
+        "ip_not_allowed",
+    );
+    ok(&from(PEER, "desktop_click", click.clone()).await);
+
+    // Toutes les entrées expirées : fermé à tous.
+    app.db
+        .delete_ip_entry(&f.scope, entry.id)
+        .await
+        .expect("entrée retirée");
+    let expired = allow(&app, &f, "203.0.113.0/24", true).await;
+    refused(
+        &from(PEER, "desktop_click", click.clone()).await,
+        "ip_not_allowed",
+    );
+    refused(
+        &from(PEER, "desktop_screenshot", json!({ "id": id })).await,
+        "ip_not_allowed",
+    );
+
+    // Liste vidée : de nouveau sans restriction. Trois clics seulement sont partis.
+    app.db
+        .delete_ip_entry(&f.scope, expired.id)
+        .await
+        .expect("entrée retirée");
+    ok(&from(ELSEWHERE, "desktop_click", click).await);
+    assert_eq!(audited(&app, &f.org, "desktop.ai_input").await.len(), 3);
+}
+
+/// Seule compte la liste de l'organisation visée par l'appel, même si le jeton en porte plusieurs.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn c3_la_liste_d_ip_d_une_organisation_ne_vaut_que_pour_elle() {
+    let app = app().await;
+    let a = fleet(&app, "PC-LISTE-A").await;
+    let b = fleet(&app, "PC-LISTE-B").await;
+    enable_desktop(&app, &a.org).await;
+    enable_desktop(&app, &b.org).await;
+    allow(&app, &a, "198.51.100.0/24", false).await;
+    let mcp = app.mcp_actions_token(
+        &random_user(),
+        &[(&a.org, "technician"), (&b.org, "technician")],
+    );
+    let propose = |f: &Fleet| {
+        json!({
+            "org": f.org.as_str(),
+            "machine_id": f.machine.id,
+            "reason": "voir l'écran",
+        })
+    };
+    refused(
+        &app.mcp_tool(&mcp, "desktop_session_propose", propose(&a))
+            .await,
+        "ip_not_allowed",
+    );
+    ok(&app
+        .mcp_tool(&mcp, "desktop_session_propose", propose(&b))
+        .await);
+    assert_eq!(audited(&app, &a.org, "operator_ip.denied").await.len(), 1);
+    assert!(audited(&app, &b.org, "operator_ip.denied").await.is_empty());
+}
+
+/// L'adresse contrôlée est celle du client : `X-Forwarded-For` n'est lu que d'un proxy de confiance.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn l_adresse_controlee_est_celle_du_client_derriere_le_proxy_de_confiance() {
+    let app = app_with_proxy().await;
+    let f = fleet(&app, "PC-LISTE-PROXY").await;
+    enable_desktop(&app, &f.org).await;
+    allow(&app, &f, "198.51.100.0/24", false).await;
+    let mcp = app.mcp_actions_token(&random_user(), &[(&f.org, "technician")]);
+    let args = json!({ "machine_id": f.machine.id, "reason": "voir l'écran" });
+    let listed = [("x-forwarded-for", "198.51.100.20")];
+    let unlisted = [("x-forwarded-for", ELSEWHERE)];
+    for (peer, headers) in [
+        (PROXY, &unlisted[..]),
+        // Proxy sans en-tête : l'adresse du client n'est pas connue.
+        (PROXY, &[][..]),
+        // Pair direct : l'en-tête est ignoré.
+        (ELSEWHERE, &listed[..]),
+    ] {
+        let result = app
+            .mcp_tool_from(
+                ip(peer),
+                headers,
+                &mcp,
+                "desktop_session_propose",
+                args.clone(),
+            )
+            .await;
+        refused(&result, "ip_not_allowed");
+    }
+    ok(&app
+        .mcp_tool_from(ip(PROXY), &listed, &mcp, "desktop_session_propose", args)
+        .await);
 }

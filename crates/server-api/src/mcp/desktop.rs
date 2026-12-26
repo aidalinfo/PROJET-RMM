@@ -5,7 +5,9 @@
 //!
 //! Chaîne de chaque appel, en plus de celle de tous les outils (organisation du jeton, accès des
 //! agents IA) : portée OAuth `rmm:actions`, réglages « actions » **et** « dépannage visuel » relus en
-//! base (coupé : la session ouverte de la demande se ferme), capacité `RemoteControl`, demande de la
+//! base (coupé : la session ouverte de la demande se ferme), adresse du client MCP admise par la liste
+//! d'IP de l'organisation ([`require_allowed_ip`], relue à chaque appel ; `desktop_session_end` en est
+//! dispensé : terminer reste toujours possible), capacité `RemoteControl`, demande de la
 //! personne elle-même **proposée par le même client OAuth** (contrôle commun
 //! [`agent_request`] : sinon `not_found` et refus tracé, y compris d'une autre organisation),
 //! session ouverte et non échue, retrouvée dans le registre pour ce même couple personne et client.
@@ -274,7 +276,50 @@ fn viewer_failure(error: AiViewerError) -> ToolFailure {
     }
 }
 
-/// Outils du dépannage visuel : portée, réglages, capacité `RemoteControl`, puis l'outil.
+/// Liste d'IP de l'organisation (S14, ADR 0018 révisé le 25 décembre 2026) : l'adresse du client MCP
+/// doit y être admise, comme pour la console. Même règle ([`rmm_server_core::ip`]) : aucune entrée,
+/// pas de restriction ; toutes expirées, refus ; liste illisible, refus (l'erreur remonte). Refus
+/// audité `operator_ip.denied`, avec l'outil et le canal `mcp`.
+async fn require_allowed_ip(
+    state: &ApiState,
+    scope: &OrgScope,
+    caller: &McpCaller,
+    tool: &str,
+) -> Result<(), ToolFailure> {
+    if state
+        .db()
+        .check_operator_ip(scope, caller.ip)
+        .await?
+        .permits()
+    {
+        return Ok(());
+    }
+    audit_denial(
+        state,
+        scope,
+        AuditEvent::new("operator_ip.denied")
+            .outcome(Outcome::Denied)
+            .details(json!({ "tool": tool })),
+    )
+    .await;
+    Err(ToolFailure::refused(
+        "ip_not_allowed",
+        "l'adresse IP de ce client IA n'est pas admise par la liste d'IP de l'organisation, qui \
+         s'applique à la prise en main du bureau. claude.ai et ChatGPT appellent depuis les \
+         serveurs de leur éditeur : un owner ou un admin peut ajouter ces plages à la liste \
+         (Paramètres › Politiques de sécurité), ou la personne peut utiliser un client IA installé \
+         sur un poste autorisé. L'adresse refusée figure au journal d'audit",
+        Some(json!({
+            "message_en": "this AI client's IP address is not allowed by the organization's IP \
+                allowlist, which applies to remote desktop control. claude.ai and ChatGPT call \
+                from their vendor's servers: an owner or admin can add those ranges to the list \
+                (Settings › Security policies), or the person can use an AI client installed on \
+                an allowed computer. The refused address is in the audit log",
+        })),
+    ))
+}
+
+/// Outils du dépannage visuel : portée, réglages, liste d'IP, capacité `RemoteControl`, puis l'outil.
 pub(crate) async fn call(
     state: &ApiState,
     ctx: Ctx,
@@ -322,6 +367,10 @@ pub(crate) async fn call(
             "le dépannage visuel par les agents IA est désactivé pour cette organisation \
              (réglage des owner et admin dans la console)",
         ));
+    }
+    // Terminer ne fait que réduire l'effet : permis depuis toute adresse.
+    if name != "desktop_session_end" {
+        require_allowed_ip(state, &ctx.scope, caller, name).await?;
     }
     let Need(ctx, _) = Need::<crate::auth::need::RemoteControl>::checked(ctx, state).await?;
     let scope = ctx.scope.clone();

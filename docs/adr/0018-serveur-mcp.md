@@ -107,7 +107,8 @@ colonne d'organisation s'appelant `org_id`, le méta-test C3 reconnaît désorma
 ### Listes d'IP (S14) — dérogation du commanditaire
 
 claude.ai et ChatGPT appellent depuis les serveurs de leur éditeur : avec une liste d'IP, ils seraient
-toujours refusés. **`/mcp` n'est filtré ni par la liste de l'instance ni par celle de l'organisation.**
+toujours refusés. **`/mcp` n'est filtré ni par la liste de l'instance ni par celle de l'organisation**,
+sauf, depuis le 25 décembre 2026, les outils du dépannage visuel (révision en fin de document).
 Caddy exempte — **seulement quand le MCP est servi** — `/mcp` et les seuls points OAuth appelés par
 les serveurs des clients
 (`/.well-known/oauth-protected-resource*`, `/.well-known/oauth-authorization-server*`,
@@ -210,3 +211,34 @@ Décisions du commanditaire du 7 décembre 2026.
 
 Tests : `apps/console/tests/integration/console-securite.spec.ts` (MCP coupé : 404),
 `mcp-oauth.spec.ts` (révocations, `/sign-out`, usurpation).
+
+## Révision du 25 décembre 2026 : liste d'IP de l'organisation et dépannage visuel
+
+**Contexte.** La dérogation à S14 a été prise pour un serveur MCP en lecture seule. L'ADR 0022 y a ajouté
+les outils `desktop_*`, qui montrent l'écran d'un poste et en tiennent la souris et le clavier.
+
+**Décision** (commanditaire, 25 décembre 2026). Les outils `desktop_*` respectent la liste d'IP de
+l'organisation visée par l'appel. La dérogation reste entière pour tous les autres outils MCP.
+
+- **Adresse contrôlée** : celle du client MCP, établie comme pour l'API (`X-Forwarded-For` lu d'un proxy de
+  confiance seulement).
+- **Même règle que la console** (`check_operator_ip`) : aucune entrée, pas de restriction ; toutes
+  expirées, refus ; adresse inconnue ou liste illisible, refus.
+- **À chaque appel** : demande de session, capture, clic, déplacement, défilement, frappe, touche, choix
+  d'écran. La liste est relue en base : une modification vaut dès l'action suivante.
+  `desktop_session_end` en est dispensé : terminer ne fait que réduire l'effet. Un refus ne ferme pas la
+  session, qu'une adresse admise peut continuer.
+- **Refus** : `ip_not_allowed`, `message` en français et `message_en` en anglais ; audit
+  `operator_ip.denied` au journal de l'organisation (outil, client OAuth, adresse), borné comme les autres
+  refus (#31), en plus de `mcp.tool_call`.
+- **Liste de l'instance** : inchangée. `RMM_CONSOLE_ALLOWED_CIDRS` est appliquée par Caddy et la console,
+  qui en exemptent `/mcp` ; l'étendre à ces outils changerait le comportement d'organisations sans liste.
+  `RMM_MCP_ALLOWED_CIDRS` restreint toujours `/mcp` en entier.
+
+**Conséquence voulue.** claude.ai et ChatGPT appellent depuis les serveurs de leur éditeur. Une
+organisation qui a une liste d'IP doit y ajouter ces plages (elles valent alors aussi pour sa console) ou
+utiliser un client IA installé sur un poste autorisé. Une organisation sans liste ne voit aucun changement.
+
+Tests : `crates/server-api/tests/ai_desktop.rs` (adresse admise et refusée sur chaque outil, liste
+modifiée pendant une session, entrées expirées, aucune liste, autre organisation, proxy de confiance, fin
+depuis une adresse refusée, outils de lecture inchangés).

@@ -3137,7 +3137,7 @@
       },
       "access": {
         "organizations": "Un agent ne lit que les organisations dont l’accès des agents IA est activé par un propriétaire ou un administrateur (Paramètres › Politiques de sécurité).",
-        "ipAllowlist": "La liste d’IP de l’organisation ne s’applique pas aux agents IA : ils appellent depuis les serveurs de leur éditeur.",
+        "ipAllowlist": "La liste d’IP de l’organisation ne s’applique pas à la lecture ni aux propositions d’actions des agents IA. Elle s’applique au dépannage visuel : claude.ai et ChatGPT appellent depuis les serveurs de leur éditeur ; si l’organisation a une liste, ajoutez-y ces plages ou utilisez un client IA installé sur un poste autorisé.",
         "readOnly": "L’agent lit le parc. Si l’organisation l’autorise, il peut aussi proposer des actions, que vous validez une à une dans la console (Actions des agents IA) ; il n’exécute rien seul. Chaque jeton expire après 5 minutes et se renouvelle tant que la connexion n’est pas révoquée."
       },
       "connections": {

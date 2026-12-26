@@ -7,7 +7,7 @@
 // - « Mes connexions » : clients autorisés par la personne (`/api/console/mcp-clients`) ; « Révoquer »
 //   supprime consentement et jetons (un jeton d'accès déjà émis expire en 5 minutes au plus).
 // - Ce qu'un agent lit dépend du réglage « Accès des agents IA » de chaque organisation (owner/admin), et
-//   la liste d'IP de l'organisation ne s'applique pas aux agents IA : dit en clair.
+//   la liste d'IP de l'organisation ne s'applique, pour eux, qu'au dépannage visuel : dit en clair.
 import { formatDateTime } from '~/utils/parc-format'
 
 interface McpConnection {

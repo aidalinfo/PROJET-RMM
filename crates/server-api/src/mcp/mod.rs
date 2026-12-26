@@ -10,8 +10,9 @@
 //!   ressource MCP. Absent ou refusé : `401` et `WWW-Authenticate: Bearer resource_metadata="…"`,
 //!   qui mène le client à la découverte OAuth (RFC 9728).
 //! - Listes d'IP : `/mcp` n'est filtré ni par la liste de l'instance ni par celle de l'organisation
-//!   (claude.ai et ChatGPT appellent depuis les serveurs de leur éditeur). `RMM_MCP_ALLOWED_CIDRS`
-//!   peut le restreindre.
+//!   (claude.ai et ChatGPT appellent depuis les serveurs de leur éditeur), **sauf les outils du
+//!   dépannage visuel** (`desktop_*`), soumis à la liste de l'organisation ([`desktop`]).
+//!   `RMM_MCP_ALLOWED_CIDRS` peut restreindre `/mcp` en entier.
 //! - Outils : lecture (chacun appelle le gestionnaire de sa route de l'API) et propositions d'actions
 //!   (ADR 0022 : aucun outil n'exécute ; la validation passe par la console) ([`tools`]).
 //!

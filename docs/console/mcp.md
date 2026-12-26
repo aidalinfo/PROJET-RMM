@@ -30,9 +30,10 @@ Désactivé par défaut. Un **owner** ou un **admin** l'active dans Paramètres 
 le changer) ; le changement est inscrit au journal d'audit (`ai_access.update`). Désactivé,
 l'organisation n'est plus lisible par aucun agent dès l'appel suivant.
 
-La liste d'IP de l'organisation **ne s'applique pas** aux appels des agents IA (`/mcp`) : claude.ai et
-ChatGPT appellent depuis les serveurs de leur éditeur. L'exploitant peut restreindre `/mcp` à des plages
-connues (`RMM_MCP_ALLOWED_CIDRS`).
+La liste d'IP de l'organisation **ne s'applique pas** à la lecture ni aux propositions d'exécution des
+agents IA (`/mcp`) : claude.ai et ChatGPT appellent depuis les serveurs de leur éditeur. Elle
+**s'applique au dépannage visuel** (outils `desktop_*`, § 5 bis). L'exploitant peut restreindre tout
+`/mcp` à des plages connues (`RMM_MCP_ALLOWED_CIDRS`).
 
 Elle s'applique en revanche à l'**autorisation** : l'écran de consentement, `authorize` et le consentement
 sont refusés (403 `IP_NOT_ALLOWED`, audité `mcp_client.ip_denied` au journal de l'organisation) si l'adresse
@@ -154,6 +155,20 @@ pas concernée : la personne valide, refuse et arrête quelle que soit l'applica
 l'écran et utiliser la souris et le clavier », désactivé par défaut, grisé tant que les actions sont
 coupées. Le couper ferme aussitôt les sessions ouvertes de l'organisation. Même portée `rmm:actions`.
 
+**Liste d'IP.** Si l'organisation a une liste d'IP (Paramètres › Politiques de sécurité), l'adresse du
+client IA doit y être admise pour demander une session **et** pour chaque capture ou action. La liste est
+relue à chaque appel : une modification vaut dès l'action suivante. Une liste dont toutes les entrées ont
+expiré refuse tout ; sans aucune entrée, rien ne change. Refus : `ip_not_allowed`, message en français
+(`message`) et en anglais (`message_en`), inscrit au journal (`operator_ip.denied`, avec l'adresse et
+l'outil). Terminer la session (`desktop_session_end`) reste possible depuis toute adresse.
+
+claude.ai et ChatGPT appellent depuis les serveurs de leur éditeur, pas depuis votre poste. Avec une
+liste d'IP, deux possibilités :
+
+- ajouter à la liste les plages publiées par l'éditeur (elles valent alors aussi pour la console de
+  l'organisation) ;
+- utiliser un client IA installé sur un poste autorisé (Claude Code, par exemple).
+
 **Déroulé.**
 
 1. L'agent appelle `desktop_session_propose` : une machine, une durée de 5 à 30 minutes (15 par
@@ -200,7 +215,7 @@ des agents des postes. L'image n'est jamais conservée, seulement son empreinte.
 
 Outils : `desktop_session_propose`, `desktop_screenshot`, `desktop_click`, `desktop_move`,
 `desktop_scroll`, `desktop_type`, `desktop_key`, `desktop_select_screen`, `desktop_session_end`. Refus
-propres : `ai_desktop_disabled`, `desktop_busy`, `too_many_sessions`, `session_not_open`,
+propres : `ai_desktop_disabled`, `ip_not_allowed`, `desktop_busy`, `too_many_sessions`, `session_not_open`,
 `session_closed`, `session_expired`, `screenshot_required`, `screen_changed`, `no_image`,
 `untypable`. Route de la console : `POST /api/v1/ai-actions/{id}/stop`. L'agent IA ne rejoint jamais
 une session de bureau existante : si une s'ouvre pendant la validation, la demande est refusée
@@ -215,6 +230,7 @@ l'identifiant du client OAuth ; la page Audit le filtre (« Agents IA ») :
 |---|---|
 | `mcp.tool_call` | chaque appel d'outil dans une organisation, lecture comprise : outil, statut, durée, identifiants visés (appel réussi seulement), jamais les arguments libres ni les résultats |
 | `mcp.denied`, `authz.denied` | refus (accès ou actions désactivés, rôle) |
+| `operator_ip.denied` | outil du dépannage visuel appelé depuis une adresse que la liste d'IP de l'organisation n'admet pas (outil, adresse) |
 | `ai_action.proposed` | proposition : script intégral, justification, machines, empreinte |
 | `ai_action.approved` / `refused` / `expired` / `cancelled` | décision ou fin d'une demande |
 | `command.run` / `command.cancel` | exécution et interruption, avec `ai_action_request_id` ; `command.run` porte le texte intégral du script pour **toutes** les exécutions, console comprise |
