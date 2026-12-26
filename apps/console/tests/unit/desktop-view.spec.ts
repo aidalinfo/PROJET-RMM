@@ -1111,6 +1111,37 @@ describe('DesktopView — menu « Clavier »', () => {
     expect(keys(socket)).toEqual(['ControlLeft↓', 'ShiftLeft↓', 'F10↓', 'F10↑', 'ShiftLeft↑', 'ControlLeft↑'])
   })
 
+  it('joint le Verr. num aux chiffres du pavé, sauf après un Verr. num envoyé depuis le menu', async () => {
+    const { w, socket } = await live()
+    const canvas = w.get('[data-test="desktop-canvas"]')
+    const stroke = async (type: 'keydown' | 'keyup', code: string, key: string, numLock: boolean) => {
+      const event = new KeyboardEvent(type, { code, key, bubbles: true, cancelable: true })
+      // happy-dom ignore `modifierNumLock`.
+      Object.defineProperty(event, 'getModifierState', { value: (name: string) => name === 'NumLock' && numLock })
+      canvas.element.dispatchEvent(event)
+      await nextTick()
+    }
+    const states = () => sentControls(socket).filter((c) => c.type === 'key').map((c) => [c.code, c.down, c.num_lock])
+
+    await stroke('keydown', 'Numpad7', '7', true)
+    await stroke('keyup', 'Numpad7', '7', true)
+    await stroke('keydown', 'Numpad1', 'End', false)
+    expect(states()).toEqual([['Numpad7', true, true], ['Numpad7', false, undefined], ['Numpad1', true, false]])
+
+    // Verr. num choisi dans le menu : le poste le garde.
+    await w.get('[data-test="keyboard-toggle"]').trigger('click')
+    await w.get('[data-test="custom-key"]').setValue('code:NumLock')
+    await w.get('[data-test="keyboard-custom"]').trigger('submit')
+    await settle()
+    await stroke('keydown', 'Numpad7', '7', true)
+    expect(states().at(-1)).toEqual(['Numpad7', true, undefined])
+
+    // Verr. num frappé au clavier : le poste suit de nouveau le technicien.
+    await stroke('keydown', 'NumLock', 'NumLock', false)
+    await stroke('keydown', 'Numpad7', 'Home', false)
+    expect(states().slice(-2)).toEqual([['NumLock', true, undefined], ['Numpad7', true, false]])
+  })
+
   it('maintient un modificateur sur le poste : renfoncé après la perte du focus, ignoré au clavier, relâché au second clic', async () => {
     const { w, socket } = await live()
     await w.get('[data-test="keyboard-toggle"]').trigger('click')

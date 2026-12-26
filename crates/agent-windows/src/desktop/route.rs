@@ -98,6 +98,7 @@ mod tests {
                 code: "KeyA".into(),
                 down: true,
                 input_seq: 1,
+                num_lock: None,
             },
             DesktopControl::PointerMove {
                 x: 1,

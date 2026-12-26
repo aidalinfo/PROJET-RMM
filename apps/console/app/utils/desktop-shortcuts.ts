@@ -15,6 +15,21 @@ export function keyboardOs(osFamily: string | null | undefined): KeyboardOs {
   return osFamily === 'macos' || osFamily === 'linux' ? osFamily : 'windows'
 }
 
+const NUM_LOCK_DEPENDENT = /^Numpad(\d|Decimal)$/
+/** Ce que produit un chiffre du pavé quand le Verr. num est réellement éteint. */
+const NUMPAD_NAVIGATION: ReadonlySet<string> = new Set(['Insert', 'Delete', 'Home', 'End', 'PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Clear'])
+
+/**
+ * État du Verr. num du technicien à joindre à un appui du pavé, ou `undefined` si on ne le connaît
+ * pas. Un Mac, ou un clavier sans Verr. num, répond `false` à `getModifierState` tout en tapant des
+ * chiffres : « éteint » n'est cru que si la touche produit bien une navigation.
+ */
+export function numpadNumLock(event: Pick<KeyboardEvent, 'code' | 'key' | 'getModifierState'>): boolean | undefined {
+  if (!NUM_LOCK_DEPENDENT.test(event.code)) return undefined
+  if (event.getModifierState('NumLock')) return true
+  return NUMPAD_NAVIGATION.has(event.key) ? false : undefined
+}
+
 export type Modifier = 'ctrl' | 'alt' | 'shift' | 'meta'
 /** Ordre d'appui des modificateurs (relâchés dans l'ordre inverse). */
 export const MODIFIERS: readonly Modifier[] = ['ctrl', 'alt', 'shift', 'meta']

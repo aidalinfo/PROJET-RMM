@@ -383,6 +383,7 @@ mod tests {
             code: "Key A; rm".into(),
             down: true,
             input_seq: 2,
+            num_lock: None,
         });
         assert!(check_frame(ChannelKind::Desktop, None, LegRole::Viewer, &bad_key).is_err());
         let bogus = control(serde_json::json!({"type": "resize", "cols": 80, "rows": 24}));

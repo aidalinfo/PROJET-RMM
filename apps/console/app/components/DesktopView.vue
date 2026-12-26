@@ -77,6 +77,7 @@ import {
   KEYBOARD_LAYOUTS,
   type KeyboardLayout,
   keyboardOs,
+  numpadNumLock,
   keyLabel,
   type Modifier,
   MODIFIER_CODES,
@@ -326,6 +327,7 @@ function resetLive() {
   controlUnavailable.value = false
   remoteClipboard.value = null
   held.value = []
+  numLockChosen = false
   keyboardOpen.value = false
   latency.value = null
   rtt.value = null
@@ -551,6 +553,8 @@ function onWheel(event: WheelEvent) {
   viewer?.wheel(dx, dy)
 }
 
+let numLockChosen = false
+
 function onKey(event: KeyboardEvent, down: boolean) {
   // Téléphone : pas de codes de touches physiques (le texte passe par le champ de saisie).
   if (android.value) return
@@ -563,7 +567,9 @@ function onKey(event: KeyboardEvent, down: boolean) {
   }
   // Toutes les touches vont au poste, y compris Tab et les raccourcis du navigateur qui le permettent.
   event.preventDefault()
-  viewer.key(event.code, down)
+  // Verr. num frappé au clavier : le poste suit de nouveau celui du technicien.
+  if (down && event.code === 'NumLock') numLockChosen = false
+  viewer.key(event.code, down, down && !numLockChosen ? numpadNumLock(event) : undefined)
 }
 
 function onBlur() {
@@ -577,7 +583,11 @@ function onBlur() {
 
 function sendCombo(combo: Combo) {
   if (inputSuspended.value || !viewer) return
-  for (const step of comboSteps(combo, layout.value, new Set(held.value))) viewer.key(step.code, step.down)
+  for (const step of comboSteps(combo, layout.value, new Set(held.value))) {
+    // Verr. num envoyé depuis le menu : l'état choisi sur le poste n'est plus réaligné.
+    if (step.code === 'NumLock') numLockChosen = true
+    viewer.key(step.code, step.down)
+  }
 }
 
 function sendShortcut(combo: Combo) {

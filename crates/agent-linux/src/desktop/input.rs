@@ -85,6 +85,7 @@ impl InputState {
                 code,
                 down,
                 input_seq,
+                ..
             } => {
                 self.last_seq = *input_seq;
                 let Some(keycode) = x_keycode(code) else {
@@ -224,6 +225,7 @@ mod tests {
             code: code.into(),
             down,
             input_seq: seq,
+            num_lock: None,
         };
         assert_eq!(
             state.translate(&key("KeyA", true, 1), &zone),
@@ -317,6 +319,7 @@ mod tests {
                 code: "ControlLeft".into(),
                 down: true,
                 input_seq: 1,
+                num_lock: None,
             },
             &zone,
         );

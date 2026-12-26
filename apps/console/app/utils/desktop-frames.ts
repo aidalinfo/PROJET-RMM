@@ -161,7 +161,8 @@ export interface ScreenInfo {
 /** Messages du navigateur vers l'agent. */
 export type ViewerControl =
   | { type: 'select_screen'; screen: number | null }
-  | { type: 'key'; code: string; down: boolean; input_seq: number }
+  /** `num_lock` : Verr. num du technicien, sur l'appui d'un chiffre du pavé (facultatif). */
+  | { type: 'key'; code: string; down: boolean; input_seq: number; num_lock?: boolean }
   | { type: 'pointer_move'; x: number; y: number; input_seq: number }
   | { type: 'pointer_button'; button: MouseButton; down: boolean; x: number; y: number; input_seq: number }
   | { type: 'wheel'; dx: number; dy: number; input_seq: number }

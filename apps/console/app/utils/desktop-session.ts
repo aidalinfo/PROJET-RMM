@@ -156,9 +156,9 @@ export class DesktopViewer {
     return this.seq
   }
 
-  key(code: string, down: boolean): void {
+  key(code: string, down: boolean, numLock?: boolean): void {
     if (!this.acceptsInput) return
-    this.send({ type: 'key', code, down, input_seq: this.nextSeq() })
+    this.send({ type: 'key', code, down, input_seq: this.nextSeq(), ...(numLock === undefined ? {} : { num_lock: numLock }) })
   }
 
   pointerMove(x: number, y: number): void {

@@ -114,6 +114,7 @@ impl InputCounter {
             code: code.to_owned(),
             down,
             input_seq: self.next_seq(),
+            num_lock: None,
         }
     }
 

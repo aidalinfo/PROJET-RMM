@@ -36,7 +36,7 @@ use super::input_desktop::InputDesktop;
 use super::{clipboard, encoder, inject};
 use crate::SystemError;
 use crate::desktop::geometry::virtual_desktop;
-use crate::desktop::input::{InputState, Mapping};
+use crate::desktop::input::{Alignment, InputAction, InputState, Mapping, NumLock};
 use crate::desktop::jpeg::JpegTiles;
 use crate::desktop::pipe::{control_pipe, image_pipe, read_frame, valid_pipe_name, write_frame};
 use crate::desktop::pipeline::{FrameEncoder, Pipeline};
@@ -170,14 +170,27 @@ pub fn run_helper(base: &str) -> Result<(), SystemError> {
             .spawn(move || {
                 let mut desktop = InputDesktop::default();
                 let mut state = InputState::default();
+                let mut num_lock = NumLock::default();
                 while let Ok(control) = input_rx.recv() {
                     let Some(map) = *mapping.lock().unwrap_or_else(PoisonError::into_inner) else {
                         continue;
                     };
-                    if let Err(error) = desktop.follow() {
-                        tracing::debug!(%error, "bureau d'entrée inaccessible pour l'injection");
+                    match desktop.follow() {
+                        Ok((_, changed)) => num_lock.desktop_followed(changed),
+                        Err(error) => {
+                            tracing::debug!(%error, "bureau d'entrée inaccessible pour l'injection");
+                        }
                     }
                     let actions = state.translate(&control, &map);
+                    if let Some(InputAction::NumLock { on }) = actions.first() {
+                        match num_lock.align(*on, &mut inject::SystemNumLock) {
+                            Ok(Alignment::GivenUp) => tracing::warn!(
+                                "Verr. num du poste illisible : alignement abandonné"
+                            ),
+                            Ok(Alignment::Unchanged | Alignment::Toggled) => {}
+                            Err(error) => tracing::debug!(%error, "Verr. num non aligné"),
+                        }
+                    }
                     if let Err(error) = inject::apply(&actions) {
                         tracing::debug!(%error, "injection refusée");
                     }

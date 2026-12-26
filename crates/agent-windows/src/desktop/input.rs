@@ -4,6 +4,7 @@
 //! restée enfoncée sur le poste rendrait l'utilisateur fou).
 
 use std::collections::BTreeSet;
+use std::time::Duration;
 
 use rmm_protocol::desktop::{DesktopControl, MouseButton};
 
@@ -13,6 +14,11 @@ use super::keymap::{ScanCode, scancode};
 /// Une action d'injection.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InputAction {
+    /// Verr. num du poste à aligner sur celui du technicien avant la frappe qui suit
+    /// ([`NumLock::align`]).
+    NumLock {
+        on: bool,
+    },
     Key {
         scan: ScanCode,
         up: bool,
@@ -31,6 +37,88 @@ pub enum InputAction {
         delta: i32,
         horizontal: bool,
     },
+}
+
+/// Touches du pavé dont le sens dépend du Verr. num (chiffres et séparateur décimal).
+fn depends_on_num_lock(code: &str) -> bool {
+    code == "NumpadDecimal"
+        || code
+            .strip_prefix("Numpad")
+            .is_some_and(|rest| rest.len() == 1 && rest.bytes().all(|b| b.is_ascii_digit()))
+}
+
+/// Le Verr. num du poste, lu et basculé par le système (`native::inject`).
+pub trait NumLockKeyboard {
+    type Error;
+    fn is_on(&mut self) -> bool;
+    /// Appui puis relâchement de Verr. num.
+    fn press(&mut self) -> Result<(), Self::Error>;
+    /// Laisse au système le temps de prendre en compte l'appui avant une nouvelle lecture.
+    fn wait(&mut self, delay: Duration);
+}
+
+/// `SendInput` est asynchrone : nombre de relectures après une bascule, et attente avant chacune
+/// (50 ms au total).
+const REREADS: u32 = 5;
+const REREAD_DELAY: Duration = Duration::from_millis(10);
+
+/// Résultat d'un alignement.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Alignment {
+    /// Rien n'a été injecté.
+    Unchanged,
+    Toggled,
+    /// La bascule injectée ne se voit pas à la relecture : elle est annulée, et on n'aligne plus
+    /// jusqu'au prochain changement de bureau.
+    GivenUp,
+}
+
+/// Alignement du Verr. num sur le bureau d'entrée courant.
+#[derive(Debug, Default)]
+pub struct NumLock {
+    given_up: bool,
+}
+
+impl NumLock {
+    /// Après le suivi du bureau d'entrée : un abandon ne vaut que pour le bureau où la lecture a
+    /// échoué (connexion, UAC), le suivant est réessayé.
+    pub fn desktop_followed(&mut self, changed: bool) {
+        if changed {
+            *self = Self::default();
+        }
+    }
+
+    /// Bascule le Verr. num du poste s'il diffère de `wanted`, puis relit. Si la lecture ne suit
+    /// pas, un second appui rend au poste son état d'origine : un état lu de travers ne fait ni
+    /// basculer à chaque frappe, ni empirer la situation.
+    pub fn align<K: NumLockKeyboard>(
+        &mut self,
+        wanted: bool,
+        keyboard: &mut K,
+    ) -> Result<Alignment, K::Error> {
+        if self.given_up || keyboard.is_on() == wanted {
+            return Ok(Alignment::Unchanged);
+        }
+        keyboard.press()?;
+        if Self::reads(wanted, keyboard) {
+            return Ok(Alignment::Toggled);
+        }
+        // Avant l'annulation : l'abandon reste acquis même si le second appui échoue.
+        self.given_up = true;
+        keyboard.press()?;
+        Ok(Alignment::GivenUp)
+    }
+
+    /// La lecture montre-t-elle `wanted`, tout de suite ou après quelques courtes attentes ?
+    fn reads<K: NumLockKeyboard>(wanted: bool, keyboard: &mut K) -> bool {
+        if keyboard.is_on() == wanted {
+            return true;
+        }
+        (0..REREADS).any(|_| {
+            keyboard.wait(REREAD_DELAY);
+            keyboard.is_on() == wanted
+        })
+    }
 }
 
 /// Où se trouve l'image que voit le navigateur.
@@ -61,6 +149,7 @@ impl InputState {
                 code,
                 down,
                 input_seq,
+                num_lock,
             } => {
                 self.last_seq = *input_seq;
                 let Some(scan) = scancode(code) else {
@@ -73,7 +162,13 @@ impl InputState {
                     // inutile, et cela évite d'injecter une touche orpheline.
                     return Vec::new();
                 }
-                vec![InputAction::Key { scan, up: !down }]
+                let key = InputAction::Key { scan, up: !down };
+                match num_lock {
+                    Some(on) if *down && depends_on_num_lock(code) && self.may_press_num_lock() => {
+                        vec![InputAction::NumLock { on: *on }, key]
+                    }
+                    _ => vec![key],
+                }
             }
             DesktopControl::PointerMove { x, y, input_seq } => {
                 self.last_seq = *input_seq;
@@ -124,6 +219,19 @@ impl InputState {
         }
     }
 
+    /// Un Verr. num injecté avec Ctrl enfoncé vaut Pause, avec Alt et Maj il propose les « touches
+    /// souris » : dans ces cas, on n'aligne pas.
+    fn may_press_num_lock(&self) -> bool {
+        let held = |codes: [&str; 2]| {
+            codes
+                .into_iter()
+                .filter_map(scancode)
+                .any(|scan| self.keys.contains(&scan))
+        };
+        !held(["ControlLeft", "ControlRight"])
+            && !(held(["AltLeft", "AltRight"]) && held(["ShiftLeft", "ShiftRight"]))
+    }
+
     /// Relâche tout ce qui est enfoncé (perte du focus, fin de session).
     pub fn release_all(&mut self) -> Vec<InputAction> {
         let mut actions: Vec<InputAction> = std::mem::take(&mut self.keys)
@@ -164,6 +272,204 @@ mod tests {
             code: code.into(),
             down,
             input_seq,
+            num_lock: None,
+        }
+    }
+
+    fn numpad(code: &str, down: bool, num_lock: Option<bool>) -> DesktopControl {
+        DesktopControl::Key {
+            code: code.into(),
+            down,
+            input_seq: 1,
+            num_lock,
+        }
+    }
+
+    fn press(code: &str, up: bool) -> InputAction {
+        InputAction::Key {
+            scan: scancode(code).expect("touche"),
+            up,
+        }
+    }
+
+    /// Verr. num simulé. La lecture ne montre une bascule qu'après `lag` attentes ; `frozen` : elle
+    /// ne la montre jamais ; `failing_press` : numéro de l'appui qui échoue.
+    #[derive(Default)]
+    struct FakeKeyboard {
+        on: bool,
+        shown: bool,
+        lag: u32,
+        frozen: bool,
+        failing_press: Option<u32>,
+        presses: u32,
+        waited: Duration,
+        pending: u32,
+    }
+
+    impl NumLockKeyboard for FakeKeyboard {
+        type Error = &'static str;
+
+        fn is_on(&mut self) -> bool {
+            if !self.frozen && self.pending == 0 {
+                self.shown = self.on;
+            }
+            self.shown
+        }
+
+        fn press(&mut self) -> Result<(), Self::Error> {
+            self.presses += 1;
+            if self.failing_press == Some(self.presses) {
+                return Err("appui refusé");
+            }
+            self.on = !self.on;
+            self.pending = self.lag;
+            Ok(())
+        }
+
+        fn wait(&mut self, delay: Duration) {
+            self.waited += delay;
+            self.pending = self.pending.saturating_sub(1);
+        }
+    }
+
+    #[test]
+    fn le_verr_num_n_est_bascule_que_s_il_differe() {
+        let mut keyboard = FakeKeyboard::default();
+        let mut num_lock = NumLock::default();
+        assert_eq!(
+            num_lock.align(false, &mut keyboard),
+            Ok(Alignment::Unchanged)
+        );
+        assert_eq!(num_lock.align(true, &mut keyboard), Ok(Alignment::Toggled));
+        assert_eq!(
+            num_lock.align(true, &mut keyboard),
+            Ok(Alignment::Unchanged)
+        );
+        assert_eq!(keyboard.presses, 1);
+        // Lecture à jour : aucune attente.
+        assert_eq!(keyboard.waited, Duration::ZERO);
+        // L'utilisateur du poste l'éteint entre deux frappes : réaligné.
+        keyboard.on = false;
+        assert_eq!(num_lock.align(true, &mut keyboard), Ok(Alignment::Toggled));
+        assert_eq!((keyboard.on, keyboard.presses), (true, 2));
+    }
+
+    #[test]
+    fn une_lecture_en_retard_ne_fait_pas_abandonner() {
+        for lag in [1, 2] {
+            let mut keyboard = FakeKeyboard {
+                lag,
+                ..FakeKeyboard::default()
+            };
+            let mut num_lock = NumLock::default();
+            assert_eq!(num_lock.align(true, &mut keyboard), Ok(Alignment::Toggled));
+            assert_eq!((keyboard.on, keyboard.presses), (true, 1), "{lag}");
+            assert_eq!(keyboard.waited, REREAD_DELAY * lag);
+        }
+    }
+
+    #[test]
+    fn une_lecture_figee_rend_au_poste_son_etat_d_origine() {
+        // Poste allumé mais lu éteint : la bascule l'éteint, le second appui le rallume.
+        let mut keyboard = FakeKeyboard {
+            on: true,
+            frozen: true,
+            ..FakeKeyboard::default()
+        };
+        let mut num_lock = NumLock::default();
+        assert_eq!(num_lock.align(true, &mut keyboard), Ok(Alignment::GivenUp));
+        assert_eq!((keyboard.on, keyboard.presses), (true, 2));
+        assert_eq!(keyboard.waited, Duration::from_millis(50));
+        assert_eq!(
+            num_lock.align(true, &mut keyboard),
+            Ok(Alignment::Unchanged)
+        );
+        assert_eq!(keyboard.presses, 2);
+    }
+
+    #[test]
+    fn un_abandon_est_oublie_au_changement_de_bureau() {
+        let mut keyboard = FakeKeyboard {
+            frozen: true,
+            ..FakeKeyboard::default()
+        };
+        let mut num_lock = NumLock::default();
+        assert_eq!(num_lock.align(true, &mut keyboard), Ok(Alignment::GivenUp));
+        // Même bureau : l'abandon tient.
+        num_lock.desktop_followed(false);
+        assert_eq!(
+            num_lock.align(true, &mut keyboard),
+            Ok(Alignment::Unchanged)
+        );
+        assert_eq!(keyboard.presses, 2);
+        // Retour sur un bureau où la lecture suit : on aligne de nouveau.
+        keyboard.frozen = false;
+        num_lock.desktop_followed(true);
+        assert_eq!(num_lock.align(true, &mut keyboard), Ok(Alignment::Toggled));
+        assert_eq!((keyboard.on, keyboard.presses), (true, 3));
+    }
+
+    #[test]
+    fn un_second_appui_refuse_remonte_l_erreur_et_l_abandon_reste() {
+        let mut keyboard = FakeKeyboard {
+            frozen: true,
+            failing_press: Some(2),
+            ..FakeKeyboard::default()
+        };
+        let mut num_lock = NumLock::default();
+        assert_eq!(num_lock.align(true, &mut keyboard), Err("appui refusé"));
+        assert_eq!(
+            num_lock.align(true, &mut keyboard),
+            Ok(Alignment::Unchanged)
+        );
+        assert_eq!(keyboard.presses, 2);
+    }
+
+    #[test]
+    fn seul_l_appui_d_un_chiffre_du_pave_demande_l_alignement() {
+        let mut state = InputState::default();
+        let map = mapping();
+        for code in ["Numpad0", "Numpad7", "NumpadDecimal"] {
+            assert_eq!(
+                state.translate(&numpad(code, true, Some(true)), &map),
+                vec![InputAction::NumLock { on: true }, press(code, false)],
+                "{code}"
+            );
+            // Le relâchement n'aligne pas, et la touche n'est pas perdue.
+            assert_eq!(
+                state.translate(&numpad(code, false, Some(true)), &map),
+                vec![press(code, true)],
+                "{code}"
+            );
+        }
+        // Information absente (console antérieure, Mac) : comportement inchangé.
+        assert_eq!(
+            state.translate(&numpad("Numpad1", true, None), &map),
+            vec![press("Numpad1", false)]
+        );
+        // Ni les autres touches du pavé, ni le reste du clavier, ni Verr. num lui-même.
+        for code in ["NumpadEnter", "NumpadAdd", "NumLock", "KeyA", "Home"] {
+            assert_eq!(
+                state.translate(&numpad(code, true, Some(false)), &map),
+                vec![press(code, false)],
+                "{code}"
+            );
+        }
+    }
+
+    #[test]
+    fn pas_d_alignement_avec_un_modificateur_qui_change_le_sens_de_verr_num() {
+        let map = mapping();
+        for held in [&["ControlRight"][..], &["AltLeft", "ShiftLeft"]] {
+            let mut state = InputState::default();
+            for code in held {
+                state.translate(&key(code, true, 1), &map);
+            }
+            assert_eq!(
+                state.translate(&numpad("Numpad0", true, Some(true)), &map),
+                vec![press("Numpad0", false)],
+                "{held:?}"
+            );
         }
     }
 
