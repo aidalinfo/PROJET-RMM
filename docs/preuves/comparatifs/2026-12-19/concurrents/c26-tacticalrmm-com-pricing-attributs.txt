@@ -1,5 +1,12 @@
-Extrait de https://tacticalrmm.com/pricing/ (HTML servi le 19/12/2026 11:38 UTC, SHA-256 du fichier complet f74040871724292dadc8a1dec5bc22132209e9fc7e4936c7677197719b9a2677) : attributs de prix et d'offre des cartes plan-0 à plan-3, recopiés tels quels.
-id="plan-0" data-hosted-annual-price="715" data-hosted-monthly-price="65" data-self-hosted-annual-price="600" data-self-hosted-monthly-price="55" data-title="Tier 1" data-hosted-title="Starter" data-agents="0 to 199" data-hosted-agents="0 to 100"
-id="plan-1" data-hosted-annual-price="880" data-hosted-monthly-price="80" data-self-hosted-annual-price="900" data-self-hosted-monthly-price="80" data-title="Tier 2" data-hosted-title="Essentials" data-agents="200 to 399" data-hosted-agents="101 to 250"
-id="plan-2" data-hosted-annual-price="1650" data-hosted-monthly-price="150" data-self-hosted-annual-price="1200" data-self-hosted-monthly-price="105" data-title="Tier 3" data-hosted-title="Professional" data-agents="400 to 599" data-hosted-agents="251 to 600"
-id="plan-3" data-hosted-annual-price="3080" data-hosted-monthly-price="280" data-self-hosted-annual-price="1800" data-self-hosted-monthly-price="155" data-title="Tier 4" data-hosted-title="Business" data-agents="600 to 1000" data-hosted-agents="601 to 1200"
+Source : https://tacticalrmm.com/pricing/
+Relevé : 2026-12-19 12:38 CET (capture HTML et PDF)
+SHA-256 de l'original : 0e363c4775a0a5982afc874ec4111430cf5894189b51097f501064a8d06b62ec
+Passages cités (original complet conservé hors du dépôt) :
+
+data-hosted-annual-price="715" data-hosted-monthly-price="65" data-self-hosted-annual-price="600" data-self-hosted-monthly-price="55" data-title="Tier 1" data-hosted-title="Starter"
+
+data-hosted-annual-price="880" data-hosted-monthly-price="80" data-self-hosted-annual-price="900" data-self-hosted-monthly-price="80" data-title="Tier 2" data-hosted-title="Essentials"
+
+data-hosted-annual-price="1650" data-hosted-monthly-price="150" data-self-hosted-annual-price="1200" data-self-hosted-monthly-price="105" data-title="Tier 3" data-hosted-title="Professional"
+
+data-hosted-annual-price="3080" data-hosted-monthly-price="280" data-self-hosted-annual-price="1800" data-self-hosted-monthly-price="155" data-title="Tier 4" data-hosted-title="Business"

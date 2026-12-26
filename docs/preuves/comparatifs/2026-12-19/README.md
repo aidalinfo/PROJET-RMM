@@ -21,6 +21,9 @@ Les autres pages et corrections de la revue sont traitées par la refonte (#267)
 
 ## Captures
 
+L'empreinte est celle de l'original. `concurrents/` ne garde que les passages cités (`../README.md`) ; le PDF et
+les textes complets sont conservés à part.
+
 | Fichier | Source | Capture | SHA-256 |
 |---|---|---|---|
 | `concurrents/c26-tacticalrmm-com-pricing-attributs.txt` | attributs `data-*` des cartes de prix, extraits du HTML servi par https://tacticalrmm.com/pricing/ (`curl`, 19/12/2026 11:38 UTC ; SHA-256 du HTML complet `f74040871724292dadc8a1dec5bc22132209e9fc7e4936c7677197719b9a2677`, non engagé : l'analyse de secrets y signale, ligne 143, le jeton public du script de mesure d'audience Cloudflare de la page (`data-cf-beacon`) ; copie conservée hors dépôt dans le dossier partagé `palmi-gtm/revue/captures-2026-12-19/`) | 19/12/2026 11:38 UTC | `0e363c4775a0a5982afc874ec4111430cf5894189b51097f501064a8d06b62ec` |

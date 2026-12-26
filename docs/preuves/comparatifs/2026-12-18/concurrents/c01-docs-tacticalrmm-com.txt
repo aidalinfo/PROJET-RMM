@@ -1,1 +1,36 @@
-Tactical RMM Documentation Skip to content Tactical RMM Documentation Home Type to start searching amidaware/tacticalrmm v1.6.1 4.6k 692 Tactical RMM Documentation amidaware/tacticalrmm v1.6.1 4.6k 692 Home Home Table of contents LIVE DEMO Features Sponsorship Features Windows agent versions supported Linux agent versions supported Mac agent versions supported Discuss/Collaborate and Get Help/Support Github Repos Sponsor Code Signing Support Roadmap Getting Started Guide RMM Server Installation RMM Server Installation Install Considerations Traditional Install Docker Install RMM Server Updating RMM Server Updating Updating the RMM Updating the RMM (Docker) Agents Agents Agent Installation Updating Agents Functionality Functionality How it all Works Global Settings Alerting API Access Checks Automated Tasks Automation Policies Custom Fields Django Admin Email & SMS Alerts Global Keystore Maintenance Mode Permissions Rate Limits Remote Background File Browser Overriding / Customizing Default Settings Scripting SNMP Checks Single Sign-On (SSO) Software Tab URL Actions User Interface Preferences Web Hooks Web Terminal Reference: Script Variables Examples Reporting Reporting Overview - FAQ - The Basics - Base Templates - Variables - Data Queries - Assets - Tips n' Tricks - Examples Backup Restore Antivirus Exclusions Troubleshooting FAQ Management Commands MeshCentral Integration 3rd Party Integrations 3rd Party Integrations Grafana AnyDesk N-Able Bomgar ConnectWise Control / ScreenConnect RustDesk Splashtop Supremo TeamViewer BitDefender GravityZone BitDefender Total Security Zammad Dashy Unsupported Extras Unsupported Extras Unsupported Guidelines Unsupported Configs Securing nginx Unsupported Proxies Installing in Synology Docker Installing on other platforms Tips n' Tricks Contributing Contributing Contributing to Docs Contributing to Community Scripts Contributing to Reporting Templates Contributing using a browser Contributing using VS Code Contributing using Docker Contributing using a Remote Server Security License Table of contents LIVE DEMO Features Sponsorship Features Windows agent versions supported Linux agent versions supported Mac agent versions supported Discuss/Collaborate and Get Help/Support Github Repos Tactical RMM Documentation ¶ Tactical RMM is a remote monitoring & management tool built with Django, Vue and Golang. It uses an agent written in Golang and integrates with MeshCentral . LIVE DEMO ¶ Features ¶ TeamViewer-like remote desktop control Real-time remote shell Remote file browser (browse, upload, download, ZIP downloads and ZIP extraction) Windows Registry Editor Remote command and script execution (bash, batch, powershell, python, nushell and deno scripts) Event log viewer Services management Windows patch management Automated checks with email/SMS/Webhooks alerting (cpu, disk, memory, services, scripts, event logs) Automated task runner (run scripts on a schedule) Remote software installation via chocolatey Software and hardware inventory Sponsorship Features ¶ Mac and Linux Agents Windows Code Signed Agents Fully Customizable Reporting Module Single Sign-On (SSO) Windows agent versions supported ¶ Windows 7, 8.1, 10, 11 Server 2008 R2, 2012 R2, 2016, 2019, 2022, 2025 Linux agent versions supported ¶ Any distro with systemd which includes but is not limited to: Debian (10, 11), Ubuntu x86_64 (18.04, 20.04, 22.04), Synology 7, CentOS, FreePBX, Raspberry Pi with raspbian and more! Check to see if you're running systemd with ps --no-headers -o comm 1 Mac agent versions supported ¶ 64 bit Intel and Apple Silicon (M-Series Processors) Discuss/Collaborate and Get Help/Support ¶ Join us on Discord for (help/tips/discussion/dev chat/social etc). This is the primary method of discussing all things Tactical RMM. Github Discussions : is a distant 2nd option, we will frequently request you join Discord if you're requesting help or troubleshooting issues with your installation. Github Issues : Report bugs you discover with clear write-ups on how to reproduce problems. Also submit enhancement/feature requests here. View useful scripts to be used in Tactical RMM. Check out Awesome additions from the community. Github Repos ¶ Main Code Repo: https://github.com/amidaware/tacticalrmm Main Web admin frontend: https://github.com/amidaware/tacticalrmm-web Tactical Agent Source: https://github.com/amidaware/rmmagent Community Scripts: https://github.com/amidaware/community-scripts https://docs.tacticalrmm.com source: https://github.com/amidaware/trmm-docs Awesome contributions from the community: https://github.com/amidaware/trmm-awesome Made with Material for MkDocs ×
+Source : https://docs.tacticalrmm.com/
+Relevé : 2026-12-18 09:31 CET (création du PDF)
+SHA-256 de l'original : ab8775d4d29a48cc8defc8425b5c5ac3b1fdc686d08b65c970772d7dd86b6631
+Passages cités (original complet conservé hors du dépôt) :
+
+Tactical RMM is a remote monitoring & management tool built with Django, Vue and Golang.
+
+It uses an agent written in Golang and integrates with MeshCentral
+
+TeamViewer-like remote desktop control
+
+Real-time remote shell
+
+Remote file browser (browse, upload, download, ZIP downloads and ZIP extraction)
+
+Remote command and script execution (bash, batch, powershell, python, nushell and deno scripts)
+
+Event log viewer
+
+Windows patch management
+
+Automated checks with email/SMS/Webhooks alerting (cpu, disk, memory, services, scripts, event logs)
+
+Automated task runner (run scripts on a schedule)
+
+Remote software installation via chocolatey
+
+Software and hardware inventory
+
+Sponsorship Features ¶ Mac and Linux Agents
+
+Windows 7, 8.1, 10, 11 Server 2008 R2, 2012 R2, 2016, 2019, 2022, 2025
+
+Any distro with systemd which includes but is not limited to:
+
+64 bit Intel and Apple Silicon (M-Series Processors)
