@@ -120,6 +120,8 @@ Sève), sans secret dans le dépôt, l'image ou les journaux ?
 - **Hors périmètre** : la vérification de la signature par l'agent lui-même à la mise à jour
   (`SignaturePolicy`, `crates/agent/src/update/mod.rs`, issue #39) reste `Disabled` (décision du
   commanditaire du 2026-12-07 : pas de politique `Required` tant que Linux n'est pas signé).
+  **Mention du 26 décembre 2026** : depuis la 0.17.25, l'agent vérifie une signature détachée des mises à jour,
+  distincte d'Authenticode ([ADR 0044](0044-signature-detachee-des-mises-a-jour.md)).
 - Licences : jsign (Apache 2.0) et osslsigncode (GPL 3) sont des **outils de construction**, ni liés ni
   redistribués (absents de l'image finale) : rien à ajouter à `NOTICE`.
 

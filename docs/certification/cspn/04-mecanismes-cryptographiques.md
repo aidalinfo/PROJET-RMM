@@ -24,7 +24,7 @@ PG-083 version 3.00 du 20 mars 2026 et CRY-P-01 version 5.0 du 30 juin 2026, son
 | Identité d'un agent | Paire Ed25519 créée sur le poste ; identifiant = SHA-256 de la clé publique | La clé privée n'est pas transmise par le protocole ; elle n'est pas « non exportable » |
 | Identité du serveur | Paire Ed25519 distincte de la clé TLS ; clé publique enregistrée par l'agent à l'enrôlement | La continuité de confiance dépend de deux matériels distincts |
 | Terminal, fichiers, bureau | Deux liaisons aboutissent au relais ; le serveur traite les trames | Confidentialité par liaison ; **le serveur voit le contenu, pas de chiffrement de bout en bout** |
-| Mise à jour de l'agent Windows | TLS épinglé, taille et SHA-256 ; `SignaturePolicy::Disabled` | Intégrité vis-à-vis du serveur ; l'agent ne vérifie pas l'éditeur |
+| Mise à jour de l'agent Windows | TLS épinglé, taille et SHA-256 ; depuis la 0.17.25, postérieure au commit relu, signature Ed25519 détachée ([ADR 0044](../../adr/0044-signature-detachee-des-mises-a-jour.md)) | L'agent vérifie que la version est signée par une clé publique qu'il contient |
 | Signature de l'agent Windows | Authenticode posé et vérifié à la construction (ADR 0032) | Signature contrôlable par Windows et l'administrateur, **pas par l'agent** |
 
 Le serveur RMM est une autorité très privilégiée : il peut déjà ordonner des opérations sous `SYSTEM`. Le
@@ -224,9 +224,9 @@ la release `v0.17.20` :
 - La chaîne et l'horodatage ont été validés par `verify.sh` (osslsigncode) dans le run de construction
   `r_oi9zxksjl9fob9gv`, vert avec sa garde de signature. La relecture présente n'a pas refait cette validation.
 - Le certificat étant bref, la validité dans le temps repose sur l'horodatage.
-- **L'agent ne contrôle pas Authenticode** : il n'importe pas `wintrust.dll`, et l'updater utilise
-  `SignaturePolicy::Disabled` ([update.rs](../../../crates/agent-windows-host/src/update.rs) 132). Le contrôle
-  revient à Windows ou à l'administrateur.
+- **L'agent ne contrôle pas Authenticode** : il n'importe pas `wintrust.dll`. Ce contrôle revient à Windows ou à
+  l'administrateur. Depuis la 0.17.25, postérieure au commit relu, l'agent vérifie en revanche la signature
+  Ed25519 détachée d'une mise à jour automatique ([ADR 0044](../../adr/0044-signature-detachee-des-mises-a-jour.md)).
 - Les rétrogradations sont admises comme moyen de reprise ([ADR 0007](../../adr/0007-auto-mise-a-jour.md),
   ligne 88). Si la cible retient l'authenticité d'éditeur, il faudra fixer l'anti-rejeu, l'exception de reprise
   et la rotation de la racine de publication.
