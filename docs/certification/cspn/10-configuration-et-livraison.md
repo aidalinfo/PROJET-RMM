@@ -95,7 +95,7 @@ dans l'image de construction, et la construction échoue si elle échoue.
 | Windows | `osslsigncode` : chaîne, éditeur attendu, horodatage (`build/agent-windows/verify.sh`, appelé par `finalize.sh:75`) ; la chaîne est aussi essayée à chaque construction avec une autorité jetable, refus compris | Journal de `r_oi9zxksjl9fob9gv`, pour les deux exécutables | Run rouge avant toute release (`agent-windows.yml:110`) |
 | macOS | `rcodesign` : certificat attendu, identifiant, hardened runtime (`build/agent-macos/verify.sh`, appelé par `finalize.sh:129`) | Journal de `r_71iuob8usafuj4ag` | Run vert, binaire non signé et déclaré tel (politique de l'[ADR 0017](../../adr/0017-signature-agent-macos.md)) ; le paquet candidat l'écrit comme un manque |
 | Android | `apksigner` : un seul signataire, certificat épinglé (`build/agent-android/package.sh:110`) | Journal de `r_jkoc80ew34rqhvuv` | Run rouge (`agent-android.yml:52`) |
-| Linux | Aucun | — | Sans objet : signature reportée |
+| Linux | Aucun pour la signature de fichier (signature détachée de mise à jour depuis la 0.17.25, § 4) | — | Sans objet : signature reportée |
 
 Ces vérifications ont été **lues dans les journaux**, pas refaites sur les fichiers publiés. L'outil du paquet les
 refait hors de la CI (`paquet-livraison.mjs signatures`), sur un poste qui possède `osslsigncode`, `rcodesign` et
@@ -133,7 +133,7 @@ L'issue décrit la 0.9.0. Revérifié sur le code actuel :
 | Artefacts disponibles seulement 30 jours | Releases Sève sans expiration depuis, et paquet autonome (§ 10) |
 | Signature Windows reportée | Faite par Azure Artifact Signing ([ADR 0032](../../adr/0032-signature-agent-windows-azure-artifact-signing.md)) |
 
-Reste vrai : aucun candidat gelé, aucune provenance **signée**, agent Linux non signé, réglages de Sève non prouvés.
+Reste vrai : aucun candidat gelé, aucune provenance **signée**, agent Linux non signé, réglages de Sève non prouvés. Depuis la 0.17.25, les binaires de mise à jour Windows, Linux et macOS portent en plus une signature détachée (§ 4) ; elle n'est pas une provenance signée, et les paquets `.deb` et `.rpm` n'en portent pas.
 
 ## 3. Procédure de gel proposée
 
@@ -152,7 +152,7 @@ Ce processus est à mettre en œuvre. Aucun de ces passages n'est considéré r�
 
 ## 4. Authenticité des agents et des mises à jour
 
-La vérification faite pendant la construction (§ 2.3) porte sur les fichiers livrés, pas sur ce que contrôle un agent qui se met à jour. Le contrôleur de mise à jour partagé par les agents Windows/Linux/macOS utilise actuellement une politique de signature désactivée. Une signature native de distribution macOS ne constitue pas une vérification par ce contrôleur. Le traitement doit couvrir la signature du contenu et des métadonnées sensibles : produit, version, architecture, taille, empreinte et politique de retour arrière.
+La vérification faite pendant la construction (§ 2.3) porte sur les fichiers livrés, pas sur ce que contrôle un agent qui se met à jour. Au relevé du 25 décembre 2026, avant la 0.17.25, le contrôleur de mise à jour partagé par les agents Windows/Linux/macOS utilisait une politique de signature désactivée. Depuis la 0.17.25, il exige et vérifie avant le téléchargement une signature Ed25519 détachée, liée à la version, au système, à l'architecture, à la taille et au SHA-256 du binaire ([ADR 0044](../../adr/0044-signature-detachee-des-mises-a-jour.md)). Il n'y a pas d'anti-retour de version : une version antérieure signée reste acceptée. La mise à jour d'un vrai poste vers la 0.17.25 n'a pas encore été essayée. Une signature native de distribution macOS ne constitue pas une vérification par ce contrôleur. Le traitement doit couvrir la signature du contenu et des métadonnées sensibles : produit, version, architecture, taille, empreinte et politique de retour arrière.
 
 Distinguer les clés privées TLS du serveur, les identités applicatives Ed25519 du serveur et des agents, les clés de signature de livraison et les clés de sauvegarde. Définir provisionnement de la racine de confiance, rotation, révocation, perte et compromission. Android contrôle le nom de package, le signataire et l'augmentation du versionCode ; cette branche doit conserver sa spécification distincte, y compris le parcours Play où la mise à jour depuis la console est désactivée.
 

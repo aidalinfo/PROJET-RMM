@@ -59,7 +59,7 @@ Chaque ligne exige un résultat constaté, pas simplement l'existence d'une asse
 | TEST-18 | Retrait de fonctionnalité pendant exécution/session | Arrêt toujours possible, état visible ; aucune nouvelle action interdite | #57, fonctionnalites.rs |
 | TEST-19 | Opération de fichiers avec interruption et reprise | Intégrité, limites, attribution et permissions maintenues | fichiers.rs, agent/files, #7/#11/#29 |
 | TEST-20 | Annulation/timeout de processus avec descendants sur OS retenus | Aucun descendant non autorisé conservé ; résultat final exact | #13/#14, recettes systèmes |
-| TEST-21 | Mise à jour altérée, non signée, mauvaise clé, architecture/version | Refus avant remplacement, audit et agent encore joignable | update.rs + mécanisme de signature à réaliser |
+| TEST-21 | Mise à jour altérée, non signée, mauvaise clé, architecture/version | Refus avant remplacement, audit et agent encore joignable | update.rs + mécanisme de signature (réalisé depuis la 0.17.25, [ADR 0044](../../adr/0044-signature-detachee-des-mises-a-jour.md) ; cas non exécuté sur un artefact candidat) |
 | TEST-22 | Candidat qui ne démarre pas ou ne se reconnecte pas | Retour de récupération au binaire approuvé et état contrôlé | agent/tests/update.rs, recette SCM |
 | TEST-23 | Retour à une version ancienne ou de mauvaise branche | Politique de fraîcheur et exception de secours explicites | Signature/version policy à compléter |
 | TEST-24 | Demande IA attribuée à client OAuth A, accès par client B | Isolation conforme à l'approbation ; utilisateur seul insuffisant si décision lie le client | Nouveau contrôle client_id |
