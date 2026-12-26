@@ -1,7 +1,8 @@
 # ADR 0044 — Signature détachée des mises à jour de l'agent
 
 - **Statut** : proposé. Vérification par l'agent, transport par le serveur, signature en CI et gardes de
-  publication réalisés ; clés publiques en place. Signature au tag avec le vrai secret pas encore éprouvée
+  publication réalisés ; clés publiques en place. Signature au tag avec le vrai secret faite pour la 0.17.25 ;
+  mise à jour d'un vrai poste vers cette version pas encore essayée
 - **Date** : 2026-12-25
 - **Exigences** : CDC §4.3 mécanisme 7, §7.1 S6, annexe C.5 ; point d'accroche prévu par
   l'[ADR 0007](0007-auto-mise-a-jour.md)
@@ -198,5 +199,8 @@ agent qui vérifie exige une signature. Aucun poste ne reste bloqué si l'ordre 
   message de référence commun aux deux implémentations (Rust et Node) pour que le format ne diverge pas.
 - Paquet de livraison (`paquet-livraison.mjs`) : signatures vérifiées hors ligne avec les clés publiques des
   sources du paquet ; absente ou non valable, le paquet est refusé.
-- **Pas encore éprouvé** : la signature au tag avec le vrai secret. Le premier tag `v*` en fera la preuve ; si
-  le secret ne correspond pas à une clé publique du fichier, le run échoue avant la release.
+- **Signature au tag avec le vrai secret** (26 décembre 2026) : le tag `v0.17.25` (commit `5c916266`) a produit
+  les agents Windows (run Sève `r_s53e5ga3sfd8ydn2`), Linux (`r_0scp1sqokju9ikff`) et macOS
+  (`r_l2ukwkzpar3poq5j`) signés par la clé `courante`.
+- **Pas encore éprouvé** : la mise à jour d'un vrai poste vers la 0.17.25, puis, à partir d'elle, une mise à jour
+  vérifiée vers une autre version signée (§ « Passage du parc existant », point 5).

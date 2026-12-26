@@ -301,7 +301,7 @@ ou intégrité) et un **conteneur de clé** (protection de la clé de signature)
 | macOS | Mach-O signé par `rcodesign`, certificat interne RSA 3072 auto-signé en SHA-256, *hardened runtime* activé, **sans horodatage, Developer ID ni notarisation** ; algorithmes de la signature produite non relevés ([sign.sh](../../../build/agent-macos/sign.sh) 60–69) | SHA-1 du certificat, simple identifiant versionné | PKCS#12 en `PBE-SHA1-3DES`, MAC SHA-1 ([script](../../../tools/release/macos-signing-cert.sh) 64–77). Mécanismes anciens : à remplacer si la chaîne d'outils le permet, ou à justifier |
 | Android | APK signé et vérifié par `apksigner` ; clé de production RSA 4096 d'après la fiche publique ; schémas de l'APK produit non relevés. L'application exige le même signataire et une version supérieure ([Updater.java](../../../android/src/fr/pulsemyit/rmm/Updater.java) 97–123) | SHA-256 du certificat, [versionnée](../../../build/agent-android/signing-cert.sha256) et comparée à la construction | Magasin de clés détenu par le mainteneur ; paramètres non relevés |
 | Windows aarch64 | Produit par la même chaîne que x86_64 ; signature non examinée ici | — | Service de signature |
-| Linux | Aucune, signature reportée | SHA-256 de téléchargement | — |
+| Linux | Aucune signature de fichier, reportée ; depuis la 0.17.25, signature Ed25519 détachée du binaire de mise à jour ([ADR 0044](../../adr/0044-signature-detachee-des-mises-a-jour.md)), pas des paquets `.deb` et `.rpm` | SHA-256 de téléchargement | — |
 
 Sur macOS, Linux et Android, la clé d'identité de l'agent est un fichier protégé par ses droits ou par le bac
 à sable de l'application, sans TPM, Secure Enclave ni Android Keystore.

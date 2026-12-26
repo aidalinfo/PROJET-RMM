@@ -350,7 +350,7 @@ Les 114 opérations `/api/v1` sont déclarées dans le contrat OpenAPI produit p
 | Route hors OpenAPI | Écouteur | Contrôle | Source |
 | --- | --- | --- | --- |
 | `/healthz`, `/readyz` | I-04 | Aucun ; non routées par Caddy (repli vers la console) | `crates/server/src/probes.rs:63-64` |
-| `POST /mcp` | I-04 | `RMM_MCP_ALLOWED_CIDRS`, JWT MCP d'audience dédiée ; liste d'IP d'organisation non appliquée | `crates/server-api/src/mcp/mod.rs:143,177-207` |
+| `POST /mcp` | I-04 | `RMM_MCP_ALLOWED_CIDRS`, JWT MCP d'audience dédiée ; liste d'IP d'organisation non appliquée, sauf depuis la 0.17.25 aux outils `desktop_*` hors `desktop_session_end` (`crates/server-api/src/mcp/desktop.rs`, `require_allowed_ip`) | `crates/server-api/src/mcp/mod.rs:143,177-207`, `crates/server-api/src/mcp/desktop.rs` |
 | `/metrics` | I-07 | Aucun | `crates/server/src/telemetry.rs:47` |
 | `/agent`, `/relay`, `/packages/...` | I-06 | FS-04, jeton de jambe, jeton de téléchargement | `crates/server-gateway/src/gateway.rs:71-73` |
 
