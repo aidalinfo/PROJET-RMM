@@ -172,7 +172,7 @@ async fn tick_campaign(
                 size: dispatch.size,
                 sha256: dispatch.sha256,
             },
-            signature: None,
+            signature: dispatch.update_signature,
             rollback_after_secs: campaign.rollback_after_secs,
         });
         match hub.send(agent, order) {

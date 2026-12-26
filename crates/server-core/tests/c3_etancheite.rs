@@ -594,6 +594,7 @@ async fn c3_l_organisation_a_ne_voit_ni_ne_modifie_aucune_ressource_de_b() {
                 kind: rmm_server_core::repo::agent_updates::ReleaseKind::Binary,
                 file_name: "rmm-agent.apk".into(),
                 notes: String::new(),
+                update_signature: None,
             },
             StoredFile {
                 sha256: [0xa5; 32],
@@ -1505,6 +1506,7 @@ async fn c3_le_retrait_d_une_version_par_l_instance_clot_ses_cibles_dans_chaque_
                 kind: rmm_server_core::repo::agent_updates::ReleaseKind::Binary,
                 file_name: "rmm-agent.exe".into(),
                 notes: String::new(),
+                update_signature: None,
             },
             StoredFile {
                 sha256: [0xd5; 32],
@@ -1902,6 +1904,7 @@ async fn c3_une_machine_transferee_ne_recoit_plus_rien_de_son_ancienne_organisat
             kind: rmm_server_core::repo::agent_updates::ReleaseKind::Binary,
             file_name: "rmm-agent.exe".into(),
             notes: String::new(),
+            update_signature: None,
         },
         StoredFile {
             sha256: [0x7a; 32],
@@ -2885,6 +2888,7 @@ async fn agent_update_campaign_of_b(
             kind: rmm_server_core::repo::agent_updates::ReleaseKind::Binary,
             file_name: "rmm-agent.exe".into(),
             notes: String::new(),
+            update_signature: None,
         },
         StoredFile {
             sha256: [0xc3; 32],

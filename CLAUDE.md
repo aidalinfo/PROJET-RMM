@@ -29,7 +29,9 @@ Rust, console Nuxt 4. **La spécification est `docs/CDC.md` : elle fait foi.** L
   `publish-agents.mjs` refuse de publier un exe non signé tant que `build/agent-windows/signature-azure.conf`
   existe. **macOS : signé par un certificat interne stable** (`rcodesign`, secrets de
   livraison `RMM_MACOS_SIGNING_*`, ADR 0017), **sans Developer ID ni notarisation** (Gatekeeper avertit) ;
-  sans les secrets, la construction reste verte et le binaire non signé.
+  sans les secrets, la construction reste verte et le binaire non signé. **Mises à jour automatiques :
+  signature détachée Ed25519** vérifiée par l'agent (ADR 0044 ; clés publiques dans
+  `crates/agent/update-keys.txt`, secret de livraison `RMM_AGENT_UPDATE_SIGNING_KEY`), Android excepté.
 
 ## Arborescence (CDC §4.7.1)
 

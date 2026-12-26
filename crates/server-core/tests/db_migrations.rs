@@ -55,7 +55,7 @@ async fn les_migrations_s_annulent_et_se_rejouent() {
         Database::embedded_migration_versions(),
         vec![
             1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 25, 26,
-            27, 28, 29, 30, 31, 32, 33
+            27, 28, 29, 30, 31, 32, 33, 34
         ]
     );
     assert_eq!(db.schema_tables().await.expect("tables"), TABLES);
@@ -64,6 +64,7 @@ async fn les_migrations_s_annulent_et_se_rejouent() {
     db.migrate().await.expect("migrations rejouées");
 
     store_versions_are_backfilled(&db).await;
+    existing_releases_have_no_signature(&db).await;
 
     // Retour arrière partiel, puis total.
     db.revert_migrations_to(2)
@@ -154,4 +155,37 @@ async fn store_versions_are_backfilled(db: &Database) {
             version.winget_id
         );
     }
+}
+
+/// 0034 : une version publiée avant la colonne reste lisible, sans signature.
+async fn existing_releases_have_no_signature(db: &Database) {
+    db.revert_migrations_to(33)
+        .await
+        .expect("annulation de 0034");
+    let pool = sqlx::PgPool::connect(&std::env::var("DATABASE_URL").expect("DATABASE_URL"))
+        .await
+        .expect("connexion");
+    let id = uuid::Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO rmm.agent_releases (id, version, os_family, arch, file_name, sha256, \
+         size_bytes, published_by) VALUES ($1, $2, 'linux', 'x86_64', 'rmm-agent', $3, 10, 'test')",
+    )
+    .bind(id)
+    .bind(format!("0.17.0-{}", &id.simple().to_string()[..8]))
+    .bind([0x34_u8; 32].as_slice())
+    .execute(&pool)
+    .await
+    .expect("version d'avant 0034");
+    db.migrate().await.expect("0034 appliquée");
+
+    let release = db
+        .get_active_agent_release(rmm_server_core::AgentReleaseId(id))
+        .await
+        .expect("version relue");
+    assert_eq!(release.update_signature, None);
+    sqlx::query("DELETE FROM rmm.agent_releases WHERE id = $1")
+        .bind(id)
+        .execute(&pool)
+        .await
+        .expect("ménage");
 }

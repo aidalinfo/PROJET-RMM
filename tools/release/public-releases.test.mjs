@@ -5,12 +5,13 @@
 //   node --test tools/release/public-releases.test.mjs
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash, sign } from 'node:crypto'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { PublishError, parseArgs, plan } from './publish-agents.mjs'
 import { loadPublicConfig, selectEntries, stagePublicRelease } from './public-releases.mjs'
+import { keygen, loadPrivateKey, updateMessage, updateTargets } from './sign-update.mjs'
 
 const sha = (text) => createHash('sha256').update(text).digest('hex')
 const BASE = 'https://releases.test/public/r'
@@ -216,6 +217,41 @@ test('options : --from-public, jeton jamais en argument, combinaisons refusées'
   assert.throws(() => parseArgs(['--from-public', '--api', 'u', '--jwt', 'secret']), /option inconnue/)
 })
 
+/** Signe les binaires de mise à jour de `w` (ADR 0044) avec une clé jetable. */
+function signWorld (w, privateKey) {
+  const contents = new Map(['w-x64', 'w-arm', 'lin-bin', 'uni'].map((text) => [sha(text), text]))
+  for (const [index, channel] of CONFIG.channels.entries()) {
+    if (channel.os === 'android') continue
+    const release = w.releases[ID(index + 1)]
+    for (const entry of release.manifest.files) {
+      const targets = updateTargets(channel.os, entry)
+      if (!targets.length) continue
+      entry.size = Buffer.byteLength(contents.get(entry.sha256))
+      entry.update_signatures = Object.fromEntries(targets.map((target) => {
+        const message = updateMessage({ version: w.version, target, size: entry.size, sha256: entry.sha256 })
+        return [target, `v1:${sign(null, Buffer.from(message), privateKey).toString('hex')}`]
+      }))
+    }
+    release.files['manifest.json'] = JSON.stringify(release.manifest)
+  }
+}
+
+/**
+ * Dépôt réduit pour lancer le CLI avec les clés publiques `keys` : les scripts lisent toujours
+ * `crates/agent/update-keys.txt` de leur propre dépôt, sans option ni variable pour en changer.
+ */
+function checkout (t, keys) {
+  const root = realpathSync(scratch(t))
+  const files = ['publish-agents.mjs', 'public-releases.mjs', 'public-releases.json', 'sign-update.mjs', 'versions-retirees.mjs', 'versions-retirees.json', 'errors.mjs'].map((f) => `tools/release/${f}`)
+  for (const file of [...files, 'build/agent-windows/signature-azure.conf']) {
+    mkdirSync(dirname(join(root, file)), { recursive: true })
+    copyFileSync(new URL(`../../${file}`, import.meta.url), join(root, file))
+  }
+  mkdirSync(join(root, 'crates/agent'), { recursive: true })
+  writeFileSync(join(root, 'crates/agent/update-keys.txt'), keys)
+  return join(root, 'tools/release/publish-agents.mjs')
+}
+
 test('CLI de bout en bout : --from-public --dry-run contre un serveur de releases local, code 0, aucun envoi', async (t) => {
   const { createServer } = await import('node:http')
   const { spawn } = await import('node:child_process')
@@ -232,22 +268,38 @@ test('CLI de bout en bout : --from-public --dry-run contre un serveur de release
   const channels = Object.fromEntries(CONFIG.channels.map(({ name, ...c }) => [name, c]))
   const file = join(dir, 'canaux.json')
   writeFileSync(file, JSON.stringify({ baseUrl: base, channels }))
-  const child = spawn(process.execPath, [new URL('./publish-agents.mjs', import.meta.url).pathname, '--from-public', '--api', 'https://c.test/api/v1', '--public-config', file, '--dry-run'], { env: { ...process.env, RMM_JWT: '' } })
-  let out = ''
-  child.stdout.on('data', (d) => { out += d })
-  child.stderr.on('data', (d) => { out += d })
-  const code = await new Promise((resolve) => child.on('close', resolve))
+  const run = async (script) => {
+    const child = spawn(process.execPath, [script, '--from-public', '--api', 'https://c.test/api/v1', '--public-config', file, '--dry-run'], { env: { ...process.env, RMM_JWT: '' } })
+    let out = ''
+    child.stdout.on('data', (d) => { out += d })
+    child.stderr.on('data', (d) => { out += d })
+    return { code: await new Promise((resolve) => child.on('close', resolve)), out }
+  }
+  const refused = async (script, reason) => {
+    const { code, out } = await run(script)
+    assert.equal(code, 1, out)
+    assert.match(out, reason)
+    assert.doesNotMatch(out, /à publier/)
+  }
+
+  // Clé jetable, créée ici : publique dans le dépôt réduit, privée pour signer les artefacts servis.
+  const keyFile = join(dir, 'essai.key')
+  const script = checkout(t, `${keygen({ out: keyFile, name: 'essai' })}\n`)
+  // Artefacts sans signature de mise à jour : refusés.
+  await refused(script, /signature de mise à jour absente/)
+  signWorld(w, loadPrivateKey({ keyFile }))
+  const { code, out } = await run(script)
   assert.equal(code, 0, out)
   assert.match(out, /à publier : 0\.16\.0 windows\/x86_64\/binary rmm-agent\.exe /)
   assert.match(out, /à publier : 0\.16\.0 android\/aarch64\/binary rmm-agent-0\.16\.0\.apk /)
+  // Mêmes artefacts signés, fichier de clés vide : refusés.
+  await refused(checkout(t, '# aucune clé\n'), /update-keys\.txt est vide/)
+  // Mêmes artefacts signés, version retirée (issue #75) : une signature valable ne lève pas le retrait.
+  const retired = checkout(t, readFileSync(join(dirname(script), '../../crates/agent/update-keys.txt'), 'utf8'))
+  writeFileSync(join(dirname(retired), 'versions-retirees.json'), JSON.stringify({ versions: [{ version: '0.16.0', date: '2026-12-01', motif: 'essai', remplacee_par: null }] }))
+  await refused(retired, /0\.16\.0 retirée/)
   // Une empreinte fausse arrête le CLI avec un code d'erreur, sans « à publier ».
   w.releases[ID(3)].manifest.files[0].sha256 = sha('autre')
   w.releases[ID(3)].files['manifest.json'] = JSON.stringify(w.releases[ID(3)].manifest)
-  const bad = spawn(process.execPath, [new URL('./publish-agents.mjs', import.meta.url).pathname, '--from-public', '--api', 'https://c.test/api/v1', '--public-config', file, '--dry-run'])
-  let badOut = ''
-  bad.stderr.on('data', (d) => { badOut += d })
-  bad.stdout.on('data', (d) => { badOut += d })
-  assert.equal(await new Promise((resolve) => bad.on('close', resolve)), 1)
-  assert.match(badOut, /le manifeste annonce/)
-  assert.doesNotMatch(badOut, /à publier/)
+  await refused(script, /le manifeste annonce/)
 })

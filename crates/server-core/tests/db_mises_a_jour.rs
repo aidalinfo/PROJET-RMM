@@ -36,6 +36,7 @@ async fn publish(db: &Database, scope: &OrgScope, version: &str, sha256: [u8; 32
             kind: ReleaseKind::Binary,
             file_name: "rmm-agent.exe".into(),
             notes: String::new(),
+            update_signature: None,
         },
         StoredFile { sha256, size: 10 },
     )
@@ -546,6 +547,7 @@ async fn publish_kind(
             kind,
             file_name: format!("rmm-agent.{}", kind.as_str()),
             notes: String::new(),
+            update_signature: None,
         },
         StoredFile { sha256, size: 10 },
     )
@@ -725,6 +727,7 @@ async fn un_telephone_attend_la_confirmation_de_son_utilisateur_en_vol() {
                     kind: ReleaseKind::Binary,
                     file_name: "rmm-agent.apk".into(),
                     notes: String::new(),
+                    update_signature: None,
                 },
                 StoredFile { sha256, size: 10 },
             )

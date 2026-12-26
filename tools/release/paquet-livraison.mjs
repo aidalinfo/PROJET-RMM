@@ -19,7 +19,8 @@
 // guides, recettes et ADR, au commit --documents), manifeste.json, BORDEREAU.md, SHA256SUMS.
 //
 // Erreur (refus) : une pièce contredit une autre (empreinte, taille, version, commit, run d'un autre commit,
-// non réussi ou non `delivery`, agent Windows ou Android sans sa signature, version retirée, fichier inattendu).
+// non réussi ou non `delivery`, agent Windows ou Android sans sa signature, binaire de mise à jour sans signature
+// détachée valable pour les clés publiques des sources du paquet (ADR 0044), version retirée, fichier inattendu).
 // Manque : une preuve absente est ÉCRITE comme absente (manifeste, bordereau), jamais déduite du SHA Git.
 // `--candidat` refuse tout manque ; sans lui, le paquet se dit « essai ».
 //
@@ -34,6 +35,7 @@ import { fileURLToPath } from 'node:url'
 
 import { PublishError } from './errors.mjs'
 import { loadPublicConfig, selectEntries } from './public-releases.mjs'
+import { checkUpdateSignatures, KEYS_FILE, parseUpdateKeys, updateTargets } from './sign-update.mjs'
 import { COMMIT, safePath, sha256Of, walk } from './verifier-dist.mjs'
 import { assertNotRetired, loadRetired, VERSION } from './versions-retirees.mjs'
 
@@ -120,6 +122,29 @@ function checkImage (ctx, where, image, platforms) {
   }
 }
 
+/** Clés publiques de mise à jour de l'archive des sources ; `null` si ces sources n'ont pas ce fichier. */
+export function sourceUpdateKeys (archive) {
+  const r = spawnSync('tar', ['-xOf', archive, `source/${KEYS_FILE}`], { encoding: 'utf8' })
+  return r.status === 0 ? parseUpdateKeys(r.stdout) : null
+}
+
+/** Signature détachée d'un binaire de mise à jour (ADR 0044), avec les clés compilées dans les agents de cette version. */
+function checkUpdate (ctx, where, os, file, entry) {
+  if (os === 'android' || !updateTargets(os, entry).length) return
+  if (!ctx.updateKeys) {
+    if (entry.update_signatures) ctx.errors.push(`${where} : ${file.name} porte une signature de mise à jour, sources sans ${KEYS_FILE}`)
+    else ctx.notes.push(`${where} : ${file.name} sans signature de mise à jour (sources antérieures à l'ADR 0044)`)
+    return
+  }
+  try {
+    checkUpdateSignatures(ctx.updateKeys, os, ctx.version, { ...entry, size: file.bytes, sha256: file.sha256 })
+    ctx.notes.push(`${where} : ${file.name}, signature de mise à jour valable (ADR 0044)`)
+  } catch (error) {
+    if (!(error instanceof PublishError)) throw error
+    ctx.errors.push(`${where} : ${error.message}`)
+  }
+}
+
 /** Fichiers d'un agent contre son manifeste de construction ; pose `signature` sur chaque fichier. */
 function checkAgent (ctx, channel, dir, files) {
   const where = `releases/${channel.name}`
@@ -140,6 +165,7 @@ function checkAgent (ctx, channel, dir, files) {
     if (channel.os === 'android' && file.signature !== 'release') ctx.errors.push(`${where} : ${file.name} non signé par la clé de production`)
     if (channel.os === 'macos' && file.signature !== 'internal') ctx.gaps.push(`${where} : ${file.name} non signé par le certificat interne (ADR 0017)`)
     if (channel.os === 'linux') ctx.notes.push(`${where} : ${file.name} non signé (signature Linux reportée)`)
+    checkUpdate(ctx, where, channel.os, file, entry)
   }
 }
 
@@ -254,6 +280,14 @@ export function describe (root, { version, commit }) {
     if (GENERATED.includes(path)) continue
     if (!regular || !safePath(path) || !FOLDERS.includes(path.split('/')[0])) ctx.errors.push(`${path} : fichier inattendu (lien, ou hors de ${FOLDERS.join(', ')})`)
     else ctx.files.set(path, { sha256: sha256Of(join(root, path)), bytes: statSync(join(root, path)).size })
+  }
+  if (ctx.files.has('sources/source.tar')) {
+    try {
+      ctx.updateKeys = sourceUpdateKeys(join(root, 'sources/source.tar'))
+    } catch (error) {
+      ctx.updateKeys = []
+      ctx.errors.push(`sources/source.tar : ${error.message}`)
+    }
   }
   const releases = folders(join(root, 'releases'))
   const images = folders(join(root, 'images'))

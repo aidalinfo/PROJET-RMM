@@ -109,6 +109,11 @@ pub(crate) async fn publish_agent_release(
     rmm_server_core::repo::agent_updates::check_version(&query.version)?;
     rmm_server_core::repo::packages::clean_file_name(&query.file_name)?;
     check_android_file_name(OsFamily::from(query.os_family), &query.file_name)?;
+    rmm_server_core::repo::agent_updates::check_update_signature(
+        query.signature.as_deref(),
+        query.os_family.into(),
+        query.kind.into(),
+    )?;
     let repository = state.packages().ok_or_else(repository_unavailable)?;
     let limit = repository.max_file_bytes;
     let mut upload = repository
@@ -161,6 +166,7 @@ pub(crate) async fn publish_agent_release(
                 kind: query.kind.into(),
                 file_name: query.file_name,
                 notes: query.notes,
+                update_signature: query.signature,
             },
             sealed.file(),
         )

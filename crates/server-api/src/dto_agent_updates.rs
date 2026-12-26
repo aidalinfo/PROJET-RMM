@@ -61,6 +61,8 @@ pub struct AgentReleaseDto {
     pub sha256: String,
     pub size_bytes: u64,
     pub notes: String,
+    /// Signature transmise aux agents avec l'ordre de mise à jour (ADR 0044).
+    pub update_signature: Option<String>,
     // L'auteur de la publication (administrateur de l'instance) n'est pas exposé : le catalogue
     // est lu par toutes les organisations. Il est dans le journal d'audit.
     #[serde(with = "time::serde::rfc3339")]
@@ -81,6 +83,7 @@ impl From<AgentRelease> for AgentReleaseDto {
             sha256: sha256_hex(&r.sha256),
             size_bytes: r.size,
             notes: r.notes,
+            update_signature: r.update_signature,
             published_at: r.published_at,
             retired_at: r.retired_at,
         }
@@ -116,6 +119,8 @@ pub struct PublishAgentReleaseQuery {
     /// Notes de version (2000 caractères au plus).
     #[serde(default)]
     pub notes: String,
+    /// Signature de la mise à jour (`v1:…`, ADR 0044) : binaires Windows, Linux et macOS seulement.
+    pub signature: Option<String>,
 }
 
 /// Corps de la publication : le binaire, en flux (`application/octet-stream`).

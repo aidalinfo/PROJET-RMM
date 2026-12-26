@@ -133,6 +133,55 @@ async fn l_installeur_se_telecharge_authentifie_et_audite() {
         .expect(StatusCode::NOT_FOUND);
 }
 
+/// ADR 0044 : la signature d'une mise à jour est facultative, rendue telle quelle, et refusée si elle
+/// est mal formée ou posée sur un fichier qui ne sert pas à l'auto-mise à jour.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "base PostgreSQL requise : job rust-db (cargo test -- --ignored)"]
+async fn la_signature_d_une_mise_a_jour_se_publie_avec_le_binaire() {
+    let app = app().await;
+    let org = random_org();
+    let admin = app.instance_admin_token(&org, &random_user(), "owner");
+    let version = unique_version();
+    let signature = format!("v1:{}", "a5".repeat(64));
+
+    for refused in [
+        "os_family=linux&arch=x86_64&file_name=rmm-agent&signature=v1:abcd".to_owned(),
+        format!("os_family=linux&arch=x86_64&kind=deb&file_name=a.deb&signature={signature}"),
+        format!("os_family=android&arch=aarch64&file_name=a.apk&signature={signature}"),
+    ] {
+        app.call_raw(
+            Method::PUT,
+            &format!("/agent-releases?version={version}&{refused}"),
+            &admin,
+            b"x".to_vec(),
+        )
+        .await
+        .expect(StatusCode::BAD_REQUEST);
+    }
+    let signed = publish(
+        &app,
+        &admin,
+        &version,
+        &format!("os_family=linux&arch=x86_64&file_name=rmm-agent&signature={signature}"),
+        b"binaire",
+    )
+    .await;
+    assert_eq!(signed["update_signature"], signature.as_str());
+    let unsigned = publish(
+        &app,
+        &admin,
+        &version,
+        "os_family=linux&arch=aarch64&file_name=rmm-agent",
+        b"binaire",
+    )
+    .await;
+    // Champ toujours présent : l'outil de publication reconnaît ainsi un serveur qui le transporte.
+    assert_eq!(
+        unsigned.get("update_signature"),
+        Some(&serde_json::Value::Null)
+    );
+}
+
 /// Lot 13 (ADR 0020) : l'APK Android se publie (`.apk` exigé), puis se télécharge **sans compte**
 /// depuis le téléphone par un lien à durée limitée créé par qui enrôle ; type MIME de l'APK, audit
 /// dans l'organisation du lien (avec l'adresse du téléphone). Un lien inconnu, d'une autre version

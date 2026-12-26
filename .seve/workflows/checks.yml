@@ -295,8 +295,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Scripts de version et de publication des agents (tests)
-        inputs: ['tools/release/**', 'build/agent-windows/signature-azure.conf', 'apps/*/package.json', 'packages/*/package.json', 'packages/api-client/openapi.json', 'Cargo.toml', 'Cargo.lock', 'crates/*/Cargo.toml', 'apps/landing/**', 'docs/preuves/comparatifs/**']
-        run: node --test tools/release/version.test.mjs tools/release/publish-agents.test.mjs tools/release/public-releases.test.mjs
+        inputs: ['tools/release/**', 'build/agent-windows/signature-azure.conf', 'crates/agent/update-keys.txt', 'crates/agent/src/update/mod.rs', 'crates/agent-windows-host/src/update.rs', 'apps/*/package.json', 'packages/*/package.json', 'packages/api-client/openapi.json', 'Cargo.toml', 'Cargo.lock', 'crates/*/Cargo.toml', 'apps/landing/**', 'docs/preuves/comparatifs/**']
+        run: node --test tools/release/version.test.mjs tools/release/publish-agents.test.mjs tools/release/public-releases.test.mjs tools/release/sign-update.test.mjs
       # Origine et paquet de livraison (issue #75) : fichiers extraits contre leur manifeste, versions retirées,
       # assemblage et vérification hors ligne du paquet, sur des pièces synthétiques (git, tar, sha256sum).
       - name: Paquet de livraison et versions retirées (tests)

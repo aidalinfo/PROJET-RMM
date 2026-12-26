@@ -49,6 +49,11 @@ jobs:
     runs-on: [linux, docker, amd64]
     timeout-minutes: 60
     steps:
+      # Garde du tag (ADR 0044) : clés publiques de mise à jour (courante et secours) posées.
+      - name: Garde des clés de mise à jour (tag)
+        if: ${{ startsWith(seve.ref, 'refs/tags/') }}
+        cache: false
+        run: node tools/release/sign-update.mjs check-release
       # Secrets de signature remis à ce run ? Aucune valeur n'est affichée. `seve/docker-build` refuse un
       # secret vide : deux constructions exclusives.
       - id: signing
@@ -115,6 +120,18 @@ jobs:
           else
             echo "signature Windows inactive (pas de signature-azure.conf) : binaires non signés acceptés"
           fi
+      # Signature détachée des mises à jour (ADR 0044), après la construction et ses gardes : le secret n'est
+      # remis qu'à cette étape. Au tag, sans clé ou avec une clé inconnue des agents : échec avant la release.
+      - name: Signature des mises à jour (Ed25519)
+        cache: false
+        env:
+          RMM_AGENT_UPDATE_SIGNING_KEY: ${{ secrets.RMM_AGENT_UPDATE_SIGNING_KEY }}
+          REF: ${{ seve.ref }}
+        run: |
+          case "$REF" in
+            refs/tags/*) node tools/release/sign-update.mjs sign --os windows --dist dist ;;
+            *) node tools/release/sign-update.mjs sign --os windows --dist dist --optional ;;
+          esac
       # Artefact au tag et à la demande (ce job) ; ni la nuit ni au push sur `main` (job `verification`).
       - name: Publication en artefact
         uses: seve/upload-artifact@v1

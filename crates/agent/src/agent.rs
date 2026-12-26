@@ -192,8 +192,8 @@ impl Agent {
         })
     }
 
-    /// Branche l'auto-mise à jour : l'agent annonce `SelfUpdate`, traite `UpdateAgent` et relit le
-    /// journal de mise à jour au démarrage.
+    /// Branche l'auto-mise à jour : l'agent annonce `SelfUpdate` (s'il a une clé publique de mise à
+    /// jour, ADR 0044), traite `UpdateAgent` et relit le journal de mise à jour au démarrage.
     pub fn with_updater(mut self, updater: Updater) -> Self {
         let updater = Arc::new(updater);
         self.dispatcher.set_update(UpdateHook {
@@ -274,7 +274,8 @@ impl Agent {
     fn agent_info(&self) -> AgentInfo {
         let description = self.platform.describe();
         let mut capabilities: Vec<AgentCapability> = self.platform.capabilities();
-        if self.updater.is_some() {
+        // Sans clé publique de mise à jour, l'agent refuserait tout ordre : il ne l'annonce pas.
+        if self.updater.as_ref().is_some_and(|u| u.accepts_updates()) {
             capabilities.push(AgentCapability::SelfUpdate);
         }
         // Contrat de `Platform::install_package` : qui installe un paquet sait l'arrêter.

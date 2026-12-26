@@ -14,13 +14,14 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use common::{AgentFiles, FakeServer, RunningAgent, STEP};
+use ed25519_dalek::{Signer, SigningKey};
 use rmm_agent::download::Downloader;
 use rmm_agent::tls::PinnedConnector;
 use rmm_agent::update::journal::Journal;
 use rmm_agent::update::probation::UnixLauncher;
 use rmm_agent::update::switch::{CommitRecord, UnixSwitch};
 use rmm_agent::update::{
-    FsOps, JournalStore, MAX_BOOTS, RealFs, SignaturePolicy, Updater, UpdaterConfig,
+    FsOps, JournalStore, MAX_BOOTS, RealFs, SignaturePolicy, UpdateKeys, Updater, UpdaterConfig,
 };
 use rmm_agent::{AGENT_VERSION, AgentEvent};
 use rmm_protocol::handshake::AgentCapability;
@@ -32,6 +33,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 const OLD_BINARY: &[u8] = b"#!/bin/sh\necho ancien agent\n";
 const NEW_VERSION: &str = "99.0.0";
+const ARCH: &str = std::env::consts::ARCH;
 
 /// Nouvel agent qui réussit sa poignée de main : il écrit sa version dans le témoin, puis tourne
 /// jusqu'à ce que l'ancien agent l'arrête.
@@ -46,6 +48,28 @@ const CRASHING_BINARY: &[u8] = b"#!/bin/sh\necho plantage >&2\nexit 3\n";
 struct Install {
     files: AgentFiles,
     boot: PathBuf,
+    /// Clés jetables : clé courante et clé de secours de cet agent.
+    current: SigningKey,
+    spare: SigningKey,
+}
+
+fn throwaway() -> SigningKey {
+    let mut seed = [0u8; 32];
+    getrandom::fill(&mut seed).expect("aléa");
+    SigningKey::from_bytes(&seed)
+}
+
+/// Signature d'une mise à jour, écrite ici sans le code de l'agent (format de l'ADR 0044).
+fn sign(key: &SigningKey, version: &str, arch: &str, binary: &[u8]) -> String {
+    let message = format!(
+        "palmi-agent-update-v1\nversion={version}\nos=linux\narch={arch}\nsize={}\nsha256={}\n",
+        binary.len(),
+        hex::encode(Sha256::digest(binary))
+    );
+    format!(
+        "v1:{}",
+        hex::encode(key.sign(message.as_bytes()).to_bytes())
+    )
 }
 
 impl Install {
@@ -55,10 +79,24 @@ impl Install {
         std::fs::create_dir(&bin).expect("bin");
         let boot = bin.join("rmm-agent");
         std::fs::write(&boot, OLD_BINARY).expect("binaire");
-        Self { files, boot }
+        Self {
+            files,
+            boot,
+            current: throwaway(),
+            spare: throwaway(),
+        }
     }
 
     fn updater(&self, server: &FakeServer, version: &str) -> Updater {
+        self.updater_with(server, version, SignaturePolicy::Required(self.keys()))
+    }
+
+    fn updater_with(
+        &self,
+        server: &FakeServer,
+        version: &str,
+        signature: SignaturePolicy,
+    ) -> Updater {
         let connector = PinnedConnector::new(server.tls().fingerprint(), STEP).expect("connecteur");
         let downloader =
             Downloader::new(connector, server.url()).with_read_timeout(Duration::from_secs(5));
@@ -71,8 +109,23 @@ impl Install {
             child_args: Vec::new(),
             current_version: version.into(),
             ops,
-            signature: SignaturePolicy::Disabled,
+            signature,
         })
+    }
+
+    fn keys(&self) -> UpdateKeys {
+        let text = format!(
+            "courante {}\nsecours {}\n",
+            hex::encode(self.current.verifying_key().to_bytes()),
+            hex::encode(self.spare.verifying_key().to_bytes())
+        );
+        UpdateKeys::parse(&text).expect("clés")
+    }
+
+    /// Ordre signé par la clé courante pour le binaire `announced`.
+    fn order(&self, served: &[u8], announced: &[u8]) -> ServerMessage {
+        let signature = sign(&self.current, NEW_VERSION, ARCH, announced);
+        order(served, announced, Some(signature))
     }
 
     fn journal(&self) -> JournalStore {
@@ -99,7 +152,7 @@ impl Install {
     }
 }
 
-fn order(served: &[u8], announced: &[u8]) -> ServerMessage {
+fn order(served: &[u8], announced: &[u8], signature: Option<String>) -> ServerMessage {
     ServerMessage::UpdateAgent(AgentUpdate {
         version: NEW_VERSION.into(),
         artifact: Artifact {
@@ -107,7 +160,7 @@ fn order(served: &[u8], announced: &[u8]) -> ServerMessage {
             size: served.len() as u64,
             sha256: Sha256::digest(announced).into(),
         },
-        signature: None,
+        signature,
         rollback_after_secs: 60,
     })
 }
@@ -166,7 +219,7 @@ async fn un_binaire_corrompu_est_refuse_et_l_ancien_reste_intact() {
     let good = connecting_binary();
     let mut corrupted = good.clone();
     corrupted[12] ^= 0x01;
-    conn.send(&order(&corrupted, &good)).await;
+    conn.send(&install.order(&corrupted, &good)).await;
     serve(&server, &corrupted).await;
 
     assert_eq!(status(conn.recv().await).state, UpdateState::Downloading);
@@ -221,7 +274,7 @@ async fn un_nouvel_agent_qui_se_connecte_en_essai_est_bascule() {
     assert_eq!(auth.info.agent_version, AGENT_VERSION);
 
     let binary = connecting_binary();
-    conn.send(&order(&binary, &binary)).await;
+    conn.send(&install.order(&binary, &binary)).await;
     serve(&server, &binary).await;
     assert_eq!(status(conn.recv().await).state, UpdateState::Downloading);
     assert_eq!(status(conn.recv().await).state, UpdateState::Verified);
@@ -245,6 +298,92 @@ async fn un_nouvel_agent_qui_se_connecte_en_essai_est_bascule() {
     running.stop().await;
 }
 
+/// Refus avant tout téléchargement, l'agent reste connecté, puis la clé de secours est acceptée.
+#[tokio::test]
+async fn une_mise_a_jour_sans_signature_valable_est_refusee_et_la_cle_de_secours_acceptee() {
+    let server = FakeServer::start().await;
+    let install = Install::new(&server);
+    let agent = install
+        .files
+        .agent()
+        .with_updater(install.updater(&server, AGENT_VERSION));
+    let mut running = RunningAgent::start(agent);
+    let (mut conn, _) = server.accept_session(30).await;
+
+    let binary = connecting_binary();
+    let other_arch = if ARCH == "x86_64" {
+        "aarch64"
+    } else {
+        "x86_64"
+    };
+    for (signature, expected) in [
+        (None, "absente"),
+        (Some("v1:00".to_owned()), "illisible"),
+        (
+            Some(sign(&throwaway(), NEW_VERSION, ARCH, &binary)),
+            "non valable",
+        ),
+        (
+            Some(sign(&install.current, "98.0.0", ARCH, &binary)),
+            "non valable",
+        ),
+        (
+            Some(sign(&install.current, NEW_VERSION, other_arch, &binary)),
+            "non valable",
+        ),
+    ] {
+        conn.send(&order(&binary, &binary, signature)).await;
+        // Premier état reçu : le refus, sans « Downloading ».
+        let refused = status(conn.recv().await);
+        assert!(
+            matches!(&refused.state, UpdateState::Rejected { reason } if reason.contains(expected)),
+            "{refused:?}"
+        );
+        assert_eq!(read(&install.boot), OLD_BINARY);
+        assert_eq!(install.bin_files(), ["rmm-agent"]);
+        assert_eq!(install.journal().load().expect("journal"), None);
+    }
+
+    let signature = sign(&install.spare, NEW_VERSION, ARCH, &binary);
+    conn.send(&order(&binary, &binary, Some(signature))).await;
+    serve(&server, &binary).await;
+    assert_eq!(status(conn.recv().await).state, UpdateState::Downloading);
+    assert_eq!(status(conn.recv().await).state, UpdateState::Verified);
+    running
+        .wait_for(|event| matches!(event, AgentEvent::RestartRequested))
+        .await;
+    assert_eq!(read(&install.boot), binary, "bascule faite");
+    running.stop().await;
+}
+
+/// Agent construit sans clé publique : il ne propose pas l'auto-mise à jour et refuse un ordre.
+#[tokio::test]
+async fn un_agent_sans_cle_n_annonce_pas_l_auto_mise_a_jour() {
+    let server = FakeServer::start().await;
+    let install = Install::new(&server);
+    let updater = install.updater_with(
+        &server,
+        AGENT_VERSION,
+        SignaturePolicy::Required(UpdateKeys::default()),
+    );
+    let running = RunningAgent::start(install.files.agent().with_updater(updater));
+    let (mut conn, auth) = server.accept_session(30).await;
+    assert!(
+        !auth
+            .info
+            .capabilities
+            .contains(&AgentCapability::SelfUpdate)
+    );
+    let binary = connecting_binary();
+    conn.send(&install.order(&binary, &binary)).await;
+    let refused = status(conn.recv().await);
+    assert!(
+        matches!(&refused.state, UpdateState::Rejected { reason } if reason.contains("sans clé publique")),
+        "{refused:?}"
+    );
+    running.stop().await;
+}
+
 #[tokio::test]
 async fn un_nouvel_agent_qui_plante_en_essai_declenche_le_retour_arriere() {
     let server = FakeServer::start().await;
@@ -257,7 +396,8 @@ async fn un_nouvel_agent_qui_plante_en_essai_declenche_le_retour_arriere() {
     let running = RunningAgent::start(agent);
     let (mut conn, _) = server.accept_session(30).await;
 
-    conn.send(&order(CRASHING_BINARY, CRASHING_BINARY)).await;
+    conn.send(&install.order(CRASHING_BINARY, CRASHING_BINARY))
+        .await;
     serve(&server, CRASHING_BINARY).await;
     assert_eq!(status(conn.recv().await).state, UpdateState::Downloading);
     assert_eq!(status(conn.recv().await).state, UpdateState::Verified);
@@ -397,7 +537,8 @@ async fn un_agent_en_periode_d_essai_refuse_les_mises_a_jour() {
         .with_updater(install.updater(&server, AGENT_VERSION));
     let running = RunningAgent::start(agent);
     let (mut conn, _) = server.accept_session(30).await;
-    conn.send(&order(CRASHING_BINARY, CRASHING_BINARY)).await;
+    conn.send(&install.order(CRASHING_BINARY, CRASHING_BINARY))
+        .await;
     let refused = conn.recv().await;
     assert!(
         matches!(&refused, AgentMessage::Error { error, .. } if error.message.contains("essai")),

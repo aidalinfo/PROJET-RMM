@@ -8,12 +8,15 @@
 //! le témoin, ou plante). Après la bascule, le nouvel agent est un second `Agent` qui annonce la
 //! version cible ([`Updater`] de version cible), comme le ferait le binaire redémarré.
 //!
-//! Trois cas, sur une machine chacun (S6) :
+//! Cinq cas, sur une machine chacun (S6, ADR 0044). L'agent exige une signature, sauf au cas 5 :
 //! 1. mise à jour réussie : `verified`, bascule, reconnexion en nouvelle version → `succeeded`,
 //!    campagne close ;
 //! 2. binaire altéré dans le dépôt → `rejected` par l'agent, ancien binaire intact ;
 //! 3. nouvelle version qui ne se connecte pas (plante au démarrage) → `rolled_back` rapporté par
-//!    l'ancien agent, campagne **arrêtée** par le seuil d'échecs.
+//!    l'ancien agent, campagne **arrêtée** par le seuil d'échecs ;
+//! 4. ordre sans signature (serveur antérieur, ou version publiée sans elle) → `rejected`, agent
+//!    intact et toujours connecté ;
+//! 5. agent sans vérification (parc installé avant l'ADR 0044) → version signée installée.
 //!
 //! Marqué `#[ignore]` : exécuté dans le job `rust-db` (`cargo test -p rmm-server -- --ignored`) ;
 //! sans `DATABASE_URL`, il échoue (jamais de réussite à vide).
@@ -35,7 +38,7 @@ use rmm_agent::linux::LinuxPlatform;
 use rmm_agent::tls::PinnedConnector;
 use rmm_agent::update::probation::UnixLauncher;
 use rmm_agent::update::switch::UnixSwitch;
-use rmm_agent::update::{FsOps, RealFs, SignaturePolicy, Updater, UpdaterConfig};
+use rmm_agent::update::{FsOps, RealFs, SignaturePolicy, UpdateKeys, Updater, UpdaterConfig};
 use rmm_agent::{AGENT_VERSION, Agent, AgentConfig, AgentEvent, FileKeyStore, RestartFlag};
 use rmm_protocol::ids::AgentId;
 use rmm_server::config::AppConfig;
@@ -45,6 +48,7 @@ use rmm_server_core::store::PackageStore;
 use rmm_server_core::{Database, DatabaseConfig, MachineId, OrgId, OrgScope};
 use rmm_server_gateway::{IdentityFiles, ServerIdentity};
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::mpsc;
@@ -87,6 +91,8 @@ struct Server {
     agent_url: String,
     pin: [u8; 32],
     key: SigningKey,
+    /// Clé de mise à jour jetable : ses signatures sont publiées, sa clé publique est dans l'agent.
+    update_key: SigningKey,
     db: Database,
     packages_dir: PathBuf,
     shutdown: CancellationToken,
@@ -109,6 +115,8 @@ impl Server {
         let mut seed = [0u8; 32];
         getrandom::fill(&mut seed).expect("aléa");
         let key = SigningKey::from_bytes(&seed);
+        getrandom::fill(&mut seed).expect("aléa");
+        let update_key = SigningKey::from_bytes(&seed);
         let jwks = json!({
             "keys": [{
                 "kty": "OKP",
@@ -182,6 +190,7 @@ impl Server {
             agent_url: format!("wss://127.0.0.1:{agent_port}/agent"),
             pin,
             key,
+            update_key,
             db,
             packages_dir,
             shutdown,
@@ -252,8 +261,26 @@ impl Server {
         (status, serde_json::from_slice(&body).unwrap_or(Value::Null))
     }
 
-    /// Publie un binaire (administrateur de l'instance) ; rend la version publiée.
+    /// Publie un binaire signé (administrateur de l'instance) ; rend la version publiée.
     async fn publish(&self, org: &OrgId, version: &str, binary: &[u8]) -> Value {
+        let message = format!(
+            "palmi-agent-update-v1\nversion={version}\nos=linux\narch={}\nsize={}\nsha256={}\n",
+            std::env::consts::ARCH,
+            binary.len(),
+            hex::encode(Sha256::digest(binary))
+        );
+        let signature = self.update_key.sign(message.as_bytes());
+        let signature = format!("&signature=v1:{}", hex::encode(signature.to_bytes()));
+        self.publish_with(org, version, binary, &signature).await
+    }
+
+    async fn publish_with(
+        &self,
+        org: &OrgId,
+        version: &str,
+        binary: &[u8],
+        signature: &str,
+    ) -> Value {
         let token = self.token(org, "owner", "admin");
         let arch = match std::env::consts::ARCH {
             "aarch64" => "aarch64",
@@ -264,7 +291,7 @@ impl Server {
             "PUT",
             &format!(
                 "/api/v1/agent-releases?version={version}&os_family=linux&arch={arch}\
-                 &file_name=rmm-agent"
+                 &file_name=rmm-agent{signature}"
             ),
             Some(&token),
             Some(("application/octet-stream", binary.to_vec())),
@@ -390,8 +417,14 @@ impl Install {
         }
     }
 
-    /// Lance un agent réel qui se présente en `version`.
+    /// Lance un agent réel qui se présente en `version` et exige une signature de mise à jour.
     fn start(&self, server: &Server, version: &str) -> Running {
+        let public = hex::encode(server.update_key.verifying_key().to_bytes());
+        let keys = UpdateKeys::parse(&format!("essai {public}")).expect("clés");
+        self.start_with(server, version, SignaturePolicy::Required(keys))
+    }
+
+    fn start_with(&self, server: &Server, version: &str, signature: SignaturePolicy) -> Running {
         let config = AgentConfig::load(&self.config_path).expect("configuration");
         let connector = PinnedConnector::new(server.pin, STEP).expect("connecteur");
         let downloader =
@@ -405,7 +438,7 @@ impl Install {
             child_args: Vec::new(),
             current_version: version.into(),
             ops,
-            signature: SignaturePolicy::Disabled,
+            signature,
         });
         let platform = LinuxPlatform::new()
             .expect("plateforme")
@@ -687,6 +720,63 @@ async fn une_campagne_met_a_jour_refuse_un_binaire_altere_et_rapporte_un_retour_
     }
     assert!(stopped, "campagne arrêtée par le seuil d'échecs");
     agent.stop().await;
+
+    // --- 4. Ordre sans signature : refusé avant téléchargement, l'agent reste connecté.
+    let org = OrgId::new(random_id("org")).expect("org");
+    let scope = OrgScope::system_for(org.clone(), "test");
+    let install = Install::enroll(&server, &scope).await;
+    let mut agent = install.start(&server, AGENT_VERSION);
+    agent
+        .wait_for("agent connecté", |e| {
+            matches!(e, AgentEvent::Connected { .. })
+        })
+        .await;
+    let machine = agent.machine(&server.db).await;
+    let version = format!("99.0.0-nue.{suffix}");
+    let binary = connecting_binary(&version);
+    server.publish_with(&org, &version, &binary, "").await;
+    let id = campaign(&server, &org, &version, machine).await;
+    let refused = wait_target(&server, &org, &id, "rejected").await;
+    let reason = refused["targets"][0]["reason"].as_str().unwrap_or_default();
+    assert!(reason.contains("signature"), "{refused}");
+    assert_eq!(read(&install.boot), OLD_BINARY, "ancien binaire intact");
+    assert_eq!(install.bin_files(), ["rmm-agent"], "aucun candidat");
+    assert!(!agent.restart.is_requested(), "l'agent continue");
+    // Le même agent accepte ensuite une version signée : rien n'est resté bloqué.
+    let version = format!("99.0.0-signee.{suffix}");
+    let binary = connecting_binary(&version);
+    server.publish(&org, &version, &binary).await;
+    campaign(&server, &org, &version, machine).await;
+    agent
+        .wait_for("redémarrage demandé après la bascule", |e| {
+            matches!(e, AgentEvent::RestartRequested)
+        })
+        .await;
+    agent.stop().await;
+    assert_eq!(read(&install.boot), binary, "bascule faite");
+
+    // --- 5. Agent sans vérification : le champ ajouté à l'ordre ne change rien pour lui.
+    let org = OrgId::new(random_id("org")).expect("org");
+    let scope = OrgScope::system_for(org.clone(), "test");
+    let install = Install::enroll(&server, &scope).await;
+    let mut agent = install.start_with(&server, AGENT_VERSION, SignaturePolicy::Disabled);
+    agent
+        .wait_for("agent connecté", |e| {
+            matches!(e, AgentEvent::Connected { .. })
+        })
+        .await;
+    let machine = agent.machine(&server.db).await;
+    let version = format!("99.0.0-ancien.{suffix}");
+    let binary = connecting_binary(&version);
+    server.publish(&org, &version, &binary).await;
+    campaign(&server, &org, &version, machine).await;
+    agent
+        .wait_for("redémarrage demandé après la bascule", |e| {
+            matches!(e, AgentEvent::RestartRequested)
+        })
+        .await;
+    agent.stop().await;
+    assert_eq!(read(&install.boot), binary, "bascule faite");
 
     server.stop().await;
 }
