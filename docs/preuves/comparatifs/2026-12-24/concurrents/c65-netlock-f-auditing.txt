@@ -1,0 +1,6 @@
+Source : https://netlockrmm.com/features/auditing
+Relevé : 24/12/2026
+SHA-256 de l'original : d53496d146b6f271b5455851467e8e71054e5fabbea2ef6efcc0d110f7bbcab0
+Passages cités (original complet conservé hors du dépôt) :
+
+append-only record of everything operators do in the console

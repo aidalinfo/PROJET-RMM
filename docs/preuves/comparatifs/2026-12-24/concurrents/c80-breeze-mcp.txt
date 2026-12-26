@@ -1,0 +1,8 @@
+Source : https://docs.breezermm.com/features/mcp-server/
+Relevé : 24/12/2026
+SHA-256 de l'original : fe53bf463ccfbe221d43627c6993d92dc96061d9ef25f51673fa94f0b7e17ac7
+Passages cités (original complet conservé hors du dépôt) :
+
+100+ callable operations
+
+By default a Tier 3 tools/call is refused

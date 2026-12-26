@@ -1,0 +1,12 @@
+Source : https://netlockrmm.com/changelog
+Relevé : 24/12/2026
+SHA-256 de l'original : 957d013330a509a8acf1d600760466d8a961f28aa37c580f2c6bba8af2b411b1
+Passages cités (original complet conservé hors du dépôt) :
+
+Remote Screen Control for macOS and Android is now officially released
+
+Real-Time Remote Shell
+
+A pluggable LLM connector now sits inside the web console
+
+There is no separate Model Context Protocol server process

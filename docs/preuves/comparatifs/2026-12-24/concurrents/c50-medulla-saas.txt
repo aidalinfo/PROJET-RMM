@@ -1,0 +1,12 @@
+Source : https://medulla-tech.io/saas/
+Relevé : 24/12/2026
+SHA-256 de l'original : c30cbc336c57c0c8d4a415ac2a99154758b1dd625d027874e70dff44c690fb53
+Passages cités (original complet conservé hors du dépôt) :
+
+scoring CVSS, priorisation
+
+Non disponible
+
+Inclus (limite de 100 Go)
+
+À venir

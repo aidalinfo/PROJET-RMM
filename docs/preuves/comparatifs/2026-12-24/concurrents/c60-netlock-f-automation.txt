@@ -1,0 +1,6 @@
+Source : https://netlockrmm.com/features/automation
+Relevé : 24/12/2026
+SHA-256 de l'original : 338af5db088f1e77eff957a1259855a3f653c284c62f2db795d52596ff7f3205
+Passages cités (original complet conservé hors du dépôt) :
+
+Schedule and run scripts with PowerShell, Bash, Zsh, and Python

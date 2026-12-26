@@ -1,0 +1,6 @@
+Source : https://docs.breezermm.com/features/maintenance-windows/
+Relevé : 24/12/2026
+SHA-256 de l'original : 1a8882e083b349459cab8f3ef0161e02e951ecaa90b4694b6f4288f71a433867
+Passages cités (original complet conservé hors du dépôt) :
+
+selectively suppressed

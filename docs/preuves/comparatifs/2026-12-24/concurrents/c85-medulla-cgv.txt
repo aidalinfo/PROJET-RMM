@@ -1,0 +1,6 @@
+Source : https://medulla-tech.io/CGV.pdf
+Relevé : 24/12/2026
+SHA-256 de l'original : bb4d32769f3513ce211dc0c5ef58b5401884b7b1b56d4ac2af5540ee3865d3de
+Passages cités (original complet conservé hors du dépôt) :
+
+Le Logiciel est distribué sous licence open source GPLv3

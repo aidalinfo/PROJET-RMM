@@ -1,0 +1,6 @@
+Source : https://netlockrmm.com/features/software-deployment
+Relevé : 24/12/2026
+SHA-256 de l'original : ac5557df3d81d1acb519b26f2917928126c645db7d60e82c4d326103dc68cff9
+Passages cités (original complet conservé hors du dépôt) :
+
+install, uninstall, or update

@@ -1,0 +1,6 @@
+Source : https://netlockrmm.com/features/multi-tenancy
+Relevé : 24/12/2026
+SHA-256 de l'original : 92bdefedd3a2257f3a17fab11b522d18b7fbe30960e4ecceeecd5ec7c2a11dbf
+Passages cités (original complet conservé hors du dépôt) :
+
+Keep client systems separate and secure

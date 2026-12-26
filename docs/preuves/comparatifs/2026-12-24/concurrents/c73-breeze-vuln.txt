@@ -1,0 +1,6 @@
+Source : https://docs.breezermm.com/features/vulnerability-management/
+Relevé : 24/12/2026
+SHA-256 de l'original : d71fe0657221f1620b9bf6aef48aececc1a1da344f1cffa528810376f2b355fa
+Passages cités (original complet conservé hors du dépôt) :
+
+finds the known security flaws (CVEs)

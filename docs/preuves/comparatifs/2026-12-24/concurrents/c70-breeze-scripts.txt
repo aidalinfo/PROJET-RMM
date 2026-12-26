@@ -1,0 +1,6 @@
+Source : https://docs.breezermm.com/features/scripts/
+Relevé : 24/12/2026
+SHA-256 de l'original : 4599ca15975c4b870287fa7d1dc24d9eeebab51835bf693ca7ffb45fe9389c8c
+Passages cités (original complet conservé hors du dépôt) :
+
+on a schedule via Automations

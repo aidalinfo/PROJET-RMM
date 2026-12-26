@@ -112,7 +112,7 @@ test('llms.txt : date de mise à jour, section Alternatives (une ligne par compa
   assert.match(fr, /\n## Questions fréquentes\n/)
   assert.match(en, /\n## Frequently asked questions\n/)
   const vs = indexables().filter((p) => p.parent === 'comparatifs')
-  assert.equal(vs.length, 5)
+  assert.equal(vs.length, 8)
   for (const p of vs) {
     const nom = p.fr.crumb.replace(/^PALMI vs /, '')
     assert.ok(fr.includes(`- [Alternative à ${nom} : PALMI vs ${nom}]({{SITE_URL}}${p.fr.path})`), `${p.key} : ligne FR`)

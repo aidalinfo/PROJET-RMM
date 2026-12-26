@@ -1,0 +1,8 @@
+Source : https://docs.breezermm.com/reference/audit-logs/
+Relevé : 24/12/2026
+SHA-256 de l'original : 2e985354471191e205241508e5c7c77631166af67f718c1f4de5e264e965d5c3
+Passages cités (original complet conservé hors du dépôt) :
+
+record every significant action
+
+Collect OS-level event logs from managed devices

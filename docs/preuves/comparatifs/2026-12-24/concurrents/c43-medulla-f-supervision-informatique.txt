@@ -1,0 +1,8 @@
+Source : https://medulla-tech.io/solution-rmm/supervision-informatique/
+Relevé : 24/12/2026
+SHA-256 de l'original : 4aefebd7b1dd09de12dc81b8074ca827a4c92b546001777a66df78f296107cbf
+Passages cités (original complet conservé hors du dépôt) :
+
+24 sondes prêtes à l'emploi
+
+Les alertes partent par courriel

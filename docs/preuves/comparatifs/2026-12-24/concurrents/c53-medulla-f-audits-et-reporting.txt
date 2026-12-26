@@ -1,0 +1,6 @@
+Source : https://medulla-tech.io/solution-rmm/audits-et-reporting/
+Relevé : 24/12/2026
+SHA-256 de l'original : 798b06acd2952c8de47b97327694603055d78d039a181313ce64f59407a20f85
+Passages cités (original complet conservé hors du dépôt) :
+
+Chaque opération réalisée sur une machine est journalisée

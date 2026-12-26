@@ -24,7 +24,7 @@ PALMI est un RMM open source : une console web d'administration et de prise en 
 - [Hébergement]({{SITE_URL}}/hebergement/): Auto-hébergement sous Docker Compose dès maintenant ; offre hébergée par Pulse myIT bientôt.
 - [Tarifs]({{SITE_URL}}/tarifs/): Libre auto-hébergé gratuit dès maintenant ; SaaS prévu dès 2,29 € HT par appareil et par mois.
 - [Questions fréquentes]({{SITE_URL}}/faq/): Réponses courtes : prix, réseau, systèmes, consentement, sécurité.
-- [Comparatifs]({{SITE_URL}}/comparatifs/): Cinq comparatifs de PALMI (AGPL-3.0) avec d'autres outils de gestion de parc et de prise en main à distance, sources et date de vérification à l'appui.
+- [Comparatifs]({{SITE_URL}}/comparatifs/): Huit comparatifs de PALMI (AGPL-3.0) avec d'autres outils de gestion de parc et de prise en main à distance, sources et date de vérification à l'appui.
 - [Plan du site]({{SITE_URL}}/plan-du-site/): Toutes les pages du site.
 
 ## Fonctionnalités
@@ -68,6 +68,9 @@ Les tableaux de chaque page citent leurs sources et la date de leur vérificatio
 - [Alternative à MeshCentral : PALMI vs MeshCentral]({{SITE_URL}}/comparatifs/palmi-vs-meshcentral/): MeshCentral (Apache-2.0) et PALMI (AGPL-3.0) : prise en main, scripts, déploiement, correctifs, multi-clients. Ce que fait chacun, sources datées.
 - [Alternative à RustDesk : PALMI vs RustDesk]({{SITE_URL}}/comparatifs/palmi-vs-rustdesk/): RustDesk (client et serveur libre) et PALMI sont sous AGPL-3.0. L'un est un logiciel de bureau à distance, l'autre un RMM multi-clients. Sources datées.
 - [Alternative à NinjaOne : PALMI vs NinjaOne]({{SITE_URL}}/comparatifs/palmi-vs-ninjaone/): Prix par appareil, code ouvert, hébergement : ce qui distingue PALMI (AGPL-3.0) de NinjaOne, et ce que NinjaOne fait de plus. Sources datées.
+- [Alternative à Medulla : PALMI vs Medulla]({{SITE_URL}}/comparatifs/palmi-vs-medulla/): Supervision, sauvegarde, multi-clients, licences AGPL-3.0 et GPLv3 : ce que documentent PALMI et Medulla, avec sources datées et limites des deux.
+- [Alternative à NetLock RMM : PALMI vs NetLock RMM]({{SITE_URL}}/comparatifs/palmi-vs-netlock-rmm/): Supervision, correctifs, prise en main, code publié, hébergement : ce que documentent PALMI et NetLock RMM, avec sources datées et limites des deux.
+- [Alternative à Breeze : PALMI vs Breeze]({{SITE_URL}}/comparatifs/palmi-vs-breeze/): Supervision, sauvegarde, tickets, assistant IA, hébergement : ce que documentent PALMI et Breeze, avec sources datées et limites des deux.
 
 ### Comparatifs par besoin
 
@@ -101,7 +104,7 @@ PALMI est un logiciel libre (AGPL-3.0) édité par Pulse myIT, société basée 
 - [Hosting]({{SITE_URL}}/en/hosting/): Self-hosting with Docker Compose now; the offer hosted by Pulse myIT soon.
 - [Pricing]({{SITE_URL}}/en/pricing/): Free self-hosted open source now; SaaS planned from €2.29 per device per month excluding VAT.
 - [FAQ]({{SITE_URL}}/en/faq/): Short answers: price, network, systems, consent, security.
-- [Comparisons]({{SITE_URL}}/en/compare/): Five comparisons of PALMI (AGPL-3.0) with other fleet management and remote control tools, with sources and verification dates.
+- [Comparisons]({{SITE_URL}}/en/compare/): Eight comparisons of PALMI (AGPL-3.0) with other fleet management and remote control tools, with sources and verification dates.
 - [Site map]({{SITE_URL}}/en/sitemap/): Every page of the site.
 - [Fleet inventory]({{SITE_URL}}/en/features/inventory/): Hardware, system and software of each device, search by version.
 - [Agent and enrollment]({{SITE_URL}}/en/features/agent/): Supported systems, token enrollment, staged updates.
@@ -139,6 +142,9 @@ Each page cites its sources and the date they were checked. Content updated on 2
 - [Alternative to MeshCentral : PALMI vs MeshCentral]({{SITE_URL}}/en/compare/palmi-vs-meshcentral/): MeshCentral (Apache-2.0) and PALMI (AGPL-3.0): remote access, scripts, deployment, patches, multi-tenancy. What each does, with dated sources.
 - [Alternative to RustDesk : PALMI vs RustDesk]({{SITE_URL}}/en/compare/palmi-vs-rustdesk/): RustDesk (client and OSS server) and PALMI are AGPL-3.0. One is remote desktop software, the other a multi-tenant RMM. Dated sources inside.
 - [Alternative to NinjaOne : PALMI vs NinjaOne]({{SITE_URL}}/en/compare/palmi-vs-ninjaone/): Per-device pricing, open code, hosting: how PALMI (AGPL-3.0) differs from NinjaOne, and what NinjaOne does that PALMI does not. Dated sources.
+- [Alternative to Medulla : PALMI vs Medulla]({{SITE_URL}}/en/compare/palmi-vs-medulla/): Monitoring, backup, multi-tenancy, AGPL-3.0 and GPLv3 licenses: what PALMI and Medulla document, with dated sources and the limits of both.
+- [Alternative to NetLock RMM : PALMI vs NetLock RMM]({{SITE_URL}}/en/compare/palmi-vs-netlock-rmm/): Monitoring, patching, remote control, published code, hosting: what PALMI and NetLock RMM document, with dated sources and the limits of both.
+- [Alternative to Breeze : PALMI vs Breeze]({{SITE_URL}}/en/compare/palmi-vs-breeze/): Monitoring, backup, tickets, AI assistant, hosting: what PALMI and Breeze document, with dated sources and the limits of both.
 
 ### Comparisons by need
 

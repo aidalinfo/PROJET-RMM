@@ -1,0 +1,8 @@
+Source : https://netlockrmm.com/features/patch-management
+Relevé : 24/12/2026
+SHA-256 de l'original : ed0aaad17363a03f123f2ef0285b2e98df29a17e5e54fabbb70b1e10db0f0682
+Passages cités (original complet conservé hors du dépôt) :
+
+managed in the same approval queue
+
+Coming soon CVE cross-reference, on the roadmap

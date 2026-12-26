@@ -1,0 +1,6 @@
+Source : https://docs.breezermm.com/features/patch-management/
+Relevé : 24/12/2026
+SHA-256 de l'original : f6a1f4a119a1e3fd92f074c1aff6132bcea24b7f887b3eab3a871251220764d0
+Passages cités (original complet conservé hors du dépôt) :
+
+apt (Debian, Ubuntu) or dnf/yum

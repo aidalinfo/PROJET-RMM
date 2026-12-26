@@ -562,6 +562,48 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/comparatifs/palmi-vs-ninjaone/"/>
   </url>
   <url>
+    <loc>{{SITE_URL}}/comparatifs/palmi-vs-medulla/</loc>
+    <lastmod>2026-12-24</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/comparatifs/palmi-vs-medulla/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/compare/palmi-vs-medulla/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/comparatifs/palmi-vs-medulla/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/en/compare/palmi-vs-medulla/</loc>
+    <lastmod>2026-12-24</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/comparatifs/palmi-vs-medulla/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/compare/palmi-vs-medulla/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/comparatifs/palmi-vs-medulla/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/comparatifs/palmi-vs-netlock-rmm/</loc>
+    <lastmod>2026-12-24</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/comparatifs/palmi-vs-netlock-rmm/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/compare/palmi-vs-netlock-rmm/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/comparatifs/palmi-vs-netlock-rmm/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/en/compare/palmi-vs-netlock-rmm/</loc>
+    <lastmod>2026-12-24</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/comparatifs/palmi-vs-netlock-rmm/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/compare/palmi-vs-netlock-rmm/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/comparatifs/palmi-vs-netlock-rmm/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/comparatifs/palmi-vs-breeze/</loc>
+    <lastmod>2026-12-24</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/comparatifs/palmi-vs-breeze/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/compare/palmi-vs-breeze/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/comparatifs/palmi-vs-breeze/"/>
+  </url>
+  <url>
+    <loc>{{SITE_URL}}/en/compare/palmi-vs-breeze/</loc>
+    <lastmod>2026-12-24</lastmod>
+    <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/comparatifs/palmi-vs-breeze/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/compare/palmi-vs-breeze/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/comparatifs/palmi-vs-breeze/"/>
+  </url>
+  <url>
     <loc>{{SITE_URL}}/plan-du-site/</loc>
     <lastmod>2026-12-17</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/plan-du-site/"/>

@@ -1,0 +1,6 @@
+Source : https://docs.breezermm.com/features/monitors/
+Relevé : 24/12/2026
+SHA-256 de l'original : 645abf4e27d1f1ecd3de62c5c4cf399c5cdc3d06a1a2ef9e4ebb573144154d37
+Passages cités (original complet conservé hors du dépôt) :
+
+CPU above 90% for 15 minutes

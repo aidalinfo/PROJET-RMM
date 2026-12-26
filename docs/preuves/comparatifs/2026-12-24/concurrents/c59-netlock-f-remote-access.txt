@@ -1,0 +1,8 @@
+Source : https://netlockrmm.com/features/remote-access
+Relevé : 24/12/2026
+SHA-256 de l'original : 41c0953da3af65f97f839393b8b88246b46f571817129f879e66d08cd48c149a
+Passages cités (original complet conservé hors du dépôt) :
+
+either deny or allow
+
+Download files Upload files

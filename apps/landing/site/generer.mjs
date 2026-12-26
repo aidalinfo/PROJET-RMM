@@ -237,7 +237,7 @@ function llmsFull () {
   const pageText = (p, l) => {
     const c = p[l]
     const geo = c.geo ? [`## ${markdown(c.geo.q)}`, '', markdown(c.geo.a), '', markdown(c.geo.liens), ''] : []
-    const parts = [`# ${markdown(c.h1 ?? c.title)}`, `URL: ${url(c.path)}`, '', ...geo, markdown(c.lede ?? c.description), ...(c.ledeNote ? ['', markdown(c.ledeNote)] : [])]
+    const parts = [`# ${markdown(c.h1 ?? c.title)}`, `URL: ${url(c.path)}`, '', ...geo, ...(c.tete ? [markdown(c.tete), ''] : []), markdown(c.lede ?? c.description), ...(c.ledeNote ? ['', markdown(c.ledeNote)] : [])]
     for (const s of c.body ?? []) parts.push('', ...(s.title ? [`## ${markdown(s.title)}`, ''] : []), markdown(s.body))
     for (const g of c.faq ?? []) {
       parts.push('', `## ${g.titre}`)
