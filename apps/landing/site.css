@@ -239,6 +239,8 @@ code{font-family:var(--mono);font-size:.9em}
 .grille tbody th a{color:inherit;text-decoration:none;border-bottom:1px solid var(--brume)}
 .grille tbody th a:hover{color:var(--vis);border-color:currentColor}
 .grille td:nth-child(2){background:color-mix(in srgb,var(--lav) 45%,var(--surface))}
+.grille .relu,.det .relu,.cond .relu{display:block;margin-top:4px;font-size:12px;color:var(--t3)}
+.cond .sources{margin:6px 0 0;padding-left:18px;font-size:13px;overflow-wrap:anywhere}
 .grille .prec{display:block;margin-top:4px;font-size:13px;line-height:1.4;color:var(--t2)}
 .grille .ref{display:inline-block;margin-left:6px;font-size:12px;font-weight:600;color:var(--vis);vertical-align:super;line-height:1;text-underline-offset:2px}
 .cond-titre{margin:32px 0 12px;font-size:19px;letter-spacing:-.01em}

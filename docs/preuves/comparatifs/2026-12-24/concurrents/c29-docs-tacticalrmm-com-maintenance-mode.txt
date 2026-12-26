@@ -1,0 +1,6 @@
+Source : https://docs.tacticalrmm.com/functions/maintenance_mode/
+Relevé : 2026-12-24
+SHA-256 de l'original : a92586d59d458ebb05aeb650f3e4b3ed6cff683fce4e37c163f6339f5fe47e43
+Passages cités (original complet conservé hors du dépôt) :
+
+Enabling maintenance mode for an agent will prevent any overdue/check/task email/sms alerts from being sent.

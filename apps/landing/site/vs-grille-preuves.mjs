@@ -1,8 +1,9 @@
 // Section « Grille de fonctionnalités » de PREUVES-LIGNE-A-LIGNE.md (issue #267), construite depuis
 // vs-grille.json. Utilisée par tools/comparatifs/grille-preuves.mjs (écriture) et tests/comparatifs.test.mjs
 // (le fichier de preuves engagé doit être identique à ce que produit cette fonction). N'entre pas dans le site.
+import { readFileSync } from 'node:fs'
 import { GEO } from './vs-geo.mjs'
-import { GRILLE, langueSource, LIGNES, nomLigne, TEXTES_GRILLE } from './vs-grille.mjs'
+import { GRILLE, langueSource, LIGNES, nomLigne, precisionEnPlus, TEXTES_GRILLE } from './vs-grille.mjs'
 import { VS_FR } from './vs-fr.mjs'
 
 export const DEBUT = '<!-- grille:debut (généré par tools/comparatifs/grille-preuves.mjs, ne pas modifier à la main) -->'
@@ -31,6 +32,14 @@ const COMPLEMENT = {
   'palmi/p02-palmi-project-org-fonctionnalites.txt': { chemin: '/fonctionnalites/', date: '2026-12-18 09:32 CET (création du PDF)', offre: 'PALMI 0.17 (version examinée)' }
 }
 
+/**
+ * Captures du 24/12/2026 (#388) : adresse et date lues dans le tableau du README de leur dossier.
+ */
+function metaCorrections () {
+  const readme = readFileSync(new URL('../../../docs/preuves/comparatifs/2026-12-24/README.md', import.meta.url), 'utf8')
+  return Object.fromEntries([...readme.matchAll(/^\| `(concurrents\/[^`]+)` \| (\S+) \| ([^|]+?) \|/gm)].map((m) => [`../2026-12-24/${m[1]}`, { url: m[2], date: m[3], offre: '' }]))
+}
+
 /** URL, date de capture et offre de chaque fichier, reprises des lignes déjà relues (hors section de la grille). */
 export function metaFichiers (md) {
   const hors = md.replace(new RegExp(`${DEBUT.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[\\s\\S]*?${FIN}\\n*`), '')
@@ -40,7 +49,7 @@ export function metaFichiers (md) {
   }
   const origine = new URL(Object.entries(meta).find(([f]) => f.startsWith('palmi/'))[1].url).origin
   for (const [f, { chemin, ...m }] of Object.entries(COMPLEMENT)) if (!meta[f]?.offre) meta[f] = { url: origine + chemin, ...m }
-  return meta
+  return { ...meta, ...metaCorrections() }
 }
 
 /** Preuves d'une case dans une langue (PALMI : sources anglaises pour l'anglais). */
@@ -52,10 +61,10 @@ function lignes (p, lang, meta) {
   const out = []
   LIGNES.forEach((l, i) => {
     const c = GRILLE[p.cle]?.[l.key]
-    if (!c || c.e === 'nv') return
+    if (!c || (c.e === 'nv' && !c.precision)) return
     const n = PREMIER + 2 * i + (lang === 'en' ? 1 : 0)
     const col = lang === 'fr' ? `colonne ${p.nom}` : `${p.nom} column`
-    const phrase = `${nomLigne(l, lang)} (${col}${c.e === 'info' ? '' : `, ${etats[c.e]}`}) : ${c[lang]}`
+    const phrase = `${nomLigne(l, lang)} (${col}${c.e === 'info' ? '' : `, ${etats[c.e]}`}) : ${precisionEnPlus(c, lang) ? c.precision[lang] : c[lang]}`
     const ps = preuvesDe(p.cle, c, lang)
     const ext = ps.map((x) => {
       const m = meta[x.f]
@@ -63,7 +72,7 @@ function lignes (p, lang, meta) {
       return `« ${extraitMd(x.x)} » \u2014 \`${x.f}\` ; ${m.url} ; ${m.date}${m.offre ? ` ; ${m.offre}` : ''}`
     }).join('<br>')
     const verdict = ps.every((x) => langueSource(x.f) === lang) ? 'exact' : 'traduction'
-    const suite = `grille (#267), relevé par un agent d'IA le 19/12/2026, à relire${c.remarque ? `<br>${extraitMd(c.remarque)}` : ''}`
+    const suite = `grille (${c.verifie ? '#388' : '#267'}), relevé par un agent d'IA le ${c.verifie ?? '19/12/2026'}, à relire${c.remarque ? `<br>${extraitMd(c.remarque)}` : ''}`
     out.push(`| ${n} | grille | ${extraitMd(phrase)} | ${verdict} | ${ext} | ${suite} |`)
   })
   // question-réponse d'ouverture (GEO) : la réponse entière, prouvée par ses extraits
@@ -84,7 +93,7 @@ function lignes (p, lang, meta) {
 export function texteSection (md) {
   const meta = metaFichiers(md)
   const s = [DEBUT, '## Grille de fonctionnalités (#267)', '',
-    'Une ligne par case de la grille de chaque page comparative (et par réponse d\'ouverture, n° 401 et 402), sauf les cases « non vérifié » (aucune source consultée ne les établit : la page l\'écrit). Données : `apps/landing/site/vs-grille.json` ; extraits relevés le 19/12/2026 par des agents d\'IA dans les captures du 18/12/2026 de ce dossier, contrôlés par recherche de sous-chaîne (`tests/comparatifs.test.mjs`), **non relus par un juriste**. Une case « Non » n\'est admise que si la source écrit l\'absence. La colonne PALMI est la même sur les cinq pages : ses lignes sont vérifiées sur chacune. Phrase : « Fonction (colonne, état) : libellé affiché dans la case ».', '']
+    'Une ligne par case de la grille de chaque page comparative (et par réponse d\'ouverture, n° 401 et 402), sauf les cases « non vérifié » sans précision (aucune source consultée ne les établit : la page l\'écrit). Données : `apps/landing/site/vs-grille.json` ; extraits relevés le 19/12/2026 par des agents d\'IA dans les captures du 18/12/2026 de ce dossier, contrôlés par recherche de sous-chaîne (`tests/comparatifs.test.mjs`), **non relus par un juriste** ; les cases corrigées le 24/12/2026 (#388) viennent de `../2026-12-24/`. Une case « Non » n\'est admise que si la source écrit l\'absence. La colonne PALMI est la même sur les cinq pages : ses lignes sont vérifiées sur chacune. Phrase : « Fonction (colonne, état) : libellé affiché dans la case ».', '']
   for (const p of PRODUITS) {
     for (const [lang, mot] of [['fr', 'française'], ['en', 'anglaise']]) {
       s.push(`### ${p.nom} \u2014 grille, version ${mot}`, '', '| N° | Zone | Affirmation | Verdict | Extrait(s) exact(s) (fichier ; URL ; consultation ; offre/version) | Suite donnée |', '|---|---|---|---|---|---|', ...lignes(p, lang, meta), '')

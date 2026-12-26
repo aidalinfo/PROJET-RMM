@@ -2019,7 +2019,7 @@ PALMI est en bêta (version {{VERSION}}).
 - Partiel
 - Non
 - Non vérifié
-Sources vérifiées le 19/12/2026
+Sources vérifiées le 19/12/2026, sauf les cases datées du 24/12/2026
 
 Parc et inventaire
 
@@ -2047,7 +2047,7 @@ Automatisation
 
 - Correctifs Windows : Oui : Oui10
 
-- Fenêtres de maintenance : Oui : Non vérifié
+- Fenêtres de maintenance : Oui : Non vérifié : Un mode maintenance suspend les alertes d’un agent Relu le 24/12/2026
 
 - Agents IA : Oui : Non vérifié
 
@@ -2055,7 +2055,7 @@ Sécurité et audit
 
 - Journaux Windows : Oui : Oui11
 
-- Journal d’audit : Oui : Non vérifié
+- Journal d’audit : Oui : Oui12 Relu le 24/12/2026
 
 Conditions
 
@@ -2196,7 +2196,9 @@ PALMI Oui Plages horaires où déploiements et tâches démarrent
 
 - /fonctionnalites/fenetres-de-maintenance/ : Une fenêtre de maintenance PALMI est une plage horaire récurrente dans laquelle les déploiements et les tâches planifiées qui lui sont rattachés ont le droit de démarrer.
 
-Tactical RMM Non vérifié
+Tactical RMM Non vérifié Un mode maintenance suspend les alertes d’un agent Relu le 24/12/2026
+
+- https://docs.tacticalrmm.com/functions/maintenance_mode/ : Enabling maintenance mode for an agent will prevent any overdue/check/task email/sms alerts from being sent.
 
 Agents IA
 PALMI Oui Serveur MCP désactivé par défaut ; un humain valide
@@ -2218,13 +2220,15 @@ Tactical RMM Oui Visionneuse des journaux d'événements
 
 - https://docs.tacticalrmm.com/ : Event log viewer
 
-Journal d’audit
+12 Journal d’audit
 PALMI Oui Chaque action, réussite ou échec, en ajout seul
 
 - /fonctionnalites/journal-d-audit/ : PALMI inscrit chaque action dans un journal d’audit propre à l’organisation : son auteur, sa cible, son résultat et sa date, réussites comme échecs.
 - /fonctionnalites/journal-d-audit/ : le journal est en ajout seul
 
-Tactical RMM Non vérifié
+Tactical RMM Oui Journal d’audit, qui consigne notamment les opérations sur les fichiers Relu le 24/12/2026
+
+- https://github.com/amidaware/tacticalrmm/releases : Every file operation is recorded in the Audit Log.
 
 ## En quoi PALMI et Tactical RMM diffèrent-ils ?
 
@@ -2278,13 +2282,13 @@ Non. PALMI ne propose pas de supervision ni d'alertes dans la version examinée.
 
 ### PALMI est-il vraiment gratuit ?
 
-Le logiciel est publié sous AGPL-3.0 et s'auto-héberge dès maintenant, sans frais de licence . L'offre hébergée (hébergement en France prévu), pas encore ouverte, sera payante ; tarifs prévus à l'ouverture : 2,29 € HT par appareil et par mois dès un appareil, sans minimum, ou 2,09 € HT avec paiement annuel ; de 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,59 € HT par mois, ou 1,45 € HT avec paiement annuel (exemple pour 250 appareils : 467,50 € HT par mois en mensuel, 426,50 € HT par mois en annuel). Inscrivez-vous sur la liste d'attente SaaS pour être prévenu de l'ouverture.
+Le logiciel est publié sous AGPL-3.0 et s'auto-héberge dès maintenant, sans frais de licence. L'offre hébergée (hébergement en France prévu), pas encore ouverte, sera payante ; tarifs prévus à l'ouverture : 2,29 € HT par appareil et par mois dès un appareil, sans minimum, ou 2,09 € HT avec paiement annuel ; de 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,59 € HT par mois, ou 1,45 € HT avec paiement annuel (exemple pour 250 appareils : 467,50 € HT par mois en mensuel, 426,50 € HT par mois en annuel). Inscrivez-vous sur la liste d'attente SaaS pour être prévenu de l'ouverture.
 
 ### Puis-je proposer PALMI hébergé à mes propres clients ?
 
 PALMI est publié sous AGPL-3.0 ; consultez le texte de la licence pour ses conditions (notamment l'article 13 sur l'utilisation à distance par réseau). Pour Tactical RMM (https://docs.tacticalrmm.com/license/, vérifié le 19/12/2026) : la licence autorise l'hébergement et l'usage pour gérer des réseaux internes ou clients, mais exige l'accord écrit préalable d'AmidaWare pour tout usage commercial ou à but lucratif (« all commercial use and/or for-profit service use ») et n'autorise pas son usage dans un autre service commercial ou à but lucratif, notamment le SaaS, l'hébergement géré, les services d'installation ou de configuration et la vente de services ou de produits ; vérifiez ses conditions directement auprès du concédant.
 
-Comparaison réalisée par Pulse myIT. Versions, offres, périmètres et sources indiqués ci-dessus ; dernière vérification des sources : 19/12/2026. Les caractéristiques et tarifs peuvent évoluer. Les noms de produits cités servent à les identifier ; Pulse myIT n'est affilié à aucun des éditeurs cités. Signaler une erreur : hello@pulsemyit.fr.
+Comparaison réalisée par Pulse myIT. Versions, offres, périmètres et sources indiqués ci-dessus ; dernière vérification d’ensemble des sources : 19/12/2026 ; seules les lignes datées du 24/12/2026 ont été relues à cette date. Les caractéristiques et tarifs peuvent évoluer. Les noms de produits cités servent à les identifier ; Pulse myIT n'est affilié à aucun des éditeurs cités. Signaler une erreur : hello@pulsemyit.fr.
 
 ---
 
@@ -2307,7 +2311,7 @@ PALMI est en bêta (version {{VERSION}}).
 - Partiel
 - Non
 - Non vérifié
-Sources vérifiées le 19/12/2026
+Sources vérifiées le 19/12/2026, sauf les cases datées du 24/12/2026
 
 Parc et inventaire
 
@@ -2331,19 +2335,19 @@ Automatisation
 
 - Tâches planifiées : Oui : Non vérifié
 
-- Déploiement de logiciels : Oui : Non vérifié
+- Déploiement de logiciels : Oui : Partiel7 : Dans TeamViewer ONE Relu le 24/12/2026
 
-- Correctifs Windows : Oui : Non vérifié
+- Correctifs Windows : Oui : Partiel8 : Gestion des correctifs dans TeamViewer ONE ; systèmes non précisés Relu le 24/12/2026
 
 - Fenêtres de maintenance : Oui : Non vérifié
 
-- Agents IA : Oui : Oui7
+- Agents IA : Oui : Oui9
 
 Sécurité et audit
 
 - Journaux Windows : Oui : Non vérifié
 
-- Journal d’audit : Oui : Partiel8 : « Journal d’audit » listé dans l’offre Tensor (licence personnalisée)
+- Journal d’audit : Oui : Partiel10 : « Journal d’audit » listé dans l’offre Tensor (licence personnalisée)
 
 Conditions
 
@@ -2464,20 +2468,26 @@ PALMI Oui Récurrence cron, rattrapage des appareils hors ligne
 
 TeamViewer Non vérifié
 
-Déploiement de logiciels
+7 Déploiement de logiciels
 PALMI Oui MSI, EXE, winget, .deb, .rpm, suivis appareil par appareil
 
 - /fonctionnalites/deploiement-logiciels/ : Les paquets MSI, EXE silencieux, winget, .deb et .rpm sont pris en charge
 - /fonctionnalites/deploiement-logiciels/ : PALMI installe un logiciel sur un ensemble d’appareils Windows ou Linux et suit le résultat appareil par appareil.
 
-TeamViewer Non vérifié
+TeamViewer Partiel Dans TeamViewer ONE Relu le 24/12/2026
 
-Correctifs Windows
+- https://www.teamviewer.com/en/platform/one/features/asset-patch-management/ : TeamViewer ONE Platform
+- https://www.teamviewer.com/en/platform/one/features/asset-patch-management/ : Deploy software remotely and at scale
+
+8 Correctifs Windows
 PALMI Oui Correctifs en attente par poste, installés tout de suite ou planifiés
 
 - /fonctionnalites/correctifs-windows/ : PALMI liste les correctifs Windows en attente sur chaque poste, avec leur numéro KB, leur classification et leur taille, puis les installe tout de suite ou à l’heure choisie.
 
-TeamViewer Non vérifié
+TeamViewer Partiel Gestion des correctifs dans TeamViewer ONE ; systèmes non précisés Relu le 24/12/2026
+
+- https://www.teamviewer.com/en/platform/one/features/asset-patch-management/ : TeamViewer ONE Platform
+- https://www.teamviewer.com/en/platform/one/features/asset-patch-management/ : manual or automated patching, and custom patch policies
 
 Fenêtres de maintenance
 PALMI Oui Plages horaires où déploiements et tâches démarrent
@@ -2486,7 +2496,7 @@ PALMI Oui Plages horaires où déploiements et tâches démarrent
 
 TeamViewer Non vérifié
 
-7 Agents IA
+9 Agents IA
 PALMI Oui Serveur MCP désactivé par défaut ; un humain valide
 
 - /fonctionnalites/agents-ia/ : PALMI expose un serveur MCP qui permet à un assistant IA de lire le parc d’une organisation
@@ -2508,7 +2518,7 @@ PALMI Oui Observateur d’événements lu depuis la console, Windows seulement
 
 TeamViewer Non vérifié
 
-8 Journal d’audit
+10 Journal d’audit
 PALMI Oui Chaque action, réussite ou échec, en ajout seul
 
 - /fonctionnalites/journal-d-audit/ : PALMI inscrit chaque action dans un journal d’audit propre à l’organisation : son auteur, sa cible, son résultat et sa date, réussites comme échecs.
@@ -2533,7 +2543,7 @@ TeamViewer propose des solutions d'assistance à distance, dont les fonctions va
 
 - Scripts : Inclus : bibliothèque, tâches planifiées : « Exécution de scripts à distance » dans le module complémentaire Surveillance des appareils : https://www.teamviewer.com/fr/pricing/overview/
 
-- Déploiement de logiciels : Inclus : MSI, EXE, winget, .deb, .rpm : « Déploiement en masse » (installer et configurer TeamViewer sur plusieurs appareils), listé pour les licences Premium et Corporate ; la page ne décrit pas de déploiement de logiciels tiers : https://www.teamviewer.com/fr/pricing/overview/
+- Déploiement de logiciels : Inclus : MSI, EXE, winget, .deb, .rpm : « Déploiement en masse » (installer et configurer TeamViewer sur plusieurs appareils), listé pour les licences Premium et Corporate ; la page des tarifs ne décrit pas de déploiement de logiciels tiers. La page « Asset and patch management » de TeamViewer ONE annonce : « Deploy software remotely and at scale » : https://www.teamviewer.com/fr/pricing/overview/ (vérifiée le 19/12/2026) et https://www.teamviewer.com/en/platform/one/features/asset-patch-management/ (vérifiée le 24/12/2026)
 
 - Supervision et alertes : - : Module complémentaire « Surveillance des appareils » (stratégies de surveillance, alertes instantanées), essai gratuit de 30 jours : https://www.teamviewer.com/fr/pricing/overview/
 
@@ -2575,7 +2585,7 @@ Non, il n'y a pas d'agent iOS. PALMI prend en charge Windows, Linux, macOS et An
 
 Non. PALMI ne propose pas de supervision ni d'alertes dans la version examinée, ni de sauvegarde ou d'antivirus managés. Il couvre la prise en main, les scripts, le déploiement de logiciels et les correctifs Windows.
 
-Comparaison réalisée par Pulse myIT. Versions, offres, périmètres et sources indiqués ci-dessus ; dernière vérification des sources : 19/12/2026. Les caractéristiques et tarifs peuvent évoluer. Les noms de produits cités servent à les identifier ; Pulse myIT n'est affilié à aucun des éditeurs cités. Signaler une erreur : hello@pulsemyit.fr.
+Comparaison réalisée par Pulse myIT. Versions, offres, périmètres et sources indiqués ci-dessus ; dernière vérification d’ensemble des sources : 19/12/2026 ; seules les lignes datées du 24/12/2026 ont été relues à cette date. Les caractéristiques et tarifs peuvent évoluer. Les noms de produits cités servent à les identifier ; Pulse myIT n'est affilié à aucun des éditeurs cités. Signaler une erreur : hello@pulsemyit.fr.
 
 ---
 
@@ -2598,7 +2608,7 @@ PALMI est en bêta (version {{VERSION}}).
 - Partiel
 - Non
 - Non vérifié
-Sources vérifiées le 19/12/2026
+Sources vérifiées le 19/12/2026, sauf les cases datées du 24/12/2026
 
 Parc et inventaire
 
@@ -2618,7 +2628,7 @@ Prise en main
 
 Automatisation
 
-- Scripts : Oui : Non vérifié
+- Scripts : Oui : Partiel6 : Exécution de commandes ; bibliothèque de scripts non trouvée Relu le 24/12/2026
 
 - Tâches planifiées : Oui : Non vérifié
 
@@ -2634,7 +2644,7 @@ Sécurité et audit
 
 - Journaux Windows : Oui : Non vérifié
 
-- Journal d’audit : Oui : Non vérifié
+- Journal d’audit : Oui : Oui7 Relu le 24/12/2026
 
 Conditions
 
@@ -2736,13 +2746,16 @@ MeshCentral Oui Onglet « Files » pour le transfert de fichiers, avec inté
 - https://docs.meshcentral.com/meshcentral/ : MeshCentral has built-in web-based integration of SSH in the "Terminal" tab and SFTP in the "Files" tab.
 
 Automatisation :
-Scripts
+6 Scripts
 PALMI Oui PowerShell, cmd, sh, Bash ; bibliothèque par organisation
 
 - /fonctionnalites/scripts/ : PALMI lance un script PowerShell, cmd, sh ou Bash sur un appareil, une sélection ou un groupe
 - /fonctionnalites/scripts/ : Les scripts sont rangés dans une bibliothèque propre à chaque organisation.
 
-MeshCentral Non vérifié
+MeshCentral Partiel Exécution de commandes ; bibliothèque de scripts non trouvée Relu le 24/12/2026
+
+- https://docs.meshcentral.com/meshcentral/devicetabs/ : Run Commands
+- https://docs.meshcentral.com/meshctrl/ : runcommand
 
 Tâches planifiées
 PALMI Oui Récurrence cron, rattrapage des appareils hors ligne
@@ -2792,13 +2805,15 @@ PALMI Oui Observateur d’événements lu depuis la console, Windows seulement
 
 MeshCentral Non vérifié
 
-Journal d’audit
+7 Journal d’audit
 PALMI Oui Chaque action, réussite ou échec, en ajout seul
 
 - /fonctionnalites/journal-d-audit/ : PALMI inscrit chaque action dans un journal d’audit propre à l’organisation : son auteur, sa cible, son résultat et sa date, réussites comme échecs.
 - /fonctionnalites/journal-d-audit/ : le journal est en ajout seul
 
-MeshCentral Non vérifié
+MeshCentral Oui Journal des actions effectuées sur l’agent depuis le serveur Relu le 24/12/2026
+
+- https://docs.meshcentral.com/meshcentral/devicetabs/ : This is your audit log to see what actions have been taken on the agent from the MeshCentral server.
 
 ## En quoi PALMI et MeshCentral diffèrent-ils ?
 
@@ -2844,9 +2859,9 @@ Les agents PALMI 0.17.17 sont téléchargeables publiquement, sans compte, avec 
 
 ### Les deux sont-ils gratuits ?
 
-Les deux logiciels s'auto-hébergent sans frais de licence . PALMI prévoit en plus une offre hébergée payante en France, pas encore ouverte (liste d'attente SaaS) ; tarifs prévus à l'ouverture : à partir de 2,29 € HT par appareil et par mois (2,09 € HT avec paiement annuel ; de 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,59 € HT par mois, ou 1,45 € HT en annuel ; exemple pour 250 appareils : 467,50 € HT par mois en mensuel, 426,50 € HT par mois en annuel).
+Les deux logiciels s'auto-hébergent sans frais de licence. PALMI prévoit en plus une offre hébergée payante en France, pas encore ouverte (liste d'attente SaaS) ; tarifs prévus à l'ouverture : à partir de 2,29 € HT par appareil et par mois (2,09 € HT avec paiement annuel ; de 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,59 € HT par mois, ou 1,45 € HT en annuel ; exemple pour 250 appareils : 467,50 € HT par mois en mensuel, 426,50 € HT par mois en annuel).
 
-Comparaison réalisée par Pulse myIT. Versions, offres, périmètres et sources indiqués ci-dessus ; dernière vérification des sources : 19/12/2026. Les caractéristiques et tarifs peuvent évoluer. Les noms de produits cités servent à les identifier ; Pulse myIT n'est affilié à aucun des éditeurs cités. Signaler une erreur : hello@pulsemyit.fr.
+Comparaison réalisée par Pulse myIT. Versions, offres, périmètres et sources indiqués ci-dessus ; dernière vérification d’ensemble des sources : 19/12/2026 ; seules les lignes datées du 24/12/2026 ont été relues à cette date. Les caractéristiques et tarifs peuvent évoluer. Les noms de produits cités servent à les identifier ; Pulse myIT n'est affilié à aucun des éditeurs cités. Signaler une erreur : hello@pulsemyit.fr.
 
 ---
 
@@ -2869,7 +2884,7 @@ PALMI est en bêta (version {{VERSION}}).
 - Partiel
 - Non
 - Non vérifié
-Sources vérifiées le 19/12/2026
+Sources vérifiées le 19/12/2026, sauf les cases datées du 24/12/2026
 
 Parc et inventaire
 
@@ -2883,9 +2898,9 @@ Prise en main
 
 - Bureau à distance : Oui : Oui2
 
-- Terminal à distance : Oui : Non vérifié
+- Terminal à distance : Oui : Oui3 Relu le 24/12/2026
 
-- Transfert de fichiers : Oui : Oui3
+- Transfert de fichiers : Oui : Oui4
 
 Automatisation
 
@@ -2905,7 +2920,7 @@ Sécurité et audit
 
 - Journaux Windows : Oui : Non vérifié
 
-- Journal d’audit : Oui : Partiel4 : Journal d'audit dans les offres payantes Server Pro
+- Journal d’audit : Oui : Partiel5 : Journal d'audit dans les offres payantes Server Pro
 
 Conditions
 
@@ -2983,15 +2998,17 @@ RustDesk Oui Application de bureau à distance
 - https://github.com/rustdesk/rustdesk : An open-source remote desktop application designed for self-hosting, as an alternative to TeamViewer.
 - https://rustdesk.com/docs/en/client/ : The RustDesk Client is the application you install on devices to start or receive remote desktop sessions
 
-Terminal à distance
+3 Terminal à distance
 PALMI Oui PowerShell, cmd, sh ou Bash, session enregistrée ; pas sur Android
 
 - /fonctionnalites/ : Terminal à distance PowerShell, cmd, sh ou Bash, en SYSTEM ou au nom de l’utilisateur connecté, session enregistrée.
 - /fonctionnalites/ : Terminal à distance Oui (PowerShell, cmd) Oui (sh, Bash) Oui (sh, Bash) Non
 
-RustDesk Non vérifié
+RustDesk Oui Terminal activable pour les connexions entrantes Relu le 24/12/2026
 
-3 Transfert de fichiers
+- https://rustdesk.com/docs/en/self-host/client-configuration/advanced-settings/ : Enable terminal for incoming connections.
+
+4 Transfert de fichiers
 PALMI Oui Parcourir, envoyer et récupérer des fichiers ; pas sur Android
 
 - /fonctionnalites/ : Transfert de fichiers Parcourir, envoyer et récupérer des fichiers, avec une empreinte vérifiée de bout en bout.
@@ -3059,7 +3076,7 @@ PALMI Oui Observateur d’événements lu depuis la console, Windows seulement
 
 RustDesk Non vérifié
 
-4 Journal d’audit
+5 Journal d’audit
 PALMI Oui Chaque action, réussite ou échec, en ajout seul
 
 - /fonctionnalites/journal-d-audit/ : PALMI inscrit chaque action dans un journal d’audit propre à l’organisation : son auteur, sa cible, son résultat et sa date, réussites comme échecs.
@@ -3119,7 +3136,7 @@ PALMI n'a pas d'agent iOS (iOS et iPadOS ne sont pas pris en charge) et pas d'ap
 
 Non, PALMI ne propose pas de supervision ni d'alertes dans la version examinée.
 
-Comparaison réalisée par Pulse myIT. Versions, offres, périmètres et sources indiqués ci-dessus ; dernière vérification des sources : 19/12/2026. Les caractéristiques et tarifs peuvent évoluer. Les noms de produits cités servent à les identifier ; Pulse myIT n'est affilié à aucun des éditeurs cités. Signaler une erreur : hello@pulsemyit.fr.
+Comparaison réalisée par Pulse myIT. Versions, offres, périmètres et sources indiqués ci-dessus ; dernière vérification d’ensemble des sources : 19/12/2026 ; seules les lignes datées du 24/12/2026 ont été relues à cette date. Les caractéristiques et tarifs peuvent évoluer. Les noms de produits cités servent à les identifier ; Pulse myIT n'est affilié à aucun des éditeurs cités. Signaler une erreur : hello@pulsemyit.fr.
 
 ---
 
@@ -3142,7 +3159,7 @@ PALMI est en bêta (version {{VERSION}}).
 - Partiel
 - Non
 - Non vérifié
-Sources vérifiées le 19/12/2026
+Sources vérifiées le 19/12/2026, sauf les cases datées du 24/12/2026
 
 Parc et inventaire
 
@@ -3158,27 +3175,27 @@ Prise en main
 
 - Terminal à distance : Oui : Oui5
 
-- Transfert de fichiers : Oui : Non vérifié
+- Transfert de fichiers : Oui : Oui6 Relu le 24/12/2026
 
 Automatisation
 
-- Scripts : Oui : Oui6
+- Scripts : Oui : Oui7
 
-- Tâches planifiées : Oui : Oui7
+- Tâches planifiées : Oui : Oui8
 
-- Déploiement de logiciels : Oui : Oui8
+- Déploiement de logiciels : Oui : Oui9
 
-- Correctifs Windows : Oui : Oui9
+- Correctifs Windows : Oui : Oui10
 
-- Fenêtres de maintenance : Oui : Non vérifié
+- Fenêtres de maintenance : Oui : Partiel11 : Récurrentes, suspendent alertes, tâches et correctifs ; horaires propres aux correctifs Relu le 24/12/2026
 
-- Agents IA : Oui : Partiel10 : Serveur MCP en accès anticipé, périmètre « monitoring » seulement à ce jour
+- Agents IA : Oui : Oui12 : Accès anticipé Relu le 24/12/2026
 
 Sécurité et audit
 
-- Journaux Windows : Oui : Non vérifié
+- Journaux Windows : Oui : Oui13 Relu le 24/12/2026
 
-- Journal d’audit : Oui : Non vérifié
+- Journal d’audit : Oui : Oui14 Relu le 24/12/2026
 
 Conditions
 
@@ -3186,7 +3203,9 @@ Conditions
 
 - Auto-hébergement : Sur votre serveur Linux, avec Docker Compose : Non vérifié
 
-- Offre hébergée en France : Prévue (Pulse myIT), pas encore ouverte : liste d’attente : Non vérifié
+- Offre hébergée en France : Prévue (Pulse myIT), pas encore ouverte : liste d’attente : Plateforme : États-Unis, Canada, Allemagne, Australie ; sauvegardes au choix, dont Paris Relu le 24/12/2026
+- https://trustpage.ninjaone.com/subprocessors/ : Amazon Web Services (AWS) Cloud infrastructure/hosting USA, Canada, Germany, Australia
+- https://www.ninjaone.com/docs/backup/ninjaone-backup-faq/ : Partners using the EU instance may select between Frankfurt, Stockholm, Ireland, Zurich, London, and Paris.
 
 - Prix : Auto-hébergé sans frais de licence ; hébergé prévu : 2,29 € HT/appareil/mois : Sur devis ; dès 1,50 $ par appareil et par mois à 10 000 appareils
 
@@ -3267,16 +3286,18 @@ NinjaOne Oui Sessions de terminal à distance, en arrière-plan
 
 - https://www.ninjaone.com/rmm/ : Initiate actions, deploy remediations, stop tasks, and initiate terminal sessions in the background for hands-on management without interrupting end-users.
 
-Transfert de fichiers
+6 Transfert de fichiers
 PALMI Oui Parcourir, envoyer et récupérer des fichiers ; pas sur Android
 
 - /fonctionnalites/ : Transfert de fichiers Parcourir, envoyer et récupérer des fichiers, avec une empreinte vérifiée de bout en bout.
 - /fonctionnalites/ : Transfert de fichiers Oui Oui Oui Non
 
-NinjaOne Non vérifié
+NinjaOne Oui Explorateur de fichiers : voir, modifier et télécharger à distance Relu le 24/12/2026
+
+- https://www.ninjaone.com/docs/remote-and-quick-connect/remote-troubleshooting/remote-file-browser/ : allows you to view, edit, and download files on endpoint devices remotely
 
 Automatisation :
-6 Scripts
+7 Scripts
 PALMI Oui PowerShell, cmd, sh, Bash ; bibliothèque par organisation
 
 - /fonctionnalites/scripts/ : PALMI lance un script PowerShell, cmd, sh ou Bash sur un appareil, une sélection ou un groupe
@@ -3287,7 +3308,7 @@ NinjaOne Oui Scripts déployés à distance, y compris sur condition
 - https://www.ninjaone.com/rmm/ : Fully automate the detection and resolution of endpoint issues such as stopped services, missed reboots, open ports, and missing applications with condition-based script deployments
 - https://www.ninjaone.com/rmm/ : Katana AI recommends the right script for the issue, and your technician runs it in one click.
 
-7 Tâches planifiées
+8 Tâches planifiées
 PALMI Oui Récurrence cron, rattrapage des appareils hors ligne
 
 - /fonctionnalites/taches-planifiees/ : Une tâche planifiée PALMI relance un script de la bibliothèque selon une récurrence cron
@@ -3298,7 +3319,7 @@ NinjaOne Oui Tâches planifiées, citées pour le déploiement de paquets logici
 - https://www.ninjaone.com/software-deployment/ : Run Software Installation Packages as part of a scheduled task, ad hoc, from within a policy, or as an automation triggered by a condition threshold.
 - https://www.ninjaone.com/software-deployment/ : These packages can be deployed on demand, through scheduled tasks, or through policy-based automation.
 
-8 Déploiement de logiciels
+9 Déploiement de logiciels
 PALMI Oui MSI, EXE, winget, .deb, .rpm, suivis appareil par appareil
 
 - /fonctionnalites/deploiement-logiciels/ : Les paquets MSI, EXE silencieux, winget, .deb et .rpm sont pris en charge
@@ -3308,7 +3329,7 @@ NinjaOne Oui Déploiement de logiciels sur Windows, macOS et Linux
 
 - https://www.ninjaone.com/software-deployment/ : Multi-OS Support Deploy, patch, and manage software across Windows, macOS, and Linux endpoints.
 
-9 Correctifs Windows
+10 Correctifs Windows
 PALMI Oui Correctifs en attente par poste, installés tout de suite ou planifiés
 
 - /fonctionnalites/correctifs-windows/ : PALMI liste les correctifs Windows en attente sur chaque poste, avec leur numéro KB, leur classification et leur taille, puis les installe tout de suite ou à l’heure choisie.
@@ -3317,47 +3338,62 @@ NinjaOne Oui Correctifs Windows, macOS, Linux et plus de 14 000 applications tie
 
 - https://www.ninjaone.com/rmm/ : Automatically patch Windows, macOS, Linux, and over 14,000 third-party applications with NinjaOne Autonomous Patch Management
 
-Fenêtres de maintenance
+11 Fenêtres de maintenance
 PALMI Oui Plages horaires où déploiements et tâches démarrent
 
 - /fonctionnalites/fenetres-de-maintenance/ : Une fenêtre de maintenance PALMI est une plage horaire récurrente dans laquelle les déploiements et les tâches planifiées qui lui sont rattachés ont le droit de démarrer.
 
-NinjaOne Non vérifié
+NinjaOne Partiel Récurrentes, suspendent alertes, tâches et correctifs ; horaires propres aux correctifs Relu le 24/12/2026
 
-10 Agents IA
+- https://www.ninjaone.com/docs/endpoint-management/maintenance-mode/ : flexible, recurring maintenance windows that suppress alerts and notifications
+- https://www.ninjaone.com/docs/patch-management/os-patch-guide/ : Specify how long the scan or update actions will run
+- https://www.ninjaone.com/docs/endpoint-management/maintenance-mode/ : suppress selected features, such as patching and alerts
+- https://www.ninjaone.com/docs/endpoint-management/maintenance-mode/ : suppresses all scheduled tasks and scheduled scripts
+- https://www.ninjaone.com/docs/endpoint-management/maintenance-mode/ : suppresses all scheduled or ad-hoc OS and software patch scans and apply cycles
+- https://www.ninjaone.com/docs/patch-management/os-patch-guide/ : Use the drop-down menu to choose the scan or update frequency
+
+12 Agents IA
 PALMI Oui Serveur MCP désactivé par défaut ; un humain valide
 
 - /fonctionnalites/agents-ia/ : PALMI expose un serveur MCP qui permet à un assistant IA de lire le parc d’une organisation
 - /fonctionnalites/agents-ia/ : Un agent IA peut proposer un script, mais rien ne s’exécute sans la validation d’un humain dans la console.
 - /fonctionnalites/agents-ia/ : La fonction est désactivée par défaut.
 
-NinjaOne Partiel Serveur MCP en accès anticipé, périmètre « monitoring » seulement à ce jour
+NinjaOne Oui Serveur MCP en accès anticipé : lecture, scripts, redémarrage, tickets Relu le 24/12/2026
 
 - https://www.ninjaone.com/docs/ticketing/katana-ai-getting-started-with-the-model-context-protocol/ : This feature is in early access.
-- https://www.ninjaone.com/docs/ticketing/katana-ai-getting-started-with-the-model-context-protocol/ : Currently, we only support the monitoring scope for the MCP.
+- https://www.ninjaone.com/docs/ticketing/katana-ai-getting-started-with-the-model-context-protocol/ : General operations (reboot, patching, scripting, user and organization management, among others)
+- https://www.ninjaone.com/docs/ticketing/katana-ai-getting-started-with-the-model-context-protocol/ : rebootDevices runScriptOnDevice
+- https://www.ninjaone.com/docs/ticketing/katana-ai-getting-started-with-the-model-context-protocol/ : Device‑focused data (hardware, alerts, activities, patches, custom fields)
+- https://www.ninjaone.com/docs/ticketing/katana-ai-getting-started-with-the-model-context-protocol/ : Ticket CRUD, comments, forms, status lists, and board triggers
 
 Sécurité et audit :
-Journaux Windows
+13 Journaux Windows
 PALMI Oui Observateur d’événements lu depuis la console, Windows seulement
 
 - /fonctionnalites/journaux-windows/ : PALMI lit les journaux d’événements Windows d’un poste depuis la console, sans ouvrir de session interactive.
 - /fonctionnalites/journaux-windows/ : Fonction propre à Windows ; elle n’est pas proposée sur Linux, macOS ni Android.
 
-NinjaOne Non vérifié
+NinjaOne Oui Erreurs, avertissements, échecs d’audit ; autres événements sur condition Relu le 24/12/2026
 
-Journal d’audit
+- https://www.ninjaone.com/docs/endpoint-management/device-details/ : NinjaOne automatically displays all events classified as Critical , Error , Warning , or Failure Audit .
+- https://www.ninjaone.com/docs/endpoint-management/device-details/ : Other event types appear only if you have a condition set up to monitor for their occurrence.
+
+14 Journal d’audit
 PALMI Oui Chaque action, réussite ou échec, en ajout seul
 
 - /fonctionnalites/journal-d-audit/ : PALMI inscrit chaque action dans un journal d’audit propre à l’organisation : son auteur, sa cible, son résultat et sa date, réussites comme échecs.
 - /fonctionnalites/journal-d-audit/ : le journal est en ajout seul
 
-NinjaOne Non vérifié
+NinjaOne Oui Actions des utilisateurs, événements et changements, journal filtrable Relu le 24/12/2026
+
+- https://www.ninjaone.com/endpoint-management/audit-logging/ : records user actions, device events, and management changes as a filterable audit trail
 
 ## En quoi PALMI et NinjaOne diffèrent-ils ?
 
 - Prix : Offre hébergée PALMI (SaaS), pas encore ouverte ; tarifs prévus à l'ouverture : 2,29 € HT par appareil et par mois dès un appareil, sans minimum ; ou 2,09 € HT par appareil et par mois avec paiement annuel. De 101 à 500 appareils, chaque appareil au-delà du 100e est facturé 1,59 € HT par mois, ou 1,45 € HT par mois avec paiement annuel ; les 100 premiers restent à 2,29 € HT (ou 2,09 € HT en annuel). Exemple pour 250 appareils : 467,50 € HT par mois en mensuel, 426,50 € HT par mois en annuel. Au-delà de 500 : sur devis. Liste d'attente SaaS. Auto-hébergé : disponible dès maintenant, sans frais de licence (AGPL-3.0). Serveur MCP et agents IA inclus, sans supplément par utilisateur ni par connexion d’agent IA. L’abonnement au fournisseur d’IA reste à la charge du client. : Grille complète non publiée (« we don't publicly list our full pricing »). « As low as » 1,50 $ par appareil et par mois à 10 000 appareils, 3,75 $ à 50 appareils ou moins ; varie selon la région et les produits ; instance commerciale hors FedRAMP. Essai gratuit de 14 jours : https://www.ninjaone.com/pricing/
 
-- Mode de fourniture : Disponible dès maintenant, sans frais de licence (AGPL-3.0) : serveur et agents PALMI téléchargeables publiquement (Windows, Linux, macOS, Android ; l'agent macOS n'est pas notarisé par Apple). Offre hébergée par Pulse myIT en France prévue, pas encore ouverte (liste d'attente SaaS). : Plateforme SaaS (« SaaS-native platform ») : https://www.ninjaone.com/patch-management/ et https://www.ninjaone.com/msp/
+- Mode de fourniture : Disponible dès maintenant, sans frais de licence (AGPL-3.0) : serveur et agents PALMI téléchargeables publiquement (Windows, Linux, macOS, Android ; l'agent macOS n'est pas notarisé par Apple). Offre hébergée par Pulse myIT en France prévue, pas encore ouverte (liste d'attente SaaS). : Plateforme SaaS (« SaaS-native platform ») : https://www.ninjaone.com/msp/ (vérifiée le 24/12/2026)
 
 - Multi-clients : Organisation cloisonnée par client, 4 rôles : Offre dédiée aux MSP (« 100,000+ endpoints per tenant ») : https://www.ninjaone.com/msp/
 
@@ -3371,7 +3407,7 @@ NinjaOne Non vérifié
 
 - Supervision et alertes : - : Oui (surveillance en temps réel, notification automatique des techniciens) : https://www.ninjaone.com/rmm/
 
-- IA / MCP : Via le serveur MCP, un agent IA peut lire le parc et proposer des scripts, dont l'exécution nécessite une validation humaine dans la console. Il peut aussi demander une session de dépannage visuel de 5 à 30 minutes, suivie en direct, qu'une personne doit accepter dans la console avant qu'elle démarre. Serveur MCP et agents IA inclus, sans supplément par utilisateur ni par connexion d’agent IA. L’abonnement au fournisseur d’IA reste à la charge du client. : Serveur MCP en accès anticipé ; périmètre « monitoring » seulement à ce jour, extension au périmètre « management » annoncée : https://www.ninjaone.com/docs/ticketing/katana-ai-getting-started-with-the-model-context-protocol/
+- IA / MCP : Via le serveur MCP, un agent IA peut lire le parc et proposer des scripts, dont l'exécution nécessite une validation humaine dans la console. Il peut aussi demander une session de dépannage visuel de 5 à 30 minutes, suivie en direct, qu'une personne doit accepter dans la console avant qu'elle démarre. Serveur MCP et agents IA inclus, sans supplément par utilisateur ni par connexion d’agent IA. L’abonnement au fournisseur d’IA reste à la charge du client. : Serveur MCP en accès anticipé : lecture, scripts, redémarrage, tickets : https://www.ninjaone.com/docs/ticketing/katana-ai-getting-started-with-the-model-context-protocol/ (vérifiée le 24/12/2026)
 
 - Systèmes : Windows, Linux, macOS, Android ; pas d'iOS : Windows, macOS, Linux ; appareils mobiles Android et Apple via MDM : https://www.ninjaone.com/rmm/ et https://www.ninjaone.com/mdm/
 
@@ -3411,7 +3447,7 @@ Aux tarifs prévus à l'ouverture de l'offre hébergée (pas encore ouvert, list
 
 En auto-hébergement, disponible dès maintenant, sur le serveur de votre choix. L'offre hébergée par Pulse myIT, pas encore ouverte (liste d'attente SaaS), est prévue en France.
 
-Comparaison réalisée par Pulse myIT. Versions, offres, périmètres et sources indiqués ci-dessus ; dernière vérification des sources : 19/12/2026. Les caractéristiques et tarifs peuvent évoluer. Les noms de produits cités servent à les identifier ; Pulse myIT n'est affilié à aucun des éditeurs cités. Signaler une erreur : hello@pulsemyit.fr.
+Comparaison réalisée par Pulse myIT. Versions, offres, périmètres et sources indiqués ci-dessus ; dernière vérification d’ensemble des sources : 19/12/2026 ; seules les lignes datées du 24/12/2026 ont été relues à cette date. Les caractéristiques et tarifs peuvent évoluer. Les noms de produits cités servent à les identifier ; Pulse myIT n'est affilié à aucun des éditeurs cités. Signaler une erreur : hello@pulsemyit.fr.
 
 ---
 
@@ -5432,7 +5468,7 @@ PALMI is in beta (version {{VERSION}}).
 - Partial
 - No
 - Not verified
-Sources checked on 19/12/2026
+Sources checked on 19/12/2026, except the cells dated 24/12/2026
 
 Fleet and inventory
 
@@ -5460,7 +5496,7 @@ Automation
 
 - Windows updates : Yes : Yes10
 
-- Maintenance windows : Yes : Not verified
+- Maintenance windows : Yes : Not verified : A maintenance mode suspends the alerts of an agent Rechecked on 24/12/2026
 
 - AI agents : Yes : Not verified
 
@@ -5468,7 +5504,7 @@ Security and audit
 
 - Windows event logs : Yes : Yes11
 
-- Audit log : Yes : Not verified
+- Audit log : Yes : Yes12 Rechecked on 24/12/2026
 
 Terms
 
@@ -5611,7 +5647,9 @@ PALMI Yes Time slots in which deployments and tasks start
 - /en/features/maintenance-windows/ : A PALMI maintenance window is a recurring time slot in which the
 - /en/features/maintenance-windows/ : Time slots in which deployments and tasks start.
 
-Tactical RMM Not verified
+Tactical RMM Not verified A maintenance mode suspends the alerts of an agent Rechecked on 24/12/2026
+
+- https://docs.tacticalrmm.com/functions/maintenance_mode/ : Enabling maintenance mode for an agent will prevent any overdue/check/task email/sms alerts from being sent.
 
 AI agents
 PALMI Yes MCP server off by default; a person approves
@@ -5634,13 +5672,15 @@ Tactical RMM Yes Event log viewer
 
 - https://docs.tacticalrmm.com/ : Event log viewer
 
-Audit log
+12 Audit log
 PALMI Yes Each action, success or failure, append-only
 
 - /en/features/audit-log/ : Each action, success or failure, with author, target and date.
 - /en/features/audit-log/ : written in the same transaction as the action, and the log is append-only.
 
-Tactical RMM Not verified
+Tactical RMM Yes Audit log, which records file operations among other things Rechecked on 24/12/2026
+
+- https://github.com/amidaware/tacticalrmm/releases : Every file operation is recorded in the Audit Log.
 
 ## How do PALMI and Tactical RMM differ?
 
@@ -5700,7 +5740,7 @@ The software is released under AGPL-3.0 and can be self-hosted now, with no lice
 
 PALMI is published under AGPL-3.0; read the license text for its terms (notably section 13 on remote network interaction). For Tactical RMM (https://docs.tacticalrmm.com/license/, checked 19/12/2026): the license permits hosting and use to manage in-house or customer networks, but requires AmidaWare's prior written approval for "all commercial use and/or for-profit service use" and does not allow its use as part of any other commercial or for-profit service, including SaaS, managed hosting, installation or configuration services and the sale of services or products; check its terms directly with the licensor.
 
-Comparison prepared by Pulse myIT. Versions, plans, scope and sources are identified above; sources last checked on 19 December 2026. Features and prices may change. Product names are used for identification; Pulse myIT is not affiliated with any of the vendors named. Report an error: hello@pulsemyit.fr.
+Comparison prepared by Pulse myIT. Versions, plans, scope and sources are identified above; all sources last checked together on 19 December 2026; only the lines dated 24/12/2026 were rechecked on that date. Features and prices may change. Product names are used for identification; Pulse myIT is not affiliated with any of the vendors named. Report an error: hello@pulsemyit.fr.
 
 ---
 
@@ -5723,7 +5763,7 @@ PALMI is in beta (version {{VERSION}}).
 - Partial
 - No
 - Not verified
-Sources checked on 19/12/2026
+Sources checked on 19/12/2026, except the cells dated 24/12/2026
 
 Fleet and inventory
 
@@ -5747,19 +5787,19 @@ Automation
 
 - Scheduled tasks : Yes : Not verified
 
-- Software deployment : Yes : Not verified
+- Software deployment : Yes : Partial7 : In TeamViewer ONE Rechecked on 24/12/2026
 
-- Windows updates : Yes : Not verified
+- Windows updates : Yes : Partial8 : Patch management in TeamViewer ONE; systems not specified Rechecked on 24/12/2026
 
 - Maintenance windows : Yes : Not verified
 
-- AI agents : Yes : Yes7
+- AI agents : Yes : Yes9
 
 Security and audit
 
 - Windows event logs : Yes : Not verified
 
-- Audit log : Yes : Partial8 : "Audit log" listed in the Tensor plan (custom license)
+- Audit log : Yes : Partial10 : "Audit log" listed in the Tensor plan (custom license)
 
 Terms
 
@@ -5880,21 +5920,27 @@ PALMI Yes Cron schedule, catch-up for offline devices
 
 TeamViewer Not verified
 
-Software deployment
+7 Software deployment
 PALMI Yes MSI, EXE, winget, .deb, .rpm, tracked device by device
 
 - /en/features/software-deployment/ : MSI, EXE, winget, .deb and .rpm, tracked device by device.
 - /en/features/software-deployment/ : PALMI installs software on a set of Windows or Linux devices and tracks
 
-TeamViewer Not verified
+TeamViewer Partial In TeamViewer ONE Rechecked on 24/12/2026
 
-Windows updates
+- https://www.teamviewer.com/en/platform/one/features/asset-patch-management/ : TeamViewer ONE Platform
+- https://www.teamviewer.com/en/platform/one/features/asset-patch-management/ : Deploy software remotely and at scale
+
+8 Windows updates
 PALMI Yes Pending updates per computer, installed now or scheduled
 
 - /en/features/windows-updates/ : PALMI lists the pending Windows updates of each computer, with their KB
 - /en/features/windows-updates/ : Pending updates per computer, installed now or scheduled.
 
-TeamViewer Not verified
+TeamViewer Partial Patch management in TeamViewer ONE; systems not specified Rechecked on 24/12/2026
+
+- https://www.teamviewer.com/en/platform/one/features/asset-patch-management/ : TeamViewer ONE Platform
+- https://www.teamviewer.com/en/platform/one/features/asset-patch-management/ : manual or automated patching, and custom patch policies
 
 Maintenance windows
 PALMI Yes Time slots in which deployments and tasks start
@@ -5904,7 +5950,7 @@ PALMI Yes Time slots in which deployments and tasks start
 
 TeamViewer Not verified
 
-7 AI agents
+9 AI agents
 PALMI Yes MCP server off by default; a person approves
 
 - /en/features/ai-agents/ : PALMI provides an MCP server that lets an AI assistant read an
@@ -5927,7 +5973,7 @@ PALMI Yes Event Viewer read from the console, Windows only
 
 TeamViewer Not verified
 
-8 Audit log
+10 Audit log
 PALMI Yes Each action, success or failure, append-only
 
 - /en/features/audit-log/ : Each action, success or failure, with author, target and date.
@@ -5952,7 +5998,7 @@ TeamViewer offers remote-support solutions; the features available depend on the
 
 - Scripts : Included: library, scheduled tasks : "Remote script execution" in the Device Monitoring add-on : https://www.teamviewer.com/fr/pricing/overview/
 
-- Software deployment : Included: MSI, EXE, winget, .deb, .rpm : "Mass deployment" (installing and configuring TeamViewer on several devices at once), listed for Premium and Corporate; the page does not describe deploying third-party software : https://www.teamviewer.com/fr/pricing/overview/
+- Software deployment : Included: MSI, EXE, winget, .deb, .rpm : "Mass deployment" (installing and configuring TeamViewer on several devices at once), listed for Premium and Corporate; the pricing page does not describe deploying third-party software. The TeamViewer ONE "Asset and patch management" page states: "Deploy software remotely and at scale" : https://www.teamviewer.com/fr/pricing/overview/ (checked 19/12/2026) and https://www.teamviewer.com/en/platform/one/features/asset-patch-management/ (checked 24/12/2026)
 
 - Monitoring and alerts : - : "Device Monitoring" add-on (monitoring policies, instant alerts), 30-day free trial : https://www.teamviewer.com/fr/pricing/overview/
 
@@ -5994,7 +6040,7 @@ No, there is no iOS agent. PALMI supports Windows, Linux, macOS and Android (on 
 
 No. PALMI does not provide monitoring or alerts in the version reviewed, nor managed backup or antivirus. It covers remote access, scripts, software deployment and Windows patches.
 
-Comparison prepared by Pulse myIT. Versions, plans, scope and sources are identified above; sources last checked on 19 December 2026. Features and prices may change. Product names are used for identification; Pulse myIT is not affiliated with any of the vendors named. Report an error: hello@pulsemyit.fr.
+Comparison prepared by Pulse myIT. Versions, plans, scope and sources are identified above; all sources last checked together on 19 December 2026; only the lines dated 24/12/2026 were rechecked on that date. Features and prices may change. Product names are used for identification; Pulse myIT is not affiliated with any of the vendors named. Report an error: hello@pulsemyit.fr.
 
 ---
 
@@ -6017,7 +6063,7 @@ PALMI is in beta (version {{VERSION}}).
 - Partial
 - No
 - Not verified
-Sources checked on 19/12/2026
+Sources checked on 19/12/2026, except the cells dated 24/12/2026
 
 Fleet and inventory
 
@@ -6037,7 +6083,7 @@ Remote control
 
 Automation
 
-- Scripts : Yes : Not verified
+- Scripts : Yes : Partial6 : Running commands; no script library found Rechecked on 24/12/2026
 
 - Scheduled tasks : Yes : Not verified
 
@@ -6053,7 +6099,7 @@ Security and audit
 
 - Windows event logs : Yes : Not verified
 
-- Audit log : Yes : Not verified
+- Audit log : Yes : Yes7 Rechecked on 24/12/2026
 
 Terms
 
@@ -6155,13 +6201,16 @@ MeshCentral Yes "Files" tab for file transfer, with SFTP integration
 - https://docs.meshcentral.com/meshcentral/ : MeshCentral has built-in web-based integration of SSH in the "Terminal" tab and SFTP in the "Files" tab.
 
 Automation :
-Scripts
+6 Scripts
 PALMI Yes PowerShell, cmd, sh, Bash; library per organization
 
 - /en/features/scripts/ : PALMI runs a PowerShell, cmd, sh or Bash script on a device, a selection or
 - /en/features/scripts/ : Scripts are kept in a library that belongs to each organization.
 
-MeshCentral Not verified
+MeshCentral Partial Running commands; no script library found Rechecked on 24/12/2026
+
+- https://docs.meshcentral.com/meshcentral/devicetabs/ : Run Commands
+- https://docs.meshcentral.com/meshctrl/ : runcommand
 
 Scheduled tasks
 PALMI Yes Cron schedule, catch-up for offline devices
@@ -6214,13 +6263,15 @@ PALMI Yes Event Viewer read from the console, Windows only
 
 MeshCentral Not verified
 
-Audit log
+7 Audit log
 PALMI Yes Each action, success or failure, append-only
 
 - /en/features/audit-log/ : Each action, success or failure, with author, target and date.
 - /en/features/audit-log/ : written in the same transaction as the action, and the log is append-only.
 
-MeshCentral Not verified
+MeshCentral Yes Log of the actions taken on the agent from the server Rechecked on 24/12/2026
+
+- https://docs.meshcentral.com/meshcentral/devicetabs/ : This is your audit log to see what actions have been taken on the agent from the MeshCentral server.
 
 ## How do PALMI and MeshCentral differ?
 
@@ -6268,7 +6319,7 @@ PALMI 0.17.17 agents are publicly downloadable, with no account, with the SHA-25
 
 Both can be self-hosted with no license fee. PALMI also plans a paid hosted service in France, not yet open (SaaS waiting list); prices planned at launch: from €2.29 excl. VAT per device per month (€2.09 excl. VAT billed annually; from 101 to 500 devices, each device beyond the 100th is billed €1.59 excl. VAT per month, or €1.45 excl. VAT billed annually; example for 250 devices: €467.50 excl. VAT per month billed monthly, €426.50 excl. VAT per month billed annually).
 
-Comparison prepared by Pulse myIT. Versions, plans, scope and sources are identified above; sources last checked on 19 December 2026. Features and prices may change. Product names are used for identification; Pulse myIT is not affiliated with any of the vendors named. Report an error: hello@pulsemyit.fr.
+Comparison prepared by Pulse myIT. Versions, plans, scope and sources are identified above; all sources last checked together on 19 December 2026; only the lines dated 24/12/2026 were rechecked on that date. Features and prices may change. Product names are used for identification; Pulse myIT is not affiliated with any of the vendors named. Report an error: hello@pulsemyit.fr.
 
 ---
 
@@ -6291,7 +6342,7 @@ PALMI is in beta (version {{VERSION}}).
 - Partial
 - No
 - Not verified
-Sources checked on 19/12/2026
+Sources checked on 19/12/2026, except the cells dated 24/12/2026
 
 Fleet and inventory
 
@@ -6305,9 +6356,9 @@ Remote control
 
 - Remote desktop : Yes : Yes2
 
-- Remote terminal : Yes : Not verified
+- Remote terminal : Yes : Yes3 Rechecked on 24/12/2026
 
-- File transfer : Yes : Yes3
+- File transfer : Yes : Yes4
 
 Automation
 
@@ -6327,7 +6378,7 @@ Security and audit
 
 - Windows event logs : Yes : Not verified
 
-- Audit log : Yes : Partial4 : Audit log in paid Server Pro plans
+- Audit log : Yes : Partial5 : Audit log in paid Server Pro plans
 
 Terms
 
@@ -6404,16 +6455,18 @@ RustDesk Yes Remote desktop application
 - https://github.com/rustdesk/rustdesk : An open-source remote desktop application designed for self-hosting, as an alternative to TeamViewer.
 - https://rustdesk.com/docs/en/client/ : The RustDesk Client is the application you install on devices to start or receive remote desktop sessions
 
-Remote terminal
+3 Remote terminal
 PALMI Yes PowerShell, cmd, sh or Bash, session recorded; not on Android
 
 - /en/features/ : PowerShell, cmd, sh or Bash, as SYSTEM
 - /en/features/ : Remote terminal Yes Yes (sh, Yes (sh, No
 - /en/features/audit-log/ : Recorded terminal sessions can be replayed from the log
 
-RustDesk Not verified
+RustDesk Yes Terminal can be enabled for incoming connections Rechecked on 24/12/2026
 
-3 File transfer
+- https://rustdesk.com/docs/en/self-host/client-configuration/advanced-settings/ : Enable terminal for incoming connections.
+
+4 File transfer
 PALMI Yes Browse, upload and download files; not on Android
 
 - /en/features/ : Browse, upload and download files, with
@@ -6484,7 +6537,7 @@ PALMI Yes Event Viewer read from the console, Windows only
 
 RustDesk Not verified
 
-4 Audit log
+5 Audit log
 PALMI Yes Each action, success or failure, append-only
 
 - /en/features/audit-log/ : Each action, success or failure, with author, target and date.
@@ -6544,7 +6597,7 @@ PALMI has no iOS agent (iOS and iPadOS are not supported) and no dedicated techn
 
 No. PALMI does not provide monitoring or alerts in the version reviewed.
 
-Comparison prepared by Pulse myIT. Versions, plans, scope and sources are identified above; sources last checked on 19 December 2026. Features and prices may change. Product names are used for identification; Pulse myIT is not affiliated with any of the vendors named. Report an error: hello@pulsemyit.fr.
+Comparison prepared by Pulse myIT. Versions, plans, scope and sources are identified above; all sources last checked together on 19 December 2026; only the lines dated 24/12/2026 were rechecked on that date. Features and prices may change. Product names are used for identification; Pulse myIT is not affiliated with any of the vendors named. Report an error: hello@pulsemyit.fr.
 
 ---
 
@@ -6567,7 +6620,7 @@ PALMI is in beta (version {{VERSION}}).
 - Partial
 - No
 - Not verified
-Sources checked on 19/12/2026
+Sources checked on 19/12/2026, except the cells dated 24/12/2026
 
 Fleet and inventory
 
@@ -6583,27 +6636,27 @@ Remote control
 
 - Remote terminal : Yes : Yes5
 
-- File transfer : Yes : Not verified
+- File transfer : Yes : Yes6 Rechecked on 24/12/2026
 
 Automation
 
-- Scripts : Yes : Yes6
+- Scripts : Yes : Yes7
 
-- Scheduled tasks : Yes : Yes7
+- Scheduled tasks : Yes : Yes8
 
-- Software deployment : Yes : Yes8
+- Software deployment : Yes : Yes9
 
-- Windows updates : Yes : Yes9
+- Windows updates : Yes : Yes10
 
-- Maintenance windows : Yes : Not verified
+- Maintenance windows : Yes : Partial11 : Recurring, suppress alerts, tasks and patching; patching has its own schedule Rechecked on 24/12/2026
 
-- AI agents : Yes : Partial10 : MCP server in early access, monitoring scope only for now
+- AI agents : Yes : Yes12 : Early access Rechecked on 24/12/2026
 
 Security and audit
 
-- Windows event logs : Yes : Not verified
+- Windows event logs : Yes : Yes13 Rechecked on 24/12/2026
 
-- Audit log : Yes : Not verified
+- Audit log : Yes : Yes14 Rechecked on 24/12/2026
 
 Terms
 
@@ -6611,7 +6664,9 @@ Terms
 
 - Self-hosting : On your own Linux server, with Docker Compose : Not verified
 
-- Hosted offer in France : Planned (Pulse myIT), not open yet: waitlist : Not verified
+- Hosted offer in France : Planned (Pulse myIT), not open yet: waitlist : Platform: USA, Canada, Germany, Australia; backup storage by choice, including Paris Rechecked on 24/12/2026
+- https://trustpage.ninjaone.com/subprocessors/ : Amazon Web Services (AWS) Cloud infrastructure/hosting USA, Canada, Germany, Australia
+- https://www.ninjaone.com/docs/backup/ninjaone-backup-faq/ : Partners using the EU instance may select between Frankfurt, Stockholm, Ireland, Zurich, London, and Paris.
 
 - Price : Self-hosted, no license fee; hosted planned: €2.29/device/month excl. VAT : Quote-based; from $1.50 per device per month at 10,000 endpoints
 
@@ -6692,16 +6747,18 @@ NinjaOne Yes Remote terminal sessions, run in the background
 
 - https://www.ninjaone.com/rmm/ : Initiate actions, deploy remediations, stop tasks, and initiate terminal sessions in the background for hands-on management without interrupting end-users.
 
-File transfer
+6 File transfer
 PALMI Yes Browse, upload and download files; not on Android
 
 - /en/features/ : Browse, upload and download files, with
 - /en/features/ : File transfer Yes Yes Yes No
 
-NinjaOne Not verified
+NinjaOne Yes File browser: view, edit and download files remotely Rechecked on 24/12/2026
+
+- https://www.ninjaone.com/docs/remote-and-quick-connect/remote-troubleshooting/remote-file-browser/ : allows you to view, edit, and download files on endpoint devices remotely
 
 Automation :
-6 Scripts
+7 Scripts
 PALMI Yes PowerShell, cmd, sh, Bash; library per organization
 
 - /en/features/scripts/ : PALMI runs a PowerShell, cmd, sh or Bash script on a device, a selection or
@@ -6712,7 +6769,7 @@ NinjaOne Yes Scripts deployed remotely, including condition-based
 - https://www.ninjaone.com/rmm/ : Fully automate the detection and resolution of endpoint issues such as stopped services, missed reboots, open ports, and missing applications with condition-based script deployments
 - https://www.ninjaone.com/rmm/ : Katana AI recommends the right script for the issue, and your technician runs it in one click.
 
-7 Scheduled tasks
+8 Scheduled tasks
 PALMI Yes Cron schedule, catch-up for offline devices
 
 - /en/features/scheduled-tasks/ : A PALMI scheduled task runs a library script again on a cron schedule, in
@@ -6723,7 +6780,7 @@ NinjaOne Yes Scheduled tasks, cited for software package deployment
 - https://www.ninjaone.com/software-deployment/ : Run Software Installation Packages as part of a scheduled task, ad hoc, from within a policy, or as an automation triggered by a condition threshold.
 - https://www.ninjaone.com/software-deployment/ : These packages can be deployed on demand, through scheduled tasks, or through policy-based automation.
 
-8 Software deployment
+9 Software deployment
 PALMI Yes MSI, EXE, winget, .deb, .rpm, tracked device by device
 
 - /en/features/software-deployment/ : MSI, EXE, winget, .deb and .rpm, tracked device by device.
@@ -6733,7 +6790,7 @@ NinjaOne Yes Software deployment on Windows, macOS and Linux
 
 - https://www.ninjaone.com/software-deployment/ : Multi-OS Support Deploy, patch, and manage software across Windows, macOS, and Linux endpoints.
 
-9 Windows updates
+10 Windows updates
 PALMI Yes Pending updates per computer, installed now or scheduled
 
 - /en/features/windows-updates/ : PALMI lists the pending Windows updates of each computer, with their KB
@@ -6743,49 +6800,64 @@ NinjaOne Yes Patching for Windows, macOS, Linux and 14,000+ third-party apps
 
 - https://www.ninjaone.com/rmm/ : Automatically patch Windows, macOS, Linux, and over 14,000 third-party applications with NinjaOne Autonomous Patch Management
 
-Maintenance windows
+11 Maintenance windows
 PALMI Yes Time slots in which deployments and tasks start
 
 - /en/features/maintenance-windows/ : A PALMI maintenance window is a recurring time slot in which the
 - /en/features/maintenance-windows/ : Time slots in which deployments and tasks start.
 
-NinjaOne Not verified
+NinjaOne Partial Recurring, suppress alerts, tasks and patching; patching has its own schedule Rechecked on 24/12/2026
 
-10 AI agents
+- https://www.ninjaone.com/docs/endpoint-management/maintenance-mode/ : flexible, recurring maintenance windows that suppress alerts and notifications
+- https://www.ninjaone.com/docs/patch-management/os-patch-guide/ : Specify how long the scan or update actions will run
+- https://www.ninjaone.com/docs/endpoint-management/maintenance-mode/ : suppress selected features, such as patching and alerts
+- https://www.ninjaone.com/docs/endpoint-management/maintenance-mode/ : suppresses all scheduled tasks and scheduled scripts
+- https://www.ninjaone.com/docs/endpoint-management/maintenance-mode/ : suppresses all scheduled or ad-hoc OS and software patch scans and apply cycles
+- https://www.ninjaone.com/docs/patch-management/os-patch-guide/ : Use the drop-down menu to choose the scan or update frequency
+
+12 AI agents
 PALMI Yes MCP server off by default; a person approves
 
 - /en/features/ai-agents/ : PALMI provides an MCP server that lets an AI assistant read an
 - /en/features/ai-agents/ : An AI assistant reads the fleet and proposes; a person approves.
 - /en/features/ai-agents/ : the console. The feature is off by default.
 
-NinjaOne Partial MCP server in early access, monitoring scope only for now
+NinjaOne Yes MCP server in early access: read access, scripts, reboots, tickets Rechecked on 24/12/2026
 
 - https://www.ninjaone.com/docs/ticketing/katana-ai-getting-started-with-the-model-context-protocol/ : This feature is in early access.
-- https://www.ninjaone.com/docs/ticketing/katana-ai-getting-started-with-the-model-context-protocol/ : Currently, we only support the monitoring scope for the MCP.
+- https://www.ninjaone.com/docs/ticketing/katana-ai-getting-started-with-the-model-context-protocol/ : General operations (reboot, patching, scripting, user and organization management, among others)
+- https://www.ninjaone.com/docs/ticketing/katana-ai-getting-started-with-the-model-context-protocol/ : rebootDevices runScriptOnDevice
+- https://www.ninjaone.com/docs/ticketing/katana-ai-getting-started-with-the-model-context-protocol/ : Device‑focused data (hardware, alerts, activities, patches, custom fields)
+- https://www.ninjaone.com/docs/ticketing/katana-ai-getting-started-with-the-model-context-protocol/ : Ticket CRUD, comments, forms, status lists, and board triggers
 
 Security and audit :
-Windows event logs
+13 Windows event logs
 PALMI Yes Event Viewer read from the console, Windows only
 
 - /en/features/windows-event-logs/ : PALMI reads a computer’s Windows event logs from the console, without
 - /en/features/windows-event-logs/ : The Event Viewer of your computers, read from the console.
 - /en/features/windows-event-logs/ : A Windows-specific feature; it is not
 
-NinjaOne Not verified
+NinjaOne Yes Errors, warnings and audit failures; other events require a condition Rechecked on 24/12/2026
 
-Audit log
+- https://www.ninjaone.com/docs/endpoint-management/device-details/ : NinjaOne automatically displays all events classified as Critical , Error , Warning , or Failure Audit .
+- https://www.ninjaone.com/docs/endpoint-management/device-details/ : Other event types appear only if you have a condition set up to monitor for their occurrence.
+
+14 Audit log
 PALMI Yes Each action, success or failure, append-only
 
 - /en/features/audit-log/ : Each action, success or failure, with author, target and date.
 - /en/features/audit-log/ : written in the same transaction as the action, and the log is append-only.
 
-NinjaOne Not verified
+NinjaOne Yes User actions, device events and changes, filterable audit trail Rechecked on 24/12/2026
+
+- https://www.ninjaone.com/endpoint-management/audit-logging/ : records user actions, device events, and management changes as a filterable audit trail
 
 ## How do PALMI and NinjaOne differ?
 
 - Price : PALMI hosted offer (SaaS), not yet open; prices planned at launch: €2.29 excl. VAT per device per month from one device, with no minimum; or €2.09 excl. VAT per device per month when billed annually. From 101 to 500 devices, each device beyond the 100th is billed €1.59 excl. VAT per month, or €1.45 excl. VAT per month when billed annually; the first 100 stay at €2.29 excl. VAT (or €2.09 excl. VAT billed annually). Example for 250 devices: €467.50 excl. VAT per month billed monthly, €426.50 excl. VAT per month billed annually. Above 500: on quote. SaaS waiting list. Self-hosted: available now, with no license fee (AGPL-3.0). MCP server and AI agents included, at no extra charge per user or per AI agent connection. The subscription to the AI provider remains the customer’s own cost. : Full price list not published ("we don't publicly list our full pricing"). "As low as" $1.50 per device per month at 10,000 endpoints, $3.75 at 50 or fewer; varies by region and products; commercial non-FedRAMP instance. 14-day free trial : https://www.ninjaone.com/pricing/
 
-- Delivery model : Available now, with no license fee (AGPL-3.0): PALMI server and agents publicly downloadable (Windows, Linux, macOS, Android; the macOS agent is not notarized by Apple). Service hosted by Pulse myIT in France planned, not yet open (SaaS waiting list). : SaaS platform ("SaaS-native platform") : https://www.ninjaone.com/patch-management/ and https://www.ninjaone.com/msp/
+- Delivery model : Available now, with no license fee (AGPL-3.0): PALMI server and agents publicly downloadable (Windows, Linux, macOS, Android; the macOS agent is not notarized by Apple). Service hosted by Pulse myIT in France planned, not yet open (SaaS waiting list). : SaaS platform ("SaaS-native platform") : https://www.ninjaone.com/msp/ (checked 24/12/2026)
 
 - Multi-tenant : One isolated organization per customer, 4 roles : Dedicated MSP offer ("100,000+ endpoints per tenant") : https://www.ninjaone.com/msp/
 
@@ -6799,7 +6871,7 @@ NinjaOne Not verified
 
 - Monitoring and alerts : - : Yes (real-time monitoring, automatic technician notification) : https://www.ninjaone.com/rmm/
 
-- AI / MCP : Through the MCP server, an AI agent can read fleet information and propose scripts, whose execution requires human approval in the console. It can also request a visual troubleshooting session lasting 5 to 30 minutes, followed live, which a person must accept in the console before it starts. MCP server and AI agents included, at no extra charge per user or per AI agent connection. The subscription to the AI provider remains the customer’s own cost. : MCP server in early access; "monitoring" scope only for now, expansion to the "management" scope announced : https://www.ninjaone.com/docs/ticketing/katana-ai-getting-started-with-the-model-context-protocol/
+- AI / MCP : Through the MCP server, an AI agent can read fleet information and propose scripts, whose execution requires human approval in the console. It can also request a visual troubleshooting session lasting 5 to 30 minutes, followed live, which a person must accept in the console before it starts. MCP server and AI agents included, at no extra charge per user or per AI agent connection. The subscription to the AI provider remains the customer’s own cost. : MCP server in early access: read access, scripts, reboots, tickets : https://www.ninjaone.com/docs/ticketing/katana-ai-getting-started-with-the-model-context-protocol/ (checked 24/12/2026)
 
 - Operating systems : Windows, Linux, macOS, Android; no iOS : Windows, macOS, Linux; Android and Apple mobile devices via MDM : https://www.ninjaone.com/rmm/ and https://www.ninjaone.com/mdm/
 
@@ -6839,4 +6911,4 @@ At the prices planned for the launch of the hosted offer (not yet open, SaaS wai
 
 When self-hosted, available now, on the server of your choice. The service hosted by Pulse myIT, not yet open (SaaS waiting list), is planned in France.
 
-Comparison prepared by Pulse myIT. Versions, plans, scope and sources are identified above; sources last checked on 19 December 2026. Features and prices may change. Product names are used for identification; Pulse myIT is not affiliated with any of the vendors named. Report an error: hello@pulsemyit.fr.
+Comparison prepared by Pulse myIT. Versions, plans, scope and sources are identified above; all sources last checked together on 19 December 2026; only the lines dated 24/12/2026 were rechecked on that date. Features and prices may change. Product names are used for identification; Pulse myIT is not affiliated with any of the vendors named. Report an error: hello@pulsemyit.fr.

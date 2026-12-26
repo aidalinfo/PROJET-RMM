@@ -1,0 +1,12 @@
+Source : https://www.ninjaone.com/docs/endpoint-management/maintenance-mode/
+Relevé : 2026-12-24 20:32 CET
+SHA-256 de l'original : 16947291401add2a5b201caae28554b5d81b2ab03b1af2048cad7fcc4b2581e0
+Passages cités (original complet conservé hors du dépôt) :
+
+flexible, recurring maintenance windows that suppress alerts and notifications
+
+suppress selected features, such as patching and alerts
+
+suppresses all scheduled tasks and scheduled scripts
+
+suppresses all scheduled or ad-hoc OS and software patch scans and apply cycles

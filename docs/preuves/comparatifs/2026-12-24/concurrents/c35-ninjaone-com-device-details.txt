@@ -1,0 +1,8 @@
+Source : https://www.ninjaone.com/docs/endpoint-management/device-details/
+Relevé : 2026-12-24 20:32 CET
+SHA-256 de l'original : 46098003b1754539b6387bcf9a207bb7164ad2d89253fe03e305111326657d78
+Passages cités (original complet conservé hors du dépôt) :
+
+NinjaOne automatically displays all events classified as Critical , Error , Warning , or Failure Audit .
+
+Other event types appear only if you have a condition set up to monitor for their occurrence.

@@ -16,7 +16,7 @@ import { details, sectionGrille, TEXTES_GRILLE } from './vs-grille.mjs'
 import { metaFichiers } from './vs-grille-preuves.mjs'
 
 /** Date de la dernière modification du contenu (`<lastmod>` du sitemap) : écrite ici, jamais l'horloge. */
-export const MAJ_VS = '2026-12-22'
+export const MAJ_VS = '2026-12-24'
 
 /**
  * Adresse, date et offre de chaque fichier capturé, reprises des preuves relues (PREUVES-LIGNE-A-LIGNE.md) : les
@@ -174,7 +174,7 @@ function contenu (p, lang) {
     sansSous: true,
     ctas: ctas(lang),
     body: [
-      sectionGrille(p.key, p.nom, lang),
+      sectionGrille(p.key, p.nom, lang, META),
       verdict(p, lang),
       details(p.key, p.nom, lang, META),
       ...p.sections.filter((s) => !CHOISIR.test(s.title)).map((s) => ({ title: s.title, body: blocks(s) })),

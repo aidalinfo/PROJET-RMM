@@ -86,7 +86,10 @@ const REVUE_AGENTS = { 'Tactical RMM': 'tactical-rmm', TeamViewer: 'teamviewer',
 const RELUES = new Set(Object.entries(REVUE_AGENTS).flatMap(([nom, f]) => JSON.parse(readFileSync(join(DOSSIER, `../2026-12-19/revue/resultat-${f}.json`), 'utf8'))
   .map((x) => `${nom}|${/\(EN\)\s*$/.test(x.p) ? 'en' : 'fr'}|${Number(x.n)}`)))
 const estRelue = (r) => RELUES.has(`${r.concurrent}|${r.lang}|${r.n}`)
-const relue = (r) => (estRelue(r)
+// une ligne réécrite depuis (#388) n'est plus celle que la revue du 19/12 a lue
+const relue = (r) => (/24\/12\/2026/.test(r.suite)
+  ? 'modifiée ou relevée le 24/12/2026 (#388), non relue'
+  : estRelue(r)
   ? `relue par agent le 19/12/2026 ([n° ${r.n}](../2026-12-19/revue/resultat-${REVUE_AGENTS[r.concurrent]}.json))`
   : (r.zone === 'grille' || r.zone === 'geo' ? 'relevée par agent le 19/12/2026 (grille ou ouverture), non relue' : 'non relue par la revue du 19/12/2026'))
 const ordre = [...lignes].sort((a, b) => classe(a) - classe(b) || a.concurrent.localeCompare(b.concurrent) || a.lang.localeCompare(b.lang) || a.n - b.n)

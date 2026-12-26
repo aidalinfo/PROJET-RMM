@@ -151,7 +151,7 @@ const BRUT_FR = [
       {
         "q": "PALMI est-il vraiment gratuit ?",
         "a": [
-          "Le logiciel est publié sous AGPL-3.0 et s'auto-héberge dès maintenant, sans frais de licence . L'offre hébergée (hébergement en France prévu), pas encore ouverte, sera payante ; tarifs prévus à l'ouverture : {{P:mensuel}} HT par appareil et par mois dès un appareil, sans minimum, ou {{P:annuel}} HT avec paiement annuel ; de 101 à 500 appareils, chaque appareil au-delà du 100e est facturé {{P:palier}} HT par mois, ou {{P:palierAnnuel}} HT avec paiement annuel (exemple pour 250 appareils : {{P:exemple}} HT par mois en mensuel, {{P:exempleAnnuel}} HT par mois en annuel). Inscrivez-vous sur la liste d'attente SaaS pour être prévenu de l'ouverture."
+          "Le logiciel est publié sous AGPL-3.0 et s'auto-héberge dès maintenant, sans frais de licence. L'offre hébergée (hébergement en France prévu), pas encore ouverte, sera payante ; tarifs prévus à l'ouverture : {{P:mensuel}} HT par appareil et par mois dès un appareil, sans minimum, ou {{P:annuel}} HT avec paiement annuel ; de 101 à 500 appareils, chaque appareil au-delà du 100e est facturé {{P:palier}} HT par mois, ou {{P:palierAnnuel}} HT avec paiement annuel (exemple pour 250 appareils : {{P:exemple}} HT par mois en mensuel, {{P:exempleAnnuel}} HT par mois en annuel). Inscrivez-vous sur la liste d'attente SaaS pour être prévenu de l'ouverture."
         ]
       },
       {
@@ -161,7 +161,7 @@ const BRUT_FR = [
         ]
       }
     ],
-    "note": "Comparaison réalisée par Pulse myIT. Versions, offres, périmètres et sources indiqués ci-dessus ; dernière vérification des sources : 19/12/2026. Les caractéristiques et tarifs peuvent évoluer. Les noms de produits cités servent à les identifier ; Pulse myIT n'est affilié à aucun des éditeurs cités. Signaler une erreur : hello@pulsemyit.fr."
+    "note": "Comparaison réalisée par Pulse myIT. Versions, offres, périmètres et sources indiqués ci-dessus ; dernière vérification d’ensemble des sources : 19/12/2026 ; seules les lignes datées du 24/12/2026 ont été relues à cette date. Les caractéristiques et tarifs peuvent évoluer. Les noms de produits cités servent à les identifier ; Pulse myIT n'est affilié à aucun des éditeurs cités. Signaler une erreur : hello@pulsemyit.fr."
   },
   {
     "key": "palmi-vs-teamviewer",
@@ -221,8 +221,8 @@ const BRUT_FR = [
               [
                 "Déploiement de logiciels",
                 "Inclus : MSI, EXE, winget, .deb, .rpm",
-                "« Déploiement en masse » (installer et configurer TeamViewer sur plusieurs appareils), listé pour les licences Premium et Corporate ; la page ne décrit pas de déploiement de logiciels tiers",
-                "https://www.teamviewer.com/fr/pricing/overview/"
+                "« Déploiement en masse » (installer et configurer TeamViewer sur plusieurs appareils), listé pour les licences Premium et Corporate ; la page des tarifs ne décrit pas de déploiement de logiciels tiers. La page « Asset and patch management » de TeamViewer ONE annonce : « Deploy software remotely and at scale »",
+                "https://www.teamviewer.com/fr/pricing/overview/ (vérifiée le 19/12/2026) et https://www.teamviewer.com/en/platform/one/features/asset-patch-management/ (vérifiée le 24/12/2026)"
               ],
               [
                 "Supervision et alertes",
@@ -310,7 +310,7 @@ const BRUT_FR = [
         ]
       }
     ],
-    "note": "Comparaison réalisée par Pulse myIT. Versions, offres, périmètres et sources indiqués ci-dessus ; dernière vérification des sources : 19/12/2026. Les caractéristiques et tarifs peuvent évoluer. Les noms de produits cités servent à les identifier ; Pulse myIT n'est affilié à aucun des éditeurs cités. Signaler une erreur : hello@pulsemyit.fr."
+    "note": "Comparaison réalisée par Pulse myIT. Versions, offres, périmètres et sources indiqués ci-dessus ; dernière vérification d’ensemble des sources : 19/12/2026 ; seules les lignes datées du 24/12/2026 ont été relues à cette date. Les caractéristiques et tarifs peuvent évoluer. Les noms de produits cités servent à les identifier ; Pulse myIT n'est affilié à aucun des éditeurs cités. Signaler une erreur : hello@pulsemyit.fr."
   },
   {
     "key": "palmi-vs-meshcentral",
@@ -441,11 +441,11 @@ const BRUT_FR = [
       {
         "q": "Les deux sont-ils gratuits ?",
         "a": [
-          "Les deux logiciels s'auto-hébergent sans frais de licence . PALMI prévoit en plus une offre hébergée payante en France, pas encore ouverte (liste d'attente SaaS) ; tarifs prévus à l'ouverture : à partir de {{P:mensuel}} HT par appareil et par mois ({{P:annuel}} HT avec paiement annuel ; de 101 à 500 appareils, chaque appareil au-delà du 100e est facturé {{P:palier}} HT par mois, ou {{P:palierAnnuel}} HT en annuel ; exemple pour 250 appareils : {{P:exemple}} HT par mois en mensuel, {{P:exempleAnnuel}} HT par mois en annuel)."
+          "Les deux logiciels s'auto-hébergent sans frais de licence. PALMI prévoit en plus une offre hébergée payante en France, pas encore ouverte (liste d'attente SaaS) ; tarifs prévus à l'ouverture : à partir de {{P:mensuel}} HT par appareil et par mois ({{P:annuel}} HT avec paiement annuel ; de 101 à 500 appareils, chaque appareil au-delà du 100e est facturé {{P:palier}} HT par mois, ou {{P:palierAnnuel}} HT en annuel ; exemple pour 250 appareils : {{P:exemple}} HT par mois en mensuel, {{P:exempleAnnuel}} HT par mois en annuel)."
         ]
       }
     ],
-    "note": "Comparaison réalisée par Pulse myIT. Versions, offres, périmètres et sources indiqués ci-dessus ; dernière vérification des sources : 19/12/2026. Les caractéristiques et tarifs peuvent évoluer. Les noms de produits cités servent à les identifier ; Pulse myIT n'est affilié à aucun des éditeurs cités. Signaler une erreur : hello@pulsemyit.fr."
+    "note": "Comparaison réalisée par Pulse myIT. Versions, offres, périmètres et sources indiqués ci-dessus ; dernière vérification d’ensemble des sources : 19/12/2026 ; seules les lignes datées du 24/12/2026 ont été relues à cette date. Les caractéristiques et tarifs peuvent évoluer. Les noms de produits cités servent à les identifier ; Pulse myIT n'est affilié à aucun des éditeurs cités. Signaler une erreur : hello@pulsemyit.fr."
   },
   {
     "key": "palmi-vs-rustdesk",
@@ -584,7 +584,7 @@ const BRUT_FR = [
         ]
       }
     ],
-    "note": "Comparaison réalisée par Pulse myIT. Versions, offres, périmètres et sources indiqués ci-dessus ; dernière vérification des sources : 19/12/2026. Les caractéristiques et tarifs peuvent évoluer. Les noms de produits cités servent à les identifier ; Pulse myIT n'est affilié à aucun des éditeurs cités. Signaler une erreur : hello@pulsemyit.fr."
+    "note": "Comparaison réalisée par Pulse myIT. Versions, offres, périmètres et sources indiqués ci-dessus ; dernière vérification d’ensemble des sources : 19/12/2026 ; seules les lignes datées du 24/12/2026 ont été relues à cette date. Les caractéristiques et tarifs peuvent évoluer. Les noms de produits cités servent à les identifier ; Pulse myIT n'est affilié à aucun des éditeurs cités. Signaler une erreur : hello@pulsemyit.fr."
   },
   {
     "key": "palmi-vs-ninjaone",
@@ -618,7 +618,7 @@ const BRUT_FR = [
                 "Mode de fourniture",
                 "Disponible dès maintenant, sans frais de licence (AGPL-3.0) : serveur et agents PALMI téléchargeables publiquement (Windows, Linux, macOS, Android ; l'agent macOS n'est pas notarisé par Apple). Offre hébergée par Pulse myIT en France prévue, pas encore ouverte (liste d'attente SaaS).",
                 "Plateforme SaaS (« SaaS-native platform »)",
-                "https://www.ninjaone.com/patch-management/ et https://www.ninjaone.com/msp/"
+                "https://www.ninjaone.com/msp/ (vérifiée le 24/12/2026)"
               ],
               [
                 "Multi-clients",
@@ -659,8 +659,8 @@ const BRUT_FR = [
               [
                 "IA / MCP",
                 "Via le serveur MCP, un agent IA peut lire le parc et proposer des scripts, dont l'exécution nécessite une validation humaine dans la console. Il peut aussi demander une session de dépannage visuel de 5 à 30 minutes, suivie en direct, qu'une personne doit accepter dans la console avant qu'elle démarre. Serveur MCP et agents IA inclus, sans supplément par utilisateur ni par connexion d'agent IA. L'abonnement au fournisseur d'IA reste à la charge du client.",
-                "Serveur MCP en accès anticipé ; périmètre « monitoring » seulement à ce jour, extension au périmètre « management » annoncée",
-                "https://www.ninjaone.com/docs/ticketing/katana-ai-getting-started-with-the-model-context-protocol/"
+                "Serveur MCP en accès anticipé : lecture, scripts, redémarrage, tickets",
+                "https://www.ninjaone.com/docs/ticketing/katana-ai-getting-started-with-the-model-context-protocol/ (vérifiée le 24/12/2026)"
               ],
               [
                 "Systèmes",
@@ -741,7 +741,7 @@ const BRUT_FR = [
         ]
       }
     ],
-    "note": "Comparaison réalisée par Pulse myIT. Versions, offres, périmètres et sources indiqués ci-dessus ; dernière vérification des sources : 19/12/2026. Les caractéristiques et tarifs peuvent évoluer. Les noms de produits cités servent à les identifier ; Pulse myIT n'est affilié à aucun des éditeurs cités. Signaler une erreur : hello@pulsemyit.fr."
+    "note": "Comparaison réalisée par Pulse myIT. Versions, offres, périmètres et sources indiqués ci-dessus ; dernière vérification d’ensemble des sources : 19/12/2026 ; seules les lignes datées du 24/12/2026 ont été relues à cette date. Les caractéristiques et tarifs peuvent évoluer. Les noms de produits cités servent à les identifier ; Pulse myIT n'est affilié à aucun des éditeurs cités. Signaler une erreur : hello@pulsemyit.fr."
   },
   {
     "key": "palmi-vs-atera",

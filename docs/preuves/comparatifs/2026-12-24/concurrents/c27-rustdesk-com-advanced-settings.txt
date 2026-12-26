@@ -1,0 +1,6 @@
+Source : https://rustdesk.com/docs/en/self-host/client-configuration/advanced-settings/
+Relevé : 2026-12-24
+SHA-256 de l'original : aa7d88486ca131f054047ed8b4af779e7b4225026550f7fdfe5736c605d05afd
+Passages cités (original complet conservé hors du dépôt) :
+
+Enable terminal for incoming connections.
