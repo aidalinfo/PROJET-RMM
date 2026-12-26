@@ -66,8 +66,8 @@
     },
     {
       "path": "docs/certification/cspn/02-cible-de-securite.md",
-      "sha256": "d9a021fb4a9d375cf3c5e164b19f6b0973a839704869ff3867e8f1bbd3bcec63",
-      "bytes": 81390,
+      "sha256": "bde39fd19e0cdf74edc8e4f7f828d73c62b1103bb84115cc3771e3380ff6bb51",
+      "bytes": 81942,
       "status": "draft_not_approved"
     },
     {
@@ -78,8 +78,8 @@
     },
     {
       "path": "docs/certification/cspn/04-mecanismes-cryptographiques.md",
-      "sha256": "32d3c3abb9a6dab2aae9a58128bd5216bb939c014471987811e6d4d8767863f9",
-      "bytes": 44006,
+      "sha256": "63b2cbd9daadb91ddbd2c5b15b3b2880882f3c9703260a300021c845a9f3ee27",
+      "bytes": 44224,
       "status": "draft_not_approved"
     },
     {
