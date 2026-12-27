@@ -171,28 +171,28 @@
   </url>
   <url>
     <loc>{{SITE_URL}}/fonctionnalites/journaux-windows/</loc>
-    <lastmod>2026-12-13</lastmod>
+    <lastmod>2026-12-26</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/fonctionnalites/journaux-windows/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/features/windows-event-logs/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/fonctionnalites/journaux-windows/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/en/features/windows-event-logs/</loc>
-    <lastmod>2026-12-13</lastmod>
+    <lastmod>2026-12-26</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/fonctionnalites/journaux-windows/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/features/windows-event-logs/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/fonctionnalites/journaux-windows/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/fonctionnalites/journal-d-audit/</loc>
-    <lastmod>2026-12-13</lastmod>
+    <lastmod>2026-12-27</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/fonctionnalites/journal-d-audit/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/features/audit-log/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/fonctionnalites/journal-d-audit/"/>
   </url>
   <url>
     <loc>{{SITE_URL}}/en/features/audit-log/</loc>
-    <lastmod>2026-12-13</lastmod>
+    <lastmod>2026-12-27</lastmod>
     <xhtml:link rel="alternate" hreflang="fr" href="{{SITE_URL}}/fonctionnalites/journal-d-audit/"/>
     <xhtml:link rel="alternate" hreflang="en" href="{{SITE_URL}}/en/features/audit-log/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="{{SITE_URL}}/fonctionnalites/journal-d-audit/"/>

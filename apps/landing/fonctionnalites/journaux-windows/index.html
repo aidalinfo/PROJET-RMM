@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Journaux d’événements Windows à distance · PALMI</title>
-<meta name="description" content="Lire l’Observateur d’événements Windows (Application, System, Security, Setup et canaux applicatifs) depuis la console, sans prise en main, avec export CSV ou JSON.">
+<title>Observateur d’événements à distance (Remote Event Viewer) · PALMI</title>
+<meta name="description" content="Observateur d’événements à distance (Remote Event Viewer) : lisez les journaux Windows d’un poste depuis PALMI, avec filtres et export. La méthode Windows aussi.">
 <meta name="theme-color" content="#2b0e34">
 <!-- Page générée par site/generer.mjs (issue #178) : se modifie dans site/, jamais ici. -->
 <link rel="canonical" href="{{SITE_URL}}/fonctionnalites/journaux-windows/">
@@ -16,16 +16,16 @@
 <meta property="og:locale" content="fr_FR">
 <meta property="og:locale:alternate" content="en_US">
 <meta property="og:url" content="{{SITE_URL}}/fonctionnalites/journaux-windows/">
-<meta property="og:title" content="Journaux d’événements Windows à distance · PALMI">
-<meta property="og:description" content="Lire l’Observateur d’événements Windows (Application, System, Security, Setup et canaux applicatifs) depuis la console, sans prise en main, avec export CSV ou JSON.">
+<meta property="og:title" content="Observateur d’événements à distance (Remote Event Viewer) · PALMI">
+<meta property="og:description" content="Observateur d’événements à distance (Remote Event Viewer) : lisez les journaux Windows d’un poste depuis PALMI, avec filtres et export. La méthode Windows aussi.">
 <meta property="og:image" content="{{SITE_URL}}/partage/palmi-fr.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="PALMI, Vos infrastructures, en main. Logiciel libre sous AGPL-3.0.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Journaux d’événements Windows à distance · PALMI">
-<meta name="twitter:description" content="Lire l’Observateur d’événements Windows (Application, System, Security, Setup et canaux applicatifs) depuis la console, sans prise en main, avec export CSV ou JSON.">
+<meta name="twitter:title" content="Observateur d’événements à distance (Remote Event Viewer) · PALMI">
+<meta name="twitter:description" content="Observateur d’événements à distance (Remote Event Viewer) : lisez les journaux Windows d’un poste depuis PALMI, avec filtres et export. La méthode Windows aussi.">
 <meta name="twitter:image" content="{{SITE_URL}}/partage/palmi-fr.png">
 <meta name="twitter:image:alt" content="PALMI, Vos infrastructures, en main. Logiciel libre sous AGPL-3.0.">
 <link rel="icon" href="/palmi-tuile.svg" type="image/svg+xml">
@@ -34,7 +34,7 @@
 <link rel="stylesheet" href="/palmi.css">
 <link rel="stylesheet" href="/site.css">
 <script src="/site.js" defer></script>
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"{{SITE_URL}}/#editeur","name":"Pulse myIT","legalName":"PULSE MYIT","url":"https://www.pulsemyit.fr","email":"hello@pulsemyit.fr","sameAs":["https://github.com/pulsemyit","https://github.com/pulsemyit/Palmi"],"address":{"@type":"PostalAddress","streetAddress":"38 route de Saint-Hilaire","postalCode":"44190","addressLocality":"Clisson","addressCountry":"FR"}},{"@type":"WebSite","@id":"{{SITE_URL}}/#site","url":"{{SITE_URL}}/","name":"PALMI","inLanguage":["fr","en"],"publisher":{"@id":"{{SITE_URL}}/#editeur"}},{"@type":"SoftwareApplication","@id":"{{SITE_URL}}/#palmi","name":"PALMI","url":"{{SITE_URL}}/","description":"Console libre (AGPL-3.0) d’administration et de prise en main à distance du parc : bureau distant, terminal, scripts, déploiements, correctifs et journaux Windows, journal d’audit, organisation par organisation.","applicationCategory":"BusinessApplication","applicationSubCategory":"Administration et prise en main à distance du parc","operatingSystem":"Windows, Linux, macOS, Android","license":"https://www.gnu.org/licenses/agpl-3.0.html","isAccessibleForFree":true,"softwareVersion":"{{VERSION}}","offers":[{"@type":"Offer","name":"Libre (auto-hébergé)","price":"0.00","priceCurrency":"EUR","url":"{{SITE_URL}}/tarifs/","availability":"https://schema.org/InStock"},{"@type":"Offer","name":"SaaS (ouverture prévue)","price":"2.29","priceCurrency":"EUR","url":"{{SITE_URL}}/tarifs/","priceSpecification":{"@type":"UnitPriceSpecification","price":"2.29","priceCurrency":"EUR","valueAddedTaxIncluded":false,"unitText":"par appareil et par mois"}}],"featureList":["Inventaire du parc","Agent et enrôlement","Bureau à distance","Terminal à distance","Transfert de fichiers","Scripts","Tâches planifiées","Déploiement de logiciels","Correctifs Windows","Fenêtres de maintenance","Journaux Windows","Journal d’audit","Agents IA"],"publisher":{"@id":"{{SITE_URL}}/#editeur"},"sameAs":["https://github.com/pulsemyit/Palmi"]},{"@type":"SoftwareSourceCode","@id":"{{SITE_URL}}/#code","name":"PALMI","codeRepository":"https://github.com/pulsemyit/Palmi","license":"https://www.gnu.org/licenses/agpl-3.0.html","targetProduct":{"@id":"{{SITE_URL}}/#palmi"},"publisher":{"@id":"{{SITE_URL}}/#editeur"}},{"@type":"WebPage","@id":"{{SITE_URL}}/fonctionnalites/journaux-windows/","url":"{{SITE_URL}}/fonctionnalites/journaux-windows/","name":"Journaux d’événements Windows à distance · PALMI","description":"Lire l’Observateur d’événements Windows (Application, System, Security, Setup et canaux applicatifs) depuis la console, sans prise en main, avec export CSV ou JSON.","inLanguage":"fr","isPartOf":{"@id":"{{SITE_URL}}/#site"},"about":{"@id":"{{SITE_URL}}/#palmi"},"datePublished":"2026-12-11","dateModified":"2026-12-13","breadcrumb":{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Accueil","item":"{{SITE_URL}}/"},{"@type":"ListItem","position":2,"name":"Fonctionnalités","item":"{{SITE_URL}}/fonctionnalites/"},{"@type":"ListItem","position":3,"name":"Journaux Windows","item":"{{SITE_URL}}/fonctionnalites/journaux-windows/"}]}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"{{SITE_URL}}/#editeur","name":"Pulse myIT","legalName":"PULSE MYIT","url":"https://www.pulsemyit.fr","email":"hello@pulsemyit.fr","sameAs":["https://github.com/pulsemyit","https://github.com/pulsemyit/Palmi"],"address":{"@type":"PostalAddress","streetAddress":"38 route de Saint-Hilaire","postalCode":"44190","addressLocality":"Clisson","addressCountry":"FR"}},{"@type":"WebSite","@id":"{{SITE_URL}}/#site","url":"{{SITE_URL}}/","name":"PALMI","inLanguage":["fr","en"],"publisher":{"@id":"{{SITE_URL}}/#editeur"}},{"@type":"SoftwareApplication","@id":"{{SITE_URL}}/#palmi","name":"PALMI","url":"{{SITE_URL}}/","description":"Console libre (AGPL-3.0) d’administration et de prise en main à distance du parc : bureau distant, terminal, scripts, déploiements, correctifs et journaux Windows, journal d’audit, organisation par organisation.","applicationCategory":"BusinessApplication","applicationSubCategory":"Administration et prise en main à distance du parc","operatingSystem":"Windows, Linux, macOS, Android","license":"https://www.gnu.org/licenses/agpl-3.0.html","isAccessibleForFree":true,"softwareVersion":"{{VERSION}}","offers":[{"@type":"Offer","name":"Libre (auto-hébergé)","price":"0.00","priceCurrency":"EUR","url":"{{SITE_URL}}/tarifs/","availability":"https://schema.org/InStock"},{"@type":"Offer","name":"SaaS (ouverture prévue)","price":"2.29","priceCurrency":"EUR","url":"{{SITE_URL}}/tarifs/","priceSpecification":{"@type":"UnitPriceSpecification","price":"2.29","priceCurrency":"EUR","valueAddedTaxIncluded":false,"unitText":"par appareil et par mois"}}],"featureList":["Inventaire du parc","Agent et enrôlement","Bureau à distance","Terminal à distance","Transfert de fichiers","Scripts","Tâches planifiées","Déploiement de logiciels","Correctifs Windows","Fenêtres de maintenance","Journaux Windows","Journal d’audit","Agents IA"],"publisher":{"@id":"{{SITE_URL}}/#editeur"},"sameAs":["https://github.com/pulsemyit/Palmi"]},{"@type":"SoftwareSourceCode","@id":"{{SITE_URL}}/#code","name":"PALMI","codeRepository":"https://github.com/pulsemyit/Palmi","license":"https://www.gnu.org/licenses/agpl-3.0.html","targetProduct":{"@id":"{{SITE_URL}}/#palmi"},"publisher":{"@id":"{{SITE_URL}}/#editeur"}},{"@type":"WebPage","@id":"{{SITE_URL}}/fonctionnalites/journaux-windows/","url":"{{SITE_URL}}/fonctionnalites/journaux-windows/","name":"Observateur d’événements à distance (Remote Event Viewer) · PALMI","description":"Observateur d’événements à distance (Remote Event Viewer) : lisez les journaux Windows d’un poste depuis PALMI, avec filtres et export. La méthode Windows aussi.","inLanguage":"fr","isPartOf":{"@id":"{{SITE_URL}}/#site"},"about":{"@id":"{{SITE_URL}}/#palmi"},"datePublished":"2026-12-11","dateModified":"2026-12-26","breadcrumb":{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Accueil","item":"{{SITE_URL}}/"},{"@type":"ListItem","position":2,"name":"Fonctionnalités","item":"{{SITE_URL}}/fonctionnalites/"},{"@type":"ListItem","position":3,"name":"Journaux Windows","item":"{{SITE_URL}}/fonctionnalites/journaux-windows/"}]}}]}</script>
 </head>
 <body class="inner">
 <a class="skip" href="#contenu">Aller au contenu</a>
@@ -81,29 +81,95 @@
     <p class="sub">L’Observateur d’événements des postes, lu depuis la console.</p>
   </div>
 </section>
-<div class="wrap"><div class="bref"><span class="kick">En bref</span><p class="lede">PALMI lit les journaux d’événements Windows d’un poste depuis la console, sans ouvrir de session interactive. Les journaux Application, System, Security, Setup et les canaux applicatifs sont lus à la demande et s’exportent en CSV ou en JSON.</p><p class="maj">Mis à jour le <time datetime="2026-12-13">13 décembre 2026</time></p></div></div>
+<div class="wrap"><div class="bref"><span class="kick">En bref</span><p class="lede">PALMI lit les journaux d’événements Windows d’un poste depuis la console, sans ouvrir de session interactive. C’est un Observateur d’événements à distance, ou Remote Event Viewer, dans le navigateur. Le poste doit être sous Windows et en ligne.</p><p class="maj">Mis à jour le <time datetime="2026-12-26">26 décembre 2026</time></p></div></div>
 
 <section class="s">
   <div class="wrap">
 <div class="head"><div><h2>Quels journaux peut-on lire ?</h2></div></div>
 <table class="tbl"><caption class="sr">Journaux Windows lisibles depuis la console</caption>
-<thead><tr><th scope="col">Journal</th><th scope="col">Accès</th></tr></thead>
+<thead><tr><th scope="col">Journal</th><th scope="col">Qui peut le lire</th></tr></thead>
 <tbody>
-<tr><th scope="row">Application, System, Setup</th><td>Tous les rôles de l’organisation</td></tr>
-<tr><th scope="row">Canaux applicatifs</th><td>Tous les rôles de l’organisation</td></tr>
-<tr><th scope="row">Security</th><td>Droit distinct : propriétaire et administrateur seulement</td></tr>
-</tbody></table>
+<tr><th scope="row">Application, System, Setup</th><td>Propriétaire, administrateur, technicien et lecture seule</td></tr>
+<tr><th scope="row">Autre canal, saisi par son nom (par exemple Microsoft-Windows-PowerShell/Operational)</th><td>Propriétaire, administrateur, technicien et lecture seule</td></tr>
+<tr><th scope="row">Security et ForwardedEvents (événements transférés)</th><td>Propriétaire et administrateur seulement</td></tr>
+</tbody></table><div class="prose">
+<p>Une organisation peut aussi désactiver la lecture des journaux pour tous ses membres.</p>
+</div>
   </div>
 </section>
 
 <section class="s alt">
   <div class="wrap">
+<div class="head"><div><h2>Comment retrouver un événement ?</h2></div></div>
+<table class="tbl"><caption class="sr">Filtres des journaux</caption>
+<thead><tr><th scope="col">Filtre</th><th scope="col">Ce que vous choisissez</th></tr></thead>
+<tbody>
+<tr><th scope="row">Niveau</th><td>Critique, Erreur, Avertissement, Information ou Détaillé ; un ou plusieurs</td></tr>
+<tr><th scope="row">Source</th><td>Le programme qui a écrit l’événement, par exemple Service Control Manager</td></tr>
+<tr><th scope="row">Identifiant</th><td>Le numéro de l’événement, par exemple 7036</td></tr>
+<tr><th scope="row">Dates</th><td>Depuis une date, jusqu’à une date</td></tr>
+<tr><th scope="row">Raccourci</th><td>Les erreurs et événements critiques des dernières 24 heures</td></tr>
+</tbody></table><div class="prose">
+<p>Une recherche accepte 20 sources et identifiants au total. Les événements s’affichent du plus récent au plus ancien, 50 au plus par page. Vous passez ensuite aux plus anciens. Un clic sur un événement montre son message et son XML d’origine.</p>
+</div>
+  </div>
+</section>
+
+<section class="s">
+  <div class="wrap">
 <div class="head"><div><h2>Comment les journaux sont-ils lus ?</h2></div></div>
 <ul class="points">
-<li><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-sync"/></svg><div><b>À la demande</b><span>Les événements sont lus sur le poste au moment de la consultation : l’appareil doit être en ligne.</span></div></li>
-<li><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-download"/></svg><div><b>Export</b><span>Les événements affichés s’exportent en CSV ou en JSON.</span></div></li>
-<li><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-computer"/></svg><div><b>Windows seulement</b><span>Fonction propre à Windows ; elle n’est pas proposée sur Linux, macOS ni Android.</span></div></li>
+<li><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-sync"/></svg><div><b>À la demande</b><span>L’agent installé sur le poste lit les événements quand vous les consultez. Le serveur ne les stocke pas.</span></div></li>
+<li><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-computer"/></svg><div><b>Par l’agent</b><span>L’agent ouvre lui-même la connexion vers le serveur. Vous ne saisissez pas de mot de passe Windows.</span></div></li>
+<li><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-download"/></svg><div><b>Export CSV ou JSON</b><span>L’export reprend vos filtres, au-delà de la page affichée, jusqu’à 10 000 événements. Un export trop lourd ou trop long est refusé : resserrez alors les filtres.</span></div></li>
 </ul>
+  </div>
+</section>
+
+<section class="s alt">
+  <div class="wrap">
+<div class="head"><div><h2>Que garde le journal d’audit ?</h2></div></div>
+<table class="tbl"><caption class="sr">Traces des journaux Windows</caption>
+<thead><tr><th scope="col">Action</th><th scope="col">Inscrite au journal d’audit</th></tr></thead>
+<tbody>
+<tr><th scope="row">Consulter Security ou ForwardedEvents</th><td>Oui : lecture réussie, échouée ou refusée</td></tr>
+<tr><th scope="row">Exporter un journal</th><td>Oui : export réussi ou échoué</td></tr>
+<tr><th scope="row">Consulter à l’écran un autre journal</th><td>Non</td></tr>
+</tbody></table><div class="prose">
+<p>Le <a href="/fonctionnalites/journal-d-audit/">journal d’audit</a> est réservé au propriétaire et aux administrateurs de l’organisation.</p>
+</div>
+  </div>
+</section>
+
+<section class="s">
+  <div class="wrap">
+<div class="head"><div><h2>Quelles sont les limites ?</h2></div></div>
+<ul class="points">
+<li><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-sync"/></svg><div><b>Poste en ligne</b><span>Si le poste est éteint ou déconnecté, ses journaux ne sont pas lisibles.</span></div></li>
+<li><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-computer"/></svg><div><b>Windows seulement</b><span>La fonction n’existe pas pour Linux, macOS ni Android.</span></div></li>
+<li><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-policy"/></svg><div><b>Ni collecte, ni alerte</b><span>PALMI ne rassemble pas les journaux du parc et ne prévient pas quand un événement survient.</span></div></li>
+</ul>
+  </div>
+</section>
+
+<section class="s alt">
+  <div class="wrap">
+<div class="head"><div><h2>Et avec les outils de Windows ?</h2></div></div>
+<div class="prose">
+<p>Windows sait lire les journaux d’un autre ordinateur, sans rien acheter. Sur un réseau local ou un domaine, cela convient très bien.</p>
+<ul>
+<li><strong>Observateur d’événements</strong> : la commande <a href="https://learn.microsoft.com/fr-fr/host-integration-server/core/how-to-select-computers-in-event-viewer1" rel="noopener">« Se connecter à un autre ordinateur »</a>.</li>
+<li><strong>wevtutil</strong>, en ligne de commande : <a href="https://learn.microsoft.com/fr-fr/windows-server/administration/windows-commands/wevtutil" rel="noopener">l’option <code>/r</code></a> désigne l’ordinateur distant.</li>
+<li><strong>PowerShell</strong> : <a href="https://learn.microsoft.com/fr-fr/powershell/module/microsoft.powershell.diagnostics/get-winevent" rel="noopener"><code>Get-WinEvent -ComputerName</code></a>, un ordinateur à la fois.</li>
+</ul>
+<p>À prévoir :</p>
+<ul>
+<li>votre ordinateur doit joindre l’autre par le réseau ;</li>
+<li>sur l’ordinateur distant, le pare-feu doit autoriser la <a href="https://learn.microsoft.com/fr-fr/windows/win32/wes/accessing-remote-computers" rel="noopener">« Gestion du journal des événements à distance »</a> ;</li>
+<li>le compte utilisé doit avoir des droits sur cet ordinateur ;</li>
+<li>pour le journal Security, il faut <a href="https://learn.microsoft.com/fr-fr/windows/win32/eventlog/event-logging-security" rel="noopener">le droit de gérer l’audit et le journal de sécurité</a>.</li>
+</ul>
+</div>
   </div>
 </section>
 

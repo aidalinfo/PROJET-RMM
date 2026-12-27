@@ -2,7 +2,7 @@
 
 > Console libre (AGPL-3.0) d’administration et de prise en main à distance du parc : bureau distant, terminal, scripts, déploiements, correctifs et journaux Windows, journal d’audit, organisation par organisation. Open-source (AGPL-3.0) console to manage and remotely control your fleet: remote desktop, terminal, scripts, deployments, Windows updates and event logs, audit log, one organization at a time.
 
-PALMI est un RMM open source : une console web d'administration et de prise en main à distance des postes et serveurs, pour les prestataires informatiques (MSP) et les services informatiques. Le texte complet des pages est dans {{SITE_URL}}/llms-full.txt. Contenu mis à jour le 2026-12-24.
+PALMI est un RMM open source : une console web d'administration et de prise en main à distance des postes et serveurs, pour les prestataires informatiques (MSP) et les services informatiques. Le texte complet des pages est dans {{SITE_URL}}/llms-full.txt. Contenu mis à jour le 2026-12-27.
 
 ## Faits clés
 
@@ -135,7 +135,7 @@ PALMI est un logiciel libre (AGPL-3.0) édité par Pulse myIT, société basée 
 
 ## Alternatives and comparisons
 
-Each page cites its sources and the date they were checked. Content updated on 2026-12-24.
+Each page cites its sources and the date they were checked. Content updated on 2026-12-27.
 
 - [Alternative to Tactical RMM : PALMI vs Tactical RMM]({{SITE_URL}}/en/compare/palmi-vs-tactical-rmm/): License, pricing, monitoring, multi-tenancy: how PALMI (AGPL-3.0) and Tactical RMM differ, with dated sources and the limits of both.
 - [Alternative to TeamViewer : PALMI vs TeamViewer]({{SITE_URL}}/en/compare/palmi-vs-teamviewer/): Remote support or fleet management? PALMI (AGPL-3.0, self-hostable) vs TeamViewer: pricing, features, limits, with dated sources.
