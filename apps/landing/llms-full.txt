@@ -397,23 +397,77 @@ Une fenêtre de maintenance PALMI est une plage horaire récurrente dans laquell
 # Journaux Windows : l’Observateur d’événements, sans prise en main.
 URL: {{SITE_URL}}/fonctionnalites/journaux-windows/
 
-PALMI lit les journaux d’événements Windows d’un poste depuis la console, sans ouvrir de session interactive. Les journaux Application, System, Security, Setup et les canaux applicatifs sont lus à la demande et s’exportent en CSV ou en JSON.
+PALMI lit les journaux d’événements Windows d’un poste depuis la console, sans ouvrir de session interactive. C’est un Observateur d’événements à distance, ou Remote Event Viewer, dans le navigateur. Le poste doit être sous Windows et en ligne.
 
 ## Quels journaux peut-on lire ?
 
-- Application, System, Setup : Tous les rôles de l’organisation
+- Application, System, Setup : Propriétaire, administrateur, technicien et lecture seule
 
-- Canaux applicatifs : Tous les rôles de l’organisation
+- Autre canal, saisi par son nom (par exemple Microsoft-Windows-PowerShell/Operational) : Propriétaire, administrateur, technicien et lecture seule
 
-- Security : Droit distinct : propriétaire et administrateur seulement
+- Security et ForwardedEvents (événements transférés) : Propriétaire et administrateur seulement
+
+Une organisation peut aussi désactiver la lecture des journaux pour tous ses membres.
+
+## Comment retrouver un événement ?
+
+- Niveau : Critique, Erreur, Avertissement, Information ou Détaillé ; un ou plusieurs
+
+- Source : Le programme qui a écrit l’événement, par exemple Service Control Manager
+
+- Identifiant : Le numéro de l’événement, par exemple 7036
+
+- Dates : Depuis une date, jusqu’à une date
+
+- Raccourci : Les erreurs et événements critiques des dernières 24 heures
+
+Une recherche accepte 20 sources et identifiants au total. Les événements s’affichent du plus récent au plus ancien, 50 au plus par page. Vous passez ensuite aux plus anciens. Un clic sur un événement montre son message et son XML d’origine.
 
 ## Comment les journaux sont-ils lus ?
 
-- À la demande : Les événements sont lus sur le poste au moment de la consultation : l’appareil doit être en ligne.
+- À la demande : L’agent installé sur le poste lit les événements quand vous les consultez. Le serveur ne les stocke pas.
 
-- Export : Les événements affichés s’exportent en CSV ou en JSON.
+- Par l’agent : L’agent ouvre lui-même la connexion vers le serveur. Vous ne saisissez pas de mot de passe Windows.
 
-- Windows seulement : Fonction propre à Windows ; elle n’est pas proposée sur Linux, macOS ni Android.
+- Export CSV ou JSON : L’export reprend vos filtres, au-delà de la page affichée, jusqu’à 10 000 événements. Un export trop lourd ou trop long est refusé : resserrez alors les filtres.
+
+## Que garde le journal d’audit ?
+
+- Consulter Security ou ForwardedEvents : Oui : lecture réussie, échouée ou refusée
+
+- Exporter un journal : Oui : export réussi ou échoué
+
+- Consulter à l’écran un autre journal : Non
+
+Le journal d’audit est réservé au propriétaire et aux administrateurs de l’organisation.
+
+## Quelles sont les limites ?
+
+- Poste en ligne : Si le poste est éteint ou déconnecté, ses journaux ne sont pas lisibles.
+
+- Windows seulement : La fonction n’existe pas pour Linux, macOS ni Android.
+
+- Ni collecte, ni alerte : PALMI ne rassemble pas les journaux du parc et ne prévient pas quand un événement survient.
+
+## Et avec les outils de Windows ?
+
+Windows sait lire les journaux d’un autre ordinateur, sans rien acheter. Sur un réseau local ou un domaine, cela convient très bien.
+
+- Observateur d’événements : la commande « Se connecter à un autre ordinateur ».
+
+- wevtutil, en ligne de commande : l’option /r désigne l’ordinateur distant.
+
+- PowerShell : Get-WinEvent -ComputerName, un ordinateur à la fois.
+
+À prévoir :
+
+- votre ordinateur doit joindre l’autre par le réseau ;
+
+- sur l’ordinateur distant, le pare-feu doit autoriser la « Gestion du journal des événements à distance » ;
+
+- le compte utilisé doit avoir des droits sur cet ordinateur ;
+
+- pour le journal Security, il faut le droit de gérer l’audit et le journal de sécurité.
 
 ---
 
@@ -439,6 +493,8 @@ PALMI inscrit chaque action dans un journal d’audit propre à l’organisation
 - Qui le lit : Propriétaire et administrateur de l’organisation
 
 - Sessions liées : Les sessions terminal enregistrées se relisent depuis le journal
+
+- Consultations : La simple consultation n’est en général pas inscrite, par exemple la lecture à l’écran d’un journal Windows autre que Security ou ForwardedEvents
 
 - Conservation : 365 jours par défaut, réglable par l’exploitant
 
@@ -4325,23 +4381,77 @@ A PALMI maintenance window is a recurring time slot in which the deployments and
 # Windows event logs: the Event Viewer, without taking control.
 URL: {{SITE_URL}}/en/features/windows-event-logs/
 
-PALMI reads a computer’s Windows event logs from the console, without opening an interactive session. The Application, System, Security and Setup logs and application channels are read on demand and export to CSV or JSON.
+PALMI reads a computer’s Windows event logs from the console, without opening an interactive session. It is a Remote Event Viewer in your browser. The computer must be running Windows and be online.
 
 ## Which logs can you read?
 
-- Application, System, Setup : Every role in the organization
+- Application, System, Setup : Owner, administrator, technician and read-only
 
-- Application channels : Every role in the organization
+- Another channel, typed by name (for example Microsoft-Windows-PowerShell/Operational) : Owner, administrator, technician and read-only
 
-- Security : Separate right: owner and administrator only
+- Security and ForwardedEvents (forwarded events) : Owner and administrator only
+
+An organization can also turn event log reading off for all its members.
+
+## How do you find an event?
+
+- Level : Critical, Error, Warning, Information or Verbose; one or several
+
+- Source : The program that wrote the event, for example Service Control Manager
+
+- Event ID : The number of the event, for example 7036
+
+- Dates : From a date, to a date
+
+- Shortcut : Errors and critical events of the last 24 hours
+
+One search takes up to 20 sources and event IDs in total. Events are listed from newest to oldest, up to 50 per page. You then move on to older ones. Click an event to see its message and its original XML.
 
 ## How are the logs read?
 
-- On demand : Events are read on the computer when you look at them: the device must be online.
+- On demand : The agent installed on the computer reads the events when you look at them. The server does not store them.
 
-- Export : Displayed events export to CSV or JSON.
+- Through the agent : The agent opens the connection to the server itself. You do not type a Windows password.
 
-- Windows only : A Windows-specific feature; it is not offered on Linux, macOS or Android.
+- CSV or JSON export : The export uses your filters, beyond the page on screen, up to 10,000 events. An export that is too large or too long is refused: narrow the filters.
+
+## What does the audit log keep?
+
+- Reading Security or ForwardedEvents : Yes: successful, failed or refused reads
+
+- Exporting a log : Yes: successful or failed exports
+
+- Reading any other log on screen : No
+
+The audit log is reserved for the organization’s owner and administrators.
+
+## What are the limits?
+
+- Online computers : If the computer is off or disconnected, its logs cannot be read.
+
+- Windows only : The feature does not exist for Linux, macOS or Android.
+
+- No collection, no alerts : PALMI does not gather the logs of your computers and does not warn you when an event occurs.
+
+## What about the Windows tools?
+
+Windows can read the logs of another computer, at no extra cost. On a local network or a domain, this works very well.
+
+- Event Viewer: the “Connect to another computer” command.
+
+- wevtutil, on the command line: the /r option names the remote computer.
+
+- PowerShell: Get-WinEvent -ComputerName, one computer at a time.
+
+What you need:
+
+- your computer must reach the other one over the network;
+
+- on the remote computer, the firewall must allow “Remote Event Log Management”;
+
+- the account you use must have rights on that computer;
+
+- for the Security log, it needs the right to manage auditing and the security log.
 
 ---
 
@@ -4367,6 +4477,8 @@ PALMI writes each action to an audit log that belongs to the organization: its a
 - Who reads it : Owner and administrator of the organization
 
 - Linked sessions : Recorded terminal sessions can be replayed from the log
+
+- Viewing : Simply viewing something is generally not recorded, for example reading on screen a Windows log other than Security or ForwardedEvents
 
 - Retention : 365 days by default, set by the operator
 

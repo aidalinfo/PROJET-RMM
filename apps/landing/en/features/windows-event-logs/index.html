@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Remote Windows event logs · PALMI</title>
-<meta name="description" content="Read the Windows Event Viewer (Application, System, Security, Setup and application channels) from the console, without remote control, with CSV or JSON export.">
+<title>Remote Event Viewer for Windows event logs · PALMI</title>
+<meta name="description" content="A Remote Event Viewer in your browser: read a computer’s Windows event logs from PALMI, with filters and export. The built-in Windows tools are covered too.">
 <meta name="theme-color" content="#2b0e34">
 <!-- Page générée par site/generer.mjs (issue #178) : se modifie dans site/, jamais ici. -->
 <link rel="canonical" href="{{SITE_URL}}/en/features/windows-event-logs/">
@@ -16,16 +16,16 @@
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="fr_FR">
 <meta property="og:url" content="{{SITE_URL}}/en/features/windows-event-logs/">
-<meta property="og:title" content="Remote Windows event logs · PALMI">
-<meta property="og:description" content="Read the Windows Event Viewer (Application, System, Security, Setup and application channels) from the console, without remote control, with CSV or JSON export.">
+<meta property="og:title" content="Remote Event Viewer for Windows event logs · PALMI">
+<meta property="og:description" content="A Remote Event Viewer in your browser: read a computer’s Windows event logs from PALMI, with filters and export. The built-in Windows tools are covered too.">
 <meta property="og:image" content="{{SITE_URL}}/partage/palmi-en.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="PALMI, Your infrastructure, in hand. Open-source software under AGPL-3.0.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Remote Windows event logs · PALMI">
-<meta name="twitter:description" content="Read the Windows Event Viewer (Application, System, Security, Setup and application channels) from the console, without remote control, with CSV or JSON export.">
+<meta name="twitter:title" content="Remote Event Viewer for Windows event logs · PALMI">
+<meta name="twitter:description" content="A Remote Event Viewer in your browser: read a computer’s Windows event logs from PALMI, with filters and export. The built-in Windows tools are covered too.">
 <meta name="twitter:image" content="{{SITE_URL}}/partage/palmi-en.png">
 <meta name="twitter:image:alt" content="PALMI, Your infrastructure, in hand. Open-source software under AGPL-3.0.">
 <link rel="icon" href="/palmi-tuile.svg" type="image/svg+xml">
@@ -34,7 +34,7 @@
 <link rel="stylesheet" href="/palmi.css">
 <link rel="stylesheet" href="/site.css">
 <script src="/site.js" defer></script>
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"{{SITE_URL}}/#editeur","name":"Pulse myIT","legalName":"PULSE MYIT","url":"https://www.pulsemyit.fr","email":"hello@pulsemyit.fr","sameAs":["https://github.com/pulsemyit","https://github.com/pulsemyit/Palmi"],"address":{"@type":"PostalAddress","streetAddress":"38 route de Saint-Hilaire","postalCode":"44190","addressLocality":"Clisson","addressCountry":"FR"}},{"@type":"WebSite","@id":"{{SITE_URL}}/#site","url":"{{SITE_URL}}/","name":"PALMI","inLanguage":["fr","en"],"publisher":{"@id":"{{SITE_URL}}/#editeur"}},{"@type":"SoftwareApplication","@id":"{{SITE_URL}}/#palmi","name":"PALMI","url":"{{SITE_URL}}/","description":"Open-source (AGPL-3.0) console to manage and remotely control your fleet: remote desktop, terminal, scripts, deployments, Windows updates and event logs, audit log, one organization at a time.","applicationCategory":"BusinessApplication","applicationSubCategory":"Remote management and remote control of computers","operatingSystem":"Windows, Linux, macOS, Android","license":"https://www.gnu.org/licenses/agpl-3.0.html","isAccessibleForFree":true,"softwareVersion":"{{VERSION}}","offers":[{"@type":"Offer","name":"Open source (self-hosted)","price":"0.00","priceCurrency":"EUR","url":"{{SITE_URL}}/en/pricing/","availability":"https://schema.org/InStock"},{"@type":"Offer","name":"SaaS (planned)","price":"2.29","priceCurrency":"EUR","url":"{{SITE_URL}}/en/pricing/","priceSpecification":{"@type":"UnitPriceSpecification","price":"2.29","priceCurrency":"EUR","valueAddedTaxIncluded":false,"unitText":"per device per month"}}],"featureList":["Fleet inventory","Agent and enrollment","Remote desktop","Remote terminal","File transfer","Scripts","Scheduled tasks","Software deployment","Windows updates","Maintenance windows","Windows event logs","Audit log","AI agents"],"publisher":{"@id":"{{SITE_URL}}/#editeur"},"sameAs":["https://github.com/pulsemyit/Palmi"]},{"@type":"SoftwareSourceCode","@id":"{{SITE_URL}}/#code","name":"PALMI","codeRepository":"https://github.com/pulsemyit/Palmi","license":"https://www.gnu.org/licenses/agpl-3.0.html","targetProduct":{"@id":"{{SITE_URL}}/#palmi"},"publisher":{"@id":"{{SITE_URL}}/#editeur"}},{"@type":"WebPage","@id":"{{SITE_URL}}/en/features/windows-event-logs/","url":"{{SITE_URL}}/en/features/windows-event-logs/","name":"Remote Windows event logs · PALMI","description":"Read the Windows Event Viewer (Application, System, Security, Setup and application channels) from the console, without remote control, with CSV or JSON export.","inLanguage":"en","isPartOf":{"@id":"{{SITE_URL}}/#site"},"about":{"@id":"{{SITE_URL}}/#palmi"},"datePublished":"2026-12-11","dateModified":"2026-12-13","breadcrumb":{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"{{SITE_URL}}/en/"},{"@type":"ListItem","position":2,"name":"Features","item":"{{SITE_URL}}/en/features/"},{"@type":"ListItem","position":3,"name":"Windows event logs","item":"{{SITE_URL}}/en/features/windows-event-logs/"}]}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"{{SITE_URL}}/#editeur","name":"Pulse myIT","legalName":"PULSE MYIT","url":"https://www.pulsemyit.fr","email":"hello@pulsemyit.fr","sameAs":["https://github.com/pulsemyit","https://github.com/pulsemyit/Palmi"],"address":{"@type":"PostalAddress","streetAddress":"38 route de Saint-Hilaire","postalCode":"44190","addressLocality":"Clisson","addressCountry":"FR"}},{"@type":"WebSite","@id":"{{SITE_URL}}/#site","url":"{{SITE_URL}}/","name":"PALMI","inLanguage":["fr","en"],"publisher":{"@id":"{{SITE_URL}}/#editeur"}},{"@type":"SoftwareApplication","@id":"{{SITE_URL}}/#palmi","name":"PALMI","url":"{{SITE_URL}}/","description":"Open-source (AGPL-3.0) console to manage and remotely control your fleet: remote desktop, terminal, scripts, deployments, Windows updates and event logs, audit log, one organization at a time.","applicationCategory":"BusinessApplication","applicationSubCategory":"Remote management and remote control of computers","operatingSystem":"Windows, Linux, macOS, Android","license":"https://www.gnu.org/licenses/agpl-3.0.html","isAccessibleForFree":true,"softwareVersion":"{{VERSION}}","offers":[{"@type":"Offer","name":"Open source (self-hosted)","price":"0.00","priceCurrency":"EUR","url":"{{SITE_URL}}/en/pricing/","availability":"https://schema.org/InStock"},{"@type":"Offer","name":"SaaS (planned)","price":"2.29","priceCurrency":"EUR","url":"{{SITE_URL}}/en/pricing/","priceSpecification":{"@type":"UnitPriceSpecification","price":"2.29","priceCurrency":"EUR","valueAddedTaxIncluded":false,"unitText":"per device per month"}}],"featureList":["Fleet inventory","Agent and enrollment","Remote desktop","Remote terminal","File transfer","Scripts","Scheduled tasks","Software deployment","Windows updates","Maintenance windows","Windows event logs","Audit log","AI agents"],"publisher":{"@id":"{{SITE_URL}}/#editeur"},"sameAs":["https://github.com/pulsemyit/Palmi"]},{"@type":"SoftwareSourceCode","@id":"{{SITE_URL}}/#code","name":"PALMI","codeRepository":"https://github.com/pulsemyit/Palmi","license":"https://www.gnu.org/licenses/agpl-3.0.html","targetProduct":{"@id":"{{SITE_URL}}/#palmi"},"publisher":{"@id":"{{SITE_URL}}/#editeur"}},{"@type":"WebPage","@id":"{{SITE_URL}}/en/features/windows-event-logs/","url":"{{SITE_URL}}/en/features/windows-event-logs/","name":"Remote Event Viewer for Windows event logs · PALMI","description":"A Remote Event Viewer in your browser: read a computer’s Windows event logs from PALMI, with filters and export. The built-in Windows tools are covered too.","inLanguage":"en","isPartOf":{"@id":"{{SITE_URL}}/#site"},"about":{"@id":"{{SITE_URL}}/#palmi"},"datePublished":"2026-12-11","dateModified":"2026-12-26","breadcrumb":{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"{{SITE_URL}}/en/"},{"@type":"ListItem","position":2,"name":"Features","item":"{{SITE_URL}}/en/features/"},{"@type":"ListItem","position":3,"name":"Windows event logs","item":"{{SITE_URL}}/en/features/windows-event-logs/"}]}}]}</script>
 </head>
 <body class="inner">
 <a class="skip" href="#contenu">Skip to content</a>
@@ -81,29 +81,95 @@
     <p class="sub">The Event Viewer of your computers, read from the console.</p>
   </div>
 </section>
-<div class="wrap"><div class="bref"><span class="kick">In brief</span><p class="lede">PALMI reads a computer’s Windows event logs from the console, without opening an interactive session. The Application, System, Security and Setup logs and application channels are read on demand and export to CSV or JSON.</p><p class="maj">Updated <time datetime="2026-12-13">December 13, 2026</time></p></div></div>
+<div class="wrap"><div class="bref"><span class="kick">In brief</span><p class="lede">PALMI reads a computer’s Windows event logs from the console, without opening an interactive session. It is a Remote Event Viewer in your browser. The computer must be running Windows and be online.</p><p class="maj">Updated <time datetime="2026-12-26">December 26, 2026</time></p></div></div>
 
 <section class="s">
   <div class="wrap">
 <div class="head"><div><h2>Which logs can you read?</h2></div></div>
 <table class="tbl"><caption class="sr">Windows logs readable from the console</caption>
-<thead><tr><th scope="col">Log</th><th scope="col">Access</th></tr></thead>
+<thead><tr><th scope="col">Log</th><th scope="col">Who can read it</th></tr></thead>
 <tbody>
-<tr><th scope="row">Application, System, Setup</th><td>Every role in the organization</td></tr>
-<tr><th scope="row">Application channels</th><td>Every role in the organization</td></tr>
-<tr><th scope="row">Security</th><td>Separate right: owner and administrator only</td></tr>
-</tbody></table>
+<tr><th scope="row">Application, System, Setup</th><td>Owner, administrator, technician and read-only</td></tr>
+<tr><th scope="row">Another channel, typed by name (for example Microsoft-Windows-PowerShell/Operational)</th><td>Owner, administrator, technician and read-only</td></tr>
+<tr><th scope="row">Security and ForwardedEvents (forwarded events)</th><td>Owner and administrator only</td></tr>
+</tbody></table><div class="prose">
+<p>An organization can also turn event log reading off for all its members.</p>
+</div>
   </div>
 </section>
 
 <section class="s alt">
   <div class="wrap">
+<div class="head"><div><h2>How do you find an event?</h2></div></div>
+<table class="tbl"><caption class="sr">Event log filters</caption>
+<thead><tr><th scope="col">Filter</th><th scope="col">What you choose</th></tr></thead>
+<tbody>
+<tr><th scope="row">Level</th><td>Critical, Error, Warning, Information or Verbose; one or several</td></tr>
+<tr><th scope="row">Source</th><td>The program that wrote the event, for example Service Control Manager</td></tr>
+<tr><th scope="row">Event ID</th><td>The number of the event, for example 7036</td></tr>
+<tr><th scope="row">Dates</th><td>From a date, to a date</td></tr>
+<tr><th scope="row">Shortcut</th><td>Errors and critical events of the last 24 hours</td></tr>
+</tbody></table><div class="prose">
+<p>One search takes up to 20 sources and event IDs in total. Events are listed from newest to oldest, up to 50 per page. You then move on to older ones. Click an event to see its message and its original XML.</p>
+</div>
+  </div>
+</section>
+
+<section class="s">
+  <div class="wrap">
 <div class="head"><div><h2>How are the logs read?</h2></div></div>
 <ul class="points">
-<li><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-sync"/></svg><div><b>On demand</b><span>Events are read on the computer when you look at them: the device must be online.</span></div></li>
-<li><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-download"/></svg><div><b>Export</b><span>Displayed events export to CSV or JSON.</span></div></li>
-<li><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-computer"/></svg><div><b>Windows only</b><span>A Windows-specific feature; it is not offered on Linux, macOS or Android.</span></div></li>
+<li><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-sync"/></svg><div><b>On demand</b><span>The agent installed on the computer reads the events when you look at them. The server does not store them.</span></div></li>
+<li><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-computer"/></svg><div><b>Through the agent</b><span>The agent opens the connection to the server itself. You do not type a Windows password.</span></div></li>
+<li><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-download"/></svg><div><b>CSV or JSON export</b><span>The export uses your filters, beyond the page on screen, up to 10,000 events. An export that is too large or too long is refused: narrow the filters.</span></div></li>
 </ul>
+  </div>
+</section>
+
+<section class="s alt">
+  <div class="wrap">
+<div class="head"><div><h2>What does the audit log keep?</h2></div></div>
+<table class="tbl"><caption class="sr">What is recorded about event logs</caption>
+<thead><tr><th scope="col">Action</th><th scope="col">Written to the audit log</th></tr></thead>
+<tbody>
+<tr><th scope="row">Reading Security or ForwardedEvents</th><td>Yes: successful, failed or refused reads</td></tr>
+<tr><th scope="row">Exporting a log</th><td>Yes: successful or failed exports</td></tr>
+<tr><th scope="row">Reading any other log on screen</th><td>No</td></tr>
+</tbody></table><div class="prose">
+<p>The <a href="/en/features/audit-log/">audit log</a> is reserved for the organization’s owner and administrators.</p>
+</div>
+  </div>
+</section>
+
+<section class="s">
+  <div class="wrap">
+<div class="head"><div><h2>What are the limits?</h2></div></div>
+<ul class="points">
+<li><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-sync"/></svg><div><b>Online computers</b><span>If the computer is off or disconnected, its logs cannot be read.</span></div></li>
+<li><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-computer"/></svg><div><b>Windows only</b><span>The feature does not exist for Linux, macOS or Android.</span></div></li>
+<li><svg class="ic" aria-hidden="true"><use href="/icones.svg#i-policy"/></svg><div><b>No collection, no alerts</b><span>PALMI does not gather the logs of your computers and does not warn you when an event occurs.</span></div></li>
+</ul>
+  </div>
+</section>
+
+<section class="s alt">
+  <div class="wrap">
+<div class="head"><div><h2>What about the Windows tools?</h2></div></div>
+<div class="prose">
+<p>Windows can read the logs of another computer, at no extra cost. On a local network or a domain, this works very well.</p>
+<ul>
+<li><strong>Event Viewer</strong>: the <a href="https://learn.microsoft.com/en-us/host-integration-server/core/how-to-select-computers-in-event-viewer1" rel="noopener">“Connect to another computer”</a> command.</li>
+<li><strong>wevtutil</strong>, on the command line: <a href="https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/wevtutil" rel="noopener">the <code>/r</code> option</a> names the remote computer.</li>
+<li><strong>PowerShell</strong>: <a href="https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.diagnostics/get-winevent" rel="noopener"><code>Get-WinEvent -ComputerName</code></a>, one computer at a time.</li>
+</ul>
+<p>What you need:</p>
+<ul>
+<li>your computer must reach the other one over the network;</li>
+<li>on the remote computer, the firewall must allow <a href="https://learn.microsoft.com/en-us/windows/win32/wes/accessing-remote-computers" rel="noopener">“Remote Event Log Management”</a>;</li>
+<li>the account you use must have rights on that computer;</li>
+<li>for the Security log, it needs <a href="https://learn.microsoft.com/en-us/windows/win32/eventlog/event-logging-security" rel="noopener">the right to manage auditing and the security log</a>.</li>
+</ul>
+</div>
   </div>
 </section>
 

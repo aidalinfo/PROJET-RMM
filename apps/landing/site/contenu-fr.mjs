@@ -455,29 +455,70 @@ export const FR = {
   'journaux-windows': {
     path: '/fonctionnalites/journaux-windows/',
     crumb: 'Journaux Windows',
-    title: 'Journaux d’événements Windows à distance · PALMI',
-    description: 'Lire l’Observateur d’événements Windows (Application, System, Security, Setup et canaux applicatifs) depuis la console, sans prise en main, avec export CSV ou JSON.',
+    title: 'Observateur d’événements à distance (Remote Event Viewer) · PALMI',
+    description: 'Observateur d’événements à distance (Remote Event Viewer) : lisez les journaux Windows d’un poste depuis PALMI, avec filtres et export. La méthode Windows aussi.',
     kick: 'Tracer',
     h1: 'Journaux Windows : l’Observateur d’événements, sans prise en main.',
-    lede: 'PALMI lit les journaux d’événements Windows d’un poste depuis la console, sans ouvrir de session interactive. Les journaux Application, System, Security, Setup et les canaux applicatifs sont lus à la demande et s’exportent en CSV ou en JSON.',
+    lede: 'PALMI lit les journaux d’événements Windows d’un poste depuis la console, sans ouvrir de session interactive. C’est un Observateur d’événements à distance, ou Remote Event Viewer, dans le navigateur. Le poste doit être sous Windows et en ligne.',
     resume: 'L’Observateur d’événements des postes, lu depuis la console.',
     body: [
       {
         title: 'Quels journaux peut-on lire ?',
-        body: table(['Journal', 'Accès'], [
-          ['Application, System, Setup', 'Tous les rôles de l’organisation'],
-          ['Canaux applicatifs', 'Tous les rôles de l’organisation'],
-          ['Security', 'Droit distinct : propriétaire et administrateur seulement']
-        ], 'Journaux Windows lisibles depuis la console')
+        body: table(['Journal', 'Qui peut le lire'], [
+          ['Application, System, Setup', 'Propriétaire, administrateur, technicien et lecture seule'],
+          ['Autre canal, saisi par son nom (par exemple Microsoft-Windows-PowerShell/Operational)', 'Propriétaire, administrateur, technicien et lecture seule'],
+          ['Security et ForwardedEvents (événements transférés)', 'Propriétaire et administrateur seulement']
+        ], 'Journaux Windows lisibles depuis la console') + prose('<p>Une organisation peut aussi désactiver la lecture des journaux pour tous ses membres.</p>')
+      },
+      {
+        title: 'Comment retrouver un événement ?',
+        body: table(['Filtre', 'Ce que vous choisissez'], [
+          ['Niveau', 'Critique, Erreur, Avertissement, Information ou Détaillé ; un ou plusieurs'],
+          ['Source', 'Le programme qui a écrit l’événement, par exemple Service Control Manager'],
+          ['Identifiant', 'Le numéro de l’événement, par exemple 7036'],
+          ['Dates', 'Depuis une date, jusqu’à une date'],
+          ['Raccourci', 'Les erreurs et événements critiques des dernières 24 heures']
+        ], 'Filtres des journaux') + prose('<p>Une recherche accepte 20 sources et identifiants au total. Les événements s’affichent du plus récent au plus ancien, 50 au plus par page. Vous passez ensuite aux plus anciens. Un clic sur un événement montre son message et son XML d’origine.</p>')
       },
       {
         title: 'Comment les journaux sont-ils lus ?',
-        alt: true,
         body: points([
-          { icon: 'i-sync', title: 'À la demande', text: 'Les événements sont lus sur le poste au moment de la consultation : l’appareil doit être en ligne.' },
-          { icon: 'i-download', title: 'Export', text: 'Les événements affichés s’exportent en CSV ou en JSON.' },
-          { icon: 'i-computer', title: 'Windows seulement', text: 'Fonction propre à Windows ; elle n’est pas proposée sur Linux, macOS ni Android.' }
+          { icon: 'i-sync', title: 'À la demande', text: 'L’agent installé sur le poste lit les événements quand vous les consultez. Le serveur ne les stocke pas.' },
+          { icon: 'i-computer', title: 'Par l’agent', text: 'L’agent ouvre lui-même la connexion vers le serveur. Vous ne saisissez pas de mot de passe Windows.' },
+          { icon: 'i-download', title: 'Export CSV ou JSON', text: 'L’export reprend vos filtres, au-delà de la page affichée, jusqu’à 10 000 événements. Un export trop lourd ou trop long est refusé : resserrez alors les filtres.' }
         ])
+      },
+      {
+        title: 'Que garde le journal d’audit ?',
+        body: table(['Action', 'Inscrite au journal d’audit'], [
+          ['Consulter Security ou ForwardedEvents', 'Oui : lecture réussie, échouée ou refusée'],
+          ['Exporter un journal', 'Oui : export réussi ou échoué'],
+          ['Consulter à l’écran un autre journal', 'Non']
+        ], 'Traces des journaux Windows') + prose(`<p>Le ${a('/fonctionnalites/journal-d-audit/', 'journal d’audit')} est réservé au propriétaire et aux administrateurs de l’organisation.</p>`)
+      },
+      {
+        title: 'Quelles sont les limites ?',
+        body: points([
+          { icon: 'i-sync', title: 'Poste en ligne', text: 'Si le poste est éteint ou déconnecté, ses journaux ne sont pas lisibles.' },
+          { icon: 'i-computer', title: 'Windows seulement', text: 'La fonction n’existe pas pour Linux, macOS ni Android.' },
+          { icon: 'i-policy', title: 'Ni collecte, ni alerte', text: 'PALMI ne rassemble pas les journaux du parc et ne prévient pas quand un événement survient.' }
+        ])
+      },
+      {
+        title: 'Et avec les outils de Windows ?',
+        body: prose(`<p>Windows sait lire les journaux d’un autre ordinateur, sans rien acheter. Sur un réseau local ou un domaine, cela convient très bien.</p>
+<ul>
+<li><strong>Observateur d’événements</strong> : la commande ${a('https://learn.microsoft.com/fr-fr/host-integration-server/core/how-to-select-computers-in-event-viewer1', '« Se connecter à un autre ordinateur »')}.</li>
+<li><strong>wevtutil</strong>, en ligne de commande : ${a('https://learn.microsoft.com/fr-fr/windows-server/administration/windows-commands/wevtutil', 'l’option <code>/r</code>')} désigne l’ordinateur distant.</li>
+<li><strong>PowerShell</strong> : ${a('https://learn.microsoft.com/fr-fr/powershell/module/microsoft.powershell.diagnostics/get-winevent', '<code>Get-WinEvent -ComputerName</code>')}, un ordinateur à la fois.</li>
+</ul>
+<p>À prévoir :</p>
+<ul>
+<li>votre ordinateur doit joindre l’autre par le réseau ;</li>
+<li>sur l’ordinateur distant, le pare-feu doit autoriser la ${a('https://learn.microsoft.com/fr-fr/windows/win32/wes/accessing-remote-computers', '« Gestion du journal des événements à distance »')} ;</li>
+<li>le compte utilisé doit avoir des droits sur cet ordinateur ;</li>
+<li>pour le journal Security, il faut ${a('https://learn.microsoft.com/fr-fr/windows/win32/eventlog/event-logging-security', 'le droit de gérer l’audit et le journal de sécurité')}.</li>
+</ul>`)
       }
     ]
   },
@@ -508,6 +549,7 @@ export const FR = {
           ['Filtres', 'Famille d’action, acteur, cible, résultat, dates ; filtre dédié aux agents IA'],
           ['Qui le lit', 'Propriétaire et administrateur de l’organisation'],
           ['Sessions liées', 'Les sessions terminal enregistrées se relisent depuis le journal'],
+          ['Consultations', 'La simple consultation n’est en général pas inscrite, par exemple la lecture à l’écran d’un journal Windows autre que Security ou ForwardedEvents'],
           ['Conservation', '365 jours par défaut, réglable par l’exploitant'],
           ['Export', 'Pas d’export du journal d’audit à ce jour']
         ], 'Consultation du journal d’audit')

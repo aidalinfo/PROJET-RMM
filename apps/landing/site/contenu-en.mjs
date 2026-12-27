@@ -452,29 +452,70 @@ export const EN = {
   'journaux-windows': {
     path: '/en/features/windows-event-logs/',
     crumb: 'Windows event logs',
-    title: 'Remote Windows event logs · PALMI',
-    description: 'Read the Windows Event Viewer (Application, System, Security, Setup and application channels) from the console, without remote control, with CSV or JSON export.',
+    title: 'Remote Event Viewer for Windows event logs · PALMI',
+    description: 'A Remote Event Viewer in your browser: read a computer’s Windows event logs from PALMI, with filters and export. The built-in Windows tools are covered too.',
     kick: 'Keep a trail',
     h1: 'Windows event logs: the Event Viewer, without taking control.',
-    lede: 'PALMI reads a computer’s Windows event logs from the console, without opening an interactive session. The Application, System, Security and Setup logs and application channels are read on demand and export to CSV or JSON.',
+    lede: 'PALMI reads a computer’s Windows event logs from the console, without opening an interactive session. It is a Remote Event Viewer in your browser. The computer must be running Windows and be online.',
     resume: 'The Event Viewer of your computers, read from the console.',
     body: [
       {
         title: 'Which logs can you read?',
-        body: table(['Log', 'Access'], [
-          ['Application, System, Setup', 'Every role in the organization'],
-          ['Application channels', 'Every role in the organization'],
-          ['Security', 'Separate right: owner and administrator only']
-        ], 'Windows logs readable from the console')
+        body: table(['Log', 'Who can read it'], [
+          ['Application, System, Setup', 'Owner, administrator, technician and read-only'],
+          ['Another channel, typed by name (for example Microsoft-Windows-PowerShell/Operational)', 'Owner, administrator, technician and read-only'],
+          ['Security and ForwardedEvents (forwarded events)', 'Owner and administrator only']
+        ], 'Windows logs readable from the console') + prose('<p>An organization can also turn event log reading off for all its members.</p>')
+      },
+      {
+        title: 'How do you find an event?',
+        body: table(['Filter', 'What you choose'], [
+          ['Level', 'Critical, Error, Warning, Information or Verbose; one or several'],
+          ['Source', 'The program that wrote the event, for example Service Control Manager'],
+          ['Event ID', 'The number of the event, for example 7036'],
+          ['Dates', 'From a date, to a date'],
+          ['Shortcut', 'Errors and critical events of the last 24 hours']
+        ], 'Event log filters') + prose('<p>One search takes up to 20 sources and event IDs in total. Events are listed from newest to oldest, up to 50 per page. You then move on to older ones. Click an event to see its message and its original XML.</p>')
       },
       {
         title: 'How are the logs read?',
-        alt: true,
         body: points([
-          { icon: 'i-sync', title: 'On demand', text: 'Events are read on the computer when you look at them: the device must be online.' },
-          { icon: 'i-download', title: 'Export', text: 'Displayed events export to CSV or JSON.' },
-          { icon: 'i-computer', title: 'Windows only', text: 'A Windows-specific feature; it is not offered on Linux, macOS or Android.' }
+          { icon: 'i-sync', title: 'On demand', text: 'The agent installed on the computer reads the events when you look at them. The server does not store them.' },
+          { icon: 'i-computer', title: 'Through the agent', text: 'The agent opens the connection to the server itself. You do not type a Windows password.' },
+          { icon: 'i-download', title: 'CSV or JSON export', text: 'The export uses your filters, beyond the page on screen, up to 10,000 events. An export that is too large or too long is refused: narrow the filters.' }
         ])
+      },
+      {
+        title: 'What does the audit log keep?',
+        body: table(['Action', 'Written to the audit log'], [
+          ['Reading Security or ForwardedEvents', 'Yes: successful, failed or refused reads'],
+          ['Exporting a log', 'Yes: successful or failed exports'],
+          ['Reading any other log on screen', 'No']
+        ], 'What is recorded about event logs') + prose(`<p>The ${a('/en/features/audit-log/', 'audit log')} is reserved for the organization’s owner and administrators.</p>`)
+      },
+      {
+        title: 'What are the limits?',
+        body: points([
+          { icon: 'i-sync', title: 'Online computers', text: 'If the computer is off or disconnected, its logs cannot be read.' },
+          { icon: 'i-computer', title: 'Windows only', text: 'The feature does not exist for Linux, macOS or Android.' },
+          { icon: 'i-policy', title: 'No collection, no alerts', text: 'PALMI does not gather the logs of your computers and does not warn you when an event occurs.' }
+        ])
+      },
+      {
+        title: 'What about the Windows tools?',
+        body: prose(`<p>Windows can read the logs of another computer, at no extra cost. On a local network or a domain, this works very well.</p>
+<ul>
+<li><strong>Event Viewer</strong>: the ${a('https://learn.microsoft.com/en-us/host-integration-server/core/how-to-select-computers-in-event-viewer1', '“Connect to another computer”')} command.</li>
+<li><strong>wevtutil</strong>, on the command line: ${a('https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/wevtutil', 'the <code>/r</code> option')} names the remote computer.</li>
+<li><strong>PowerShell</strong>: ${a('https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.diagnostics/get-winevent', '<code>Get-WinEvent -ComputerName</code>')}, one computer at a time.</li>
+</ul>
+<p>What you need:</p>
+<ul>
+<li>your computer must reach the other one over the network;</li>
+<li>on the remote computer, the firewall must allow ${a('https://learn.microsoft.com/en-us/windows/win32/wes/accessing-remote-computers', '“Remote Event Log Management”')};</li>
+<li>the account you use must have rights on that computer;</li>
+<li>for the Security log, it needs ${a('https://learn.microsoft.com/en-us/windows/win32/eventlog/event-logging-security', 'the right to manage auditing and the security log')}.</li>
+</ul>`)
       }
     ]
   },
@@ -505,6 +546,7 @@ export const EN = {
           ['Filters', 'Action family, actor, target, result, dates; a dedicated filter for AI agents'],
           ['Who reads it', 'Owner and administrator of the organization'],
           ['Linked sessions', 'Recorded terminal sessions can be replayed from the log'],
+          ['Viewing', 'Simply viewing something is generally not recorded, for example reading on screen a Windows log other than Security or ForwardedEvents'],
           ['Retention', '365 days by default, set by the operator'],
           ['Export', 'No audit log export at this time']
         ], 'Reading the audit log')
